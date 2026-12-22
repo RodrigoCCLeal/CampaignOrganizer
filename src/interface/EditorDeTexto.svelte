@@ -4,7 +4,8 @@
   import Icone from "./Icone.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
-  import { TextoNoDom } from "./texto-no-dom";
+  import SugestoesDeItens, { andarNasSugestoes } from "./SugestoesDeItens.svelte";
+  import { consultaDeLink, linkDe, TextoNoDom } from "./texto-no-dom";
   import { tiposDeItem } from "./tipos-de-item";
 
   interface Props {
@@ -12,9 +13,11 @@
     texto: TextoFormatado;
     /** Chamado a cada mudança. Guarde o texto recebido como está. */
     aoMudar: (texto: TextoFormatado) => void;
+    /** O identificador do item está em `data-link`. Sem isto, um link abre a tela do item. */
+    aoAbrirLink?: (link: HTMLElement) => void;
   }
 
-  let { rotulo, texto, aoMudar }: Props = $props();
+  let { rotulo, texto, aoMudar, aoAbrirLink = abrirTela }: Props = $props();
 
   /** Só para copiar e colar dentro do app; os outros programas recebem texto puro. */
   const TIPO_DA_COPIA = "application/x-campaign-organizer";
@@ -33,7 +36,6 @@
   let area: HTMLElement;
   let moldura: HTMLElement;
   let formatacao: HTMLElement;
-  let sugeridos = $state<HTMLElement>();
   let noDom: TextoNoDom;
   let compondo = false;
 
@@ -48,12 +50,7 @@
   const escolhida = $derived(Math.min(marcada, sugestoes.length - 1));
 
   onMount(() => {
-    noDom = new TextoNoDom(area, (item) =>
-      ler((consultas) => ({
-        nome: consultas.nomeDoLink(item),
-        existe: consultas.item(item) !== null,
-      })),
-    );
+    noDom = new TextoNoDom(area, consultaDeLink(ler));
     noDom.desenhar(edicao.texto);
   });
 
@@ -120,12 +117,13 @@
 
   async function posicionarSugestoes(): Promise<void> {
     await tick();
-    if (!sugeridos) return;
+    const lista = document.getElementById(`${id}-sugestoes`);
+    if (!lista) return;
     const cursor = noDom.areaDoCursor(edicao.selecao);
     const origem = moldura.getBoundingClientRect();
-    sugeridos.style.setProperty("--x", `${cursor.left - origem.left}px`);
-    sugeridos.style.setProperty("--y", `${cursor.bottom - origem.top}px`);
-    sugeridos.scrollIntoView({ block: "nearest" });
+    lista.style.setProperty("--x", `${cursor.left - origem.left}px`);
+    lista.style.setProperty("--y", `${cursor.bottom - origem.top}px`);
+    lista.scrollIntoView({ block: "nearest" });
   }
 
   function aoEscrever(evento: InputEvent): void {
@@ -176,7 +174,7 @@
     const link = linkDe(evento);
     if (link && evento.key === "Enter") {
       evento.preventDefault();
-      abrir(link);
+      aoAbrirLink(link);
     } else if (sugestoes.length > 0 && !evento.ctrlKey && navegarNasSugestoes(evento.key)) {
       evento.preventDefault();
     } else if (evento.ctrlKey && !evento.altKey && atalho(evento)) {
@@ -185,8 +183,8 @@
   }
 
   function navegarNasSugestoes(tecla: string): boolean {
-    if (tecla === "ArrowDown") marcada = (escolhida + 1) % sugestoes.length;
-    else if (tecla === "ArrowUp") marcada = (escolhida || sugestoes.length) - 1;
+    const outra = andarNasSugestoes(tecla, escolhida, sugestoes.length);
+    if (outra !== null) marcada = outra;
     else if (tecla === "Enter") citar(sugestoes[escolhida]!.id);
     else if (tecla === "Escape") {
       edicao.dispensarSugestoes();
@@ -213,19 +211,14 @@
     editar(() => edicao.inserirLink(item));
   }
 
-  function linkDe(evento: Event): string | undefined {
-    const alvo = evento.target instanceof Element ? evento.target : null;
-    return alvo?.closest<HTMLElement>("[data-link][role=link]")?.dataset.link;
-  }
-
-  function abrir(citado: string): void {
-    const item = ler((consultas) => consultas.item(citado));
+  function abrirTela(link: HTMLElement): void {
+    const item = ler((consultas) => consultas.item(link.dataset.link!));
     if (item) navegacao.abrir(tiposDeItem[item.tipo].tela, item.id);
   }
 
   function aoClicar(evento: MouseEvent): void {
     const link = linkDe(evento);
-    if (link) abrir(link);
+    if (link) aoAbrirLink(link);
     else if (evento.detail === 3) selecionarSoALinha();
   }
 
@@ -309,14 +302,14 @@
       </button>
     </div>
     <div
-      class="texto"
+      class="texto texto-formatado"
       role="textbox"
       tabindex="0"
       aria-multiline="true"
       aria-labelledby={`${id}-rotulo`}
       aria-autocomplete="list"
       aria-controls={sugestoes.length > 0 ? `${id}-sugestoes` : undefined}
-      aria-activedescendant={sugestoes.length > 0 ? `${id}-${escolhida}` : undefined}
+      aria-activedescendant={sugestoes.length > 0 ? `${id}-sugestoes-${escolhida}` : undefined}
       contenteditable="true"
       bind:this={area}
       onbeforeinput={aoEscrever}
@@ -336,21 +329,13 @@
       }}
     ></div>
     {#if sugestoes.length > 0}
-      <ul id={`${id}-sugestoes`} role="listbox" aria-label="Itens para citar" bind:this={sugeridos}>
-        {#each sugestoes as { tipo, id: item, nome }, indice (item)}
-          <!-- svelte-ignore a11y_click_events_have_key_events (o teclado escolhe a partir do texto) -->
-          <li
-            id={`${id}-${indice}`}
-            role="option"
-            aria-selected={indice === escolhida}
-            onmousedown={manterFoco}
-            onclick={() => citar(item)}
-          >
-            {nome}
-            <span>{tiposDeItem[tipo].rotulo}</span>
-          </li>
-        {/each}
-      </ul>
+      <SugestoesDeItens
+        id={`${id}-sugestoes`}
+        rotulo="Itens para citar"
+        itens={sugestoes}
+        marcada={escolhida}
+        aoEscolher={citar}
+      />
     {/if}
   </div>
 </div>
@@ -404,84 +389,10 @@
     /* Quem mostra o editor em pouco espaço pode reduzir. */
     min-height: var(--altura-minima-do-texto, 24rem);
     padding: 0.5rem 0.75rem;
-    line-height: 1.5;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
     cursor: text;
   }
 
   .texto:focus-visible {
     outline: none;
-  }
-
-  /* O conteúdo é criado por TextoNoDom, sem a classe que o Svelte dá aos elementos. */
-  .texto :global(:is(p, h2, li)) {
-    margin: 0;
-  }
-
-  .texto :global(h2) {
-    line-height: 1.3;
-  }
-
-  .texto :global(:not(h2) + h2) {
-    margin-top: 0.75rem;
-  }
-
-  .texto :global(li) {
-    margin-left: 1.25rem;
-  }
-
-  .texto :global([data-link]) {
-    border-radius: 2px;
-    color: var(--destaque);
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
-    cursor: pointer;
-  }
-
-  .texto :global(.negrito) {
-    font-weight: bold;
-  }
-
-  .texto :global(.sem-item) {
-    color: var(--texto-discreto);
-    font-style: italic;
-    text-decoration: line-through;
-    cursor: text;
-  }
-
-  ul {
-    position: absolute;
-    top: var(--y, 0);
-    left: clamp(0px, var(--x, 0px), 100% - min(20rem, 100%));
-    z-index: 2;
-    box-sizing: border-box;
-    width: min(20rem, 100%);
-    margin: 0;
-    padding: 0.25rem;
-    border: 1px solid var(--borda);
-    border-radius: 4px;
-    background: var(--superficie);
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.375rem 0.5rem;
-    border-radius: 2px;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-  }
-
-  li:hover,
-  li[aria-selected="true"] {
-    background: var(--selecionado);
-  }
-
-  li span {
-    color: var(--texto-discreto);
-    font-size: 0.875rem;
   }
 </style>

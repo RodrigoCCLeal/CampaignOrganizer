@@ -29,5 +29,10 @@ export const formatoDasNotas: Formato<Nota> = {
   descricao: "as Notas",
   nomeDe: ({ titulo }) => titulo,
   linksDe: ({ texto }) => [{ links: linksDoTexto(texto) }],
+  resumir: ({ etiquetas, imagem, texto }) => ({
+    dados: etiquetas.length > 0 ? [{ rotulo: "Etiquetas", valor: etiquetas.join(", ") }] : [],
+    imagem,
+    texto,
+  }),
   naoEncontrado: falha("item-nao-encontrado", "Esta Nota não existe mais."),
 };

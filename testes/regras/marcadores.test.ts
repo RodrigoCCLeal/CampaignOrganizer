@@ -61,6 +61,7 @@ describe("criar", () => {
       cor: "vermelho",
       tipo: "local",
       anotacoes: [],
+      links: [],
     };
     expect(regras.consultas.mapa(vale)?.marcadores).toEqual([marcador]);
     expect((await reabrir()).consultas.mapa(vale)?.marcadores).toEqual([marcador]);
@@ -293,6 +294,113 @@ describe("citações nas anotações", () => {
   });
 });
 
+describe("links do Marcador", () => {
+  function criarNota(titulo: string): string {
+    const criacao = regras.acoes.criarNota({ titulo });
+    if (!criacao.ok) throw new Error(criacao.erro.mensagem);
+    return criacao.id;
+  }
+
+  const linksDe = (id: string, { consultas }: Pick<ModuloDeRegras, "consultas"> = regras) => consultas.marcador(id)?.marcador.links;
+
+  test("aceita vários, de qualquer tipo, na ordem em que foram ligados, e ficam no disco", async () => {
+    const castelo = await criarMapa("Castelo");
+    const vinho = criarNota("Vinho");
+    const ireena = regras.acoes.criarPersonagem({ tipo: "npc", nome: "Ireena" });
+    if (!ireena.ok) throw new Error(ireena.erro.mensagem);
+    const id = criar();
+    for (const item of [vinho, ireena.id, castelo]) {
+      expect(regras.acoes.ligarMarcador(id, item)).toEqual({ ok: true });
+    }
+    expect(linksDe(id)).toEqual([vinho, ireena.id, castelo]);
+    expect(linksDe(id, await reabrir())).toEqual([vinho, ireena.id, castelo]);
+  });
+
+  test("ligar o mesmo item de novo não muda nada", () => {
+    const vinho = criarNota("Vinho");
+    const id = criar();
+    regras.acoes.ligarMarcador(id, vinho);
+    expect(regras.acoes.ligarMarcador(id, vinho)).toEqual({ ok: true });
+    expect(linksDe(id)).toEqual([vinho]);
+  });
+
+  test("ligar ao Mapa em que ele mesmo está, ou a um item que não existe, é recusado", () => {
+    const id = criar();
+    expect(regras.acoes.ligarMarcador(id, vale)).toMatchObject({
+      ok: false,
+      erro: { codigo: "dados-invalidos", mensagem: expect.stringContaining("já está neste Mapa") },
+    });
+    const falhou = { ok: false, erro: { codigo: "item-nao-encontrado" } };
+    expect(regras.acoes.ligarMarcador(id, "nenhum")).toMatchObject(falhou);
+    expect(regras.acoes.ligarMarcador("nenhum", vale)).toMatchObject(falhou);
+    expect(linksDe(id)).toEqual([]);
+  });
+
+  test("desligar tira só aquele link, mesmo o de um item que não existe", async () => {
+    const vinho = criarNota("Vinho");
+    const uvas = criarNota("Uvas");
+    const id = criar();
+    regras.acoes.ligarMarcador(id, vinho);
+    regras.acoes.ligarMarcador(id, uvas);
+    expect(regras.acoes.desligarMarcador(id, vinho)).toEqual({ ok: true });
+    expect(linksDe(id)).toEqual([uvas]);
+
+    await regras.acoes.salvarPendencias();
+    disco.remover(PASTA, "notas.json");
+    const { consultas, acoes } = await reabrir();
+    expect(linksDe(id, { consultas })).toEqual([uvas]);
+    expect(consultas.item(uvas)).toBeNull();
+    expect(acoes.desligarMarcador(id, uvas)).toEqual({ ok: true });
+    expect(linksDe(id, { consultas })).toEqual([]);
+    expect(acoes.desligarMarcador("nenhum", uvas)).toMatchObject({
+      ok: false,
+      erro: { codigo: "item-nao-encontrado" },
+    });
+  });
+
+  test("editar o Marcador não mexe nos links", () => {
+    const vinho = criarNota("Vinho");
+    const id = criar();
+    regras.acoes.ligarMarcador(id, vinho);
+    regras.acoes.alterarMarcador(id, { titulo: "Adega", posicao: { x: 0, y: 0 } });
+    expect(linksDe(id)).toEqual([vinho]);
+  });
+
+  test("contam como citação, uma só vez, mesmo que as anotações também citem o item", async () => {
+    const vinho = criarNota("Vinho");
+    const taverna = criar();
+    regras.acoes.ligarMarcador(taverna, vinho);
+    const citacao = {
+      tipo: "mapa",
+      id: vale,
+      nome: "Vale",
+      marcador: { id: taverna, titulo: "Novo Marcador" },
+    };
+    expect(regras.consultas.citacoes(vinho)).toEqual([citacao]);
+
+    const anotacoes: TextoFormatado = [{ tipo: "paragrafo", trechos: [{ link: vinho }] }];
+    regras.acoes.alterarMarcador(taverna, { anotacoes });
+    expect(regras.consultas.citacoes(vinho)).toEqual([citacao]);
+    expect((await reabrir()).consultas.citacoes(vinho)).toEqual([citacao]);
+
+    // São dois links: tirar um deixa o outro.
+    regras.acoes.desligarMarcador(taverna, vinho);
+    expect(regras.consultas.citacoes(vinho)).toEqual([citacao]);
+    regras.acoes.alterarMarcador(taverna, { anotacoes: [] });
+    expect(regras.consultas.citacoes(vinho)).toEqual([]);
+  });
+
+  test("as sugestões não trazem o que já está ligado nem o próprio Mapa, e os outros ocupam o lugar", async () => {
+    const castelo = await criarMapa("Vale do Castelo");
+    const notas = Array.from({ length: 10 }, (_, indice) => criarNota(`Vale ${indice}`));
+    const id = criar();
+    for (const nota of notas.slice(0, 5)) regras.acoes.ligarMarcador(id, nota);
+    const sugeridos = regras.consultas.sugestoesParaMarcador(id, "vale").map((item) => item.id);
+    expect(sugeridos).toEqual([...notas.slice(5), castelo]);
+    expect(regras.consultas.sugestoesParaMarcador("nenhum", "vale")).toEqual([]);
+  });
+});
+
 describe("abrir o que está no disco", () => {
   const mapa = { id: "m", nome: "Vale", imagem: "imagens/x.png", largura: 100, altura: 50 };
   const marcador = {
@@ -303,6 +411,7 @@ describe("abrir o que está no disco", () => {
     cor: "azul",
     tipo: "perigo",
     anotacoes: [],
+    links: ["n"],
   };
 
   async function abrirCom(versaoDoFormato: number, ...mapas: unknown[]) {
@@ -319,13 +428,28 @@ describe("abrir o que está no disco", () => {
     expect(acoes.criarMarcador("m", AQUI)).toMatchObject({ ok: true });
     await acoes.salvarPendencias();
     expect(JSON.parse(disco.conteudo(PASTA, "mapas.json")!)).toMatchObject({
-      versaoDoFormato: 2,
+      versaoDoFormato: 3,
       mapas: [{ marcadores: [{ posicao: AQUI }] }],
     });
   });
 
+  test("Marcadores de antes dos links abrem sem nenhum, com o resto igual", async () => {
+    const { links: _, ...antigo } = marcador;
+    const { resultado, consultas } = await abrirCom(2, { ...mapa, marcadores: [antigo] });
+    expect(resultado).toEqual({ ok: true });
+    expect(consultas.marcador("a")?.marcador).toEqual({ ...antigo, links: [] });
+  });
+
+  test.each([undefined, null, [null], ["x"]])(
+    "um arquivo da versão anterior com Marcadores inválidos (%j) é dado como danificado",
+    async (marcadores) => {
+      const { resultado } = await abrirCom(2, { ...mapa, marcadores });
+      expect(resultado).toMatchObject({ ok: false, erro: { codigo: "arquivo-danificado" } });
+    },
+  );
+
   test("um Marcador válido abre como foi gravado", async () => {
-    const { consultas } = await abrirCom(2, { ...mapa, marcadores: [marcador] });
+    const { consultas } = await abrirCom(3, { ...mapa, marcadores: [marcador] });
     expect(consultas.marcador("a")?.marcador).toEqual(marcador);
   });
 
@@ -340,8 +464,11 @@ describe("abrir o que está no disco", () => {
     ["com uma cor desconhecida", [{ ...marcador, cor: "#fff" }]],
     ["com um Tipo de marcador desconhecido", [{ ...marcador, tipo: "camada" }]],
     ["com anotações sem formatação", [{ ...marcador, anotacoes: "texto" }]],
+    ["sem a lista de links", [{ ...marcador, links: undefined }]],
+    ["com um link que não é um identificador", [{ ...marcador, links: [""] }]],
+    ["com um link repetido", [{ ...marcador, links: ["n", "n"] }]],
   ])("um arquivo %s é dado como danificado", async (_caso, marcadores) => {
-    const { resultado } = await abrirCom(2, { ...mapa, marcadores });
+    const { resultado } = await abrirCom(3, { ...mapa, marcadores });
     expect(resultado).toMatchObject({
       ok: false,
       erro: { codigo: "arquivo-danificado", mensagem: expect.stringContaining("mapas.json") },

@@ -31,7 +31,8 @@
   img {
     display: block;
     max-width: 100%;
-    max-height: 24rem;
+    /* Quem mostra a imagem em pouco espaço pode reduzir. */
+    max-height: var(--altura-maxima-da-imagem, 24rem);
     border-radius: 4px;
   }
 </style>

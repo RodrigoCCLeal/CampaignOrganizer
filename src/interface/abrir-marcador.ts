@@ -37,8 +37,8 @@ export function abrirMarcador(
   barra.mostrar(DetalhesDoMarcador, { id });
 }
 
-/** O Marcador que a barra lateral mostra, se for o caso. */
-export function marcadorNaBarra({ aberta, conteudo }: Barra): string | null {
-  if (!aberta || conteudo?.componente !== DetalhesDoMarcador) return null;
-  return conteudo.props.id as string;
+/** O Marcador que a barra lateral mostra ou de onde partiu o resumo que ela mostra. */
+export function marcadorNaBarra({ aberta, base }: Barra): string | null {
+  if (!aberta || base?.componente !== DetalhesDoMarcador) return null;
+  return base.props.id as string;
 }

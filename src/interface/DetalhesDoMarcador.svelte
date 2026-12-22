@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import type { MudancaDeMarcador, TipoDeMarcador } from "../regras";
   import { abrirMarcador, exibicaoDosMarcadores } from "./abrir-marcador";
+  import { consultarItem } from "./abrir-resumo";
   import {
     coresDeMarcador,
     iconesDeMarcador,
@@ -12,6 +13,7 @@
   import CampoDeNome from "./CampoDeNome.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
   import Icone from "./Icone.svelte";
+  import LinksDoMarcador from "./LinksDoMarcador.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
 
@@ -83,7 +85,9 @@
       rotulo="Anotações"
       texto={marcador.anotacoes}
       aoMudar={(anotacoes) => alterar({ anotacoes })}
+      aoAbrirLink={(link) => consultarItem(barra, link)}
     />
+    <LinksDoMarcador {id} links={marcador.links} />
     <label>
       Tipo de marcador
       <select
@@ -143,7 +147,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc no diálogo) -->
   <dialog bind:this={dialogo} aria-labelledby={`${grupo}-excluir`} onkeydown={aoTeclarNoDialogo}>
     <h2 id={`${grupo}-excluir`}>Excluir o Marcador “{marcador.titulo}”?</h2>
-    <p>As anotações dele serão apagadas. Não é possível desfazer.</p>
+    <p>As anotações e os links dele serão apagados. Não é possível desfazer.</p>
     <div class="botoes">
       <button type="button" onclick={excluir}>Excluir</button>
       <!-- svelte-ignore a11y_autofocus (em um diálogo, o foco começa na opção que não perde nada) -->

@@ -38,5 +38,10 @@ export const formatoDosPersonagens: Formato<Personagem> = {
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,
   linksDe: ({ anotacoes }) => [{ links: linksDoTexto(anotacoes) }],
+  resumir: ({ tipo, imagem, anotacoes }) => ({
+    dados: [{ rotulo: "Tipo", valor: tipo === "pc" ? "PC" : "NPC" }],
+    imagem,
+    texto: anotacoes,
+  }),
   naoEncontrado: falha("item-nao-encontrado", "Este Personagem não existe mais."),
 };

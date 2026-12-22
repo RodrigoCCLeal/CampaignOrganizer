@@ -45,6 +45,8 @@ export interface Marcador {
   readonly cor: CorDeMarcador;
   readonly tipo: TipoDeMarcador;
   readonly anotacoes: TextoFormatado;
+  /** Os itens ligados fora do texto, na ordem em que foram ligados. Um deles pode não existir. */
+  readonly links: readonly string[];
 }
 
 export function novoMarcador(id: string, { x, y }: Posicao): Marcador {
@@ -56,6 +58,7 @@ export function novoMarcador(id: string, { x, y }: Posicao): Marcador {
     cor: "vermelho",
     tipo: "local",
     anotacoes: [],
+    links: [],
   };
 }
 
@@ -74,7 +77,16 @@ export function ehMarcador(valor: unknown): valor is Marcador {
     ehUmDe(iconesDeMarcador, valor.icone) &&
     ehUmDe(coresDeMarcador, valor.cor) &&
     ehUmDe(tiposDeMarcador, valor.tipo) &&
-    ehTextoFormatado(valor.anotacoes)
+    ehTextoFormatado(valor.anotacoes) &&
+    ehListaDeLinks(valor.links)
+  );
+}
+
+function ehListaDeLinks(valor: unknown): boolean {
+  return (
+    Array.isArray(valor) &&
+    valor.every((link) => typeof link === "string" && link !== "") &&
+    new Set(valor).size === valor.length
   );
 }
 

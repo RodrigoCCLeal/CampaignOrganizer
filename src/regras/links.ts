@@ -12,6 +12,23 @@ export interface ItemDaCampanha {
   readonly nome: string;
 }
 
+/** Uma informação curta, como "CA: 15". Os textos vão prontos para a tela. */
+export interface DadoDoResumo {
+  readonly rotulo: string;
+  readonly valor: string;
+}
+
+/** O que cada tipo de item escolhe mostrar quando o Mestre o consulta sem sair de onde está. */
+export interface ConteudoDoResumo {
+  /** Na ordem em que devem aparecer. */
+  readonly dados: readonly DadoDoResumo[];
+  /** Referência relativa à pasta da Campanha. O arquivo pode ter sumido de lá. */
+  readonly imagem: string | null;
+  readonly texto: TextoFormatado;
+}
+
+export interface Resumo extends ItemDaCampanha, ConteudoDoResumo {}
+
 /** O Marcador em que um link está. */
 export interface MarcadorDoLink {
   readonly id: string;
@@ -31,8 +48,9 @@ export interface Citacao extends ItemDaCampanha {
 
 /** De onde vêm os itens de um tipo. `Colecao` é uma. */
 export interface FonteDeItens {
-  resumos(): readonly ItemDaCampanha[];
-  resumo(id: string): ItemDaCampanha | null;
+  itens(): readonly ItemDaCampanha[];
+  item(id: string): ItemDaCampanha | null;
+  resumo(id: string): Resumo | null;
   /** Uma citação por lugar com um link para este item. */
   queCitam(id: string): readonly Citacao[];
 }
@@ -43,25 +61,27 @@ const MAXIMO_DE_SUGESTOES = 8;
 export class Links {
   readonly #fontes: readonly FonteDeItens[];
 
-  constructor(fontes: readonly FonteDeItens[]) {
-    this.#fontes = fontes;
+  /** Uma por tipo, para nenhum ficar de fora ao ser criado. */
+  constructor(fontes: Readonly<Record<TipoDeItem, FonteDeItens>>) {
+    this.#fontes = Object.values(fontes);
   }
 
   item(id: string): ItemDaCampanha | null {
-    for (const fonte of this.#fontes) {
-      const item = fonte.resumo(id);
-      if (item) return item;
-    }
-    return null;
+    return this.#procurar((fonte) => fonte.item(id));
+  }
+
+  resumo(id: string): Resumo | null {
+    return this.#procurar((fonte) => fonte.resumo(id));
   }
 
   nomeDoLink(id: string): string {
     return this.item(id)?.nome ?? "item não encontrado";
   }
 
-  sugestoes(busca: string): readonly ItemDaCampanha[] {
+  sugestoes(busca: string, exceto: readonly string[] = []): readonly ItemDaCampanha[] {
     return this.#fontes
-      .flatMap((fonte) => fonte.resumos())
+      .flatMap((fonte) => fonte.itens())
+      .filter(({ id }) => !exceto.includes(id))
       .flatMap((item) => {
         const distancia = proximidade(item.nome, busca);
         return distancia === null ? [] : [{ item, distancia }];
@@ -86,6 +106,14 @@ export class Links {
           .join(""),
       )
       .join("\n");
+  }
+
+  #procurar<T>(em: (fonte: FonteDeItens) => T | null): T | null {
+    for (const fonte of this.#fontes) {
+      const achado = em(fonte);
+      if (achado) return achado;
+    }
+    return null;
   }
 }
 

@@ -1,4 +1,5 @@
 import type { Formato, Item } from "./colecao";
+import { ehObjeto } from "./formato";
 import { ehMarcador, type Marcador } from "./marcador";
 import { falha } from "./resultado";
 import { linksDoTexto } from "./texto-formatado";
@@ -17,7 +18,7 @@ export interface Mapa extends Item {
 export const formatoDosMapas: Formato<Mapa> = {
   tipo: "mapa",
   arquivo: "mapas.json",
-  versao: 2,
+  versao: 3,
   campo: "mapas",
   ehValido: ({ nome, imagem, largura, altura, marcadores }) =>
     typeof nome === "string" &&
@@ -28,17 +29,32 @@ export const formatoDosMapas: Formato<Mapa> = {
     Array.isArray(marcadores) &&
     marcadores.every(ehMarcador) &&
     new Set(marcadores.map(({ id }) => id)).size === marcadores.length,
-  // Na versão 1, não havia Marcadores.
-  migrar: (mapa) => ({ ...mapa, marcadores: [] }),
+  // Na versão 1, não havia Marcadores; na 2, eles não tinham links fora do texto.
+  migrar: (mapa, versao) => ({
+    ...mapa,
+    marcadores: versao === 1 ? [] : semLinks(mapa.marcadores),
+  }),
   descricao: "os Mapas",
   nomeDe: ({ nome }) => nome,
   linksDe: ({ marcadores }) =>
-    marcadores.map(({ id, titulo, anotacoes }) => ({
+    marcadores.map(({ id, titulo, anotacoes, links }) => ({
       marcador: { id, titulo },
-      links: linksDoTexto(anotacoes),
+      links: [...links, ...linksDoTexto(anotacoes)],
     })),
+  // O original pode ter 16000 px: nunca vai para a tela inteiro.
+  resumir: ({ marcadores }) => ({
+    dados: [{ rotulo: "Marcadores", valor: String(marcadores.length) }],
+    imagem: null,
+    texto: [],
+  }),
   naoEncontrado: falha("item-nao-encontrado", "Este Mapa não existe mais."),
 };
+
+/** O que não for de um arquivo válido fica como está, para `ehMarcador` recusar. */
+function semLinks(marcadores: unknown): unknown {
+  if (!Array.isArray(marcadores)) return marcadores;
+  return marcadores.map((marcador) => (ehObjeto(marcador) ? { ...marcador, links: [] } : marcador));
+}
 
 function ehMedida(valor: unknown): boolean {
   return typeof valor === "number" && Number.isInteger(valor) && valor > 0;

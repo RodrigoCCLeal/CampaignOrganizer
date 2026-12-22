@@ -1,7 +1,15 @@
 import { ehObjeto, interpretar, serializar, type Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { copiarParaCampanha } from "./imagens";
-import type { Citacao, FonteDeItens, ItemDaCampanha, OrigemDeLinks, TipoDeItem } from "./links";
+import type {
+  Citacao,
+  ConteudoDoResumo,
+  FonteDeItens,
+  ItemDaCampanha,
+  OrigemDeLinks,
+  Resumo,
+  TipoDeItem,
+} from "./links";
 import type { Pasta, Portas } from "./portas";
 import {
   nenhumaCampanhaAberta,
@@ -38,6 +46,8 @@ export interface Formato<T extends Item> {
   readonly nomeDe: (item: T) => string;
   /** Os links de todos os textos do item, separados pelo lugar em que estão. */
   readonly linksDe: (item: T) => readonly OrigemDeLinks[];
+  /** O que mostrar do item na barra lateral. */
+  readonly resumir: (item: T) => ConteudoDoResumo;
   readonly naoEncontrado: Falha;
 }
 
@@ -97,13 +107,18 @@ export class Colecao<T extends Item> implements FonteDeItens {
     return this.#lista.find((item) => item.id === id) ?? null;
   }
 
-  resumos(): readonly ItemDaCampanha[] {
-    return this.#lista.map((item) => this.#resumir(item));
+  itens(): readonly ItemDaCampanha[] {
+    return this.#lista.map((item) => this.#identificar(item));
   }
 
-  resumo(id: string): ItemDaCampanha | null {
+  item(id: string): ItemDaCampanha | null {
     const item = this.achar(id);
-    return item && this.#resumir(item);
+    return item && this.#identificar(item);
+  }
+
+  resumo(id: string): Resumo | null {
+    const item = this.achar(id);
+    return item && { ...this.#identificar(item), ...this.#formato.resumir(item) };
   }
 
   queCitam(id: string): readonly Citacao[] {
@@ -111,7 +126,7 @@ export class Colecao<T extends Item> implements FonteDeItens {
     return this.#lista.flatMap((item) =>
       linksDe(item)
         .filter(({ links }) => links.includes(id))
-        .map(({ marcador }) => ({ ...this.#resumir(item), ...(marcador && { marcador }) })),
+        .map(({ marcador }) => ({ ...this.#identificar(item), ...(marcador && { marcador }) })),
     );
   }
 
@@ -149,7 +164,7 @@ export class Colecao<T extends Item> implements FonteDeItens {
     return this.trocar({ ...atual.item, imagem: copia.imagem });
   }
 
-  #resumir(item: T): ItemDaCampanha {
+  #identificar(item: T): ItemDaCampanha {
     const { tipo, nomeDe } = this.#formato;
     return { tipo, id: item.id, nome: nomeDe(item) };
   }

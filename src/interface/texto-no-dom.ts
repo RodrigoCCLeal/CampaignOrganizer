@@ -1,3 +1,4 @@
+import type { RegrasNaTela } from "./regras";
 import type {
   Bloco,
   Posicao,
@@ -16,8 +17,18 @@ const elementoDoBloco: Readonly<Record<TipoDeBloco, string>> = {
 /** O que mostrar em um link e se há o que abrir. */
 type ConsultaDeLink = (id: string) => { readonly nome: string; readonly existe: boolean };
 
+export function consultaDeLink(ler: RegrasNaTela["ler"]): ConsultaDeLink {
+  return (id) =>
+    ler((consultas) => ({ nome: consultas.nomeDoLink(id), existe: consultas.item(id) !== null }));
+}
+
+/** O link, com item, em que um evento aconteceu. O identificador está em `data-link`. */
+export function linkDe({ target }: Event): HTMLElement | null {
+  return target instanceof Element ? target.closest<HTMLElement>("[data-link][role=link]") : null;
+}
+
 /**
- * Mostra um texto formatado dentro de um elemento editável e traduz a seleção do
+ * Mostra um texto formatado dentro de um elemento, editável ou não, e traduz a seleção do
  * navegador para posições no texto, e de volta. Cada filho do elemento é um
  * bloco, e cada filho do bloco, um trecho. O texto do Mestre só entra como nó de
  * texto, nunca como HTML.

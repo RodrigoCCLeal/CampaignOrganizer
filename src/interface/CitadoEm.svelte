@@ -38,7 +38,7 @@
   {#if itens.length > 0}
     <ListaDeItens {itens} aoAbrir={abrir} />
   {:else}
-    <p>Nenhum texto tem um link para cá. Digite @ em um texto para criar links.</p>
+    <p>Nada tem um link para cá. Digite @ em um texto ou ligue um Marcador a este item.</p>
   {/if}
 </section>
 

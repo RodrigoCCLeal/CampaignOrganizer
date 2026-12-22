@@ -7,7 +7,7 @@ import { CampanhaAberta, type MudancaDeCampanha, type NovaCampanha } from "./cam
 import { interpretarCopia, serializarCopia } from "./copia";
 import { Gravador, type Gravacao } from "./gravador";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
-import { Links, type Citacao, type ItemDaCampanha } from "./links";
+import { Links, type Citacao, type ItemDaCampanha, type Resumo } from "./links";
 import type { Posicao as PosicaoNoMapa } from "./enquadramento";
 import type { Mapa } from "./mapa";
 import type { Marcador } from "./marcador";
@@ -42,7 +42,7 @@ export {
   type Vista,
 } from "./enquadramento";
 export type { Gravacao } from "./gravador";
-export type { Citacao, ItemDaCampanha, TipoDeItem } from "./links";
+export type { Citacao, ItemDaCampanha, Resumo, TipoDeItem } from "./links";
 export type { Mapa } from "./mapa";
 export type { MudancaDeMapa, NovoMapa } from "./mapas";
 export type { CorDeMarcador, IconeDeMarcador, Marcador, TipoDeMarcador } from "./marcador";
@@ -126,6 +126,13 @@ export interface Acoes {
   criarMarcador(mapa: string, posicao: PosicaoNoMapa): ResultadoDaCriacao;
   /** Uma nova `posicao` move o Marcador. */
   alterarMarcador(id: string, mudanca: MudancaDeMarcador): Resultado;
+  /**
+   * Liga o Marcador a um item de qualquer tipo, fora do texto das anotações. De
+   * novo ao mesmo item, nada muda. O próprio Mapa é recusado.
+   */
+  ligarMarcador(id: string, item: string): Resultado;
+  /** O texto das anotações não muda, mesmo que também tenha um link para o item. */
+  desligarMarcador(id: string, item: string): Resultado;
   /** Não vai para a Lixeira: peça confirmação antes. */
   excluirMarcador(id: string): Resultado;
   /** Vale na hora e é lembrado neste computador. */
@@ -159,10 +166,14 @@ export interface Consultas {
   preparoDoMapa(id: string): PreparoDoMapa;
   /** Qualquer item, para abrir um link; `null` se ele não existir. */
   item(id: string): ItemDaCampanha | null;
+  /** O que mostrar de qualquer item sem sair de onde o Mestre está; `null` se ele não existir. */
+  resumo(id: string): Resumo | null;
   /** O que um link mostra: o nome atual do item ou um aviso de que ele não existe. */
   nomeDoLink(id: string): string;
   /** Poucos itens com a busca no nome, do mais provável para o menos. */
   sugestoesDeLink(busca: string): readonly ItemDaCampanha[];
+  /** Como `sugestoesDeLink`, só com os itens a que o Marcador ainda pode ser ligado. */
+  sugestoesParaMarcador(id: string, busca: string): readonly ItemDaCampanha[];
   /**
    * Os itens com um link para este, em ordem alfabética. Cada Marcador com um
    * link é uma citação, com o título dele no lugar do nome do Mapa na ordem.
@@ -199,7 +210,11 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const notas = new Notas(portas, gravador, avisar);
   const personagens = new Personagens(portas, gravador, avisar);
   const mapas = new Mapas(portas, gravador, avisar);
-  const links = new Links([notas.fonte, personagens.fonte, mapas.fonte]);
+  const links = new Links({
+    nota: notas.fonte,
+    personagem: personagens.fonte,
+    mapa: mapas.fonte,
+  });
   const campanha = new CampanhaAberta(portas, gravador, { notas, personagens, mapas }, avisar);
   const recentes = new Recentes(portas, gravador, avisar);
   const preferencias = new Preferencias(portas, gravador, avisar);
@@ -244,6 +259,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       prepararMapa: (id, opcoes) => mapas.preparar(id, opcoes),
       criarMarcador: (mapa, posicao) => mapas.marcadores.criar(mapa, posicao),
       alterarMarcador: (id, mudanca) => mapas.marcadores.alterar(id, mudanca),
+      ligarMarcador: (id, item) => mapas.marcadores.ligar(id, links.item(item)),
+      desligarMarcador: (id, item) => mapas.marcadores.desligar(id, item),
       excluirMarcador: (id) => mapas.marcadores.excluir(id),
       escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
@@ -264,8 +281,14 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       marcador: (id) => mapas.marcadores.achar(id),
       preparoDoMapa: (id) => mapas.preparo(id),
       item: (id) => links.item(id),
+      resumo: (id) => links.resumo(id),
       nomeDoLink: (id) => links.nomeDoLink(id),
       sugestoesDeLink: (busca) => links.sugestoes(busca),
+      sugestoesParaMarcador: (id, busca) => {
+        const achado = mapas.marcadores.achar(id);
+        if (!achado) return [];
+        return links.sugestoes(busca, [achado.mapa.id, ...achado.marcador.links]);
+      },
       citacoes: (id) => links.citacoes(id),
       textoPuro: (texto) => links.textoPuro(texto),
       copia: (texto) => serializarCopia(texto, campanha.atual?.id ?? null),
