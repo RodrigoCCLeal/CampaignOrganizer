@@ -142,4 +142,6 @@ export interface Portas {
   readonly armazenamento: Armazenamento;
   readonly relogio: Relogio;
   readonly ids: GeradorDeIds;
+  /** O texto dos Pacotes que acompanham o aplicativo. */
+  readonly pacotesDoAplicativo: readonly string[];
 }

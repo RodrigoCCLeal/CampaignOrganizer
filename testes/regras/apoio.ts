@@ -301,10 +301,12 @@ let proximoId = 1;
 export function montarApp(
   armazenamento: ArmazenamentoEmMemoria,
   agora = "2026-01-10T20:00:00.000Z",
+  pacotes: readonly string[] = [],
 ): ModuloDeRegras {
   return criarModuloDeRegras({
     armazenamento,
     relogio: { agora: () => new Date(agora) },
     ids: { novo: () => `id-${proximoId++}` },
+    pacotesDoAplicativo: pacotes,
   });
 }

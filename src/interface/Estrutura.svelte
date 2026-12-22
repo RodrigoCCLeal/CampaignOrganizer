@@ -7,12 +7,14 @@
   import Icone from "./Icone.svelte";
   import Menu from "./Menu.svelte";
   import { fornecerNavegacao, Navegacao } from "./navegacao.svelte";
+  import TelaDaBiblioteca from "./TelaDaBiblioteca.svelte";
   import TelaDaCampanha from "./TelaDaCampanha.svelte";
   import TelaDaLixeira from "./TelaDaLixeira.svelte";
   import TelaDaNota from "./TelaDaNota.svelte";
   import TelaDeMapas from "./TelaDeMapas.svelte";
   import TelaDeNotas from "./TelaDeNotas.svelte";
   import TelaDePersonagens from "./TelaDePersonagens.svelte";
+  import TelaDoItemDaBiblioteca from "./TelaDoItemDaBiblioteca.svelte";
   import TelaDoMapa from "./TelaDoMapa.svelte";
   import TelaDoPersonagem from "./TelaDoPersonagem.svelte";
   import TelaInicial from "./TelaInicial.svelte";
@@ -86,8 +88,10 @@
           <TelaVazia titulo="Encontros" mensagem="Esta Campanha ainda não tem Encontros." />
         {:else if navegacao.atual.tela === "lixeira"}
           <TelaDaLixeira />
+        {:else if navegacao.atual.item}
+          <TelaDoItemDaBiblioteca id={navegacao.atual.item} />
         {:else}
-          <TelaVazia titulo="Biblioteca" mensagem="A Biblioteca ainda está vazia." />
+          <TelaDaBiblioteca />
         {/if}
       </AreaCentral>
     {/key}

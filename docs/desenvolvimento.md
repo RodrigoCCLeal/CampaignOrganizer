@@ -24,10 +24,11 @@ Todos na raiz do repositório.
 | `src/regras/` | Módulo de regras, em TypeScript puro. `index.ts` é a única interface pública |
 | `src/interface/` | Interface em Svelte. Usa as regras só por `src/regras/index.ts` |
 | `src-tauri/` | Camada nativa, em Rust |
+| `pacotes/` | Pacotes que acompanham o app, embutidos no executável |
 | `testes/regras/` | Testes, que usam só a interface pública do módulo de regras |
 | `scripts/` | Verificações usadas por `npm run check` |
 
-`criarModuloDeRegras(portas)` recebe o que vem de fora (`src/regras/portas.ts`: armazenamento, relógio e gerador de ids) e devolve:
+`criarModuloDeRegras(portas)` recebe o que vem de fora (`src/regras/portas.ts`: armazenamento, relógio, gerador de ids e o texto dos Pacotes que acompanham o app) e devolve:
 
 - `acoes`: o que o Mestre faz. Uma falha prevista volta no `Resultado`, com código e mensagem pronta para a tela; nunca é lançada.
 - `consultas`: o que a tela mostra, sempre a partir da memória e com valores imutáveis.
@@ -88,6 +89,17 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - `EditorDeTexto` é o único editor: recebe `rotulo`, `texto`, `aoMudar` e, se um link não deve abrir a tela do item, `aoAbrirLink`; e se ajusta à largura de onde estiver; `--altura-minima-do-texto` reduz a altura. Guarde o texto recebido como está; um objeto diferente conta como mudança de fora e recomeça a edição. `TextoParaLer` mostra o mesmo texto sem edição. `CitadoEm` mostra as citações de qualquer item.
 - O editor não deixa o navegador alterar o texto: cada tecla vira uma chamada a `EdicaoDeTexto`, que também cuida do desfazer e do `@`, e `TextoNoDom` redesenha os blocos que mudaram. Só a composição de caracteres (acentos no Ubuntu, por exemplo) passa pelo navegador, e é refeita ao terminar.
 - Colar de fora aproveita só o texto puro. Entre textos da mesma Campanha, a cópia leva formatação e links.
+
+## Biblioteca e Pacotes
+
+- A Biblioteca é do Sistema, não da Campanha: funciona sem nenhuma aberta. `acoes.iniciar` lê os Pacotes de `pacotesDoAplicativo`. Um Pacote com qualquer problema é recusado inteiro, com o lugar do problema na mensagem, e não impede os outros.
+- Um Pacote é um JSON com `versaoDoFormato`, `id`, `nome`, `versao`, `sistema`, `livro`, `publicadoEm`, `atribuicao` (opcional) e `itens`. Cada item tem `chave`, `tipo`, `nome`, `nomeOriginal`, `referencia` (a página), `texto` e `dados`, que é o que muda de um tipo para outro. O formato está em `src/regras/pacote.ts`, `inimigo.ts` e `magia.ts`. Um campo desconhecido é erro.
+- A `chave` é o nome em inglês (`fire-bolt`) e identifica o mesmo item em Pacotes diferentes. O identificador é `<tipo>:<chave>`, como `magia:fire-bolt`: não depende do Pacote e não se confunde com o de um item da Campanha.
+- `dados` guarda escolhas, não contas: o grau de cada perícia, e não o bônus dela. `bonus` só entra quando o livro traz um valor diferente do calculado. Distâncias ficam em metros.
+- Em uma característica, o texto diz tudo. `ataque`, `salvaguarda` e `danos` repetem o que as rolagens vão usar e precisam concordar com ele.
+- Um tipo novo entra em `DadosPorTipo` e em `tipos` (`src/regras/tipos-da-biblioteca.ts`), com a regra que confere os dados (`src/regras/esquema.ts`) e o que mostrar deles. A tela do item serve a todos os tipos; em `TelaDaBiblioteca.svelte`, só os filtros próprios do tipo são novos.
+- O Conteúdo base é congelado ao ser lido: tentar mudar o que uma consulta devolve lança um erro.
+- `pacotes/srd-5.1.json` é o recorte do SRD 5.1, com tradução própria. A `atribuicao` é exigida pela CC-BY-4.0 e aparece na Biblioteca e em cada item: não a retire. `testes/regras/srd.test.ts` confere os números com os publicados.
 
 ## Lixeira
 

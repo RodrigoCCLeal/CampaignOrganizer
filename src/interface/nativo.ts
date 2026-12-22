@@ -1,6 +1,7 @@
 /** Liga o módulo de regras à camada nativa (`src-tauri/src/main.rs`). */
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import srd from "../../pacotes/srd-5.1.json?raw";
 import {
   ErroDeArmazenamento,
   type Armazenamento,
@@ -36,6 +37,7 @@ export const portas: Portas = {
   armazenamento,
   relogio: { agora: () => new Date() },
   ids: { novo: () => crypto.randomUUID() },
+  pacotesDoAplicativo: [srd],
 };
 
 /**

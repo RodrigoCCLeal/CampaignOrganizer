@@ -22,6 +22,7 @@ export type CodigoDeErro =
   | "campanha-ja-existe"
   | "campanha-nao-encontrada"
   | "arquivo-danificado"
+  | "pacote-invalido"
   | "versao-mais-nova"
   | "falha-de-leitura"
   | "falha-de-gravacao";
@@ -40,3 +41,12 @@ export const itemNaoEncontrado = falha(
 );
 
 export const foraDaLixeira = falha("item-nao-encontrado", "Este item não está mais na Lixeira.");
+
+/** Uma falha só, com as mensagens de todas. */
+export function juntar(...resultados: ({ readonly ok: true } | Falha)[]): Resultado {
+  const erros = resultados.flatMap((resultado) => (resultado.ok ? [] : [resultado.erro]));
+  const [primeiro] = erros;
+  if (!primeiro) return sucesso;
+  const mensagem = erros.map((erro) => erro.mensagem).join(" ");
+  return { ok: false, erro: { codigo: primeiro.codigo, mensagem } };
+}

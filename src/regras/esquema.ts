@@ -1,0 +1,109 @@
+/**
+ * Confere dados vindos de fora e anota cada problema com o lugar em que está,
+ * para quem fez o arquivo saber o que corrigir.
+ */
+import { ehObjeto } from "./formato";
+import { ehTextoFormatado, linksDoTexto, temConteudo, type TextoFormatado } from "./texto-formatado";
+
+/** Anota os problemas do valor em `problemas`. `lugar` é vazio no começo do arquivo. */
+export type Regra = (valor: unknown, lugar: string, problemas: string[]) => void;
+
+type Campos = Readonly<Record<string, Regra>>;
+
+/** Um campo desconhecido também é problema: pode ser um opcional com o nome errado. */
+export function objeto(obrigatorios: Campos, opcionais: Campos = {}): Regra {
+  return (valor, lugar, problemas) => {
+    if (!ehObjeto(valor)) return anotar(problemas, lugar, "deve ser um objeto");
+    for (const [campo, regra] of Object.entries(obrigatorios)) {
+      if (valor[campo] === undefined) anotar(problemas, dentro(lugar, campo), "falta");
+      else regra(valor[campo], dentro(lugar, campo), problemas);
+    }
+    for (const [campo, regra] of Object.entries(opcionais)) {
+      if (valor[campo] !== undefined) regra(valor[campo], dentro(lugar, campo), problemas);
+    }
+    for (const campo of Object.keys(valor)) {
+      if (Object.hasOwn(obrigatorios, campo) || Object.hasOwn(opcionais, campo)) continue;
+      anotar(problemas, dentro(lugar, campo), "este campo não existe");
+    }
+  };
+}
+
+export function lista(regra: Regra, { minimo = 0 } = {}): Regra {
+  return (valor, lugar, problemas) => {
+    if (!Array.isArray(valor)) return anotar(problemas, lugar, "deve ser uma lista");
+    if (valor.length < minimo) anotar(problemas, lugar, "não pode ser uma lista vazia");
+    valor.forEach((item, indice) => regra(item, `${lugar}, ${indice + 1}º: `, problemas));
+  };
+}
+
+export const texto = conferir(
+  (valor) => typeof valor === "string" && valor.trim() !== "",
+  "deve ser um texto não vazio",
+);
+
+export const logico = conferir((valor) => typeof valor === "boolean", "deve ser true ou false");
+
+export function inteiro(minimo: number, maximo = Number.MAX_SAFE_INTEGER): Regra {
+  const limite = maximo === Number.MAX_SAFE_INTEGER ? `a partir de ${minimo}` : `de ${minimo} a ${maximo}`;
+  return conferir(
+    (valor) => Number.isInteger(valor) && Number(valor) >= minimo && Number(valor) <= maximo,
+    `deve ser um número inteiro ${limite}`,
+  );
+}
+
+/** Distância em metros. */
+export const metros = conferir(
+  (valor) => typeof valor === "number" && Number.isFinite(valor) && valor >= 0,
+  "deve ser uma distância em metros",
+);
+
+export function umDe(valores: readonly unknown[]): Regra {
+  return conferir((valor) => valores.includes(valor), `deve ser um destes: ${valores.join(", ")}`);
+}
+
+export const chave = conferir(
+  (valor) => typeof valor === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(valor),
+  "deve ter só letras minúsculas sem acento, números e hifens",
+);
+
+/** Como "2014-08-19". */
+export const data = conferir((valor) => {
+  if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const lida = new Date(`${valor}T00:00:00Z`);
+  // Um dia que não existe vira outro ou não é lido.
+  return !Number.isNaN(lida.getTime()) && lida.toISOString().startsWith(valor);
+}, "deve ser uma data, como 2014-08-19");
+
+/** Dados e números somados, como "2d6+3". */
+export const formula = conferir(
+  (valor) => typeof valor === "string" && /^\d+(d\d+)?([+-]\d+(d\d+)?)*$/.test(valor),
+  "deve ser uma fórmula, como 2d6+3",
+);
+
+/** Um Pacote não conhece os itens da Campanha, por isso não pode ter links. */
+export const textoFormatadoSemLinks = conferir(
+  (valor) => ehTextoFormatado(valor) && linksDoTexto(valor).length === 0,
+  "deve ser um texto formatado, sem links",
+);
+
+export const textoFormatadoComConteudo: Regra = (valor, lugar, problemas) => {
+  const antes = problemas.length;
+  textoFormatadoSemLinks(valor, lugar, problemas);
+  if (problemas.length === antes && !temConteudo(valor as TextoFormatado)) {
+    anotar(problemas, lugar, "não pode ficar em branco");
+  }
+};
+
+function conferir(ehValido: (valor: unknown) => boolean, problema: string): Regra {
+  return (valor, lugar, problemas) => {
+    if (!ehValido(valor)) anotar(problemas, lugar, problema);
+  };
+}
+
+export function anotar(problemas: string[], lugar: string, problema: string): void {
+  problemas.push(lugar === "" || lugar.endsWith(": ") ? lugar + problema : `${lugar}: ${problema}`);
+}
+
+export function dentro(lugar: string, campo: string): string {
+  return lugar === "" || lugar.endsWith(": ") ? lugar + campo : `${lugar}.${campo}`;
+}

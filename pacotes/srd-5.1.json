@@ -1,0 +1,1612 @@
+{
+  "versaoDoFormato": 1,
+  "id": "srd-5-1",
+  "nome": "SRD 5.1 (recorte)",
+  "versao": 1,
+  "sistema": "dnd5e-2014",
+  "livro": "SRD 5.1",
+  "publicadoEm": "2023-01-27",
+  "atribuicao": "This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode. Mudanças neste aplicativo: é só um recorte, traduzido para o português, com as medidas convertidas para metros.",
+  "itens": [
+    {
+      "chave": "goblin",
+      "tipo": "inimigo",
+      "nome": "Goblin",
+      "nomeOriginal": "Goblin",
+      "referencia": {
+        "pagina": 315
+      },
+      "texto": [],
+      "dados": {
+        "tamanho": "pequeno",
+        "tipoDeCriatura": "humanoide",
+        "subtipo": "goblinoide",
+        "tendencia": "neutro e mau",
+        "ca": {
+          "valor": 15,
+          "descricao": "armadura de couro, escudo"
+        },
+        "pv": {
+          "media": 7,
+          "formula": "2d6"
+        },
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 9
+          }
+        ],
+        "atributos": {
+          "for": 8,
+          "des": 14,
+          "con": 10,
+          "int": 10,
+          "sab": 8,
+          "car": 8
+        },
+        "pericias": [
+          {
+            "pericia": "furtividade",
+            "grau": "especialista"
+          }
+        ],
+        "sentidos": [
+          {
+            "sentido": "visao-no-escuro",
+            "metros": 18
+          }
+        ],
+        "idiomas": "Comum, Goblin",
+        "nd": 0.25,
+        "xp": 50,
+        "tracos": [
+          {
+            "nome": "Escapada Ágil",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Em cada turno dele, o goblin pode usar uma ação bônus para Desengajar ou Esconder-se."
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "acoes": [
+          {
+            "nome": "Cimitarra",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo com arma: +4 para atingir, alcance 1,5 m, um alvo. Acerto: 5 (1d6 + 2) de dano cortante."
+                  }
+                ]
+              }
+            ],
+            "ataque": 4,
+            "danos": [
+              {
+                "formula": "1d6+2",
+                "tipo": "cortante"
+              }
+            ]
+          },
+          {
+            "nome": "Arco Curto",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque à distância com arma: +4 para atingir, distância 24/96 m, um alvo. Acerto: 5 (1d6 + 2) de dano perfurante."
+                  }
+                ]
+              }
+            ],
+            "ataque": 4,
+            "danos": [
+              {
+                "formula": "1d6+2",
+                "tipo": "perfurante"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "wolf",
+      "tipo": "inimigo",
+      "nome": "Lobo",
+      "nomeOriginal": "Wolf",
+      "referencia": {
+        "pagina": 393
+      },
+      "texto": [],
+      "dados": {
+        "tamanho": "medio",
+        "tipoDeCriatura": "besta",
+        "tendencia": "imparcial",
+        "ca": {
+          "valor": 13,
+          "descricao": "armadura natural"
+        },
+        "pv": {
+          "media": 11,
+          "formula": "2d8+2"
+        },
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 12
+          }
+        ],
+        "atributos": {
+          "for": 12,
+          "des": 15,
+          "con": 12,
+          "int": 3,
+          "sab": 12,
+          "car": 6
+        },
+        "pericias": [
+          {
+            "pericia": "furtividade",
+            "grau": "proficiente"
+          },
+          {
+            "pericia": "percepcao",
+            "grau": "proficiente"
+          }
+        ],
+        "nd": 0.25,
+        "xp": 50,
+        "tracos": [
+          {
+            "nome": "Audição e Faro Aguçados",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O lobo tem vantagem em testes de Sabedoria (Percepção) que dependam da audição ou do olfato."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Táticas de Matilha",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O lobo tem vantagem na jogada de ataque contra uma criatura se pelo menos um aliado dele estiver a até 1,5 m dela e não estiver incapacitado."
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "acoes": [
+          {
+            "nome": "Mordida",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo com arma: +4 para atingir, alcance 1,5 m, um alvo. Acerto: 7 (2d4 + 2) de dano perfurante. Se o alvo for uma criatura, precisa passar em um teste de resistência de Força CD 11 para não ficar caído."
+                  }
+                ]
+              }
+            ],
+            "ataque": 4,
+            "salvaguarda": {
+              "atributo": "for",
+              "cd": 11
+            },
+            "danos": [
+              {
+                "formula": "2d4+2",
+                "tipo": "perfurante"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "skeleton",
+      "tipo": "inimigo",
+      "nome": "Esqueleto",
+      "nomeOriginal": "Skeleton",
+      "referencia": {
+        "pagina": 346
+      },
+      "texto": [],
+      "dados": {
+        "tamanho": "medio",
+        "tipoDeCriatura": "morto-vivo",
+        "tendencia": "leal e mau",
+        "ca": {
+          "valor": 13,
+          "descricao": "restos de armadura"
+        },
+        "pv": {
+          "media": 13,
+          "formula": "2d8+4"
+        },
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 9
+          }
+        ],
+        "atributos": {
+          "for": 10,
+          "des": 14,
+          "con": 15,
+          "int": 6,
+          "sab": 8,
+          "car": 5
+        },
+        "vulnerabilidades": [
+          {
+            "tipos": [
+              "concussao"
+            ]
+          }
+        ],
+        "imunidades": [
+          {
+            "tipos": [
+              "veneno"
+            ]
+          }
+        ],
+        "imunidadesACondicoes": [
+          "envenenado",
+          "exausto"
+        ],
+        "sentidos": [
+          {
+            "sentido": "visao-no-escuro",
+            "metros": 18
+          }
+        ],
+        "idiomas": "entende todos os idiomas que conhecia em vida, mas não fala",
+        "nd": 0.25,
+        "xp": 50,
+        "acoes": [
+          {
+            "nome": "Espada Curta",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo com arma: +4 para atingir, alcance 1,5 m, um alvo. Acerto: 5 (1d6 + 2) de dano perfurante."
+                  }
+                ]
+              }
+            ],
+            "ataque": 4,
+            "danos": [
+              {
+                "formula": "1d6+2",
+                "tipo": "perfurante"
+              }
+            ]
+          },
+          {
+            "nome": "Arco Curto",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque à distância com arma: +4 para atingir, distância 24/96 m, um alvo. Acerto: 5 (1d6 + 2) de dano perfurante."
+                  }
+                ]
+              }
+            ],
+            "ataque": 4,
+            "danos": [
+              {
+                "formula": "1d6+2",
+                "tipo": "perfurante"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "specter",
+      "tipo": "inimigo",
+      "nome": "Espectro",
+      "nomeOriginal": "Specter",
+      "referencia": {
+        "pagina": 346
+      },
+      "texto": [],
+      "dados": {
+        "tamanho": "medio",
+        "tipoDeCriatura": "morto-vivo",
+        "tendencia": "caótico e mau",
+        "ca": {
+          "valor": 12
+        },
+        "pv": {
+          "media": 22,
+          "formula": "5d8"
+        },
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 0
+          },
+          {
+            "modo": "voo",
+            "metros": 15,
+            "observacao": "planar"
+          }
+        ],
+        "atributos": {
+          "for": 1,
+          "des": 14,
+          "con": 11,
+          "int": 10,
+          "sab": 10,
+          "car": 11
+        },
+        "resistencias": [
+          {
+            "tipos": [
+              "acido",
+              "eletrico",
+              "fogo",
+              "frio",
+              "trovejante"
+            ]
+          },
+          {
+            "tipos": [
+              "concussao",
+              "cortante",
+              "perfurante"
+            ],
+            "condicao": "de ataques não mágicos"
+          }
+        ],
+        "imunidades": [
+          {
+            "tipos": [
+              "necrotico",
+              "veneno"
+            ]
+          }
+        ],
+        "imunidadesACondicoes": [
+          "agarrado",
+          "caido",
+          "enfeiticado",
+          "envenenado",
+          "exausto",
+          "impedido",
+          "inconsciente",
+          "paralisado",
+          "petrificado"
+        ],
+        "sentidos": [
+          {
+            "sentido": "visao-no-escuro",
+            "metros": 18
+          }
+        ],
+        "idiomas": "entende todos os idiomas que conhecia em vida, mas não fala",
+        "nd": 1,
+        "xp": 200,
+        "tracos": [
+          {
+            "nome": "Movimento Incorpóreo",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O espectro atravessa criaturas e objetos como se fossem terreno difícil. Se terminar o turno dentro de um objeto, sofre 5 (1d10) de dano de energia."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Sensibilidade à Luz Solar",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Sob a luz do sol, o espectro tem desvantagem nas jogadas de ataque e nos testes de Sabedoria (Percepção) que dependam da visão."
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "acoes": [
+          {
+            "nome": "Drenar Vida",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo com magia: +4 para atingir, alcance 1,5 m, uma criatura. Acerto: 10 (3d6) de dano necrótico. O alvo precisa passar em um teste de resistência de Constituição CD 10, ou o máximo de pontos de vida dele diminui em um valor igual ao dano sofrido. A redução dura até ele terminar um descanso longo. Se ela levar o máximo de pontos de vida a 0, o alvo morre."
+                  }
+                ]
+              }
+            ],
+            "ataque": 4,
+            "salvaguarda": {
+              "atributo": "con",
+              "cd": 10
+            },
+            "danos": [
+              {
+                "formula": "3d6",
+                "tipo": "necrotico"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "ogre",
+      "tipo": "inimigo",
+      "nome": "Ogro",
+      "nomeOriginal": "Ogre",
+      "referencia": {
+        "pagina": 336
+      },
+      "texto": [],
+      "dados": {
+        "tamanho": "grande",
+        "tipoDeCriatura": "gigante",
+        "tendencia": "caótico e mau",
+        "ca": {
+          "valor": 11,
+          "descricao": "gibão de peles"
+        },
+        "pv": {
+          "media": 59,
+          "formula": "7d10+21"
+        },
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 12
+          }
+        ],
+        "atributos": {
+          "for": 19,
+          "des": 8,
+          "con": 16,
+          "int": 5,
+          "sab": 7,
+          "car": 7
+        },
+        "sentidos": [
+          {
+            "sentido": "visao-no-escuro",
+            "metros": 18
+          }
+        ],
+        "idiomas": "Comum, Gigante",
+        "nd": 2,
+        "xp": 450,
+        "acoes": [
+          {
+            "nome": "Clava Grande",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo com arma: +6 para atingir, alcance 1,5 m, um alvo. Acerto: 13 (2d8 + 4) de dano de concussão."
+                  }
+                ]
+              }
+            ],
+            "ataque": 6,
+            "danos": [
+              {
+                "formula": "2d8+4",
+                "tipo": "concussao"
+              }
+            ]
+          },
+          {
+            "nome": "Azagaia",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo ou à distância com arma: +6 para atingir, alcance 1,5 m ou distância 9/36 m, um alvo. Acerto: 11 (2d6 + 4) de dano perfurante."
+                  }
+                ]
+              }
+            ],
+            "ataque": 6,
+            "danos": [
+              {
+                "formula": "2d6+4",
+                "tipo": "perfurante"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "mage",
+      "tipo": "inimigo",
+      "nome": "Mago",
+      "nomeOriginal": "Mage",
+      "referencia": {
+        "pagina": 400
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Os magos dedicam a vida a estudar e praticar a magia. Os de tendência boa aconselham nobres e outros poderosos; os maus vivem em lugares isolados, onde fazem experiências abomináveis sem que ninguém interfira."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tamanho": "medio",
+        "tipoDeCriatura": "humanoide",
+        "subtipo": "qualquer raça",
+        "tendencia": "qualquer tendência",
+        "ca": {
+          "valor": 12,
+          "descricao": "15 com armadura arcana"
+        },
+        "pv": {
+          "media": 40,
+          "formula": "9d8"
+        },
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 9
+          }
+        ],
+        "atributos": {
+          "for": 9,
+          "des": 14,
+          "con": 11,
+          "int": 17,
+          "sab": 12,
+          "car": 11
+        },
+        "salvaguardas": [
+          {
+            "atributo": "int"
+          },
+          {
+            "atributo": "sab"
+          }
+        ],
+        "pericias": [
+          {
+            "pericia": "arcanismo",
+            "grau": "proficiente"
+          },
+          {
+            "pericia": "historia",
+            "grau": "proficiente"
+          }
+        ],
+        "idiomas": "quatro idiomas quaisquer",
+        "nd": 6,
+        "xp": 2300,
+        "tracos": [
+          {
+            "nome": "Conjuração",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O mago é um conjurador de 9º nível. A habilidade de conjuração dele é Inteligência (CD 14 para resistir às magias, +6 para atingir com ataques de magia). Ele tem preparadas estas magias de mago:"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "Truques (à vontade):",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " luz, mãos mágicas, prestidigitação, raio de fogo"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "1º nível (4 espaços):",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " armadura arcana, detectar magia, escudo arcano, mísseis mágicos"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "2º nível (3 espaços):",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " passo nebuloso, sugestão"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "3º nível (3 espaços):",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " bola de fogo, contramágica, voo"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "4º nível (3 espaços):",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " invisibilidade maior, tempestade de gelo"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "5º nível (1 espaço):",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " cone de frio"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "acoes": [
+          {
+            "nome": "Adaga",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo ou à distância com arma: +5 para atingir, alcance 1,5 m ou distância 6/18 m, um alvo. Acerto: 4 (1d4 + 2) de dano perfurante."
+                  }
+                ]
+              }
+            ],
+            "ataque": 5,
+            "danos": [
+              {
+                "formula": "1d4+2",
+                "tipo": "perfurante"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "adult-red-dragon",
+      "tipo": "inimigo",
+      "nome": "Dragão Vermelho Adulto",
+      "nomeOriginal": "Adult Red Dragon",
+      "referencia": {
+        "pagina": 287
+      },
+      "texto": [],
+      "dados": {
+        "tamanho": "enorme",
+        "tipoDeCriatura": "dragao",
+        "tendencia": "caótico e mau",
+        "ca": {
+          "valor": 19,
+          "descricao": "armadura natural"
+        },
+        "pv": {
+          "media": 256,
+          "formula": "19d12+133"
+        },
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 12
+          },
+          {
+            "modo": "escalada",
+            "metros": 12
+          },
+          {
+            "modo": "voo",
+            "metros": 24
+          }
+        ],
+        "atributos": {
+          "for": 27,
+          "des": 10,
+          "con": 25,
+          "int": 16,
+          "sab": 13,
+          "car": 21
+        },
+        "salvaguardas": [
+          {
+            "atributo": "des"
+          },
+          {
+            "atributo": "con"
+          },
+          {
+            "atributo": "sab"
+          },
+          {
+            "atributo": "car"
+          }
+        ],
+        "pericias": [
+          {
+            "pericia": "furtividade",
+            "grau": "proficiente"
+          },
+          {
+            "pericia": "percepcao",
+            "grau": "especialista"
+          }
+        ],
+        "imunidades": [
+          {
+            "tipos": [
+              "fogo"
+            ]
+          }
+        ],
+        "sentidos": [
+          {
+            "sentido": "percepcao-as-cegas",
+            "metros": 18
+          },
+          {
+            "sentido": "visao-no-escuro",
+            "metros": 36
+          }
+        ],
+        "idiomas": "Comum, Dracônico",
+        "nd": 17,
+        "xp": 18000,
+        "tracos": [
+          {
+            "nome": "Resistência Lendária",
+            "uso": "3/dia",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Quando falha em um teste de resistência, o dragão pode escolher passar nele."
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "acoes": [
+          {
+            "nome": "Ataques Múltiplos",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O dragão pode usar a Presença Aterradora. Depois, faz três ataques: um com a mordida e dois com as garras."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Mordida",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo com arma: +14 para atingir, alcance 3 m, um alvo. Acerto: 19 (2d10 + 8) de dano perfurante mais 7 (2d6) de dano de fogo."
+                  }
+                ]
+              }
+            ],
+            "ataque": 14,
+            "danos": [
+              {
+                "formula": "2d10+8",
+                "tipo": "perfurante"
+              },
+              {
+                "formula": "2d6",
+                "tipo": "fogo"
+              }
+            ]
+          },
+          {
+            "nome": "Garra",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo com arma: +14 para atingir, alcance 1,5 m, um alvo. Acerto: 15 (2d6 + 8) de dano cortante."
+                  }
+                ]
+              }
+            ],
+            "ataque": 14,
+            "danos": [
+              {
+                "formula": "2d6+8",
+                "tipo": "cortante"
+              }
+            ]
+          },
+          {
+            "nome": "Cauda",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ataque corpo a corpo com arma: +14 para atingir, alcance 4,5 m, um alvo. Acerto: 17 (2d8 + 8) de dano de concussão."
+                  }
+                ]
+              }
+            ],
+            "ataque": 14,
+            "danos": [
+              {
+                "formula": "2d8+8",
+                "tipo": "concussao"
+              }
+            ]
+          },
+          {
+            "nome": "Presença Aterradora",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Cada criatura que o dragão escolher, a até 36 m dele e ciente da presença dele, precisa passar em um teste de resistência de Sabedoria CD 19 para não ficar amedrontada por 1 minuto. No fim de cada turno dela, a criatura pode repetir o teste e, se passar, o efeito acaba para ela. Quem passa no teste ou se livra do efeito fica imune à Presença Aterradora deste dragão pelas 24 horas seguintes."
+                  }
+                ]
+              }
+            ],
+            "salvaguarda": {
+              "atributo": "sab",
+              "cd": 19
+            }
+          },
+          {
+            "nome": "Sopro de Fogo",
+            "uso": "recarga 5–6",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O dragão sopra fogo em um cone de 18 m. Cada criatura na área faz um teste de resistência de Destreza CD 21 e sofre 63 (18d6) de dano de fogo se falhar, ou metade se passar."
+                  }
+                ]
+              }
+            ],
+            "salvaguarda": {
+              "atributo": "des",
+              "cd": 21
+            },
+            "danos": [
+              {
+                "formula": "18d6",
+                "tipo": "fogo"
+              }
+            ]
+          }
+        ],
+        "acoesLendarias": {
+          "quantidade": 3,
+          "texto": [
+            {
+              "tipo": "paragrafo",
+              "trechos": [
+                {
+                  "texto": "O dragão pode usar 3 ações lendárias, escolhidas entre as opções abaixo. Só pode usar uma opção por vez, e só no fim do turno de outra criatura. Ele recupera as ações lendárias gastas no começo do turno dele."
+                }
+              ]
+            }
+          ],
+          "opcoes": [
+            {
+              "nome": "Detectar",
+              "texto": [
+                {
+                  "tipo": "paragrafo",
+                  "trechos": [
+                    {
+                      "texto": "O dragão faz um teste de Sabedoria (Percepção)."
+                    }
+                  ]
+                }
+              ],
+              "custo": 1
+            },
+            {
+              "nome": "Ataque de Cauda",
+              "texto": [
+                {
+                  "tipo": "paragrafo",
+                  "trechos": [
+                    {
+                      "texto": "O dragão faz um ataque com a cauda."
+                    }
+                  ]
+                }
+              ],
+              "custo": 1
+            },
+            {
+              "nome": "Ataque de Asas",
+              "texto": [
+                {
+                  "tipo": "paragrafo",
+                  "trechos": [
+                    {
+                      "texto": "O dragão bate as asas. Cada criatura a até 3 m dele faz um teste de resistência de Destreza CD 22. Se falhar, sofre 15 (2d6 + 8) de dano de concussão e fica caída. Depois, o dragão pode voar até metade do deslocamento de voo dele."
+                    }
+                  ]
+                }
+              ],
+              "salvaguarda": {
+                "atributo": "des",
+                "cd": 22
+              },
+              "danos": [
+                {
+                  "formula": "2d6+8",
+                  "tipo": "concussao"
+                }
+              ],
+              "custo": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "chave": "fire-bolt",
+      "tipo": "magia",
+      "nome": "Raio de Fogo",
+      "nomeOriginal": "Fire Bolt",
+      "referencia": {
+        "pagina": 144
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você lança uma fagulha contra uma criatura ou um objeto ao alcance. Faça um ataque de magia à distância contra o alvo. Se acertar, ele sofre 1d10 de dano de fogo. Um objeto inflamável atingido pega fogo, se ninguém o estiver vestindo ou carregando."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "O dano aumenta em 1d10 quando você chega ao 5º nível (2d10), ao 11º (3d10) e ao 17º (4d10)."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 0,
+        "escola": "evocacao",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "36 metros",
+        "componentes": {
+          "verbal": true,
+          "somatico": true
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    },
+    {
+      "chave": "cure-wounds",
+      "tipo": "magia",
+      "nome": "Curar Ferimentos",
+      "nomeOriginal": "Cure Wounds",
+      "referencia": {
+        "pagina": 132
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Uma criatura que você tocar recupera pontos de vida iguais a 1d8 + o seu modificador da habilidade de conjuração. A magia não tem efeito em mortos-vivos nem em constructos."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Em Níveis Superiores.",
+              "negrito": true
+            },
+            {
+              "texto": " Com um espaço de magia de 2º nível ou mais, a cura aumenta em 1d8 para cada nível do espaço acima do 1º."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 1,
+        "escola": "evocacao",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "Toque",
+        "componentes": {
+          "verbal": true,
+          "somatico": true
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "bard",
+          "cleric",
+          "druid",
+          "paladin",
+          "ranger"
+        ]
+      }
+    },
+    {
+      "chave": "detect-magic",
+      "tipo": "magia",
+      "nome": "Detectar Magia",
+      "nomeOriginal": "Detect Magic",
+      "referencia": {
+        "pagina": 134
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Enquanto a magia durar, você sente a presença de magia a até 9 metros de você. Ao senti-la, pode usar sua ação para ver uma aura tênue em volta de qualquer criatura ou objeto visível na área que tenha magia, e descobre a escola dela, se houver."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "A magia atravessa a maioria das barreiras, mas é bloqueada por 30 centímetros de pedra, 2,5 centímetros de metal comum, uma folha fina de chumbo ou 90 centímetros de madeira ou terra."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 1,
+        "escola": "adivinhacao",
+        "ritual": true,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "Pessoal",
+        "componentes": {
+          "verbal": true,
+          "somatico": true
+        },
+        "concentracao": true,
+        "duracao": "até 10 minutos",
+        "classes": [
+          "bard",
+          "cleric",
+          "druid",
+          "sorcerer",
+          "wizard",
+          "paladin",
+          "ranger"
+        ]
+      }
+    },
+    {
+      "chave": "magic-missile",
+      "tipo": "magia",
+      "nome": "Mísseis Mágicos",
+      "nomeOriginal": "Magic Missile",
+      "referencia": {
+        "pagina": 161
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você cria três dardos brilhantes de energia mágica. Cada um atinge uma criatura à sua escolha que você possa ver dentro do alcance e causa 1d4 + 1 de dano de energia. Todos atingem ao mesmo tempo, e você pode mandá-los contra uma só criatura ou dividi-los entre várias."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Em Níveis Superiores.",
+              "negrito": true
+            },
+            {
+              "texto": " Com um espaço de magia de 2º nível ou mais, a magia cria um dardo a mais para cada nível do espaço acima do 1º."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 1,
+        "escola": "evocacao",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "36 metros",
+        "componentes": {
+          "verbal": true,
+          "somatico": true
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    },
+    {
+      "chave": "misty-step",
+      "tipo": "magia",
+      "nome": "Passo Nebuloso",
+      "nomeOriginal": "Misty Step",
+      "referencia": {
+        "pagina": 165
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Uma névoa prateada envolve você por um instante, e você se teletransporta até 9 metros para um espaço desocupado que possa ver."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 2,
+        "escola": "conjuracao",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação bônus",
+        "alcance": "Pessoal",
+        "componentes": {
+          "verbal": true,
+          "somatico": false
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "warlock",
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    },
+    {
+      "chave": "fireball",
+      "tipo": "magia",
+      "nome": "Bola de Fogo",
+      "nomeOriginal": "Fireball",
+      "referencia": {
+        "pagina": 144
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Um risco de luz sai do seu dedo até um ponto à sua escolha dentro do alcance e, com um rugido grave, explode em chamas. Cada criatura em uma esfera de 6 metros de raio centrada nesse ponto faz um teste de resistência de Destreza. Quem falha sofre 8d6 de dano de fogo; quem passa sofre metade."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "O fogo contorna cantos e incendeia os objetos inflamáveis da área que ninguém esteja vestindo ou carregando."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Em Níveis Superiores.",
+              "negrito": true
+            },
+            {
+              "texto": " Com um espaço de magia de 4º nível ou mais, o dano aumenta em 1d6 para cada nível do espaço acima do 3º."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 3,
+        "escola": "evocacao",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "45 metros",
+        "componentes": {
+          "verbal": true,
+          "somatico": true,
+          "material": "uma bolinha de guano de morcego e enxofre"
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    },
+    {
+      "chave": "greater-invisibility",
+      "tipo": "magia",
+      "nome": "Invisibilidade Maior",
+      "nomeOriginal": "Greater Invisibility",
+      "referencia": {
+        "pagina": 150
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você ou uma criatura que você tocar fica invisível até a magia acabar. Tudo o que o alvo veste ou carrega também fica invisível enquanto estiver com ele."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 4,
+        "escola": "ilusao",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "Toque",
+        "componentes": {
+          "verbal": true,
+          "somatico": true
+        },
+        "concentracao": true,
+        "duracao": "até 1 minuto",
+        "classes": [
+          "bard",
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    },
+    {
+      "chave": "cone-of-cold",
+      "tipo": "magia",
+      "nome": "Cone de Frio",
+      "nomeOriginal": "Cone of Cold",
+      "referencia": {
+        "pagina": 127
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Uma rajada de ar gelado sai das suas mãos. Cada criatura em um cone de 18 metros faz um teste de resistência de Constituição. Quem falha sofre 8d8 de dano de frio; quem passa sofre metade."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Uma criatura morta por esta magia vira uma estátua congelada até descongelar."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Em Níveis Superiores.",
+              "negrito": true
+            },
+            {
+              "texto": " Com um espaço de magia de 6º nível ou mais, o dano aumenta em 1d8 para cada nível do espaço acima do 5º."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 5,
+        "escola": "evocacao",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "Pessoal (cone de 18 metros)",
+        "componentes": {
+          "verbal": true,
+          "somatico": true,
+          "material": "um pequeno cone de cristal ou de vidro"
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    },
+    {
+      "chave": "disintegrate",
+      "tipo": "magia",
+      "nome": "Desintegrar",
+      "nomeOriginal": "Disintegrate",
+      "referencia": {
+        "pagina": 135
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Um raio verde e fino sai do seu dedo até um alvo que você possa ver dentro do alcance: uma criatura, um objeto ou algo criado por energia mágica, como a parede de uma muralha de energia."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Uma criatura visada faz um teste de resistência de Destreza. Se falhar, sofre 10d6 + 40 de dano de energia. Se esse dano a deixar com 0 pontos de vida, ela é desintegrada."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Uma criatura desintegrada e tudo o que ela veste e carrega, menos os itens mágicos, viram um monte de pó fino e cinzento. Só uma ressurreição verdadeira ou um desejo pode trazê-la de volta à vida."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "A magia desintegra automaticamente um objeto não mágico, ou algo criado por energia mágica, de tamanho Grande ou menor. Se o alvo desse tipo for Enorme ou maior, ela desintegra um cubo de 3 metros dele. Um item mágico não é afetado."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Em Níveis Superiores.",
+              "negrito": true
+            },
+            {
+              "texto": " Com um espaço de magia de 7º nível ou mais, o dano aumenta em 3d6 para cada nível do espaço acima do 6º."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 6,
+        "escola": "transmutacao",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "18 metros",
+        "componentes": {
+          "verbal": true,
+          "somatico": true,
+          "material": "uma magnetita e uma pitada de pó"
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    },
+    {
+      "chave": "finger-of-death",
+      "tipo": "magia",
+      "nome": "Dedo da Morte",
+      "nomeOriginal": "Finger of Death",
+      "referencia": {
+        "pagina": 144
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você lança energia negativa através de uma criatura que possa ver dentro do alcance e lhe causa uma dor lancinante. O alvo faz um teste de resistência de Constituição. Se falhar, sofre 7d8 + 30 de dano necrótico; se passar, sofre metade."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Um humanoide morto por esta magia se ergue no começo do seu próximo turno como um zumbi, que fica sob o seu comando para sempre e segue as suas ordens faladas da melhor forma que puder."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 7,
+        "escola": "necromancia",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "18 metros",
+        "componentes": {
+          "verbal": true,
+          "somatico": true
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "warlock",
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    },
+    {
+      "chave": "power-word-stun",
+      "tipo": "magia",
+      "nome": "Palavra de Poder Atordoar",
+      "nomeOriginal": "Power Word Stun",
+      "referencia": {
+        "pagina": 170
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você diz uma palavra de poder capaz de esmagar a mente de uma criatura que possa ver dentro do alcance e deixá-la sem reação. Se o alvo tiver 150 pontos de vida ou menos, fica atordoado. Se tiver mais, a magia não tem efeito."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "O alvo atordoado faz um teste de resistência de Constituição no fim de cada turno dele. Quando passar, deixa de estar atordoado."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 8,
+        "escola": "encantamento",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "18 metros",
+        "componentes": {
+          "verbal": true,
+          "somatico": false
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "bard",
+          "warlock",
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    },
+    {
+      "chave": "power-word-kill",
+      "tipo": "magia",
+      "nome": "Palavra de Poder Matar",
+      "nomeOriginal": "Power Word Kill",
+      "referencia": {
+        "pagina": 170
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você diz uma palavra de poder capaz de matar na hora uma criatura que possa ver dentro do alcance. Se o alvo tiver 100 pontos de vida ou menos, morre. Se tiver mais, a magia não tem efeito."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "nivel": 9,
+        "escola": "encantamento",
+        "ritual": false,
+        "tempoDeConjuracao": "1 ação",
+        "alcance": "18 metros",
+        "componentes": {
+          "verbal": true,
+          "somatico": false
+        },
+        "concentracao": false,
+        "duracao": "Instantânea",
+        "classes": [
+          "bard",
+          "warlock",
+          "sorcerer",
+          "wizard"
+        ]
+      }
+    }
+  ]
+}

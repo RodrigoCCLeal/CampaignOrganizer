@@ -43,6 +43,13 @@ export function ehTextoFormatado(valor: unknown): valor is TextoFormatado {
   return Array.isArray(valor) && valor.every(ehBloco);
 }
 
+/** Se há algo para ler, além de espaços e linhas vazias. */
+export function temConteudo(texto: TextoFormatado): boolean {
+  return texto.some(({ trechos }) =>
+    trechos.some((trecho) => "link" in trecho || trecho.texto.trim() !== ""),
+  );
+}
+
 /** Os identificadores dos itens citados no texto. */
 export function linksDoTexto(texto: TextoFormatado): string[] {
   return texto.flatMap(({ trechos }) =>

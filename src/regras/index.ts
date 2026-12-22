@@ -2,6 +2,14 @@
  * Interface pública do módulo de regras. A interface gráfica e os testes usam
  * só o que é exportado aqui.
  */
+import {
+  Biblioteca,
+  type AtribuicaoDePacote,
+  type DetalhesDoItem,
+  type FiltroDaBiblioteca,
+  type ItemDaBiblioteca,
+  type OpcoesDeFiltro,
+} from "./biblioteca";
 import type { Campanha } from "./campanha";
 import {
   CampanhaAberta,
@@ -37,10 +45,18 @@ import { pastaDeCampanha, type Portas } from "./portas";
 import type { PreparoDoMapa } from "./preparo";
 import { Preferencias, type Tema } from "./preferencias";
 import { Recentes, type CampanhaRecente } from "./recentes";
-import { sucesso, type Resultado, type ResultadoDaCriacao } from "./resultado";
+import { juntar, type Resultado, type ResultadoDaCriacao } from "./resultado";
 import { sistemas, type Sistema } from "./sistemas";
 import type { TextoFormatado } from "./texto-formatado";
 
+export type {
+  AtribuicaoDePacote,
+  DetalhesDoItem,
+  FiltroDaBiblioteca,
+  ItemDaBiblioteca,
+  Opcao,
+  OpcoesDeFiltro,
+} from "./biblioteca";
 export type { Campanha, Evolucao } from "./campanha";
 export type { AvisoDasCopias, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
@@ -88,6 +104,7 @@ export {
   type TipoDeBloco,
   type Trecho,
 } from "./texto-formatado";
+export type { AtributoDoItem, SecaoDoItem, TipoDaBiblioteca } from "./tipos-da-biblioteca";
 
 export interface Aplicativo {
   readonly nome: string;
@@ -100,7 +117,7 @@ export interface Aplicativo {
  */
 export interface Acoes {
   /**
-   * Carrega o que fica na pasta de dados. É a primeira ação ao abrir o app. Uma
+   * Carrega o que fica na pasta de dados e a Biblioteca. É a primeira ação ao abrir o app. Uma
    * falha é só um aviso: o app funciona com o que pôde ser lido.
    */
   iniciar(): Promise<Resultado>;
@@ -240,6 +257,16 @@ export interface Consultas {
   extensoesDeImagem(): readonly string[];
   /** Como `extensoesDeImagem`, para `criarMapa`. */
   extensoesDeMapa(): readonly string[];
+  /**
+   * O que há na Biblioteca, em ordem alfabética. Não depende de haver uma Campanha
+   * aberta. Nenhuma ação altera o Conteúdo base.
+   */
+  biblioteca(filtro?: FiltroDaBiblioteca): readonly ItemDaBiblioteca[];
+  itemDaBiblioteca(id: string): DetalhesDoItem | null;
+  /** O que a licença de cada Pacote exige que o aplicativo mostre. */
+  atribuicoesDaBiblioteca(): readonly AtribuicaoDePacote[];
+  /** O que oferecer em cada filtro da Biblioteca. */
+  filtrosDaBiblioteca(): OpcoesDeFiltro;
   /** Escuro até o Mestre escolher outro. */
   tema(): Tema;
   gravacao(): Gravacao;
@@ -273,6 +300,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   );
   const recentes = new Recentes(portas, gravador, avisar);
   const preferencias = new Preferencias(portas, gravador, avisar);
+  const biblioteca = new Biblioteca(portas.pacotesDoAplicativo, avisar);
 
   // As ações demoradas acontecem uma de cada vez, na ordem em que foram pedidas.
   let ultimaDaFila: Promise<unknown> = Promise.resolve();
@@ -300,7 +328,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   return {
     acoes: {
       iniciar: () => naFila(async () =>
-          juntar(await recentes.carregar(), await preferencias.carregar()),
+          juntar(await recentes.carregar(), await preferencias.carregar(), biblioteca.carregar()),
         ),
       criarCampanha: (nova) => naFila(() => registrar(() => campanha.criar(nova))),
       abrirCampanha,
@@ -369,6 +397,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       textoDaCopia: (conteudo) => interpretarCopia(conteudo, campanha.atual?.id ?? null),
       extensoesDeImagem: () => extensoesDeImagem,
       extensoesDeMapa: () => extensoesDeMapa,
+      biblioteca: (filtro) => biblioteca.listar(filtro),
+      itemDaBiblioteca: (id) => biblioteca.achar(id),
+      atribuicoesDaBiblioteca: () => biblioteca.atribuicoes(),
+      filtrosDaBiblioteca: () => biblioteca.opcoes(),
       tema: () => preferencias.tema,
       gravacao: () => gravador.situacao(),
     },
@@ -377,13 +409,4 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       return () => observadores.delete(aoMudar);
     },
   };
-}
-
-/** Uma falha só, com as mensagens de todas. */
-function juntar(...resultados: Resultado[]): Resultado {
-  const erros = resultados.flatMap((resultado) => (resultado.ok ? [] : [resultado.erro]));
-  const [primeiro] = erros;
-  if (!primeiro) return sucesso;
-  const mensagem = erros.map((erro) => erro.mensagem).join(" ");
-  return { ok: false, erro: { codigo: primeiro.codigo, mensagem } };
 }
