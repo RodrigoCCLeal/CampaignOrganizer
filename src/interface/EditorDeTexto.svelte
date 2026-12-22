@@ -401,7 +401,8 @@
   }
 
   .texto {
-    min-height: 24rem;
+    /* Quem mostra o editor em pouco espaço pode reduzir. */
+    min-height: var(--altura-minima-do-texto, 24rem);
     padding: 0.5rem 0.75rem;
     line-height: 1.5;
     white-space: pre-wrap;

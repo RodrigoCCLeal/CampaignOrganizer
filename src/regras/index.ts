@@ -7,9 +7,11 @@ import { CampanhaAberta, type MudancaDeCampanha, type NovaCampanha } from "./cam
 import { interpretarCopia, serializarCopia } from "./copia";
 import { Gravador, type Gravacao } from "./gravador";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
-import { Links, type ItemDaCampanha } from "./links";
+import { Links, type Citacao, type ItemDaCampanha } from "./links";
+import type { Posicao as PosicaoNoMapa } from "./enquadramento";
 import type { Mapa } from "./mapa";
 import { Mapas, type MudancaDeMapa, type NovoMapa } from "./mapas";
+import type { MarcadorNoMapa, MudancaDeMarcador } from "./marcadores";
 import type { Nota } from "./nota";
 import { Notas, type FiltroDeNotas, type MudancaDeNota, type NovaNota } from "./notas";
 import type { Personagem } from "./personagem";
@@ -39,9 +41,11 @@ export {
   type Vista,
 } from "./enquadramento";
 export type { Gravacao } from "./gravador";
-export type { ItemDaCampanha, TipoDeItem } from "./links";
+export type { Citacao, ItemDaCampanha, TipoDeItem } from "./links";
 export type { Mapa } from "./mapa";
 export type { MudancaDeMapa, NovoMapa } from "./mapas";
+export type { CorDeMarcador, IconeDeMarcador, Marcador, TipoDeMarcador } from "./marcador";
+export type { MarcadorNoMapa, MudancaDeMarcador } from "./marcadores";
 export type { Nota } from "./nota";
 export type { FiltroDeNotas, MudancaDeNota, NovaNota } from "./notas";
 export type { Personagem, TipoDePersonagem } from "./personagem";
@@ -117,6 +121,12 @@ export interface Acoes {
    * não pôde ser mostrado. O andamento está em `consultas.preparoDoMapa`.
    */
   prepararMapa(id: string, opcoes?: { readonly refazer?: boolean }): Resultado;
+  /** O Marcador nasce com título, ícone, cor e Tipo de marcador provisórios. */
+  criarMarcador(mapa: string, posicao: PosicaoNoMapa): ResultadoDaCriacao;
+  /** Uma nova `posicao` move o Marcador. */
+  alterarMarcador(id: string, mudanca: MudancaDeMarcador): Resultado;
+  /** Não vai para a Lixeira: peça confirmação antes. */
+  excluirMarcador(id: string): Resultado;
   /** Vale na hora e é lembrado neste computador. */
   escolherTema(tema: Tema): void;
   /** Espera o que está em andamento e tenta de novo as gravações que falharam. */
@@ -141,6 +151,8 @@ export interface Consultas {
   /** Os da Campanha aberta, em ordem alfabética. */
   mapas(): readonly Mapa[];
   mapa(id: string): Mapa | null;
+  /** Um Marcador de qualquer Mapa da Campanha aberta. Os de um Mapa estão nele. */
+  marcador(id: string): MarcadorNoMapa | null;
   preparoDoMapa(id: string): PreparoDoMapa;
   /** Qualquer item, para abrir um link; `null` se ele não existir. */
   item(id: string): ItemDaCampanha | null;
@@ -148,8 +160,11 @@ export interface Consultas {
   nomeDoLink(id: string): string;
   /** Poucos itens com a busca no nome, do mais provável para o menos. */
   sugestoesDeLink(busca: string): readonly ItemDaCampanha[];
-  /** Os itens com um link para este, em ordem alfabética. */
-  citacoes(id: string): readonly ItemDaCampanha[];
+  /**
+   * Os itens com um link para este, em ordem alfabética. Cada Marcador com um
+   * link é uma citação, com o título dele no lugar do nome do Mapa na ordem.
+   */
+  citacoes(id: string): readonly Citacao[];
   /** O texto sem formatação, com o nome atual no lugar de cada link. */
   textoPuro(texto: TextoFormatado): string;
   /** Para a área de transferência: o texto com a formatação e os links. */
@@ -224,6 +239,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       criarMapa: (novo) => naFila(() => mapas.criar(novo)),
       alterarMapa: (id, mudanca) => mapas.alterar(id, mudanca),
       prepararMapa: (id, opcoes) => mapas.preparar(id, opcoes),
+      criarMarcador: (mapa, posicao) => mapas.marcadores.criar(mapa, posicao),
+      alterarMarcador: (id, mudanca) => mapas.marcadores.alterar(id, mudanca),
+      excluirMarcador: (id) => mapas.marcadores.excluir(id),
       escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },
@@ -239,6 +257,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagem: (id) => personagens.achar(id),
       mapas: () => mapas.lista,
       mapa: (id) => mapas.achar(id),
+      marcador: (id) => mapas.marcadores.achar(id),
       preparoDoMapa: (id) => mapas.preparo(id),
       item: (id) => links.item(id),
       nomeDoLink: (id) => links.nomeDoLink(id),

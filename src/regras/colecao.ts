@@ -1,7 +1,7 @@
 import { ehObjeto, interpretar, serializar, type Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { copiarParaCampanha } from "./imagens";
-import type { FonteDeItens, ItemDaCampanha, TipoDeItem } from "./links";
+import type { Citacao, FonteDeItens, ItemDaCampanha, OrigemDeLinks, TipoDeItem } from "./links";
 import type { Pasta, Portas } from "./portas";
 import {
   nenhumaCampanhaAberta,
@@ -36,8 +36,8 @@ export interface Formato<T extends Item> {
   readonly descricao: string;
   /** O nome pelo qual a lista é ordenada. */
   readonly nomeDe: (item: T) => string;
-  /** Os identificadores dos itens citados neste, em qualquer texto dele. */
-  readonly linksDe: (item: T) => readonly string[];
+  /** Os links de todos os textos do item, separados pelo lugar em que estão. */
+  readonly linksDe: (item: T) => readonly OrigemDeLinks[];
   readonly naoEncontrado: Falha;
 }
 
@@ -106,11 +106,13 @@ export class Colecao<T extends Item> implements FonteDeItens {
     return item && this.#resumir(item);
   }
 
-  queCitam(id: string): readonly ItemDaCampanha[] {
+  queCitam(id: string): readonly Citacao[] {
     const { linksDe } = this.#formato;
-    return this.#lista
-      .filter((item) => linksDe(item).includes(id))
-      .map((item) => this.#resumir(item));
+    return this.#lista.flatMap((item) =>
+      linksDe(item)
+        .filter(({ links }) => links.includes(id))
+        .map(({ marcador }) => ({ ...this.#resumir(item), ...(marcador && { marcador }) })),
+    );
   }
 
   /** Como `achar`, para as ações: a falha já explica por que não dá para mudar o item. */

@@ -3,6 +3,7 @@ import type { Gravador } from "./gravador";
 import { copiarParaCampanha, extensaoDe, extensoesDeMapa, nomeSemExtensao } from "./imagens";
 import type { FonteDeItens } from "./links";
 import { formatoDosMapas, type Mapa } from "./mapa";
+import { Marcadores } from "./marcadores";
 import { explicarFalha } from "./mensagens";
 import { ErroDeArmazenamento, type Pasta, type Portas, type Tamanho } from "./portas";
 import { Preparos, type PreparoDoMapa } from "./preparo";
@@ -34,12 +35,14 @@ export class Mapas {
   readonly #colecao: Colecao<Mapa>;
   readonly #preparos: Preparos;
   readonly #portas: Portas;
+  readonly marcadores: Marcadores;
   #pasta: Pasta | null = null;
 
   constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
     this.#colecao = new Colecao(formatoDosMapas, portas, gravador, aoMudar);
     this.#preparos = new Preparos(portas, aoMudar);
     this.#portas = portas;
+    this.marcadores = new Marcadores(this.#colecao, portas.ids);
   }
 
   /** Para os links e as citações. */
@@ -79,6 +82,7 @@ export class Mapas {
       imagem,
       largura,
       altura,
+      marcadores: [],
     }));
     if (criacao.ok) this.preparar(criacao.id);
     return criacao;

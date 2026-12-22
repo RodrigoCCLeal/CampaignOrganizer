@@ -12,12 +12,29 @@ export interface ItemDaCampanha {
   readonly nome: string;
 }
 
+/** O Marcador em que um link está. */
+export interface MarcadorDoLink {
+  readonly id: string;
+  readonly titulo: string;
+}
+
+/** Links que estão no mesmo lugar: direto no item ou em um Marcador dele. */
+export interface OrigemDeLinks {
+  readonly marcador?: MarcadorDoLink;
+  readonly links: readonly string[];
+}
+
+/** Um item que tem um link para outro. Se o link está em um Marcador, o item é o Mapa. */
+export interface Citacao extends ItemDaCampanha {
+  readonly marcador?: MarcadorDoLink;
+}
+
 /** De onde vêm os itens de um tipo. `Colecao` é uma. */
 export interface FonteDeItens {
   resumos(): readonly ItemDaCampanha[];
   resumo(id: string): ItemDaCampanha | null;
-  /** Os itens que têm um link para este. */
-  queCitam(id: string): readonly ItemDaCampanha[];
+  /** Uma citação por lugar com um link para este item. */
+  queCitam(id: string): readonly Citacao[];
 }
 
 const MAXIMO_DE_SUGESTOES = 8;
@@ -54,11 +71,11 @@ export class Links {
       .map(({ item }) => item);
   }
 
-  citacoes(id: string): readonly ItemDaCampanha[] {
+  citacoes(id: string): readonly Citacao[] {
     return this.#fontes
       .flatMap((fonte) => fonte.queCitam(id))
       .filter((item) => item.id !== id)
-      .sort(porNome);
+      .sort((a, b) => ordemAlfabetica.compare(tituloDe(a), tituloDe(b)));
   }
 
   textoPuro(texto: TextoFormatado): string {
@@ -70,6 +87,11 @@ export class Links {
       )
       .join("\n");
   }
+}
+
+/** O que identifica a citação para o Mestre. */
+function tituloDe({ nome, marcador }: Citacao): string {
+  return marcador?.titulo ?? nome;
 }
 
 function porNome(a: ItemDaCampanha, b: ItemDaCampanha): number {

@@ -53,6 +53,7 @@ describe("criar, renomear e reabrir", () => {
       imagem: expect.stringMatching(/^imagens\/[a-z0-9-]+\.png$/),
       largura: 8000,
       altura: 6000,
+      marcadores: [],
     });
     expect(disco.conteudo(PASTA, mapa.imagem)).toBe("bytes do vale");
     expect(regras.consultas.mapas().map(({ id }) => id)).toEqual([castelo, vale]);

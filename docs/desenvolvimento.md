@@ -43,9 +43,9 @@ Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.
 
 - `obterNavegacao()`: `abrir("mapas", id)` abre um item, `abrir("mapas")` abre a tela e `voltar()` volta à anterior.
 - `navegacao.lembrar("filtro", { nome: "" })`, chamado ao criar o componente, devolve um estado reativo próprio daquele lugar (tela e item), que continua lá quando o Mestre volta. A rolagem já é lembrada.
-- `obterBarra().mostrar(Componente, { id })` abre um resumo na barra lateral, que continua aberta ao trocar de tela. Passe ids, não dados, e consulte o item dentro do componente.
+- `obterBarra().mostrar(Componente, { id })` abre um resumo na barra lateral, que continua aberta ao trocar de tela. Passe ids, não dados, e consulte o item dentro do componente. O que ele mostra pode ser de outro lugar que não a tela atual: deixe isso claro, como faz `DetalhesDoMarcador`.
 
-As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aberta, só Início e Biblioteca ficam disponíveis no menu.
+As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o que fica sobre a imagem de um Mapa, igual nos dois temas. Sem Campanha aberta, só Início e Biblioteca ficam disponíveis no menu.
 
 `npm run check` falha se `src/regras/` importar algo de fora da própria pasta ou usar o DOM ou o Node.
 
@@ -56,7 +56,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 | Pasta da Campanha | `campanha.json` | Dados da Campanha |
 | Pasta da Campanha | `notas.json` | Todas as Notas; só existe depois da primeira |
 | Pasta da Campanha | `personagens.json` | Todos os Personagens; só existe depois do primeiro |
-| Pasta da Campanha | `mapas.json` | Todos os Mapas; só existe depois do primeiro |
+| Pasta da Campanha | `mapas.json` | Todos os Mapas, cada um com os seus Marcadores; só existe depois do primeiro |
 | Pasta da Campanha | `imagens/<id>.<extensão>` | Cópias das imagens escolhidas pelo Mestre |
 | Pasta da Campanha | `pedacos/<id da imagem>/` | Imagens dos Mapas divididas para a tela; derivadas, podem ser apagadas |
 | `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
@@ -78,9 +78,9 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 
 - Um `TextoFormatado` (`src/regras/texto-formatado.ts`) é uma lista de blocos (parágrafo, título ou linha de lista), cada um com trechos de texto ou links. Não há marcação dentro do texto: nenhum caractere precisa de escape.
 - Um link guarda só o identificador do item. O que ele mostra vem de `consultas.nomeDoLink(id)`, com um aviso se o item não existe; `consultas.item(id)` diz qual abrir. Sem o item, o link continua no texto e volta a funcionar se o item voltar.
-- `consultas.citacoes(id)` é derivada dos links e não inclui o próprio item.
-- Para um tipo novo de item entrar nas sugestões e nas citações: acrescente-o a `TipoDeItem`, dê `tipo` e `linksDe` ao `Formato` dele, passe a coleção a `new Links([...])` em `src/regras/index.ts` e preencha `src/interface/tipos-de-item.ts`.
-- `EditorDeTexto` é o único editor: recebe `rotulo`, `texto` e `aoMudar`, e se ajusta à largura de onde estiver. Guarde o texto recebido como está; um objeto diferente conta como mudança de fora e recomeça a edição. `CitadoEm` mostra as citações de qualquer item.
+- `consultas.citacoes(id)` é derivada dos links e não inclui o próprio item. Cada Marcador com um link é uma citação: o item é o Mapa, e `marcador` diz qual. Um Marcador não é um item, por isso não aparece nas sugestões do `@`.
+- Para um tipo novo de item entrar nas sugestões e nas citações: acrescente-o a `TipoDeItem`, dê `tipo` e `linksDe` (os links, separados pelo lugar em que estão) ao `Formato` dele, passe a coleção a `new Links([...])` em `src/regras/index.ts` e preencha `src/interface/tipos-de-item.ts`.
+- `EditorDeTexto` é o único editor: recebe `rotulo`, `texto` e `aoMudar`, e se ajusta à largura de onde estiver; `--altura-minima-do-texto` reduz a altura. Guarde o texto recebido como está; um objeto diferente conta como mudança de fora e recomeça a edição. `CitadoEm` mostra as citações de qualquer item.
 - O editor não deixa o navegador alterar o texto: cada tecla vira uma chamada a `EdicaoDeTexto`, que também cuida do desfazer e do `@`, e `TextoNoDom` redesenha os blocos que mudaram. Só a composição de caracteres (acentos no Ubuntu, por exemplo) passa pelo navegador, e é refeita ao terminar.
 - Colar de fora aproveita só o texto puro. Entre textos da mesma Campanha, a cópia leva formatação e links.
 
@@ -102,7 +102,12 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 - Os pedaços nascem em `pedacos/<id da imagem>.<processo>.tmp`, e a pasta só recebe o nome definitivo quando está completa. A sobra de uma geração interrompida é apagada na próxima.
 - `Enquadramento` (`src/regras/enquadramento.ts`) é o único lugar que converte entre pontos da tela (`posicaoEm`) e posições relativas à imagem (`pontoDe`). O que se guarda é a `Vista`: a posição no meio da tela e o zoom, ou o ajuste à tela.
 - `AreaDoMapa.svelte` recebe a roda na área toda, mas o arraste só começa no canvas: um elemento posto por cima dele recebe os próprios cliques. `PintorDoMapa` (`src/interface/pintor-do-mapa.ts`) desenha uma vez por quadro e guarda até 40 pedaços decodificados.
-- Para conferir a fluidez, os números de referência estão nos comentários da issue 04.
+- Os Marcadores (`src/regras/marcador.ts`) ficam dentro do Mapa e guardam a posição relativa, de 0 a 1. `consultas.marcador(id)` acha um em qualquer Mapa. Ícones, cores e Tipos de marcador são listas fechadas: um valor novo entra ali e em `aparencia-do-marcador.ts` (o ícone, também em `Icone.svelte`), e um retirado exige migração.
+- Excluir um Marcador é definitivo, com confirmação na tela: ele não vai para a Lixeira.
+- `CamadaDeMarcadores.svelte` fica por cima do canvas, fora da escala. No arraste, só a camada muda; no zoom, cada Marcador recebe `Enquadramento.deslocamentoDe`. Se a barra lateral, ao abrir, esconder o Marcador aberto, o Mapa anda o mínimo para ele aparecer. A tecla Tab para em um só Marcador, e as setas passam pelos outros.
+- Criar e mover acontecem em um modo (`posicionando`, em `TelaDoMapa.svelte`), em que um clique sem arrastar escolhe o ponto. Fora dele, nenhum gesto cria ou move um Marcador.
+- Para mostrar um Marcador a partir de outra tela, use `abrirMarcador` (`src/interface/abrir-marcador.ts`).
+- Para conferir a fluidez, os números de referência estão nos comentários das issues 04, 08 e 09.
 
 ## Sem rede
 

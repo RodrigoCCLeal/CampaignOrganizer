@@ -28,6 +28,6 @@ export const formatoDasNotas: Formato<Nota> = {
   migrar: (nota) => ({ ...nota, texto: migrarTexto(nota.texto) }),
   descricao: "as Notas",
   nomeDe: ({ titulo }) => titulo,
-  linksDe: ({ texto }) => linksDoTexto(texto),
+  linksDe: ({ texto }) => [{ links: linksDoTexto(texto) }],
   naoEncontrado: falha("item-nao-encontrado", "Esta Nota não existe mais."),
 };

@@ -1,0 +1,29 @@
+import { vistaAjustada, type PosicaoNoMapa, type Vista } from "../regras";
+import type { Barra } from "./barra.svelte";
+import DetalhesDoMarcador from "./DetalhesDoMarcador.svelte";
+import type { Navegacao } from "./navegacao.svelte";
+
+/** A vista do Mapa aberto, lembrada enquanto a Campanha estiver aberta. */
+export function vistaDoMapa(navegacao: Navegacao): { vista: Vista } {
+  return navegacao.lembrar<{ vista: Vista }>("vista", { vista: vistaAjustada });
+}
+
+/** Vai ao Mapa, com o Marcador no meio da tela e na barra lateral. O zoom continua o que era. */
+export function abrirMarcador(
+  navegacao: Navegacao,
+  barra: Barra,
+  mapa: string,
+  { id, posicao }: { readonly id: string; readonly posicao: PosicaoNoMapa },
+): void {
+  navegacao.abrir("mapas", mapa);
+  const lembranca = vistaDoMapa(navegacao);
+  // Ajustado à tela, o Mapa inteiro já aparece.
+  if (lembranca.vista.zoom !== null) lembranca.vista = { ...lembranca.vista, centro: posicao };
+  barra.mostrar(DetalhesDoMarcador, { id });
+}
+
+/** O Marcador que a barra lateral mostra, se for o caso. */
+export function marcadorNaBarra({ aberta, conteudo }: Barra): string | null {
+  if (!aberta || conteudo?.componente !== DetalhesDoMarcador) return null;
+  return conteudo.props.id as string;
+}

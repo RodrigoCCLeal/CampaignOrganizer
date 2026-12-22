@@ -1,11 +1,17 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { vistaAjustada, type Vista } from "../regras";
+  import { onMount, tick } from "svelte";
+  import type { PosicaoNoMapa } from "../regras";
+  import { marcadorNaBarra, vistaDoMapa } from "./abrir-marcador";
   import AreaDoMapa from "./AreaDoMapa.svelte";
   import { obterBarra } from "./barra.svelte";
   import DetalhesDoMapa from "./DetalhesDoMapa.svelte";
+  import DetalhesDoMarcador from "./DetalhesDoMarcador.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
+
+  type Posicionamento =
+    | { readonly acao: "criar" }
+    | { readonly acao: "mover"; readonly id: string };
 
   let { id }: { id: string } = $props();
 
@@ -14,7 +20,74 @@
   const campanha = $derived(ler((consultas) => consultas.campanhaAberta()));
   const mapa = $derived(ler((consultas) => consultas.mapa(id)));
   const preparo = $derived(ler((consultas) => consultas.preparoDoMapa(id)));
-  const lembranca = obterNavegacao().lembrar<{ vista: Vista }>("vista", { vista: vistaAjustada });
+  const lembranca = vistaDoMapa(obterNavegacao());
+
+  /** O Marcador deste Mapa que a barra lateral mostra. */
+  const selecionado = $derived.by(() => {
+    const naBarra = marcadorNaBarra(barra);
+    return mapa?.marcadores.find((marcador) => marcador.id === naBarra) ?? null;
+  });
+
+  /** Um Marcador só é criado ou movido depois de o Mestre pedir, para um clique solto não mudar nada. */
+  let posicionando = $state.raw<Posicionamento | null>(null);
+  let recusa = $state("");
+
+  // Mover vale só para o Marcador que está na barra: o Mestre pode abrir outro ou excluí-lo.
+  $effect(() => {
+    if (posicionando?.acao === "mover" && posicionando.id !== selecionado?.id) posicionando = null;
+  });
+
+  let origemDoFoco: Element | null = null;
+
+  function comecar(novo: Posicionamento): void {
+    if (posicionando?.acao === novo.acao) {
+      cancelar();
+      return;
+    }
+    origemDoFoco = document.activeElement;
+    recusa = "";
+    posicionando = novo;
+  }
+
+  function cancelar(): void {
+    posicionando = null;
+    if (origemDoFoco instanceof HTMLElement && origemDoFoco.isConnected) origemDoFoco.focus();
+  }
+
+  async function posicionar(posicao: PosicaoNoMapa): Promise<void> {
+    if (!posicionando) return;
+    if (posicionando.acao === "criar") {
+      const criacao = acoes.criarMarcador(id, posicao);
+      if (!criacao.ok) {
+        recusa = criacao.erro.mensagem;
+        return;
+      }
+      posicionando = null;
+      await focarMarcador(criacao.id);
+      barra.mostrar(DetalhesDoMarcador, { id: criacao.id }, { selecionarCampo: true });
+      return;
+    }
+    const movido = posicionando.id;
+    const resultado = acoes.alterarMarcador(movido, { posicao });
+    if (!resultado.ok) {
+      recusa = resultado.erro.mensagem;
+      return;
+    }
+    posicionando = null;
+    await focarMarcador(movido);
+  }
+
+  /** O canvas deixa de receber o foco. Ao fechar a barra, ele também volta para o Marcador. */
+  async function focarMarcador(marcador: string): Promise<void> {
+    await tick();
+    document.getElementById(`marcador-${marcador}`)?.focus({ preventScroll: true });
+  }
+
+  function aoTeclar(evento: KeyboardEvent): void {
+    if (evento.key !== "Escape" || evento.defaultPrevented || !posicionando) return;
+    evento.preventDefault();
+    cancelar();
+  }
 
   // Os pedaços podem sumir ou se danificar com o app aberto. Se refazê-los não bastar, insistir não adianta.
   let refeito = $state(false);
@@ -39,12 +112,32 @@
   }
 </script>
 
+<svelte:window onkeydown={aoTeclar} />
+
 {#if mapa && campanha}
   <div class="tela">
     <header>
       <h1>{mapa.nome}</h1>
+      {#if preparo.situacao === "pronto"}
+        <button
+          type="button"
+          aria-pressed={posicionando?.acao === "criar"}
+          onclick={() => comecar({ acao: "criar" })}
+        >
+          Novo Marcador
+        </button>
+        {#if selecionado}
+          <button
+            type="button"
+            aria-pressed={posicionando?.acao === "mover"}
+            onclick={() => comecar({ acao: "mover", id: selecionado.id })}
+          >
+            Mover Marcador
+          </button>
+        {/if}
+      {/if}
       <button type="button" onclick={() => barra.mostrar(DetalhesDoMapa, { id })}>
-        Renomear e ver detalhes
+        Detalhes do Mapa
       </button>
     </header>
     {#if incompleto}
@@ -60,7 +153,23 @@
         vista={lembranca.vista}
         aoMudarVista={(vista) => (lembranca.vista = vista)}
         aoFaltar={refazer}
-      />
+        selecionado={selecionado?.id ?? null}
+        aoAbrirMarcador={(marcador) => barra.mostrar(DetalhesDoMarcador, { id: marcador })}
+        posicionando={posicionando?.acao ?? null}
+        aoPosicionar={posicionar}
+      >
+        {#if posicionando}
+          <div class="instrucao">
+            <p role="status">
+              {#if recusa}<strong>{recusa}</strong>{/if}
+              {posicionando.acao === "criar"
+                ? "Clique no Mapa para criar o Marcador"
+                : "Clique no novo lugar do Marcador"}, ou use as setas e Enter.
+            </p>
+            <button type="button" onclick={cancelar}>Cancelar</button>
+          </div>
+        {/if}
+      </AreaDoMapa>
     {:else if preparo.situacao === "falhou"}
       <p class="aviso" role="alert">
         {preparo.erro.mensagem}
@@ -100,12 +209,40 @@
 
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
+    gap: 0.5rem;
+  }
+
+  [aria-pressed="true"] {
+    background: var(--selecionado);
+  }
+
+  /* Por cima do Mapa, para ele não mudar de lugar quando o Mestre vai clicar. */
+  .instrucao {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: calc(100% - 3rem);
+    padding: 0.375rem 0.375rem 0.375rem 0.75rem;
+    border: 1px solid var(--divisoria);
+    border-radius: 6px;
+    background: var(--fundo);
+  }
+
+  .instrucao p {
+    margin: 0;
+  }
+
+  .instrucao strong {
+    display: block;
   }
 
   h1 {
-    flex: 1;
+    flex: auto;
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;

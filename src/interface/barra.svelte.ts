@@ -24,15 +24,27 @@ export class Barra {
   /**
    * Abre a barra com um componente e leva o foco até ela. Passe identificadores,
    * não dados: o componente consulta o item e assim acompanha as mudanças, mesmo
-   * depois que a tela que o mostrou sair.
+   * depois que a tela que o mostrou sair. Com `selecionarCampo`, o foco vai para
+   * o primeiro campo, com o texto selecionado, para o Mestre já escrever.
    */
-  mostrar<P extends Record<string, unknown>>(componente: Component<P>, props: P): void {
+  mostrar<P extends Record<string, unknown>>(
+    componente: Component<P>,
+    props: P,
+    { selecionarCampo = false } = {},
+  ): void {
     // O foco que já está na barra não é origem: ela precisa devolvê-lo à tela.
     const foco = document.activeElement;
     if (!foco?.closest(`#${ID_DA_BARRA}`)) this.#origemDoFoco = foco;
     this.#conteudo = { componente, props };
     this.#aberta = true;
-    void tick().then(() => document.getElementById(ID_DA_BARRA)?.focus());
+    void tick().then(() => {
+      const elemento = document.getElementById(ID_DA_BARRA);
+      if (!elemento) return;
+      elemento.scrollTop = 0;
+      const campo = selecionarCampo ? elemento.querySelector("input") : null;
+      if (campo) campo.select();
+      else elemento.focus();
+    });
   }
 
   /** Abre com o que foi mostrado por último, sem mover o foco. */

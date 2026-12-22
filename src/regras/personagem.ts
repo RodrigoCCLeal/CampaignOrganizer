@@ -37,6 +37,6 @@ export const formatoDosPersonagens: Formato<Personagem> = {
   }),
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,
-  linksDe: ({ anotacoes }) => linksDoTexto(anotacoes),
+  linksDe: ({ anotacoes }) => [{ links: linksDoTexto(anotacoes) }],
   naoEncontrado: falha("item-nao-encontrado", "Este Personagem não existe mais."),
 };

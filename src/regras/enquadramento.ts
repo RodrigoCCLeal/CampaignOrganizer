@@ -78,6 +78,11 @@ export class Enquadramento {
     };
   }
 
+  /** Como `pontoDe`, mas a partir do canto da imagem: só muda com o zoom, não com o arraste. */
+  deslocamentoDe({ x, y }: Posicao): Ponto {
+    return { x: x * this.#mapa.largura * this.escala, y: y * this.#mapa.altura * this.escala };
+  }
+
   /** Multiplica o zoom sem tirar do lugar o que está no ponto; sem ele, no meio da tela. */
   ampliar(fator: number, ponto: Ponto = this.#meio): Vista {
     const zoom = this.escala * fator;
@@ -96,6 +101,28 @@ export class Enquadramento {
       },
       zoom: this.escala,
     };
+  }
+
+  /** Anda com a tela sobre a imagem, em pixels de CSS. */
+  andar({ x, y }: Ponto): Vista {
+    const meio = this.#meio;
+    return this.levar(this.posicaoEm({ x: meio.x + x, y: meio.y + y }), meio);
+  }
+
+  /**
+   * Move o Mapa o mínimo para a posição aparecer, a `folga` pixels da borda;
+   * `null` se ela já aparece.
+   */
+  trazer(posicao: Posicao, folga: number): Vista | null {
+    const { x, y } = this.pontoDe(posicao);
+    const { largura, altura } = this.#tela;
+    // Meio pixel de tolerância: na borda da imagem ajustada, a conta não é exata.
+    const aparece = x >= -0.5 && x <= largura + 0.5 && y >= -0.5 && y <= altura + 0.5;
+    if (aparece) return null;
+    return this.levar(posicao, {
+      x: limitar(x, folga, largura - folga),
+      y: limitar(y, folga, altura - folga),
+    });
   }
 
   /**
