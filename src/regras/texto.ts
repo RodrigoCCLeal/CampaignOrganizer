@@ -15,6 +15,6 @@ export function proximidade(nome: string, procurado: string): 0 | 1 | 2 | null {
   return onde.includes(busca) ? 2 : null;
 }
 
-function simplificar(texto: string): string {
+export function simplificar(texto: string): string {
   return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }

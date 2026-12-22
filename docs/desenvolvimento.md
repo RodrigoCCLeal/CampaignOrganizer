@@ -44,6 +44,7 @@ Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.
 
 - `obterNavegacao()`: `abrir("mapas", id)` abre um item, `abrir("mapas")` abre a tela e `voltar()` volta à anterior.
 - `navegacao.lembrar("filtro", { nome: "" })`, chamado ao criar o componente, devolve um estado reativo próprio daquele lugar (tela e item), que continua lá quando o Mestre volta. A rolagem já é lembrada.
+- `ListaDeItens` mostra 100 itens por vez, com um botão para os próximos. Quem filtra a lista passa `filtro`, para ela recomeçar quando ele mudar.
 - `obterBarra().mostrar(Componente, { id })` abre um conteúdo na barra lateral, que continua aberta ao trocar de tela. Passe ids, não dados, e consulte o item dentro do componente. O que ele mostra pode ser de outro lugar que não a tela atual: deixe isso claro, como faz `DetalhesDoMarcador`.
 - `consultarItem(barra, link)` (`src/interface/abrir-resumo.ts`) mostra o resumo de um item por cima do que está na barra. `link` é o elemento clicado, com o id do item em `data-link`: ao voltar, a rolagem e o foco retornam a ele. `barra.base` é de onde partiu tudo; `mostrar` recomeça.
 
@@ -67,13 +68,14 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 | `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
 | `%APPDATA%\local.campaign-organizer\dados` | `preferencias.json` | Tema escolhido |
 | `%APPDATA%\local.campaign-organizer\dados` | `conteudo-proprio-<sistema>.json` | O Conteúdo próprio de um Sistema, de todas as Campanhas |
+| `%APPDATA%\local.campaign-organizer\dados` | `pacote-<id do Pacote>.json` | Cada Pacote importado, com o texto original |
 | `%APPDATA%\local.campaign-organizer` | `pastas-autorizadas.json` | Pastas que o Mestre escolheu; só a camada nativa lê e grava |
 
 - Todo JSON tem `versaoDoFormato`. Um campo que a versão atual não conhece se perde na próxima gravação; por isso, ao acrescentar campos a um arquivo, aumente a versão dele e trate a anterior.
 - Um arquivo por tipo de item da Campanha: um `Formato` (como `src/regras/nota.ts`) diz como ele é guardado, e `Colecao` (`src/regras/colecao.ts`) cuida da lista, da Lixeira, da gravação e da imagem. Um tipo novo entra também em `src/regras/arquivos-da-campanha.ts`, que serve a criar, abrir, copiar e restaurar, e na troca de Campanha, em `src/regras/campanha-aberta.ts`.
 - Ao subir a versão de um `Formato`, `migrar` passa cada item, também os da Lixeira, da versão em que o arquivo foi gravado para a atual: confira o número da versão, porque nem toda versão mudou os itens. O arquivo só é regravado na próxima mudança.
 - Arquivos da pasta de dados usam `ArquivoDeDados` (`src/regras/arquivo-de-dados.ts`): um arquivo danificado vira `<nome>-danificado.json` antes de ser substituído, e um que não pôde ser lido nunca é substituído. Com `insubstituivel`, para o que o Mestre não teria como refazer, cada arquivo danificado é guardado com um nome novo e, se nem isso der, nada é gravado (`impedimento`).
-- Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa. A exceção é restaurar uma cópia de segurança, que grava direto, com o `Gravador` segurado naquela pasta.
+- Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa. As exceções gravam direto: restaurar uma cópia de segurança, com o `Gravador` segurado naquela pasta, e importar um Pacote, que só vale depois de estar em disco.
 - `gravar_texto` escreve em `<arquivo>.<processo>.tmp`, na mesma pasta, e depois substitui o original. Uma sobra de `.tmp` após queda de energia pode ser ignorada.
 - Ao abrir a Campanha, um arquivo dela danificado ou de versão mais nova impede a abertura e fica como estava. Criar uma Campanha é recusado se a pasta já tiver algum deles ou algo em `copias`.
 - A tela só alcança a pasta de dados e as pastas escolhidas no diálogo do sistema. Ela não tem permissão para os plugins de diálogo ou de arquivos, só para os comandos de `src-tauri/src/main.rs`.
@@ -93,8 +95,11 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 
 ## Biblioteca e Pacotes
 
-- A Biblioteca é do Sistema, não da Campanha: funciona sem nenhuma aberta. `acoes.iniciar` lê os Pacotes de `pacotesDoAplicativo`. Um Pacote com qualquer problema é recusado inteiro, com o lugar do problema na mensagem, e não impede os outros.
+- A Biblioteca é do Sistema, não da Campanha: funciona sem nenhuma aberta. `acoes.iniciar` lê os Pacotes de `pacotesDoAplicativo` e os importados. Um Pacote com qualquer problema é recusado inteiro, com o lugar do problema na mensagem, e não impede os outros.
 - Um Pacote é um JSON com `versaoDoFormato`, `id`, `nome`, `versao`, `sistema`, `livro`, `publicadoEm`, `atribuicao` (opcional) e `itens`. Cada item tem `chave`, `tipo`, `nome`, `nomeOriginal`, `referencia` (a página), `texto` e `dados`, que é o que muda de um tipo para outro. O formato está em `src/regras/pacote.ts` e no arquivo de cada tipo: `inimigo.ts`, `magia.ts`, `raca.ts` (com a sub-raça), `classe.ts` (com a subclasse), `antecedente.ts`, `talento.ts`, `equipamento.ts` e `item-magico.ts`. Um campo desconhecido é erro.
+- `src/regras/pacotes.ts` cuida dos Pacotes: `acoes.importarPacote(origem)` confere o arquivo escolhido, guarda o texto dele em `pacote-<id>.json` e só então muda a Biblioteca. Reimportar é trocar o Pacote de mesmo `id`, de qualquer `versao`. Ao abrir, um guardado que não serve é avisado, fica como está e não impede os outros.
+- O mesmo item em mais de um Pacote: vale o de `publicadoEm` mais recente e, com a mesma data, o de `id` menor em ordem alfabética. Os do aplicativo (SRD) vêm sempre por último, seja qual for a data deles. A escolha é refeita a partir de todos os Pacotes a cada importação; por isso, um item preterido volta a valer se o mais recente deixar de trazê-lo.
+- Um Pacote com o `id` do que vem no aplicativo, ou com `nome` ou `livro` começado pelo livro dele, é recusado. Também o são os de mais de 60 níveis aninhados. Nenhum item pode ter `chave` começada com `proprio-`, que é do Conteúdo próprio. A camada nativa só lê arquivos escolhidos no diálogo do sistema, de até 32 MB.
 - A `chave` é o nome em inglês (`fire-bolt`) e identifica o mesmo item em Pacotes diferentes. O identificador é `<tipo>:<chave>`, como `magia:fire-bolt`: não depende do Pacote e não se confunde com o de um item da Campanha.
 - `dados` guarda escolhas, não contas: o grau de cada perícia, e não o bônus dela. `bonus` só entra quando o livro traz um valor diferente do calculado. Distâncias ficam em metros.
 - Em uma característica, o texto diz tudo. `ataque`, `salvaguarda` e `danos` repetem o que as rolagens vão usar e precisam concordar com ele.

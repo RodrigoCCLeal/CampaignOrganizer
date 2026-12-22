@@ -13,6 +13,8 @@ const armazenamento: Armazenamento = {
   lerTexto: (pasta, arquivo) => chamar("ler_texto", { pasta, arquivo }),
   gravarTexto: (pasta, arquivo, conteudo) => chamar("gravar_texto", { pasta, arquivo, conteudo }),
   apagarArquivo: (pasta, arquivo) => chamar("apagar_arquivo", { pasta, arquivo }),
+  listarDados: () => chamar("listar_dados", {}),
+  lerPacote: (origem) => chamar("ler_pacote", { origem }),
   listarCopias: (pasta) => chamar("listar_copias", { pasta }),
   lerCopia: (pasta, nome) => chamar("ler_copia", { pasta, nome }),
   gravarCopia: (pasta, nome, conteudo) => chamar("gravar_copia", { pasta, nome, conteudo }),
@@ -54,6 +56,14 @@ export function escolherPasta(titulo: string): Promise<string | null> {
  */
 export function escolherImagem(extensoes: readonly string[]): Promise<string | null> {
   return chamar("escolher_imagem", { titulo: "Escolha uma imagem", extensoes });
+}
+
+/**
+ * Abre o diálogo do sistema. Devolve `null` se o Mestre cancelar. Só os Pacotes
+ * escolhidos aqui podem ser importados.
+ */
+export function escolherPacote(): Promise<string | null> {
+  return chamar("escolher_pacote", { titulo: "Escolha o Pacote a importar" });
 }
 
 /** Endereço, para um `<img>` ou `fetch`, de uma imagem na pasta de uma Campanha (`src-tauri/src/imagens.rs`). */

@@ -2,6 +2,7 @@
   import type { FiltroDaBiblioteca, TipoDaBiblioteca, ValorDeFiltro } from "../regras";
   import AtribuicoesDaBiblioteca from "./AtribuicoesDaBiblioteca.svelte";
   import ListaDeItens from "./ListaDeItens.svelte";
+  import { escolherPacote } from "./nativo";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
 
@@ -14,7 +15,7 @@
     proprios: Record<string, ValorDeFiltro>;
   }
 
-  const { ler } = obterRegras();
+  const { acoes, ler } = obterRegras();
   const navegacao = obterNavegacao();
   const escolhas = navegacao.lembrar<Escolhas>("filtro", {
     busca: "",
@@ -31,6 +32,30 @@
   function cadastrar(evento: SubmitEvent): void {
     evento.preventDefault();
     navegacao.abrir("cadastro", novo.tipo);
+  }
+
+  let importando = $state(false);
+  let importado = $state("");
+  let erroAoImportar = $state("");
+
+  async function importar(): Promise<void> {
+    importando = true;
+    importado = erroAoImportar = "";
+    try {
+      const origem = await escolherPacote();
+      if (origem === null) return;
+      const resultado = await acoes.importarPacote(origem);
+      if (resultado.ok) {
+        importado = resultado.mensagem;
+        soltarFiltrosSemOpcao();
+      } else {
+        erroAoImportar = resultado.erro.mensagem;
+      }
+    } catch (erro) {
+      erroAoImportar = `Houve um erro inesperado: ${erro instanceof Error ? erro.message : String(erro)}`;
+    } finally {
+      importando = false;
+    }
   }
 
   const opcoes = $derived(ler((consultas) => consultas.filtrosDaBiblioteca()));
@@ -51,6 +76,17 @@
       }),
     ),
   });
+  /** Uma importação pode tirar da Biblioteca o que estava escolhido, e a lista ficaria vazia. */
+  function soltarFiltrosSemOpcao(): void {
+    if (!opcoes.livros.includes(escolhas.livro)) escolhas.livro = "";
+    if (!opcoes.tipos.some(({ valor }) => valor === escolhas.tipo)) escolhas.tipo = "";
+    for (const { chave, opcoes } of filtrosDoTipo) {
+      if (!opcoes.some(({ valor }) => valor === escolhas.proprios[chave])) {
+        escolhas.proprios[chave] = "";
+      }
+    }
+  }
+
   const itens = $derived(
     ler((consultas) => consultas.biblioteca(filtro)).map((item) => ({
       id: item.id,
@@ -67,7 +103,17 @@
 </script>
 
 <div class="tela">
-  <h1>Biblioteca</h1>
+  <header>
+    <div class="titulo">
+      <h1>Biblioteca</h1>
+      <button type="button" disabled={importando} onclick={importar}>Importar Pacote…</button>
+    </div>
+    <!-- Sempre presente, para o leitor de tela anunciar o que entrar nela. -->
+    <div role="status">
+      {#if importado}<p class="aviso informacao">{importado}</p>{/if}
+    </div>
+    {#if erroAoImportar}<p class="aviso" role="alert">{erroAoImportar}</p>{/if}
+  </header>
 
   {#if impedimento}
     <p class="aviso">{impedimento}</p>
@@ -141,7 +187,11 @@
         {itens.length} de {total} itens
       {/if}
     </p>
-    <ListaDeItens {itens} aoAbrir={(id) => navegacao.abrir("biblioteca", id)} />
+    <ListaDeItens
+      {itens}
+      filtro={JSON.stringify(filtro)}
+      aoAbrir={(id) => navegacao.abrir("biblioteca", id)}
+    />
     <AtribuicoesDaBiblioteca />
   {:else}
     <p class="discreto">A Biblioteca está vazia.</p>
@@ -158,6 +208,17 @@
   h1,
   p {
     margin-bottom: 0;
+  }
+
+  .titulo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  header .aviso {
+    margin-top: 0.75rem;
   }
 
   form {

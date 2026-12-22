@@ -4,7 +4,9 @@
 mod arquivos;
 mod copias;
 mod erro;
+mod escolhidos;
 mod imagens;
+mod pacotes;
 mod pastas;
 mod pedacos;
 
@@ -16,7 +18,9 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use erro::Erro;
+use escolhidos::Escolhidos;
 use imagens::ImagensEscolhidas;
+use pacotes::PacotesEscolhidos;
 use pastas::{Pasta, Pastas};
 use pedacos::{ImagemDeMapa, Preparacoes};
 
@@ -53,6 +57,29 @@ fn escolher_pasta(
     Ok(Some(caminho))
 }
 
+/// `None` se o Mestre cancelar.
+fn escolher_arquivo(
+    janela: &WebviewWindow,
+    titulo: String,
+    filtro: &str,
+    extensoes: &[&str],
+    escolhidos: &Escolhidos,
+) -> Result<Option<String>, Erro> {
+    let escolhido = janela
+        .dialog()
+        .file()
+        .set_parent(janela)
+        .set_title(titulo)
+        .add_filter(filtro, extensoes)
+        .blocking_pick_file();
+    let Some(escolhido) = escolhido else {
+        return Ok(None);
+    };
+    let caminho = em_texto(escolhido)?;
+    escolhidos.liberar(&caminho);
+    Ok(Some(caminho))
+}
+
 /// Abre o diálogo do sistema e libera a cópia da imagem escolhida. `None` se o
 /// Mestre cancelar.
 #[tauri::command(async)]
@@ -63,19 +90,28 @@ fn escolher_imagem(
     extensoes: Vec<String>,
 ) -> Result<Option<String>, Erro> {
     let extensoes: Vec<&str> = extensoes.iter().map(String::as_str).collect();
-    let escolhida = janela
-        .dialog()
-        .file()
-        .set_parent(&janela)
-        .set_title(titulo)
-        .add_filter("Imagens", &extensoes)
-        .blocking_pick_file();
-    let Some(escolhida) = escolhida else {
-        return Ok(None);
-    };
-    let caminho = em_texto(escolhida)?;
-    escolhidas.liberar(&caminho);
-    Ok(Some(caminho))
+    escolher_arquivo(&janela, titulo, "Imagens", &extensoes, &escolhidas.0)
+}
+
+/// Abre o diálogo do sistema e libera a leitura do Pacote escolhido. `None` se o Mestre
+/// cancelar.
+#[tauri::command(async)]
+fn escolher_pacote(
+    janela: WebviewWindow,
+    escolhidos: State<PacotesEscolhidos>,
+    titulo: String,
+) -> Result<Option<String>, Erro> {
+    escolher_arquivo(&janela, titulo, "Pacotes", &["json"], &escolhidos.0)
+}
+
+#[tauri::command(async)]
+fn ler_pacote(escolhidos: State<PacotesEscolhidos>, origem: String) -> Result<String, Erro> {
+    escolhidos.ler(&origem)
+}
+
+#[tauri::command(async)]
+fn listar_dados(pastas: State<Pastas>) -> Result<Vec<String>, Erro> {
+    arquivos::listar(&pastas.localizar(&Pasta::Dados)?)
 }
 
 #[tauri::command(async)]
@@ -240,6 +276,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(VezDeGravar::default())
         .manage(ImagensEscolhidas::default())
+        .manage(PacotesEscolhidos::default())
         .manage(Preparacoes::default())
         .register_asynchronous_uri_scheme_protocol("imagem", |contexto, pedido, resposta| {
             // Fora da thread principal: a imagem pode ser grande, e o disco, lento.
@@ -261,6 +298,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             escolher_pasta,
             escolher_imagem,
+            escolher_pacote,
+            ler_pacote,
+            listar_dados,
             copiar_imagem,
             apagar_imagem,
             apagar_pedacos,

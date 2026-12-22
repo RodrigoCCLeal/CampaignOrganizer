@@ -1,32 +1,24 @@
 //! Imagens: a cópia das que o Mestre escolhe e a entrega, para a tela, das que
 //! estão na pasta de uma Campanha.
 
-use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Seek};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
 
 use percent_encoding::percent_decode_str;
 use tauri::http::{header, Response, StatusCode};
 
 use crate::arquivos;
 use crate::erro::Erro;
+use crate::escolhidos::Escolhidos;
 use crate::pastas::{Pasta, Pastas};
 
 /// As imagens escolhidas no diálogo do sistema desde que o app abriu. A tela não
 /// consegue copiar outros arquivos do computador.
 #[derive(Default)]
-pub struct ImagensEscolhidas(Mutex<HashSet<String>>);
+pub struct ImagensEscolhidas(pub Escolhidos);
 
 impl ImagensEscolhidas {
-    pub fn liberar(&self, caminho: &str) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(caminho.to_owned());
-    }
-
     /// Abre para copiar, depois de conferir que o conteúdo é de uma imagem.
     pub fn abrir(&self, caminho: &str) -> Result<File, Erro> {
         let mut arquivo = self.abrir_sem_conferir(caminho)?;
@@ -44,12 +36,9 @@ impl ImagensEscolhidas {
     }
 
     pub fn abrir_sem_conferir(&self, caminho: &str) -> Result<File, Erro> {
-        let escolhidas = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if !escolhidas.contains(caminho) {
+        if !self.0.contem(caminho) {
             return Err(Erro::novo("imagem-ilegivel", caminho));
         }
-        drop(escolhidas);
-
         File::open(caminho).map_err(ilegivel)
     }
 }

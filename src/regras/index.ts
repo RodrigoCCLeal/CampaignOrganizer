@@ -47,7 +47,12 @@ import { pastaDeCampanha, type Portas } from "./portas";
 import type { PreparoDoMapa } from "./preparo";
 import { Preferencias, type Tema } from "./preferencias";
 import { Recentes, type CampanhaRecente } from "./recentes";
-import { juntar, type Resultado, type ResultadoDaCriacao } from "./resultado";
+import {
+  juntar,
+  type Resultado,
+  type ResultadoDaCriacao,
+  type ResultadoDaImportacao,
+} from "./resultado";
 import { sistemas, type Sistema } from "./sistemas";
 import type { TextoFormatado } from "./texto-formatado";
 import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
@@ -108,7 +113,13 @@ export {
 export type { PreparoDoMapa } from "./preparo";
 export type { Tema } from "./preferencias";
 export type { CampanhaRecente } from "./recentes";
-export type { CodigoDeErro, Erro, Resultado, ResultadoDaCriacao } from "./resultado";
+export type {
+  CodigoDeErro,
+  Erro,
+  Resultado,
+  ResultadoDaCriacao,
+  ResultadoDaImportacao,
+} from "./resultado";
 export type { Sistema } from "./sistemas";
 export {
   textoSimples,
@@ -222,6 +233,13 @@ export interface Acoes {
   alterarNaBiblioteca(id: string, rascunho: Rascunho): Resultado;
   /** De Conteúdo base ou próprio. Cria Conteúdo próprio, independente do original. */
   duplicarNaBiblioteca(id: string): ResultadoDaCriacao;
+  /**
+   * Guarda uma cópia do Pacote, que passa a valer em todas as Campanhas do mesmo Sistema.
+   * `origem` é o caminho de um arquivo que o Mestre escolheu no diálogo do sistema. Se já houver
+   * um Pacote com a mesma identificação, só os itens dele são substituídos. Em caso de falha,
+   * nada muda. O Conteúdo próprio nunca muda.
+   */
+  importarPacote(origem: string): Promise<ResultadoDaImportacao>;
   /** Vale na hora e é lembrado neste computador. */
   escolherTema(tema: Tema): void;
   /** Espera o que está em andamento e tenta de novo as gravações que falharam. */
@@ -416,6 +434,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       cadastrarNaBiblioteca: (tipo, rascunho) => biblioteca.cadastrar(tipo, rascunho),
       alterarNaBiblioteca: (id, rascunho) => biblioteca.alterar(id, rascunho),
       duplicarNaBiblioteca: (id) => biblioteca.duplicar(id),
+      importarPacote: (origem) => naFila(() => biblioteca.importar(origem)),
       escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },

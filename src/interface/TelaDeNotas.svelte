@@ -52,7 +52,7 @@
   {/if}
 
   {#if itens.length > 0}
-    <ListaDeItens {itens} aoAbrir={(id) => navegacao.abrir("notas", id)} />
+    <ListaDeItens {itens} filtro={etiqueta} aoAbrir={(id) => navegacao.abrir("notas", id)} />
   {:else}
     <p class="discreto">Esta Campanha ainda não tem Notas.</p>
   {/if}

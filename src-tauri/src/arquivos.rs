@@ -37,6 +37,22 @@ pub fn ler_texto(arquivo: &Path) -> Result<Option<String>, Erro> {
     }
 }
 
+/// Os nomes dos arquivos que estão direto na pasta.
+pub fn listar(pasta: &Path) -> Result<Vec<String>, Erro> {
+    let mut nomes = Vec::new();
+    for entrada in fs::read_dir(pasta)? {
+        let entrada = entrada?;
+        if !entrada.file_type()?.is_file() {
+            continue;
+        }
+        // Um nome que não é texto não foi o app que deu.
+        if let Ok(nome) = entrada.file_name().into_string() {
+            nomes.push(nome);
+        }
+    }
+    Ok(nomes)
+}
+
 /// Grava em um temporário na mesma pasta, garante que chegou ao disco e só então
 /// substitui o original. Se algo falhar, o original fica como estava.
 ///

@@ -15,6 +15,10 @@ export function explicarFalha(erro: unknown, pasta: Pasta): string {
       return `o disco está cheio. Libere espaço no disco onde fica ${lugar}.`;
     case "texto-invalido":
       return `um arquivo em ${lugar} não contém texto legível.`;
+    case "arquivo-ilegivel":
+      return "o arquivo escolhido não pôde ser lido. Verifique se ele ainda existe e escolha-o de novo.";
+    case "arquivo-grande":
+      return "o arquivo escolhido é grande demais: um Pacote pode ter até 32 MB.";
     case "imagem-ilegivel":
       return "a imagem escolhida não pôde ser lida. Verifique se o arquivo ainda existe e escolha-o de novo.";
     case "imagem-invalida":

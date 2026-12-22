@@ -47,6 +47,13 @@ export interface Armazenamento {
    * faz nada. Recusa o arquivo principal.
    */
   apagarArquivo(pasta: Pasta, arquivo: string): Promise<void>;
+  /** Os nomes dos arquivos que estão direto na pasta de dados. */
+  listarDados(): Promise<readonly string[]>;
+  /**
+   * O texto de um Pacote que o Mestre escolheu. `origem` é o caminho devolvido pelo diálogo
+   * do sistema. Falha com `arquivo-grande` antes de ler o que passa do limite.
+   */
+  lerPacote(origem: string): Promise<string>;
   /** Os nomes do que há na subpasta `copias` da Campanha; vazio se ela não existir. */
   listarCopias(pasta: Pasta): Promise<readonly string[]>;
   /** Como `lerTexto`, para um arquivo de `copias`. */
@@ -100,6 +107,9 @@ export type CodigoDeErroDeArmazenamento =
   | "sem-permissao"
   | "disco-cheio"
   | "texto-invalido"
+  /** O arquivo escolhido não pôde ser aberto. */
+  | "arquivo-ilegivel"
+  | "arquivo-grande"
   /** A imagem de origem não pôde ser aberta. */
   | "imagem-ilegivel"
   | "imagem-invalida"

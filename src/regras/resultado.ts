@@ -9,6 +9,9 @@ export interface Falha {
 /** Criar um item devolve o identificador dele, para a tela poder abri-lo. */
 export type ResultadoDaCriacao = { readonly ok: true; readonly id: string } | Falha;
 
+/** `mensagem` diz ao Mestre o que entrou na Biblioteca. */
+export type ResultadoDaImportacao = { readonly ok: true; readonly mensagem: string } | Falha;
+
 export interface Erro {
   readonly codigo: CodigoDeErro;
   /** Texto pronto para o Mestre: o que aconteceu e o que fazer. */

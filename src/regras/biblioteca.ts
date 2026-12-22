@@ -18,8 +18,17 @@ import { emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./for
 import type { Gravador } from "./gravador";
 import type { Portas } from "./portas";
 import { nomeDaCopia } from "./nome-da-copia";
-import { lerPacote, type Pacote } from "./pacote";
-import { falha, juntar, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
+import { PREFIXO_DO_PROPRIO } from "./pacote";
+import { Pacotes } from "./pacotes";
+import {
+  falha,
+  juntar,
+  sucesso,
+  type Falha,
+  type Resultado,
+  type ResultadoDaCriacao,
+  type ResultadoDaImportacao,
+} from "./resultado";
 import { sistemas } from "./sistemas";
 import { contem } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
@@ -110,14 +119,14 @@ interface Entrada extends Origem {
 const SISTEMA = sistemas[0]!.id;
 
 /**
- * O conteúdo do Sistema, comum a todas as Campanhas. O Conteúdo base não muda depois
- * de lido; o próprio, só pelo que o Mestre fizer.
+ * O conteúdo do Sistema, comum a todas as Campanhas. O Conteúdo base só muda ao importar um
+ * Pacote; o próprio, só quando o Mestre o altera.
  */
 export class Biblioteca {
   readonly #portas: Portas;
   readonly #aoMudar: () => void;
   readonly #proprio: ConteudoProprio;
-  #pacotes: readonly Pacote[] = [];
+  readonly #pacotes: Pacotes;
   /** Em ordem alfabética, como `#entradas`. */
   #base: readonly Entrada[] = [];
   #entradas: readonly Entrada[] = [];
@@ -127,16 +136,28 @@ export class Biblioteca {
   constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
     this.#portas = portas;
     this.#aoMudar = aoMudar;
+    this.#pacotes = new Pacotes(portas);
     this.#proprio = new ConteudoProprio(portas, gravador, SISTEMA);
   }
 
   /** Um Pacote recusado não impede os outros, nem o Conteúdo próprio. */
   async carregar(): Promise<Resultado> {
     const proprio = await this.#proprio.carregar();
-    const lidos = this.#portas.pacotesDoAplicativo.map(lerPacote);
-    this.#pacotes = lidos.flatMap((lido) => (lido.ok ? [lido.pacote] : []));
+    const pacotes = await this.#pacotes.carregar();
+    this.#juntarPacotes();
+    return juntar(proprio, pacotes);
+  }
+
+  async importar(origem: string): Promise<ResultadoDaImportacao> {
+    const importado = await this.#pacotes.importar(origem);
+    if (importado.ok) this.#juntarPacotes();
+    return importado;
+  }
+
+  /** Refaz o que depende dos Pacotes. */
+  #juntarPacotes(): void {
     const porId = new Map<string, Origem>();
-    for (const { livro, atribuicao = null, itens } of this.#pacotes) {
+    for (const { livro, atribuicao = null, itens } of this.#pacotes.lista) {
       for (const conteudo of itens) {
         const id = idDe(conteudo);
         const referencia = { livro, ...conteudo.referencia };
@@ -147,7 +168,6 @@ export class Biblioteca {
     this.#nomear(base);
     this.#base = base.map((origem) => this.#entrar(origem)).sort(porNome);
     this.#juntarProprio();
-    return juntar(proprio, ...lidos);
   }
 
   #nomear(origens: readonly Origem[]): void {
@@ -189,7 +209,9 @@ export class Biblioteca {
 
   readonly #nomeDe: Nomear = (tipo, chave) =>
     this.#nomes.get(idDe({ tipo, chave })) ??
-    (tipo === "classe" ? classesConjuradoras[chave] : undefined) ??
+    (tipo === "classe" && Object.hasOwn(classesConjuradoras, chave)
+      ? classesConjuradoras[chave]
+      : undefined) ??
     chave;
 
   /** O valor de um campo `efeitos` de um rascunho, pronto para a tela. */
@@ -249,7 +271,7 @@ export class Biblioteca {
 
   /** Diferente da chave de qualquer item de Pacote, para um nunca tomar o lugar do outro. */
   #chaveNova(): string {
-    return `proprio-${this.#portas.ids.novo()}`;
+    return `${PREFIXO_DO_PROPRIO}${this.#portas.ids.novo()}`;
   }
 
   #acharProprio(id: string): { readonly ok: true; readonly item: ItemProprio } | Falha {
@@ -306,7 +328,7 @@ export class Biblioteca {
 
   /** Dos Pacotes carregados que exigem uma, na ordem em que foram carregados. */
   atribuicoes(): readonly AtribuicaoDePacote[] {
-    return this.#pacotes.flatMap(({ nome, atribuicao }) =>
+    return this.#pacotes.lista.flatMap(({ nome, atribuicao }) =>
       atribuicao === undefined ? [] : [{ pacote: nome, texto: atribuicao }],
     );
   }

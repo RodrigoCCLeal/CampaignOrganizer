@@ -27,6 +27,8 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
   readonly #pastas = new Map<string, Map<string, string>>([["dados", new Map()]]);
   readonly #falhas = new Map<string, CodigoDeErroDeArmazenamento>();
   readonly #imagensDoComputador = new Map<string, { conteudo: string; tamanho: Tamanho | null }>();
+  readonly #pacotesDoComputador = new Map<string, string>();
+  readonly #falhasDosPacotes = new Map<string, CodigoDeErroDeArmazenamento>();
   readonly #trancados = new Set<string>();
   readonly #estragados = new Set<string>();
   readonly #inacessiveis = new Set<string>();
@@ -70,6 +72,16 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
     tamanho: Tamanho | null = null,
   ): void {
     this.#imagensDoComputador.set(caminho, { conteudo, tamanho });
+  }
+
+  /** Um arquivo fora do aplicativo, que o Mestre pode escolher para importar. */
+  colocarPacoteNoComputador(caminho: string, conteudo: string): void {
+    this.#pacotesDoComputador.set(caminho, conteudo);
+  }
+
+  /** Ler o arquivo escolhido falha assim. */
+  estragarPacoteNoComputador(caminho: string, codigo: CodigoDeErroDeArmazenamento): void {
+    this.#falhasDosPacotes.set(caminho, codigo);
   }
 
   /** Toda gravação na pasta falha até `normalizarGravacao`. */
@@ -181,6 +193,18 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
     if (this.#trancados.has(arquivo)) throw new ErroDeArmazenamento("sem-permissao");
     this.#contarMudanca();
     this.#acessar("apagar", pasta).delete(arquivo);
+  }
+
+  async listarDados(): Promise<readonly string[]> {
+    return [...this.#acessar("ler", { tipo: "dados" }).keys()];
+  }
+
+  async lerPacote(origem: string): Promise<string> {
+    const falha = this.#falhasDosPacotes.get(origem);
+    if (falha) throw new ErroDeArmazenamento(falha);
+    const conteudo = this.#pacotesDoComputador.get(origem);
+    if (conteudo === undefined) throw new ErroDeArmazenamento("arquivo-ilegivel");
+    return conteudo;
   }
 
   async listarCopias(pasta: Pasta): Promise<readonly string[]> {

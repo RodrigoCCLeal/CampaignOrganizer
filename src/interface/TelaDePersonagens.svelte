@@ -74,7 +74,11 @@
   {/if}
 
   {#if itens.length > 0}
-    <ListaDeItens {itens} aoAbrir={(id) => navegacao.abrir("personagens", id)} />
+    <ListaDeItens
+      {itens}
+      filtro={JSON.stringify(filtro)}
+      aoAbrir={(id) => navegacao.abrir("personagens", id)}
+    />
   {:else if temAlgum}
     <p class="discreto" role="status">Nenhum Personagem corresponde aos filtros.</p>
   {:else}
