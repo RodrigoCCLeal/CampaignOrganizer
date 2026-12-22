@@ -39,7 +39,7 @@ Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.
 
 ### Telas
 
-`Estrutura.svelte` monta o menu, a área central e a barra lateral, e escolhe a tela pelo lugar atual. Ela recomeça a cada Campanha aberta ou fechada. Em qualquer tela ou resumo:
+`Estrutura.svelte` monta o menu, a área central e a barra lateral, e escolhe a tela pelo lugar atual. Ela recomeça sempre que `consultas.abertura()` muda: a cada Campanha aberta, restaurada de uma cópia ou fechada. Em qualquer tela ou resumo:
 
 - `obterNavegacao()`: `abrir("mapas", id)` abre um item, `abrir("mapas")` abre a tela e `voltar()` volta à anterior.
 - `navegacao.lembrar("filtro", { nome: "" })`, chamado ao criar o componente, devolve um estado reativo próprio daquele lugar (tela e item), que continua lá quando o Mestre volta. A rolagem já é lembrada.
@@ -60,17 +60,20 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 | Pasta da Campanha | `mapas.json` | Todos os Mapas, também os da Lixeira, cada um com os seus Marcadores; só existe depois do primeiro |
 | Pasta da Campanha | `imagens/<id>.<extensão>` | Cópias das imagens escolhidas pelo Mestre |
 | Pasta da Campanha | `pedacos/<id da imagem>/` | Imagens dos Mapas divididas para a tela; derivadas, podem ser apagadas |
+| Pasta da Campanha | `copias/<número>.json` | Cópias de segurança; o número maior é o da última |
+| Pasta da Campanha | `copias/restauracao.json` | Só existe enquanto uma restauração não termina |
+| Pasta da Campanha | `copias/anterior-<número>/` | Arquivos que não abriam quando o Mestre restaurou uma cópia; o app nunca os apaga |
 | `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
 | `%APPDATA%\local.campaign-organizer\dados` | `preferencias.json` | Tema escolhido |
 | `%APPDATA%\local.campaign-organizer` | `pastas-autorizadas.json` | Pastas que o Mestre escolheu; só a camada nativa lê e grava |
 
 - Todo JSON tem `versaoDoFormato`. Um campo que a versão atual não conhece se perde na próxima gravação; por isso, ao acrescentar campos a um arquivo, aumente a versão dele e trate a anterior.
-- Um arquivo por tipo de item da Campanha: um `Formato` (como `src/regras/nota.ts`) diz como ele é guardado, e `Colecao` (`src/regras/colecao.ts`) cuida da lista, da Lixeira, da gravação e da imagem. Um tipo novo entra também em `src/regras/campanha-aberta.ts`, ao criar, abrir e trocar de Campanha.
+- Um arquivo por tipo de item da Campanha: um `Formato` (como `src/regras/nota.ts`) diz como ele é guardado, e `Colecao` (`src/regras/colecao.ts`) cuida da lista, da Lixeira, da gravação e da imagem. Um tipo novo entra também em `src/regras/arquivos-da-campanha.ts`, que serve a criar, abrir, copiar e restaurar, e na troca de Campanha, em `src/regras/campanha-aberta.ts`.
 - Ao subir a versão de um `Formato`, `migrar` passa cada item, também os da Lixeira, da versão em que o arquivo foi gravado para a atual: confira o número da versão, porque nem toda versão mudou os itens. O arquivo só é regravado na próxima mudança.
 - Arquivos da pasta de dados usam `ArquivoDeDados` (`src/regras/arquivo-de-dados.ts`): um arquivo danificado vira `<nome>-danificado.json` antes de ser substituído, e um que não pôde ser lido nunca é substituído.
-- Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa.
+- Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa. A exceção é restaurar uma cópia de segurança, que grava direto, com o `Gravador` segurado naquela pasta.
 - `gravar_texto` escreve em `<arquivo>.<processo>.tmp`, na mesma pasta, e depois substitui o original. Uma sobra de `.tmp` após queda de energia pode ser ignorada.
-- Ao abrir a Campanha, um arquivo dela danificado ou de versão mais nova impede a abertura e fica como estava. Criar uma Campanha é recusado se a pasta já tiver algum deles.
+- Ao abrir a Campanha, um arquivo dela danificado ou de versão mais nova impede a abertura e fica como estava. Criar uma Campanha é recusado se a pasta já tiver algum deles ou algo em `copias`.
 - A tela só alcança a pasta de dados e as pastas escolhidas no diálogo do sistema. Ela não tem permissão para os plugins de diálogo ou de arquivos, só para os comandos de `src-tauri/src/main.rs`.
 - A janela nasce escondida e a interface a mostra com o tema já aplicado; se ela não o fizer em 5 segundos, a camada nativa mostra.
 - Fechar a janela espera as gravações; se algo falhar, o app pergunta antes de sair.
@@ -95,6 +98,17 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - Só uma referência com a forma das que o app cria (`imagens/<nome>.<extensão>`, com letras sem acento, números, `-` e `_`) pode levar a apagar um arquivo. A camada nativa confere de novo e recusa se `imagens` ou `pedacos` for um atalho para outro lugar.
 - Na tela, `ExcluirItem` é o botão com o aviso, para qualquer tipo. Ele também tira o item do caminho de volta (`navegacao.esquecer`) e da barra (`barra.esvaziar`). `Confirmacao` é o diálogo de qualquer ação que peça confirmação.
 
+## Cópias de segurança
+
+- Tudo está em `src/regras/copias-de-seguranca.ts`. Uma cópia é um só arquivo, com `feitaEm` e o texto exato de cada JSON da Campanha, também os de formato antigo. Como `gravar_copia` grava o arquivo inteiro ou nada, não existe cópia pela metade. Imagens e pedaços ficam de fora: uma imagem apagada não volta.
+- A cópia é feita ao abrir, antes de qualquer mudança, se o texto de algum arquivo for diferente do da última cópia boa. Se falhar, a Campanha abre, e o motivo fica em `consultas.avisoDasCopias()`.
+- Ficam 3 (`LIMITE_DE_COPIAS`). As excedentes saem só depois que a nova está completa: primeiro as danificadas, depois as de número menor. A ordem é a do número, e não a da data, porque o relógio do computador pode voltar.
+- `acoes.listarCopias(pasta)` e `acoes.restaurarCopia(pasta, id)` servem também a uma Campanha que não abre. `CopiasDeSeguranca.svelte` as mostra nos dois casos.
+- Restaurar grava primeiro `restauracao.json`, com o estado da cópia e o atual. Depois, guarda o estado atual como cópia, repete a restaurada com o número maior (para que não seja a primeira a sair), substitui os arquivos, apaga os que a cópia não tem e, por fim, apaga o registro. Repetir os passos dá no mesmo: se o registro existir ao abrir, a restauração é concluída antes de ler a Campanha. Se as cópias não couberem no disco, ela é desfeita, porque os arquivos ainda não mudaram.
+- Um estado que não abre não vira cópia: os arquivos vão, byte a byte, para `copias/anterior-<número>/`.
+- Uma cópia com um arquivo que esta versão não conhece é tratada como de uma versão mais nova.
+- A exportação deve ignorar a pasta `copias` inteira e só pode ler a Campanha depois de aberta, quando nenhuma restauração está pendente.
+
 ## Imagens
 
 - `copiarParaCampanha` (`src/regras/imagens.ts`) copia a imagem escolhida e devolve a referência a guardar no item, como `imagens/<id>.png`. O nome original não é usado, e cada cópia é um arquivo novo.
@@ -108,7 +122,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 
 - Um Mapa aceita só PNG e JPEG, de até 16000 px de lado. `criarMapa` lê as dimensões do cabeçalho antes de copiar a imagem; o JSON guarda a referência ao original e as dimensões, já na orientação em que a imagem é vista.
 - A tela nunca carrega o original. A camada nativa (`src-tauri/src/pedacos.rs`) o divide em pedaços JPEG de 1024 px, `pedacos/<id da imagem>/<nível>-<coluna>-<linha>.jpg`: o nível 0 tem o tamanho original, e cada nível seguinte, a metade do anterior, até caber em um pedaço. O que era transparente fica branco.
-- Os pedaços são derivados e devem ficar fora das cópias de segurança e da exportação: ignore a pasta `pedacos` inteira. Eles são refeitos quando faltam, ao abrir o Mapa.
+- Os pedaços são derivados e ficam fora das cópias de segurança e devem ficar fora da exportação: ignore a pasta `pedacos` inteira. Eles são refeitos quando faltam, ao abrir o Mapa.
 - Gerar os pedaços demora, por isso corre fora da fila de ações. `acoes.prepararMapa(id)` confere se estão completos e, se faltar algum, refaz todos; com `{ refazer: true }`, refaz sem conferir, porque um pedaço pode existir e não abrir; `consultas.preparoDoMapa(id)` diz o andamento. Sair da Campanha ou excluir o Mapa cancela a geração. Corre uma por vez, porque a de um Mapa de 16000 px ocupa mais de 800 MB.
 - Os pedaços nascem em `pedacos/<id da imagem>.<processo>.tmp`, e a pasta só recebe o nome definitivo quando está completa. A sobra de uma geração interrompida é apagada na próxima.
 - `Enquadramento` (`src/regras/enquadramento.ts`) é o único lugar que converte entre pontos da tela (`posicaoEm`) e posições relativas à imagem (`pontoDe`). O que se guarda é a `Vista`: a posição no meio da tela e o zoom, ou o ajuste à tela.

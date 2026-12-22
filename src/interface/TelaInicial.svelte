@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Evolucao, Resultado } from "../regras";
+  import CopiasDeSeguranca from "./CopiasDeSeguranca.svelte";
   import { escolherPasta } from "./nativo";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
@@ -21,13 +22,15 @@
   let ocupado = $state(false);
   let erroAoCriar = $state("");
   let erroAoAbrir = $state("");
+  /** Uma cópia de segurança pode ser a única saída para ela. */
+  let pastaQueNaoAbriu = $state("");
 
   const formatoDaData = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short" });
 
   /** Uma ação por vez; devolve a mensagem de erro ou texto vazio. */
   async function executar(acao: () => Promise<Resultado | null>): Promise<string> {
     ocupado = true;
-    erroAoCriar = erroAoAbrir = "";
+    erroAoCriar = erroAoAbrir = pastaQueNaoAbriu = "";
     try {
       const resultado = await acao();
       return resultado && !resultado.ok ? resultado.erro.mensagem : "";
@@ -53,12 +56,18 @@
   async function abrirPasta(): Promise<void> {
     erroAoAbrir = await executar(async () => {
       const escolhida = await escolherPasta("Escolha a pasta da Campanha");
-      return escolhida === null ? null : acoes.abrirCampanha(escolhida);
+      return escolhida === null ? null : abrir(escolhida);
     });
   }
 
   async function abrirRecente(caminho: string): Promise<void> {
-    erroAoAbrir = await executar(() => acoes.abrirCampanha(caminho));
+    erroAoAbrir = await executar(() => abrir(caminho));
+  }
+
+  async function abrir(caminho: string): Promise<Resultado> {
+    const resultado = await acoes.abrirCampanha(caminho);
+    if (!resultado.ok) pastaQueNaoAbriu = caminho;
+    return resultado;
   }
 </script>
 
@@ -69,6 +78,7 @@
     <section aria-labelledby="titulo-abrir">
       <h2 id="titulo-abrir">Abrir Campanha</h2>
       {#if erroAoAbrir}<p class="aviso" role="alert">{erroAoAbrir}</p>{/if}
+      {#if pastaQueNaoAbriu}<CopiasDeSeguranca pasta={pastaQueNaoAbriu} naoAbriu />{/if}
       {#if recentes.length > 0}
         <ul>
           {#each recentes as recente (recente.pasta)}

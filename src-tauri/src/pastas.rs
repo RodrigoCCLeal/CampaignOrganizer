@@ -57,6 +57,14 @@ impl Pastas {
         }
     }
 
+    /// Como `localizar`, para o que só existe em uma Campanha.
+    pub fn localizar_campanha(&self, pasta: &Pasta) -> Result<PathBuf, Erro> {
+        match pasta {
+            Pasta::Dados => Err(Erro::novo("outro", "não é a pasta de uma Campanha")),
+            Pasta::Campanha { .. } => self.localizar(pasta),
+        }
+    }
+
     /// Caminho da pasta em disco. A de dados é criada se faltar; uma de Campanha,
     /// nunca: se sumiu, o Mestre precisa saber.
     pub fn localizar(&self, pasta: &Pasta) -> Result<PathBuf, Erro> {

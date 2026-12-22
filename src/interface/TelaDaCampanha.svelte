@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Campanha, Evolucao, MudancaDeCampanha } from "../regras";
+  import CopiasDeSeguranca from "./CopiasDeSeguranca.svelte";
   import { obterRegras } from "./regras";
 
   let { campanha }: { campanha: Campanha } = $props();
@@ -85,6 +86,8 @@
       <dd>{campanha.pasta}</dd>
     </dl>
   </section>
+
+  <CopiasDeSeguranca pasta={campanha.pasta} />
 </div>
 
 <style>

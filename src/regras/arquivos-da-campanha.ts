@@ -1,0 +1,109 @@
+import { ARQUIVO_DA_CAMPANHA, interpretarCampanha, type Campanha } from "./campanha";
+import {
+  interpretarItens,
+  nadaGuardado,
+  type Formato,
+  type Item,
+  type ItensGuardados,
+} from "./colecao";
+import type { Lido } from "./formato";
+import { formatoDosMapas, type Mapa } from "./mapa";
+import { formatoDasNotas, type Nota } from "./nota";
+import { formatoDosPersonagens, type Personagem } from "./personagem";
+import { ehTextoInvalido, type Armazenamento, type Pasta } from "./portas";
+
+export interface Itens {
+  readonly notas: ItensGuardados<Nota>;
+  readonly personagens: ItensGuardados<Personagem>;
+  readonly mapas: ItensGuardados<Mapa>;
+}
+
+export interface ConteudoDaCampanha {
+  readonly campanha: Campanha;
+  readonly itens: Itens;
+}
+
+export const semItens: Itens = {
+  notas: nadaGuardado,
+  personagens: nadaGuardado,
+  mapas: nadaGuardado,
+};
+
+/** Só existem depois do primeiro item do tipo. */
+export const arquivosDeItens: readonly string[] = [
+  formatoDasNotas,
+  formatoDosPersonagens,
+  formatoDosMapas,
+].map(({ arquivo }) => arquivo);
+
+/** Todos os JSON de uma Campanha, os mesmos que uma cópia de segurança leva. */
+export const arquivosDaCampanha: readonly string[] = [ARQUIVO_DA_CAMPANHA, ...arquivosDeItens];
+
+/** O texto de cada arquivo, como está em disco. O que não existe não aparece. */
+export type Textos = Readonly<Record<string, string>>;
+
+export interface ArquivosLidos {
+  readonly textos: Textos;
+  /** Existem, mas não contêm texto. */
+  readonly ilegiveis: readonly string[];
+}
+
+/** Falha, sem devolver nada, se algum arquivo existir e não puder ser lido. */
+export async function lerArquivos(
+  armazenamento: Armazenamento,
+  pasta: Pasta,
+): Promise<ArquivosLidos> {
+  const textos: Record<string, string> = {};
+  const ilegiveis: string[] = [];
+  for (const arquivo of arquivosDaCampanha) {
+    try {
+      const texto = await armazenamento.lerTexto(pasta, arquivo);
+      if (texto !== null) textos[arquivo] = texto;
+    } catch (erro) {
+      if (!ehTextoInvalido(erro)) throw erro;
+      ilegiveis.push(arquivo);
+    }
+  }
+  return { textos, ilegiveis };
+}
+
+export type Interpretados =
+  | { readonly situacao: "valido"; readonly conteudo: ConteudoDaCampanha }
+  /** Falta o arquivo principal. */
+  | { readonly situacao: "sem-campanha" }
+  | { readonly situacao: "danificado" | "versao-mais-nova"; readonly arquivo: string };
+
+/** `caminho` é o da pasta da Campanha, que os arquivos não guardam. */
+export function interpretarArquivos(
+  { textos, ilegiveis }: ArquivosLidos,
+  caminho: string,
+): Interpretados {
+  const [ilegivel] = ilegiveis;
+  if (ilegivel !== undefined) return { situacao: "danificado", arquivo: ilegivel };
+
+  let problema: Interpretados | null = null;
+  function ler<T>(arquivo: string, interpretar: (texto: string) => Lido<T>): T | null {
+    const texto = textos[arquivo];
+    if (problema || texto === undefined) return null;
+    const lido = interpretar(texto);
+    if (lido.situacao === "valido") return lido.conteudo;
+    problema = { situacao: lido.situacao, arquivo };
+    return null;
+  }
+  const itensDe = <T extends Item>(formato: Formato<T>): ItensGuardados<T> =>
+    ler(formato.arquivo, (texto) => interpretarItens(formato, texto)) ?? nadaGuardado;
+
+  const campanha = ler(ARQUIVO_DA_CAMPANHA, (texto) => interpretarCampanha(texto, caminho));
+  const itens: Itens = {
+    notas: itensDe(formatoDasNotas),
+    personagens: itensDe(formatoDosPersonagens),
+    mapas: itensDe(formatoDosMapas),
+  };
+  if (problema) return problema;
+  if (!campanha) return { situacao: "sem-campanha" };
+  return { situacao: "valido", conteudo: { campanha, itens } };
+}
+
+export function mesmosTextos(uns: Textos, outros: Textos): boolean {
+  return arquivosDaCampanha.every((arquivo) => uns[arquivo] === outros[arquivo]);
+}

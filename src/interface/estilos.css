@@ -179,6 +179,10 @@ dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
+.aviso.informacao {
+  background: var(--selecionado);
+}
+
 /* O conteúdo é criado por TextoNoDom, sem a classe que o Svelte dá aos elementos. */
 .texto-formatado {
   line-height: 1.5;

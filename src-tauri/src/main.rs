@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod arquivos;
+mod copias;
 mod erro;
 mod imagens;
 mod pastas;
@@ -167,6 +168,51 @@ fn gravar_texto(
     arquivos::substituir(&destino, conteudo.as_bytes())
 }
 
+/// Só apaga JSON que está direto na pasta de uma Campanha, menos o principal.
+#[tauri::command(async)]
+fn apagar_arquivo(pastas: State<Pastas>, pasta: Pasta, arquivo: String) -> Result<(), Erro> {
+    copias::apagar_json(&pastas.localizar_campanha(&pasta)?, &arquivo)
+}
+
+#[tauri::command(async)]
+fn listar_copias(pastas: State<Pastas>, pasta: Pasta) -> Result<Vec<String>, Erro> {
+    copias::listar(&pastas.localizar_campanha(&pasta)?)
+}
+
+#[tauri::command(async)]
+fn ler_copia(pastas: State<Pastas>, pasta: Pasta, nome: String) -> Result<Option<String>, Erro> {
+    copias::ler(&pastas.localizar_campanha(&pasta)?, &nome)
+}
+
+#[tauri::command(async)]
+fn gravar_copia(
+    pastas: State<Pastas>,
+    vez: State<VezDeGravar>,
+    pasta: Pasta,
+    nome: String,
+    conteudo: String,
+) -> Result<(), Erro> {
+    let _vez = vez.0.lock().unwrap_or_else(PoisonError::into_inner);
+    copias::gravar(&pastas.localizar_campanha(&pasta)?, &nome, &conteudo)
+}
+
+#[tauri::command(async)]
+fn apagar_copia(pastas: State<Pastas>, pasta: Pasta, nome: String) -> Result<(), Erro> {
+    copias::apagar(&pastas.localizar_campanha(&pasta)?, &nome)
+}
+
+#[tauri::command(async)]
+fn guardar_arquivos(
+    pastas: State<Pastas>,
+    vez: State<VezDeGravar>,
+    pasta: Pasta,
+    arquivos: Vec<String>,
+    destino: String,
+) -> Result<(), Erro> {
+    let _vez = vez.0.lock().unwrap_or_else(PoisonError::into_inner);
+    copias::guardar(&pastas.localizar_campanha(&pasta)?, &arquivos, &destino)
+}
+
 /// A origem da página do app: a do servidor do Vite só existe em desenvolvimento.
 fn origem_da_pagina(app: &AppHandle) -> String {
     match &app.config().build.dev_url {
@@ -222,7 +268,13 @@ fn main() {
             preparar_mapa,
             cancelar_preparacao,
             ler_texto,
-            gravar_texto
+            gravar_texto,
+            apagar_arquivo,
+            listar_copias,
+            ler_copia,
+            gravar_copia,
+            apagar_copia,
+            guardar_arquivos
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Campaign Organizer");

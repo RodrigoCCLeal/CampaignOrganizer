@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ModuloDeRegras } from "../regras";
+  import AvisoDasCopias from "./AvisoDasCopias.svelte";
   import AvisoDeGravacao from "./AvisoDeGravacao.svelte";
   import Estrutura from "./Estrutura.svelte";
   import FecharComPendencias from "./FecharComPendencias.svelte";
@@ -16,6 +17,7 @@
   // svelte-ignore state_referenced_locally (o módulo de regras é o mesmo enquanto o app estiver aberto)
   const { ler } = fornecerRegras(ligarNaTela(regras));
   const campanha = $derived(ler((consultas) => consultas.campanhaAberta()));
+  const abertura = $derived(ler((consultas) => consultas.abertura()));
   const tema = $derived(ler((consultas) => consultas.tema()));
 
   let avisoLido = $state(false);
@@ -27,6 +29,7 @@
 
 <div class="app">
   <AvisoDeGravacao />
+  <AvisoDasCopias />
   {#if avisoInicial && !avisoLido}
     <p class="aviso" role="alert">
       {avisoInicial}
@@ -34,7 +37,8 @@
     </p>
   {/if}
 
-  {#key campanha?.id}
+  <!-- Ao restaurar uma cópia, a Campanha é a mesma, mas o que a tela lembrava pode não existir. -->
+  {#key abertura}
     <Estrutura {campanha} />
   {/key}
 </div>

@@ -28,6 +28,7 @@ export class Gravador {
   readonly #pendentes = new Map<string, Documento>();
   readonly #falhas = new Map<string, Erro>();
   #emAndamento: Promise<void> | null = null;
+  #segurada: Pasta | null = null;
 
   constructor(armazenamento: Armazenamento, aoMudar: () => void) {
     this.#armazenamento = armazenamento;
@@ -45,7 +46,20 @@ export class Gravador {
     this.#pendentes.set(chave, documento);
     this.#falhas.delete(chave);
     this.#aoMudar();
-    this.#emAndamento ??= this.#esvaziar();
+    this.#comecar();
+  }
+
+  /**
+   * O que for agendado para a pasta espera por `soltar`, a menos que seja descartado
+   * antes. Chame sem nada pendente nela, e não chame `concluir` enquanto isso.
+   */
+  segurar(pasta: Pasta): void {
+    this.#segurada = pasta;
+  }
+
+  soltar(): void {
+    this.#segurada = null;
+    this.#comecar();
   }
 
   /** Grava tudo o que falta (ou só o que falta em uma pasta), inclusive o que tinha falhado. */
@@ -68,6 +82,17 @@ export class Gravador {
     this.#aoMudar();
   }
 
+  #comecar(): void {
+    if (!this.#emAndamento && this.#proximo()) this.#emAndamento = this.#esvaziar();
+  }
+
+  #proximo(): [string, Documento] | undefined {
+    const segurada = this.#segurada && nomeDa(this.#segurada);
+    return [...this.#pendentes].find(
+      ([chave, { pasta }]) => !this.#falhas.has(chave) && nomeDa(pasta) !== segurada,
+    );
+  }
+
   #chavesPendentes(pasta?: Pasta): string[] {
     return [...this.#pendentes]
       .filter(([, documento]) => !pasta || nomeDa(documento.pasta) === nomeDa(pasta))
@@ -76,7 +101,7 @@ export class Gravador {
 
   async #esvaziar(): Promise<void> {
     for (;;) {
-      const proximo = [...this.#pendentes].find(([chave]) => !this.#falhas.has(chave));
+      const proximo = this.#proximo();
       if (!proximo) break;
       const [chave, documento] = proximo;
       let erro: Erro | null = null;

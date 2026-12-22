@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use crate::erro::{em_uso_por_outro_programa, Erro};
 
-const TENTATIVAS: u32 = 5;
+pub const TENTATIVAS: u32 = 5;
 const ESPERA: Duration = Duration::from_millis(60);
 
 /// Junta um caminho relativo com `/` à pasta, recusando o que sairia dela ou
@@ -96,12 +96,32 @@ fn apagar_com(
     nome: &str,
     remover: impl Fn(&Path) -> io::Result<()>,
 ) -> Result<(), Erro> {
+    let alvo = direto_em(campanha, subpasta, nome)?;
+    if !conferir_subpasta(campanha, subpasta)? {
+        return Ok(());
+    }
+    remover_se_existir(|| remover(&alvo))
+}
+
+pub fn remover_se_existir(remover: impl Fn() -> io::Result<()>) -> Result<(), Erro> {
+    match insistir(TENTATIVAS, remover) {
+        Err(erro) if erro.kind() != ErrorKind::NotFound => Err(erro.into()),
+        _ => Ok(()),
+    }
+}
+
+/// O caminho de algo que fica direto em uma subpasta da Campanha, não mais fundo.
+pub fn direto_em(campanha: &Path, subpasta: &str, nome: &str) -> Result<PathBuf, Erro> {
     if nome.contains('/') {
         return Err(Erro::novo("outro", format!("nome inválido: {nome}")));
     }
-    let alvo = dentro_de(campanha, &format!("{subpasta}/{nome}"))?;
+    dentro_de(campanha, &format!("{subpasta}/{nome}"))
+}
+
+/// Se a subpasta existe. Falha se ela for um atalho: o que está nele não é da Campanha.
+pub fn conferir_subpasta(campanha: &Path, subpasta: &str) -> Result<bool, Erro> {
     let real = match campanha.join(subpasta).canonicalize() {
-        Err(erro) if erro.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(erro) if erro.kind() == ErrorKind::NotFound => return Ok(false),
         resultado => resultado?,
     };
     let esta_na_campanha = real.parent() == Some(campanha.canonicalize()?.as_path())
@@ -109,13 +129,9 @@ fn apagar_com(
             .file_name()
             .is_some_and(|achado| achado.eq_ignore_ascii_case(subpasta));
     if !esta_na_campanha {
-        // É um atalho: o que está nele não é da Campanha.
         return Err(Erro::novo("outro", format!("{subpasta} leva a outra pasta")));
     }
-    match insistir(TENTATIVAS, || remover(&alvo)) {
-        Err(erro) if erro.kind() != ErrorKind::NotFound => Err(erro.into()),
-        _ => Ok(()),
-    }
+    Ok(true)
 }
 
 /// No Windows, mexer em um arquivo falha enquanto um antivírus ou sincronizador

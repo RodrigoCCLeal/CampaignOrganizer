@@ -28,8 +28,11 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
   readonly #falhas = new Map<string, CodigoDeErroDeArmazenamento>();
   readonly #imagensDoComputador = new Map<string, { conteudo: string; tamanho: Tamanho | null }>();
   readonly #trancados = new Set<string>();
+  readonly #estragados = new Set<string>();
+  readonly #inacessiveis = new Set<string>();
   #segurando: (() => void)[] | null = null;
   #segurandoPreparacoes = false;
+  #mudancasAteFalhar: { faltam: number; repeticao: "uma vez" | "sempre" } | null = null;
   /** As preparações de Mapa ainda sem fim, na ordem. */
   readonly preparacoes: PreparacaoSegurada[] = [];
   /** Conteúdo de cada gravação concluída, na ordem. */
@@ -74,9 +77,27 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
     this.#falhas.set(`gravar ${pasta}`, codigo);
   }
 
-  /** Só a gravação deste arquivo falha, como se outro programa o estivesse usando. */
+  /** Só gravar ou apagar este arquivo falha, como se outro programa o estivesse usando. */
   trancar(arquivo: string): void {
     this.#trancados.add(arquivo);
+  }
+
+  destrancar(arquivo: string): void {
+    this.#trancados.delete(arquivo);
+  }
+
+  /** Este arquivo existe, mas o sistema não deixa ler, até `liberarLeitura`. */
+  impedirLeitura(arquivo: string): void {
+    this.#inacessiveis.add(arquivo);
+  }
+
+  liberarLeitura(arquivo: string): void {
+    this.#inacessiveis.delete(arquivo);
+  }
+
+  /** O arquivo passa a não ser texto, como depois de um defeito no disco. */
+  estragar(arquivo: string): void {
+    this.#estragados.add(arquivo);
   }
 
   normalizarGravacao(pasta: string): void {
@@ -90,6 +111,38 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
   /** Só apagar falha, como com um arquivo aberto em outro programa. */
   falharAoApagar(pasta: string, codigo: CodigoDeErroDeArmazenamento): void {
     this.#falhas.set(`apagar ${pasta}`, codigo);
+  }
+
+  /**
+   * A mudança em disco de número `posicao`, a partir de 0, falha. Com "sempre", todas
+   * as seguintes também: é o que o disco vê quando o app é encerrado naquele ponto.
+   */
+  falharNaMudanca(posicao: number, repeticao: "uma vez" | "sempre"): void {
+    this.#mudancasAteFalhar = { faltam: posicao, repeticao };
+  }
+
+  /** Volta ao normal e diz se a falha pedida chegou a acontecer. */
+  normalizarMudancas(): boolean {
+    const aconteceu = (this.#mudancasAteFalhar?.faltam ?? -1) < 0;
+    this.#mudancasAteFalhar = null;
+    return aconteceu;
+  }
+
+  /** Chamada logo antes de cada mudança em disco. */
+  antesDeMudar: () => void = () => undefined;
+
+  #contarMudanca(): void {
+    this.antesDeMudar();
+    const falha = this.#mudancasAteFalhar;
+    if (!falha) return;
+    falha.faltam -= 1;
+    if (falha.faltam === -1 || (falha.faltam < 0 && falha.repeticao === "sempre")) {
+      throw new ErroDeArmazenamento("disco-cheio");
+    }
+  }
+
+  normalizarApagar(pasta: string): void {
+    this.#falhas.delete(`apagar ${pasta}`);
   }
 
   /** Disco lento: gravações e cópias só andam quando `soltarGravacoes` for chamado. */
@@ -109,14 +162,56 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
   }
 
   async lerTexto(pasta: Pasta, arquivo: string): Promise<string | null> {
-    return this.#acessar("ler", pasta).get(arquivo) ?? null;
+    const conteudo = this.#acessar("ler", pasta).get(arquivo) ?? null;
+    if (this.#inacessiveis.has(arquivo)) throw new ErroDeArmazenamento("sem-permissao");
+    if (this.#estragados.has(arquivo)) throw new ErroDeArmazenamento("texto-invalido");
+    return conteudo;
   }
 
   async gravarTexto(pasta: Pasta, arquivo: string, conteudo: string): Promise<void> {
     await this.#esperarSoltar();
     if (this.#trancados.has(arquivo)) throw new ErroDeArmazenamento("sem-permissao");
+    this.#contarMudanca();
     this.#acessar("gravar", pasta).set(arquivo, conteudo);
+    this.#estragados.delete(arquivo);
     this.gravacoes.push({ caminho: arquivo, conteudo });
+  }
+
+  async apagarArquivo(pasta: Pasta, arquivo: string): Promise<void> {
+    if (this.#trancados.has(arquivo)) throw new ErroDeArmazenamento("sem-permissao");
+    this.#contarMudanca();
+    this.#acessar("apagar", pasta).delete(arquivo);
+  }
+
+  async listarCopias(pasta: Pasta): Promise<readonly string[]> {
+    const nomes = [...this.#acessar("ler", pasta).keys()]
+      .filter((arquivo) => arquivo.startsWith("copias/"))
+      .map((arquivo) => arquivo.split("/")[1]!);
+    return [...new Set(nomes)];
+  }
+
+  lerCopia(pasta: Pasta, nome: string): Promise<string | null> {
+    return this.lerTexto(pasta, `copias/${nome}`);
+  }
+
+  gravarCopia(pasta: Pasta, nome: string, conteudo: string): Promise<void> {
+    return this.gravarTexto(pasta, `copias/${nome}`, conteudo);
+  }
+
+  apagarCopia(pasta: Pasta, nome: string): Promise<void> {
+    return this.apagarArquivo(pasta, `copias/${nome}`);
+  }
+
+  async guardarArquivos(
+    pasta: Pasta,
+    arquivos: readonly string[],
+    destino: string,
+  ): Promise<void> {
+    this.#contarMudanca();
+    const emDisco = this.#acessar("gravar", pasta);
+    for (const arquivo of arquivos) {
+      emDisco.set(`copias/${destino}/${arquivo}`, emDisco.get(arquivo)!);
+    }
   }
 
   async copiarImagem(origem: string, pasta: Pasta, arquivo: string): Promise<void> {

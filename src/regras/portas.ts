@@ -43,6 +43,24 @@ export interface Armazenamento {
    */
   gravarTexto(pasta: Pasta, arquivo: string, conteudo: string): Promise<void>;
   /**
+   * Apaga um JSON que está direto na pasta de uma Campanha; se ele não existir, não
+   * faz nada. Recusa o arquivo principal.
+   */
+  apagarArquivo(pasta: Pasta, arquivo: string): Promise<void>;
+  /** Os nomes do que há na subpasta `copias` da Campanha; vazio se ela não existir. */
+  listarCopias(pasta: Pasta): Promise<readonly string[]>;
+  /** Como `lerTexto`, para um arquivo de `copias`. */
+  lerCopia(pasta: Pasta, nome: string): Promise<string | null>;
+  /** Como `gravarTexto`, para um arquivo de `copias`, criando a subpasta se faltar. */
+  gravarCopia(pasta: Pasta, nome: string, conteudo: string): Promise<void>;
+  /** Se ele não existir, não faz nada. */
+  apagarCopia(pasta: Pasta, nome: string): Promise<void>;
+  /**
+   * Copia, byte a byte, JSON da pasta da Campanha para `copias/<destino>`, que só
+   * passa a existir com todos. Falha se já existir.
+   */
+  guardarArquivos(pasta: Pasta, arquivos: readonly string[], destino: string): Promise<void>;
+  /**
    * Copia uma imagem de fora, com a mesma segurança de `gravarTexto`. `origem` é o
    * caminho devolvido pelo diálogo do sistema; `arquivo`, o destino na pasta. Falha
    * se o conteúdo não for uma imagem.

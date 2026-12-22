@@ -3,8 +3,18 @@
  * só o que é exportado aqui.
  */
 import type { Campanha } from "./campanha";
-import { CampanhaAberta, type MudancaDeCampanha, type NovaCampanha } from "./campanha-aberta";
+import {
+  CampanhaAberta,
+  type AvisoDasCopias,
+  type MudancaDeCampanha,
+  type NovaCampanha,
+} from "./campanha-aberta";
 import { interpretarCopia, serializarCopia } from "./copia";
+import {
+  Copias,
+  LIMITE_DE_COPIAS,
+  type ResultadoDeListarCopias,
+} from "./copias-de-seguranca";
 import { Gravador, type Gravacao } from "./gravador";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Links, type Citacao, type ItemDaCampanha, type Resumo } from "./links";
@@ -32,7 +42,8 @@ import { sistemas, type Sistema } from "./sistemas";
 import type { TextoFormatado } from "./texto-formatado";
 
 export type { Campanha, Evolucao } from "./campanha";
-export type { MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
+export type { AvisoDasCopias, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
+export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
 export {
   Enquadramento,
@@ -95,10 +106,25 @@ export interface Acoes {
   iniciar(): Promise<Resultado>;
   /** Não substitui uma Campanha que já exista na pasta. */
   criarCampanha(nova: NovaCampanha): Promise<Resultado>;
+  /**
+   * Faz uma cópia de segurança, se houve mudança desde a última. Se não der, abre
+   * assim mesmo, com o motivo em `consultas.avisoDasCopias`.
+   */
   abrirCampanha(pasta: string): Promise<Resultado>;
   alterarCampanha(mudanca: MudancaDeCampanha): Resultado;
   /** Se algo não puder ser salvo, só fecha com `descartarNaoSalvo`. */
   fecharCampanha(opcoes?: { readonly descartarNaoSalvo?: boolean }): Promise<Resultado>;
+  /**
+   * De qualquer pasta, também a de uma Campanha que não abre. A última da lista é a
+   * primeira a ser eliminada.
+   */
+  listarCopias(pasta: string): Promise<ResultadoDeListarCopias>;
+  /**
+   * Peça confirmação antes. Guarda o estado atual, substitui-o pelo da cópia e deixa
+   * a Campanha aberta. Serve também a uma Campanha que não abre. As imagens não fazem
+   * parte das cópias: uma que tenha sido apagada não volta.
+   */
+  restaurarCopia(pasta: string, id: string): Promise<Resultado>;
   criarNota(nova: NovaNota): ResultadoDaCriacao;
   alterarNota(id: string, mudanca: MudancaDeNota): Resultado;
   /**
@@ -160,6 +186,15 @@ export interface Consultas {
   aplicativo(): Aplicativo;
   sistemas(): readonly Sistema[];
   campanhaAberta(): Campanha | null;
+  /**
+   * Muda a cada vez que uma Campanha é aberta, restaurada ou fechada: o que a tela
+   * lembrava de antes pode não existir mais.
+   */
+  abertura(): number;
+  /** Vale até a próxima mudança de `abertura`. */
+  avisoDasCopias(): AvisoDasCopias | null;
+  /** Quantas cópias de segurança cada Campanha mantém. */
+  limiteDeCopias(): number;
   /** Da mais recente para a mais antiga. A pasta pode não existir mais. */
   campanhasRecentes(): readonly CampanhaRecente[];
   /** As da Campanha aberta, em ordem alfabética. */
@@ -228,7 +263,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const mapas = new Mapas(portas, gravador, avisar);
   const fontes = { nota: notas.fonte, personagem: personagens.fonte, mapa: mapas.fonte };
   const links = new Links(fontes);
-  const campanha = new CampanhaAberta(portas, gravador, { notas, personagens, mapas }, avisar);
+  const copias = new Copias(portas);
+  const itens = { notas, personagens, mapas };
+  const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar);
   const lixeira = new Lixeira(
     fontes,
     portas.armazenamento,
@@ -251,19 +288,31 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     return resultado;
   }
 
+  function abrirCampanha(pasta: string): Promise<Resultado> {
+    const abertura = naFila(() => registrar(() => campanha.abrir(pasta)));
+    // O Mestre não espera por isto, mas as próximas ações, sim: já entra na fila.
+    void naFila(async () => {
+      if ((await abertura).ok) await copias.eliminarExcedentes(pasta);
+    });
+    return abertura;
+  }
+
   return {
     acoes: {
       iniciar: () => naFila(async () =>
           juntar(await recentes.carregar(), await preferencias.carregar()),
         ),
       criarCampanha: (nova) => naFila(() => registrar(() => campanha.criar(nova))),
-      abrirCampanha: (pasta) => naFila(() => registrar(() => campanha.abrir(pasta))),
+      abrirCampanha,
       alterarCampanha: (mudanca) => {
         const resultado = campanha.alterar(mudanca);
         if (campanha.atual) recentes.atualizarNome(campanha.atual);
         return resultado;
       },
       fecharCampanha: (opcoes) => naFila(() => campanha.fechar(opcoes)),
+      listarCopias: (pasta) => naFila(() => copias.listar(pasta)),
+      restaurarCopia: (pasta, id) =>
+        naFila(() => registrar(() => campanha.restaurarCopia(pasta, id))),
       criarNota: (nova) => notas.criar(nova),
       alterarNota: (id, mudanca) => notas.alterar(id, mudanca),
       escolherImagemDaNota: (id, origem) => naFila(() => notas.escolherImagem(id, origem)),
@@ -290,6 +339,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       aplicativo: () => ({ nome: "Campaign Organizer" }),
       sistemas: () => sistemas,
       campanhaAberta: () => campanha.atual,
+      abertura: () => campanha.abertura,
+      limiteDeCopias: () => LIMITE_DE_COPIAS,
+      avisoDasCopias: () => campanha.avisoDasCopias,
       campanhasRecentes: () => recentes.lista,
       notas: (filtro) => notas.listar(filtro),
       nota: (id) => notas.achar(id),

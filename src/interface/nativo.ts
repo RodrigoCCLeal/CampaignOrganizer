@@ -11,6 +11,13 @@ import {
 const armazenamento: Armazenamento = {
   lerTexto: (pasta, arquivo) => chamar("ler_texto", { pasta, arquivo }),
   gravarTexto: (pasta, arquivo, conteudo) => chamar("gravar_texto", { pasta, arquivo, conteudo }),
+  apagarArquivo: (pasta, arquivo) => chamar("apagar_arquivo", { pasta, arquivo }),
+  listarCopias: (pasta) => chamar("listar_copias", { pasta }),
+  lerCopia: (pasta, nome) => chamar("ler_copia", { pasta, nome }),
+  gravarCopia: (pasta, nome, conteudo) => chamar("gravar_copia", { pasta, nome, conteudo }),
+  apagarCopia: (pasta, nome) => chamar("apagar_copia", { pasta, nome }),
+  guardarArquivos: (pasta, arquivos, destino) =>
+    chamar("guardar_arquivos", { pasta, arquivos, destino }),
   copiarImagem: (origem, pasta, arquivo) => chamar("copiar_imagem", { origem, pasta, arquivo }),
   apagarImagem: (pasta, imagem) => chamar("apagar_imagem", { pasta, imagem }),
   apagarPedacos: (pasta, imagem) => chamar("apagar_pedacos", { pasta, imagem }),
