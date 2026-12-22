@@ -15,6 +15,7 @@ import {
   type Evolucao,
 } from "./campanha";
 import type { Copias } from "./copias-de-seguranca";
+import type { Encontros } from "./encontros";
 import type { Gravador } from "./gravador";
 import type { Mapas } from "./mapas";
 import { explicarFalha } from "./mensagens";
@@ -51,6 +52,7 @@ export class CampanhaAberta {
   readonly #notas: Notas;
   readonly #personagens: Personagens;
   readonly #mapas: Mapas;
+  readonly #encontros: Encontros;
   readonly #copias: Copias;
   readonly #aoMudar: () => void;
   #atual: Campanha | null = null;
@@ -61,7 +63,12 @@ export class CampanhaAberta {
     portas: Portas,
     gravador: Gravador,
     copias: Copias,
-    itens: { readonly notas: Notas; readonly personagens: Personagens; readonly mapas: Mapas },
+    itens: {
+      readonly notas: Notas;
+      readonly personagens: Personagens;
+      readonly mapas: Mapas;
+      readonly encontros: Encontros;
+    },
     aoMudar: () => void,
   ) {
     this.#portas = portas;
@@ -70,6 +77,7 @@ export class CampanhaAberta {
     this.#notas = itens.notas;
     this.#personagens = itens.personagens;
     this.#mapas = itens.mapas;
+    this.#encontros = itens.encontros;
     this.#aoMudar = aoMudar;
   }
 
@@ -289,6 +297,7 @@ export class CampanhaAberta {
     this.#notas.trocarCampanha(pasta, itens.notas);
     this.#personagens.trocarCampanha(pasta, itens.personagens);
     this.#mapas.trocarCampanha(pasta, itens.mapas);
+    this.#encontros.trocarCampanha(pasta, itens.encontros);
     this.#aoMudar();
   }
 

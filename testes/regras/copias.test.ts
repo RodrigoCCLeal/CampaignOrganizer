@@ -5,7 +5,13 @@ import { abrirApp, ArmazenamentoEmMemoria } from "./apoio";
 const PASTA = "D:\\Mesas\\Barovia";
 const OUTRA_PASTA = "D:\\Mesas\\Phlan";
 const VALE = "C:\\Imagens\\Vale.png";
-const ARQUIVOS = ["campanha.json", "notas.json", "personagens.json", "mapas.json"];
+const ARQUIVOS = [
+  "campanha.json",
+  "notas.json",
+  "personagens.json",
+  "mapas.json",
+  "encontros.json",
+];
 
 const barovia = {
   nome: "Barovia",
@@ -102,6 +108,7 @@ describe("cópia ao abrir", () => {
         notas: 1,
         personagens: 0,
         mapas: 0,
+        encontros: 0,
       },
       expect.objectContaining({ feitaEm: dataDo(11), notas: 0 }),
     ]);

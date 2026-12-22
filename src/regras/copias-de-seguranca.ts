@@ -33,6 +33,7 @@ export type CopiaDeSeguranca =
       readonly notas: number;
       readonly personagens: number;
       readonly mapas: number;
+      readonly encontros: number;
     }
   /** Não pode ser restaurada; `problema` diz por quê. */
   | { readonly id: string; readonly problema: string };
@@ -478,6 +479,7 @@ function resumir(numero: number, { estado, conteudo }: EstadoLido): CopiaDeSegur
     notas: itens.notas.itens.length,
     personagens: itens.personagens.itens.length,
     mapas: itens.mapas.itens.length,
+    encontros: itens.encontros.itens.length,
   };
 }
 

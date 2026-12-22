@@ -7,7 +7,7 @@ import type { TextoFormatado } from "./texto-formatado";
 import { chaveNaBiblioteca, type SecaoDoItem } from "./tipos-da-biblioteca";
 
 /** Os tipos de item que podem ser citados em um texto e citar outros. */
-export type TipoDeItem = "nota" | "personagem" | "mapa";
+export type TipoDeItem = "nota" | "personagem" | "mapa" | "encontro";
 
 /** O bastante para mostrar um link para um item e abri-lo. */
 export interface ItemDaCampanha {
@@ -72,6 +72,12 @@ export interface FonteDeItens {
   atualizarCitados(): void;
 }
 
+/** Quais itens podem ser sugeridos. Sem nenhuma condição, todos. */
+export interface CondicoesDasSugestoes {
+  readonly exceto?: readonly string[];
+  readonly serve?: (item: ItemParaLigar) => boolean;
+}
+
 /** O que os links usam da Biblioteca. Ela não cita ninguém: os textos dela não têm links. */
 export interface BibliotecaParaLinks {
   item(id: string): ItemDaBiblioteca | null;
@@ -80,7 +86,7 @@ export interface BibliotecaParaLinks {
   /** Até `maximo`, do nome mais próximo da busca para o menos. */
   sugestoes(
     busca: string,
-    exceto: readonly string[],
+    condicoes: CondicoesDasSugestoes,
     maximo: number,
   ): readonly ItemDaBiblioteca[];
 }
@@ -181,9 +187,9 @@ export class Links {
   }
 
   /** Primeiro os da Campanha, que são poucos perto dos milhares da Biblioteca. */
-  sugestoes(busca: string, exceto: readonly string[] = []): readonly ItemParaLigar[] {
-    const daCampanha = this.#daCampanha(busca, exceto);
-    const daBiblioteca = this.#biblioteca.sugestoes(busca, exceto, MAXIMO_DE_SUGESTOES);
+  sugestoes(busca: string, condicoes: CondicoesDasSugestoes = {}): readonly ItemParaLigar[] {
+    const daCampanha = this.#daCampanha(busca, condicoes);
+    const daBiblioteca = this.#biblioteca.sugestoes(busca, condicoes, MAXIMO_DE_SUGESTOES);
     // Sem nada digitado, os da Biblioteca seriam só os primeiros do alfabeto.
     const reserva = busca.trim() ? Math.min(daBiblioteca.length, RESERVA_DA_BIBLIOTECA) : 0;
     return [...daCampanha.slice(0, MAXIMO_DE_SUGESTOES - reserva), ...daBiblioteca].slice(
@@ -192,10 +198,13 @@ export class Links {
     );
   }
 
-  #daCampanha(busca: string, exceto: readonly string[]): readonly ItemDaCampanha[] {
+  #daCampanha(
+    busca: string,
+    { exceto = [], serve = () => true }: CondicoesDasSugestoes,
+  ): readonly ItemDaCampanha[] {
     return this.#fontes
       .flatMap((fonte) => fonte.itens())
-      .filter(({ id }) => !exceto.includes(id))
+      .filter((item) => !exceto.includes(item.id) && serve(item))
       .flatMap((item) => {
         const distancia = proximidade(item.nome, busca);
         return distancia === null ? [] : [{ item, distancia }];

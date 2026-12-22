@@ -60,6 +60,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 | Pasta da Campanha | `notas.json` | Todas as Notas, também as da Lixeira; só existe depois da primeira |
 | Pasta da Campanha | `personagens.json` | Todos os Personagens, também os da Lixeira; só existe depois do primeiro |
 | Pasta da Campanha | `mapas.json` | Todos os Mapas, também os da Lixeira, cada um com os seus Marcadores; só existe depois do primeiro |
+| Pasta da Campanha | `encontros.json` | Todos os Encontros, também os da Lixeira; só existe depois do primeiro |
 | Pasta da Campanha | `imagens/<id>.<extensão>` | Cópias das imagens escolhidas pelo Mestre |
 | Pasta da Campanha | `pedacos/<id da imagem>/` | Imagens dos Mapas divididas para a tela; derivadas, podem ser apagadas |
 | Pasta da Campanha | `copias/<número>.json` | Cópias de segurança; o número maior é o da última |
@@ -139,6 +140,15 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - Os PV são o dado inteiro no 1º nível e a média nos seguintes, com o modificador de Constituição em todos e o mínimo de 1 PV por nível depois do 1º. Sem os PV máximos, `EstadoDescrito.pvMaximos` é `null`, e os PV atuais aceitam qualquer número a partir de 0.
 - Raça, sub-raça, classe, subclasses, antecedente e os talentos e magias escolhidos entram em `citados`. Uma ausente da Biblioteca continua escolhida, e a Ficha diz em `ausentes` qual Pacote falta.
 - No resumo da barra, `secoes` traz grupos de características, como as ações.
+
+## Encontros
+
+- Um `Encontro` (`src/regras/encontro.ts`) é só o preparo: nome, anotações, `inimigos` (com `quantidade`, de 1 a 100), `npcs` (com `aliado`) e `pcsDeFora`. Nada do que acontece na luta entra nele. São guardados os PCs que não participam, e não os que participam: um PC novo participa.
+- Inimigos e NPCs são links do Encontro, para "Citado em" e `citados`; os PCs, não. Quem deixou de existir continua na lista e volta a valer se voltar.
+- `consultas.encontroDescrito(id)` traz tudo pronto, refeito a cada consulta: quem está nele, os PCs, a `dificuldade` e `foraDaConta`, com o motivo de cada um que não entrou (Inimigo ausente, NPC excluído, aliado, que virou PC ou de Ficha completa, que não tem XP, e PC participante sem nível). Quem está fora também não conta no tamanho do grupo nem no multiplicador.
+- A conta está em `src/regras/dificuldade.ts`, com os números das Basic Rules de 2014. A tradução do Guia do Mestre em `livros/` traz dois diferentes (dificuldade média no 11º nível e mortal no 15º), que não foram seguidos. `xpAjustado` só mede a dificuldade; o XP que os adversários valem é `xp`.
+- Todos contam no multiplicador até o Mestre dizer que não (`contaNoMultiplicador`), e o XP de quem não conta ainda é somado. A regra manda não contar quem tem ND bem abaixo da média dos outros, salvo se pesar na luta, sem dar um número: o aplicativo só aponta (`sugestao`) quem tem menos da metade da média ou não soma XP.
+- `CampoDeItens.svelte` é a busca que acrescenta um item, a mesma no Marcador e no Encontro. `sugestoes` de `Links` aceita `serve`, para oferecer só alguns itens.
 
 ## Lixeira
 

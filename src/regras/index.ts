@@ -27,6 +27,14 @@ import { Gravador, type Gravacao } from "./gravador";
 import type { Campo, Opcao, Rascunho } from "./formulario";
 import type { Condicao } from "./dnd5e";
 import type { EfeitoDescrito } from "./efeitos";
+import { quemEstaEm, type Encontro } from "./encontro";
+import {
+  Encontros,
+  type MudancaDeEncontro,
+  type MudancaNoEncontro,
+  type NovoEncontro,
+} from "./encontros";
+import type { EncontroDescrito } from "./descricao-do-encontro";
 import { opcoesDeCondicao, type MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { MudancaDaFichaCompleta } from "./ficha-completa";
@@ -79,6 +87,17 @@ export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-segu
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
 export type { Condicao } from "./dnd5e";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
+export type { Encontro } from "./encontro";
+export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
+export type {
+  AdversarioDescrito,
+  DificuldadeDoEncontro,
+  EncontroDescrito,
+  ForaDaConta,
+  InimigoDescrito,
+  NpcDescrito,
+  PcDoEncontro,
+} from "./descricao-do-encontro";
 export {
   Enquadramento,
   vistaAjustada,
@@ -272,6 +291,15 @@ export interface Acoes {
   desligarMarcador(id: string, item: string): Resultado;
   /** Não vai para a Lixeira: peça confirmação antes. */
   excluirMarcador(id: string): Resultado;
+  criarEncontro(novo: NovoEncontro): ResultadoDaCriacao;
+  alterarEncontro(id: string, mudanca: MudancaDeEncontro): Resultado;
+  /** Um Inimigo, com quantidade 1, ou um NPC. De novo o mesmo, nada muda. */
+  acrescentarAoEncontro(id: string, item: string): Resultado;
+  /** `item` é o Inimigo ou o NPC. */
+  alterarNoEncontro(id: string, item: string, mudanca: MudancaNoEncontro): Resultado;
+  retirarDoEncontro(id: string, item: string): Resultado;
+  /** Todos os PCs da Campanha participam até que se diga que não. Vale só para este Encontro. */
+  escolherPcDoEncontro(id: string, pc: string, participa: boolean): Resultado;
   /**
    * Leva um item de qualquer tipo para a Lixeira. Os links para ele continuam nos
    * textos e nos Marcadores. Antes, mostre `consultas.citacoes` ao Mestre.
@@ -349,6 +377,13 @@ export interface Consultas {
   /** Um Marcador de qualquer Mapa da Campanha aberta. Os de um Mapa estão nele. */
   marcador(id: string): MarcadorNoMapa | null;
   preparoDoMapa(id: string): PreparoDoMapa;
+  /** Os da Campanha aberta, em ordem alfabética. */
+  encontros(): readonly Encontro[];
+  encontro(id: string): Encontro | null;
+  /** Quem está no Encontro e a dificuldade dele, pronto para a tela; `null` se ele não existir. */
+  encontroDescrito(id: string): EncontroDescrito | null;
+  /** Como `sugestoesDeLink`, só com os Inimigos e NPCs que ainda não estão no Encontro. */
+  sugestoesParaEncontro(id: string, busca: string): readonly ItemParaLigar[];
   /** Qualquer item, da Campanha ou da Biblioteca, para abrir um link; `null` se ele não existir. */
   item(id: string): ItemParaLigar | null;
   /** O que mostrar de qualquer item sem sair de onde o Mestre está; `null` se ele não existir. */
@@ -452,10 +487,28 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     avisar,
   );
   const mapas = new Mapas(portas, gravador, citados, avisar);
-  const fontes = { nota: notas.fonte, personagem: personagens.fonte, mapa: mapas.fonte };
+  const encontros = new Encontros(
+    portas,
+    gravador,
+    citados,
+    {
+      personagem: (id) => personagens.achar(id),
+      pcs: () => personagens.listar({ tipo: "pc" }),
+      conteudo: (id) => biblioteca.conteudo(id),
+      nomeDoLink: (id): string => links.nomeDoLink(id),
+      avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
+    },
+    avisar,
+  );
+  const fontes = {
+    nota: notas.fonte,
+    personagem: personagens.fonte,
+    mapa: mapas.fonte,
+    encontro: encontros.fonte,
+  };
   const links = new Links(fontes, biblioteca, citados);
   const copias = new Copias(portas);
-  const itens = { notas, personagens, mapas };
+  const itens = { notas, personagens, mapas, encontros };
   const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar);
   const lixeira = new Lixeira(
     fontes,
@@ -524,6 +577,12 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       ligarMarcador: (id, item) => mapas.marcadores.ligar(id, links.item(item)),
       desligarMarcador: (id, item) => mapas.marcadores.desligar(id, item),
       excluirMarcador: (id) => mapas.marcadores.excluir(id),
+      criarEncontro: (novo) => encontros.criar(novo),
+      alterarEncontro: (id, mudanca) => encontros.alterar(id, mudanca),
+      acrescentarAoEncontro: (id, item) => encontros.acrescentar(id, links.item(item)),
+      alterarNoEncontro: (id, item, mudanca) => encontros.mudarQuemEsta(id, item, mudanca),
+      retirarDoEncontro: (id, item) => encontros.retirar(id, item),
+      escolherPcDoEncontro: (id, pc, participa) => encontros.escolherPc(id, pc, participa),
       excluir: (id) => lixeira.excluir(id),
       restaurar: (id) => lixeira.restaurar(id),
       apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
@@ -557,6 +616,14 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       marcadores: (mapa, filtro) => mapas.marcadores.listar(mapa, filtro),
       marcador: (id) => mapas.marcadores.achar(id),
       preparoDoMapa: (id) => mapas.preparo(id),
+      encontros: () => encontros.lista,
+      encontro: (id) => encontros.achar(id),
+      encontroDescrito: (id) => encontros.descrever(id),
+      sugestoesParaEncontro: (id, busca) => {
+        const encontro = encontros.achar(id);
+        if (!encontro) return [];
+        return links.sugestoes(busca, { exceto: quemEstaEm(encontro), serve: encontros.aceita });
+      },
       item: (id) => links.item(id),
       resumo: (id) => links.resumo(id),
       lixeira: () => lixeira.lista,
@@ -566,7 +633,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       sugestoesParaMarcador: (id, busca) => {
         const achado = mapas.marcadores.achar(id);
         if (!achado) return [];
-        return links.sugestoes(busca, [achado.mapa.id, ...achado.marcador.links]);
+        return links.sugestoes(busca, { exceto: [achado.mapa.id, ...achado.marcador.links] });
       },
       citacoes: (id) => links.citacoes(id),
       textoPuro: (texto) => links.textoPuro(texto),

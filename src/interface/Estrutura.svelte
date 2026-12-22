@@ -12,14 +12,15 @@
   import TelaDaLixeira from "./TelaDaLixeira.svelte";
   import TelaDaNota from "./TelaDaNota.svelte";
   import TelaDeCadastro from "./TelaDeCadastro.svelte";
+  import TelaDeEncontros from "./TelaDeEncontros.svelte";
   import TelaDeMapas from "./TelaDeMapas.svelte";
   import TelaDeNotas from "./TelaDeNotas.svelte";
   import TelaDePersonagens from "./TelaDePersonagens.svelte";
+  import TelaDoEncontro from "./TelaDoEncontro.svelte";
   import TelaDoItemDaBiblioteca from "./TelaDoItemDaBiblioteca.svelte";
   import TelaDoMapa from "./TelaDoMapa.svelte";
   import TelaDoPersonagem from "./TelaDoPersonagem.svelte";
   import TelaInicial from "./TelaInicial.svelte";
-  import TelaVazia from "./TelaVazia.svelte";
 
   // App.svelte recria a estrutura a cada Campanha; a navegação e a barra recomeçam com ela.
   let { campanha }: { campanha: Campanha | null } = $props();
@@ -86,7 +87,11 @@
             <TelaDeNotas />
           {/if}
         {:else if navegacao.atual.tela === "encontros"}
-          <TelaVazia titulo="Encontros" mensagem="Esta Campanha ainda não tem Encontros." />
+          {#if navegacao.atual.item}
+            <TelaDoEncontro id={navegacao.atual.item} />
+          {:else}
+            <TelaDeEncontros />
+          {/if}
         {:else if navegacao.atual.tela === "lixeira"}
           <TelaDaLixeira />
         {:else if navegacao.atual.tela === "cadastro"}

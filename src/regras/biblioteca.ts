@@ -19,7 +19,7 @@ import type { FichaSimples } from "./ficha-simples";
 import { emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
 import type { ItemCitado, PacoteDoItem } from "./itens-citados";
-import type { Resumo } from "./links";
+import type { CondicoesDasSugestoes, Resumo } from "./links";
 import type { Portas } from "./portas";
 import { nomeDaCopia } from "./nome-da-copia";
 import { PREFIXO_DO_PROPRIO } from "./pacote";
@@ -348,13 +348,14 @@ export class Biblioteca {
   /** Para um link: pelo nome em português ou em inglês. */
   sugestoes(
     busca: string,
-    exceto: readonly string[],
+    { exceto = [], serve = () => true }: CondicoesDasSugestoes,
     maximo: number,
   ): readonly ItemDaBiblioteca[] {
     const procurado = simplificar(busca.trim());
     // As entradas já estão em ordem alfabética: basta separá-las pela proximidade.
     const porProximidade: Record<Proximidade, ItemDaBiblioteca[]> = { 0: [], 1: [], 2: [] };
     for (const { item, nomesParaBusca } of this.#entradas) {
+      if (!serve(item)) continue;
       const [melhor] = nomesParaBusca
         .map((nome) => proximidadeSimples(nome, procurado))
         .filter((proximidade) => proximidade !== null)

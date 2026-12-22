@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import { consultarItem } from "./abrir-resumo";
   import { obterBarra } from "./barra.svelte";
+  import CampoDeItens from "./CampoDeItens.svelte";
   import Icone from "./Icone.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
-  import SugestoesDeItens, { andarNasSugestoes } from "./SugestoesDeItens.svelte";
   import { descreverItem } from "./tipos-de-item";
 
   /** Os itens ligados ao Marcador fora do texto das anotações. */
@@ -27,62 +26,12 @@
     ),
   );
 
-  let campo: HTMLInputElement;
-  let busca = $state("");
-  let aberta = $state(false);
-  let marcada = $state(0);
-  let erro = $state("");
-  const sugestoes = $derived(
-    aberta ? ler((consultas) => consultas.sugestoesParaMarcador(id, busca)) : [],
-  );
-  // A lista pode encolher por uma mudança em outro lugar.
-  const escolhida = $derived(Math.min(marcada, sugestoes.length - 1));
-
-  function sugerir(): void {
-    aberta = true;
-    marcada = 0;
-    erro = "";
-    void mostrarSugestoes();
-  }
-
-  /** A lista abre abaixo do campo e pode passar do pé da barra. */
-  async function mostrarSugestoes(): Promise<void> {
-    await tick();
-    for (const alvo of [`${grupo}-sugestoes`, `${grupo}-sugestoes-${escolhida}`]) {
-      document.getElementById(alvo)?.scrollIntoView({ block: "nearest" });
-    }
-  }
-
-  function ligar(item: string): void {
-    const resultado = acoes.ligarMarcador(id, item);
-    erro = resultado.ok ? "" : resultado.erro.mensagem;
-    busca = "";
-    aberta = false;
-  }
+  let campo: CampoDeItens;
 
   function desligar(item: string): void {
     acoes.desligarMarcador(id, item);
     // O botão clicado some junto com o link.
-    campo.focus();
-  }
-
-  function aoTeclar(evento: KeyboardEvent): void {
-    if (evento.isComposing) return;
-    const { key } = evento;
-    if (!aberta) {
-      if (key !== "ArrowDown") return;
-      sugerir();
-    } else if (key === "Escape") {
-      aberta = false;
-    } else if (key === "Enter" && sugestoes.length > 0) {
-      ligar(sugestoes[escolhida]!.id);
-    } else {
-      const outra = sugestoes.length > 0 ? andarNasSugestoes(key, escolhida, sugestoes.length) : null;
-      if (outra === null) return;
-      marcada = outra;
-      void mostrarSugestoes();
-    }
-    evento.preventDefault();
+    campo.focar();
   }
 </script>
 
@@ -131,40 +80,14 @@
       {/each}
     </ul>
   {/if}
-  <div class="novo">
-    <input
-      type="text"
-      role="combobox"
-      aria-label="Ligar a um item"
-      placeholder="Ligar a um item…"
-      autocomplete="off"
-      aria-autocomplete="list"
-      aria-expanded={sugestoes.length > 0}
-      aria-controls={sugestoes.length > 0 ? `${grupo}-sugestoes` : undefined}
-      aria-activedescendant={sugestoes.length > 0 ? `${grupo}-sugestoes-${escolhida}` : undefined}
-      bind:this={campo}
-      bind:value={busca}
-      oninput={sugerir}
-      onclick={sugerir}
-      onkeydown={aoTeclar}
-      onblur={() => (aberta = false)}
-    />
-    {#if sugestoes.length > 0}
-      <SugestoesDeItens
-        id={`${grupo}-sugestoes`}
-        rotulo="Itens para ligar"
-        itens={sugestoes}
-        marcada={escolhida}
-        aoEscolher={ligar}
-      />
-    {/if}
-  </div>
-  <p role="status">
-    {#if aberta && sugestoes.length === 0}
-      {busca.trim() ? "Nenhum outro item com esse nome." : "Não há outro item para ligar."}
-    {/if}
-  </p>
-  {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
+  <CampoDeItens
+    bind:this={campo}
+    rotulo="Ligar a um item"
+    procurar={(busca) => ler((consultas) => consultas.sugestoesParaMarcador(id, busca))}
+    semNome="Nenhum outro item com esse nome."
+    semItens="Não há outro item para ligar."
+    aoEscolher={(item) => acoes.ligarMarcador(id, item)}
+  />
 </section>
 
 <style>
@@ -198,8 +121,7 @@
     overflow-wrap: anywhere;
   }
 
-  small,
-  p {
+  small {
     color: var(--texto-discreto);
     font-size: 0.875rem;
   }
@@ -221,23 +143,5 @@
 
   .ausente {
     text-decoration: none;
-  }
-
-  .novo {
-    --y: calc(100% + 0.25rem);
-
-    position: relative;
-  }
-
-  input {
-    width: 100%;
-  }
-
-  p {
-    margin: 0;
-  }
-
-  p.aviso {
-    color: inherit;
   }
 </style>

@@ -72,11 +72,12 @@
     return `${quantos} ${quantos === 1 ? um : varios}`;
   }
 
-  function resumir({ notas, personagens, mapas }: Restauravel): string {
+  function resumir({ notas, personagens, mapas, encontros }: Restauravel): string {
     return [
       contar(notas, "Nota", "Notas"),
       contar(personagens, "Personagem", "Personagens"),
       contar(mapas, "Mapa", "Mapas"),
+      contar(encontros, "Encontro", "Encontros"),
     ].join(", ");
   }
 </script>

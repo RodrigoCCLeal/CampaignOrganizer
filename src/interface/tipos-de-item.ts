@@ -6,6 +6,7 @@ export const tiposDeItem: Readonly<Record<TipoDeItem, { rotulo: string; tela: Te
   nota: { rotulo: "Nota", tela: "notas" },
   personagem: { rotulo: "Personagem", tela: "personagens" },
   mapa: { rotulo: "Mapa", tela: "mapas" },
+  encontro: { rotulo: "Encontro", tela: "encontros" },
 };
 
 /** O mesmo, para um item da Campanha ou da Biblioteca, que já vem com o que o distingue. */

@@ -6,6 +6,7 @@ import {
   type Item,
   type ItensGuardados,
 } from "./colecao";
+import { formatoDosEncontros, type Encontro } from "./encontro";
 import type { Lido } from "./formato";
 import { formatoDosMapas, type Mapa } from "./mapa";
 import { formatoDasNotas, type Nota } from "./nota";
@@ -16,6 +17,7 @@ export interface Itens {
   readonly notas: ItensGuardados<Nota>;
   readonly personagens: ItensGuardados<Personagem>;
   readonly mapas: ItensGuardados<Mapa>;
+  readonly encontros: ItensGuardados<Encontro>;
 }
 
 export interface ConteudoDaCampanha {
@@ -27,6 +29,7 @@ export const semItens: Itens = {
   notas: nadaGuardado,
   personagens: nadaGuardado,
   mapas: nadaGuardado,
+  encontros: nadaGuardado,
 };
 
 /** Só existem depois do primeiro item do tipo. */
@@ -34,6 +37,7 @@ export const arquivosDeItens: readonly string[] = [
   formatoDasNotas,
   formatoDosPersonagens,
   formatoDosMapas,
+  formatoDosEncontros,
 ].map(({ arquivo }) => arquivo);
 
 /** Todos os JSON de uma Campanha, os mesmos que uma cópia de segurança leva. */
@@ -98,6 +102,7 @@ export function interpretarArquivos(
     notas: itensDe(formatoDasNotas),
     personagens: itensDe(formatoDosPersonagens),
     mapas: itensDe(formatoDosMapas),
+    encontros: itensDe(formatoDosEncontros),
   };
   if (problema) return problema;
   if (!campanha) return { situacao: "sem-campanha" };
