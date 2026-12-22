@@ -9,3 +9,6 @@ __pycache__/
 # Ambientes virtuais
 .venv/
 venv/
+
+# Livros do Mestre (PDFs) e o que for extraído deles
+livros/
