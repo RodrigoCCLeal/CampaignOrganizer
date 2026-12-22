@@ -2,7 +2,7 @@
   "versaoDoFormato": 1,
   "id": "srd-5-1",
   "nome": "SRD 5.1 (recorte)",
-  "versao": 2,
+  "versao": 3,
   "sistema": "dnd5e-2014",
   "livro": "SRD 5.1",
   "publicadoEm": "2023-01-27",
@@ -2999,6 +2999,7 @@
                 "chave": "ability-score-improvement",
                 "nome": "Incremento ou talento",
                 "quantidade": 1,
+                "repetir": true,
                 "entre": {
                   "de": "opcoes",
                   "opcoes": [
@@ -3978,6 +3979,7 @@
                 "chave": "ability-score-improvement",
                 "nome": "Incremento ou talento",
                 "quantidade": 1,
+                "repetir": true,
                 "entre": {
                   "de": "opcoes",
                   "opcoes": [

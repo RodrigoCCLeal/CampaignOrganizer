@@ -9,6 +9,7 @@ import type {
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo } from "./apoio-da-biblioteca";
+import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 
@@ -71,25 +72,11 @@ function valores(...[forca, des, con, int, sab, car]: number[]) {
   return { for: forca!, des: des!, con: con!, int: int!, sab: sab!, car: car! };
 }
 
-function completa(id: string) {
-  const ficha = regras.consultas.ficha(id);
-  if (ficha?.tipo !== "completa") throw new Error("Não usa a Ficha completa.");
-  return ficha;
-}
-
-/** Todos os valores da Ficha, por `chave`. */
-function calculados(id: string): Record<string, ValorDaFicha> {
-  const { atributos, pericias, proficiencia, pv, ca, iniciativa } = completa(id);
-  const todos = [
-    ...atributos.flatMap(({ valor, modificador, salvaguarda }) => [valor, modificador, salvaguarda]),
-    ...pericias,
-    proficiencia,
-    pv,
-    ca,
-    iniciativa,
-  ];
-  return Object.fromEntries(todos.map((valor) => [valor.chave, valor]));
-}
+const completa = (id: string) => fichaCompletaDe(regras, id);
+const calculados = (id: string) => valoresPorChave(completa(id));
+/** O que falta, sem as escolhas pedidas por Efeitos: veja `efeitos-na-ficha.test.ts`. */
+const pendencias = (id: string) =>
+  completa(id).pendencias.filter((pendencia) => !pendencia.includes("falta escolher"));
 
 const escritos = (id: string, ...chaves: string[]) =>
   chaves.map((chave) => calculados(id)[chave]!.escrito);
@@ -102,6 +89,7 @@ const bruenor: MudancaDaFichaCompleta = {
   raca: "raca:dwarf",
   subRaca: "sub-raca:test-dwarf",
   classe: "classe:fighter",
+  antecedente: "antecedente:acolyte",
   nivel: 1,
   atributos: valores(15, 10, 14, 8, 13, 12),
 };
@@ -282,13 +270,14 @@ describe("cálculo base", () => {
 describe("Ficha com escolhas faltando", () => {
   test("em branco, diz o que falta e não mostra nenhum número inventado", () => {
     const id = idDe(regras.acoes.criarPersonagem({ tipo: "pc", nome: "Ezmo" }));
-    const { descricao, escolhas, pendencias } = completa(id);
+    const { descricao, escolhas } = completa(id);
     expect(descricao).toBe("");
     expect(escolhas).toMatchObject({ raca: null, subRaca: null, classe: null, nivel: null });
-    expect(pendencias).toEqual([
+    expect(pendencias(id)).toEqual([
       "Escolha a raça.",
       "Escolha a classe.",
       "Escolha o nível.",
+      "Escolha o antecedente.",
       "Preencha os atributos: Força, Destreza, Constituição, Inteligência, Sabedoria, Carisma.",
     ]);
     for (const { valor, escrito } of Object.values(calculados(id))) {
@@ -305,9 +294,10 @@ describe("Ficha com escolhas faltando", () => {
     expect(faltam("pericia:percepcao")).toEqual(["o valor de Sabedoria"]);
     expect(escritos(id, "ca", "iniciativa", "salvaguarda:des")).toEqual(["11", "+1", "+1"]);
     expect(faltam("ca")).toEqual([]);
-    expect(completa(id).pendencias).toEqual([
+    expect(pendencias(id)).toEqual([
       "Escolha a raça.",
       "Escolha o nível.",
+      "Escolha o antecedente.",
       "Preencha os atributos: Força, Inteligência, Sabedoria, Carisma.",
     ]);
     preencher(id, { classe: null, nivel: 3 });
@@ -315,14 +305,14 @@ describe("Ficha com escolhas faltando", () => {
   });
 
   test("sem raça ou classe, os valores que elas podem mudar são parciais", () => {
-    const id = criar({ nivel: 1, atributos: valores(15, 10, 14, 8, 13, 12) });
+    const id = criar({ ...bruenor, raca: null, subRaca: null, classe: null });
     expect(calculados(id)["salvaguarda:for"]).toMatchObject({
       valor: 2,
       ressalvas: ["Falta escolher a raça.", "Falta escolher a classe."],
     });
     expect(calculados(id).proficiencia!.ressalvas).toEqual([]);
     preencher(id, { raca: "raca:dwarf" });
-    expect(completa(id).pendencias).toEqual(["Escolha a sub-raça.", "Escolha a classe."]);
+    expect(pendencias(id)).toEqual(["Escolha a sub-raça.", "Escolha a classe."]);
     expect(calculados(id)["atributo:for"]!.ressalvas).toEqual([
       "Falta escolher a sub-raça.",
       "Falta escolher a classe.",
@@ -331,87 +321,26 @@ describe("Ficha com escolhas faltando", () => {
 
   test("a sub-raça só é pedida se a raça tiver alguma", () => {
     const id = criar({ ...bruenor, subRaca: null, raca: "raca:dragonborn" });
-    expect(completa(id).pendencias).toEqual([]);
+    expect(pendencias(id)).toEqual([]);
   });
 
   test("com tudo escolhido, os valores que não dependem de mais nada não têm ressalvas", () => {
     const id = criar(bruenor);
     const semRessalvas = Object.values(calculados(id)).filter(({ ressalvas }) => !ressalvas.length);
-    expect(completa(id).pendencias).toEqual([]);
+    expect(pendencias(id)).toEqual([]);
     expect(completa(id).descricao).toBe("Anão de Teste, Guerreiro, 1º nível");
-    // As outras 8 são as perícias entre as quais o guerreiro ainda não pode escolher.
-    expect(semRessalvas).toHaveLength(6 * 3 + 18 + 4 - 8);
+    // As outras 8 são as perícias entre as quais falta o guerreiro escolher.
+    expect(semRessalvas).toHaveLength(Object.keys(calculados(id)).length - 8);
   });
 
   test("limpar uma escolha a devolve às pendências", () => {
     const id = criar(bruenor);
     expect(preencher(id, { nivel: null, atributos: { con: null } })).toEqual({ ok: true });
-    expect(completa(id).pendencias).toEqual([
+    expect(pendencias(id)).toEqual([
       "Escolha o nível.",
       "Preencha os atributos: Constituição.",
     ]);
     expect(escritos(id, "pv", "atributo:for")).toEqual(["—", "17"]);
-  });
-});
-
-describe("Efeitos que ainda não entram na conta", () => {
-  const colina: MudancaDaFichaCompleta = { ...bruenor, subRaca: "sub-raca:hill-dwarf", nivel: 4 };
-  const ressalvas = (id: string, chave: string) => calculados(id)[chave]!.ressalvas.join(" ");
-
-  test("o valor que um deles mudaria aparece como parcial, com o motivo", () => {
-    const id = criar({ ...colina, nivel: 1 });
-    expect(ressalvas(id, "pv")).toBe(
-      "Ainda não conta: Anão da Colina, Tenacidade Anã (+1 por nível nos PV máximos).",
-    );
-    expect(ressalvas(id, "pericia:atletismo")).toContain("Guerreiro (Perícias: escolha 2");
-    // Arcanismo não está entre as que o guerreiro pode escolher.
-    expect(ressalvas(id, "pericia:arcanismo")).toBe("");
-    // O estilo Defesa só vale com armadura, e esta CA é a de quem está sem.
-    expect(ressalvas(id, "ca")).toBe("");
-  });
-
-  test("uma escolha que muda atributos torna parcial tudo o que depende deles", () => {
-    const id = criar({ ...colina, nivel: 8 });
-    for (const chave of ["atributo:for", "modificador:des", "ca", "iniciativa", "pv"]) {
-      expect(ressalvas(id, chave)).toContain(
-        "Guerreiro, Incremento no Valor de Habilidade (4º, 6º e 8º níveis)",
-      );
-    }
-    expect(ressalvas(id, "proficiencia")).toBe("");
-  });
-
-  test("todos estão em uma lista, com a origem, conforme o nível", () => {
-    const id = criar(colina);
-    const lista = () => completa(id).foraDoCalculo.map(({ origem, texto }) => `${origem}: ${texto}`);
-    expect(lista()).toEqual(
-      expect.arrayContaining([
-        "Anão, Resiliência Anã: Resistência a dano: veneno",
-        "Anão da Colina, Tenacidade Anã: +1 por nível nos PV máximos",
-        "Guerreiro, Surto de Ação: Recurso: Surto de Ação, 1 uso por descanso curto ou longo",
-      ]),
-    );
-    expect(lista().join()).not.toContain("Indomável");
-    // O que já entrou na conta não se repete na lista.
-    expect(lista().join()).not.toMatch(/\+2 em Constituição|testes de resistência de Força/);
-    preencher(id, { nivel: 1 });
-    expect(lista().join()).not.toContain("Surto de Ação");
-  });
-
-  test("de um Efeito que só em parte entra na conta, a lista mostra o resto", async () => {
-    const batedor = item("classe", "scout", "Batedor", {
-      dadoDeVida: 8,
-      efeitos: [
-        { tipo: "proficiencia", pericias: ["percepcao"], salvaguardas: ["des"], armaduras: ["leve"] },
-        { tipo: "formula-de-ca", base: 13, atributos: ["des"], escudo: true },
-      ],
-      caracteristicas: [],
-    });
-    await abrir([srd, pacote("outro", "Outro Livro", "2015-01-01", [batedor])]);
-    await regras.acoes.abrirCampanha(PASTA);
-    const id = criar({ ...colina, classe: "classe:scout" });
-    const textos = completa(id).foraDoCalculo.map(({ texto }) => texto);
-    expect(textos).toContain("Proficiência em armaduras leves");
-    expect(ressalvas(id, "ca")).toContain("CA sem armadura: 13 + Destreza");
   });
 });
 
@@ -431,8 +360,9 @@ describe("raça ou classe que não está neste computador", () => {
       "A raça escolhida não está na Biblioteca deste computador: Anão (ausente: Pacote “SRD 5.1 (recorte)”). A escolha está guardada e volta a valer quando ela voltar.",
       "A sub-raça escolhida não está na Biblioteca deste computador: Anão de Teste (ausente: Pacote “Pacote de Teste”). A escolha está guardada e volta a valer quando ela voltar.",
       "A classe escolhida não está na Biblioteca deste computador: Guerreiro (ausente: Pacote “SRD 5.1 (recorte)”). A escolha está guardada e volta a valer quando ela voltar.",
+      "O antecedente escolhido não está na Biblioteca deste computador: Acólito (ausente: Pacote “SRD 5.1 (recorte)”). A escolha está guardada e volta a valer quando ela voltar.",
     ]);
-    expect(sem.pendencias).toEqual([]);
+    expect(pendencias(id)).toEqual([]);
     expect(sem.descricao).toBe(
       "Anão de Teste (ausente: Pacote “Pacote de Teste”), Guerreiro (ausente: Pacote “SRD 5.1 (recorte)”), 1º nível",
     );
@@ -443,6 +373,7 @@ describe("raça ou classe que não está neste computador", () => {
         "A raça escolhida não está na Biblioteca.",
         "A sub-raça escolhida não está na Biblioteca.",
         "A classe escolhida não está na Biblioteca.",
+        "O antecedente escolhido não está na Biblioteca.",
       ],
     });
     expect(calculados(id).pv).toMatchObject({ valor: null, faltam: ["a classe"] });
@@ -465,7 +396,7 @@ describe("raça ou classe que não está neste computador", () => {
     expect(completa(id).ausentes).toEqual([expect.stringContaining("(ausente: Conteúdo próprio)")]);
   });
 
-  test("a raça, a sub-raça e a classe contam como citadas, também na Lixeira", async () => {
+  test("a raça, a sub-raça, a classe e o antecedente contam como citadas, também na Lixeira", async () => {
     const id = criar({ ...bruenor });
     regras.acoes.alterarPersonagem(id, {
       anotacoes: [{ tipo: "paragrafo", trechos: [{ link: "classe:fighter" }] }],
@@ -476,7 +407,7 @@ describe("raça ou classe que não está neste computador", () => {
     regras.acoes.excluir(id);
     await regras.acoes.salvarPendencias();
     const pacoteDoSrd = { id: "srd-5-1", nome: "SRD 5.1 (recorte)" };
-    expect(arquivo().citados).toHaveLength(3);
+    expect(arquivo().citados).toHaveLength(4);
     expect(arquivo().citados).toEqual(
       expect.arrayContaining([
         { id: "raca:dwarf", nome: "Anão", pacote: pacoteDoSrd },
@@ -486,6 +417,7 @@ describe("raça ou classe que não está neste computador", () => {
           pacote: { id: "teste", nome: "Pacote de Teste" },
         },
         { id: "classe:fighter", nome: "Guerreiro", pacote: pacoteDoSrd },
+        { id: "antecedente:acolyte", nome: "Acólito", pacote: pacoteDoSrd },
       ]),
     );
   });
@@ -530,7 +462,7 @@ describe("escolher", () => {
     expect(completa(id).escolhas.subRaca).toBe("sub-raca:test-dwarf");
     expect(preencher(id, { raca: "raca:elf" })).toEqual({ ok: true });
     expect(completa(id).escolhas.subRaca).toBeNull();
-    expect(completa(id).pendencias).toEqual(["Escolha a sub-raça."]);
+    expect(pendencias(id)).toEqual(["Escolha a sub-raça."]);
   });
 
   test("uma sub-raça que deixa de ser da raça não entra na conta", () => {
@@ -541,7 +473,8 @@ describe("escolher", () => {
     const dados = { ...(rascunho.dados as object), raca: "elf" };
     expect(regras.acoes.alterarNaBiblioteca(propria, { ...rascunho, dados })).toEqual({ ok: true });
     expect(escritos(id, "atributo:for")).toEqual(["15"]);
-    expect(completa(id)).toMatchObject({ pendencias: ["Escolha a sub-raça."], ausentes: [] });
+    expect(pendencias(id)).toEqual(["Escolha a sub-raça."]);
+    expect(completa(id).ausentes).toEqual([]);
   });
 
   test.each<[string, MudancaDaFichaCompleta, string]>([
@@ -617,12 +550,15 @@ describe("guardar", () => {
   test("o arquivo só tem as escolhas e o estado atual", async () => {
     criar(bruenor);
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(6);
+    expect(arquivo().versaoDoFormato).toBe(7);
     expect(arquivo().personagens[0].fichaCompleta).toEqual({
       raca: "raca:dwarf",
       subRaca: "sub-raca:test-dwarf",
       classe: "classe:fighter",
+      subclasses: {},
+      antecedente: "antecedente:acolyte",
       nivel: 1,
+      decisoes: [],
       atributos: { for: 15, des: 10, con: 14, int: 8, sab: 13, car: 12 },
       estado: { pvAtuais: null, pvTemporarios: 0, condicoes: [] },
     });
@@ -692,7 +628,7 @@ describe("resumo na barra lateral", () => {
     preencher(id, { subRaca: "sub-raca:hill-dwarf" });
     expect(regras.consultas.resumo(id)?.dados).toContainEqual({
       rotulo: "PV",
-      valor: "6 de 13 (parcial)",
+      valor: "6 de 14",
     });
     preencher(id, { subRaca: null });
     expect(regras.consultas.resumo(id)?.dados).toContainEqual({
@@ -760,7 +696,33 @@ describe("abrir o que está no disco", () => {
     expect(regras.consultas.ficha("g")).toEqual(simples);
   });
 
+  test("uma Ficha completa da versão 6 abre com o que tinha, e o que é novo fica por escolher", async () => {
+    const id = criar({ ...bruenor, antecedente: null });
+    const antes = completa(id);
+    await regras.acoes.salvarPendencias();
+    const versao6 = arquivo();
+    versao6.versaoDoFormato = 6;
+    const [personagem] = versao6.personagens;
+    for (const novo of ["subclasses", "antecedente", "decisoes"]) delete personagem.fichaCompleta[novo];
+    const semFicha = { ...personagem, id: "s", fichaCompleta: null };
+    versao6.personagens.push(semFicha);
+    const item = { ...personagem, id: "x", nome: "Izek" };
+    versao6.lixeira = [{ excluidoEm: "2026-01-02T10:00:00.000Z", item }];
+    expect(await abrirCom(versao6)).toEqual({ ok: true });
+    expect(completa(id)).toEqual(antes);
+    expect(regras.consultas.personagem("s")!.fichaCompleta).toBeNull();
+    regras.acoes.restaurar("x");
+    await reabrir();
+    expect(completa("x")).toEqual(antes);
+    expect(arquivo().versaoDoFormato).toBe(7);
+  });
+
+  const decisao = { origem: "classe:fighter", chave: "skills", nivel: 1, vez: 1, opcoes: ["atletismo"] };
   test.each<[string, (ficha: any) => unknown]>([
+    ["com uma subclasse que não é uma", (ficha) => (ficha.subclasses = { "classe:fighter": "raca:elf" })],
+    ["com uma escolha sem nível", (ficha) => (ficha.decisoes = [{ ...decisao, nivel: null }])],
+    ["com uma escolha sem opções", (ficha) => (ficha.decisoes = [{ ...decisao, opcoes: [] }])],
+    ["com a mesma escolha duas vezes", (ficha) => (ficha.decisoes = [decisao, decisao])],
     ["sem o estado", (ficha) => delete ficha.estado],
     ["com um nível que não existe", (ficha) => (ficha.nivel = 0)],
     ["com um atributo a menos", (ficha) => delete ficha.atributos.car],

@@ -51,6 +51,22 @@ describe("cadastrar", () => {
       atribuicao: null,
     });
   });
+
+  test("um talento diz se pode ser escolhido mais de uma vez; sem marcar, nada é dito", async () => {
+    const regras = await abrirApp(new ArmazenamentoEmMemoria());
+    const cadastrar = (repetivel: boolean) =>
+      criado(
+        regras.acoes.cadastrarNaBiblioteca(
+          "talento",
+          preencher(regras, "talento", { nome: "Firme", texto }, { repetivel }),
+        ),
+      );
+    expect(regras.consultas.itemDaBiblioteca(cadastrar(true))!.dados).toEqual([
+      { rotulo: "Repetição", valor: "pode ser escolhido mais de uma vez" },
+    ]);
+    expect(regras.consultas.itemDaBiblioteca(cadastrar(false))!.dados).toEqual([]);
+  });
+
   test("o item aparece em todas as Campanhas do Sistema e continua depois de reabrir o app", async () => {
     const disco = new ArmazenamentoEmMemoria();
     disco.criarPasta("C:/Barovia");

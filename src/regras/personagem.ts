@@ -1,6 +1,7 @@
 import type { Formato, Item } from "./colecao";
 import { ehFichaCompleta, linksDaFicha, type FichaCompleta } from "./ficha-completa";
 import { ehFichaSimples, type FichaSimples } from "./ficha-simples";
+import { ehObjeto } from "./formato";
 import { falha } from "./resultado";
 import {
   ehTextoFormatado,
@@ -41,7 +42,7 @@ export function ehTipoDePersonagem(valor: unknown): valor is TipoDePersonagem {
 export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 6,
+  versao: 7,
   campo: "personagens",
   ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta }) =>
     ehTipoDePersonagem(tipo) &&
@@ -53,12 +54,16 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
     (fichaCompleta === null || ehFichaCompleta(fichaCompleta)),
   // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira; até a
   // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca; até a 5, a
-  // Ficha completa não tinha conteúdo.
+  // Ficha completa não tinha conteúdo; na 6, ela não tinha subclasse, antecedente nem outras escolhas.
   migrar: (personagem, versao) => ({
     ...personagem,
     ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
     ...(versao <= 3 && { tipoDeFicha: "completa", fichaSimples: null }),
     ...(versao <= 5 && { fichaCompleta: null }),
+    ...(versao === 6 &&
+      ehObjeto(personagem.fichaCompleta) && {
+        fichaCompleta: { ...personagem.fichaCompleta, subclasses: {}, antecedente: null, decisoes: [] },
+      }),
   }),
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,

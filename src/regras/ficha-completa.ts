@@ -1,8 +1,26 @@
 import { atributos, NIVEL_MAXIMO, type Atributo } from "./dnd5e";
 import { estadoInicial, regraDoEstado, type EstadoAtual } from "./estado-atual";
 import type { Nomear } from "./efeitos";
+import {
+  ehDaBiblioteca,
+  ehOAlvo,
+  ehOpcaoDe,
+  escreverAlvo,
+  reunirEfeitos,
+  type Decisao,
+} from "./efeitos-da-ficha";
 import { chavesDe } from "./escrita";
-import { anotar, inteiro, objeto, problemasDe, type Regra } from "./esquema";
+import {
+  anotar,
+  chave,
+  comCondicao,
+  inteiro,
+  lista,
+  objeto,
+  problemasDe,
+  type Regra,
+} from "./esquema";
+import { ehObjeto } from "./formato";
 import { falha, type Falha } from "./resultado";
 import {
   chaveNaBiblioteca,
@@ -20,9 +38,17 @@ export interface FichaCompleta {
   readonly raca: string | null;
   readonly subRaca: string | null;
   readonly classe: string | null;
+  /**
+   * A subclasse escolhida em cada classe. Só vale a da classe atual; a de uma anterior fica
+   * guardada e volta com ela.
+   */
+  readonly subclasses: Readonly<Record<string, string>>;
+  readonly antecedente: string | null;
   readonly nivel: number | null;
   /** Como foram rolados ou distribuídos, antes do que a raça e a classe aumentam. */
   readonly atributos: Readonly<Record<Atributo, number | null>>;
+  /** Também as que o Personagem não tem mais, porque voltam a valer com o nível ou a classe. */
+  readonly decisoes: readonly Decisao[];
   readonly estado: EstadoAtual;
 }
 
@@ -30,14 +56,25 @@ export const fichaEmBranco: FichaCompleta = {
   raca: null,
   subRaca: null,
   classe: null,
+  subclasses: {},
+  antecedente: null,
   nivel: null,
   atributos: { for: null, des: null, con: null, int: null, sab: null, car: null },
+  decisoes: [],
   estado: estadoInicial,
 };
 
 /** Só o que for dado muda. `null` volta a ser algo por escolher. */
-export interface MudancaDaFichaCompleta extends Partial<Omit<FichaCompleta, "atributos" | "estado">> {
+export interface MudancaDaFichaCompleta
+  extends Partial<Omit<FichaCompleta, "atributos" | "estado" | "subclasses" | "decisoes">> {
+  /** A da classe atual ou da que vier na mesma mudança. */
+  readonly subclasse?: string | null;
   readonly atributos?: Partial<FichaCompleta["atributos"]>;
+  /**
+   * Trocam só as de mesmo alvo, na ordem dada e depois do resto da mudança: uma pode ser a que
+   * faz surgir a seguinte.
+   */
+  readonly decisoes?: readonly Decisao[];
 }
 
 const nivel = inteiro(1, NIVEL_MAXIMO);
@@ -59,13 +96,49 @@ function itemDoTipo(tipo: TipoDaBiblioteca): Regra {
   });
 }
 
+const identificador: Regra = (valor, lugar, problemas) => {
+  if (typeof valor !== "string" || !ehDaBiblioteca(valor)) {
+    anotar(problemas, lugar, "deve ser o identificador de um item da Biblioteca");
+  }
+};
+
+const opcaoEscolhida: Regra = (valor, lugar, problemas) => {
+  if (typeof valor !== "string" || !ehDaBiblioteca(valor)) chave(valor, lugar, problemas);
+};
+
+const porClasse: Regra = (valor, lugar, problemas) => {
+  if (!ehObjeto(valor)) return anotar(problemas, lugar, "deve ser um objeto");
+  for (const [classe, subclasse] of Object.entries(valor)) {
+    itemDoTipo("classe")(classe, [...lugar, classe], problemas);
+    if (subclasse === null) anotar(problemas, [...lugar, classe], "não pode ser null");
+    itemDoTipo("subclasse")(subclasse, [...lugar, classe], problemas);
+  }
+};
+
 const regraDaFichaCompleta = objeto({
   raca: itemDoTipo("raca"),
   subRaca: itemDoTipo("sub-raca"),
   classe: itemDoTipo("classe"),
+  subclasses: porClasse,
+  antecedente: itemDoTipo("antecedente"),
   nivel: ouNada(nivel),
   atributos: objeto(
     Object.fromEntries(chavesDe(atributos).map((atributo) => [atributo, ouNada(valorDeAtributo)])),
+  ),
+  decisoes: comCondicao<readonly Decisao[]>(
+    lista(
+      objeto({
+        origem: identificador,
+        chave,
+        nivel,
+        vez: inteiro(1),
+        opcoes: lista(ouNada(opcaoEscolhida), { minimo: 1 }),
+      }),
+    ),
+    (decisoes) =>
+      new Set(decisoes.map(escreverAlvo)).size === decisoes.length
+        ? []
+        : ["não pode repetir uma escolha"],
   ),
   estado: regraDoEstado,
 });
@@ -92,32 +165,64 @@ export interface ItensDaFicha {
   readonly raca: ItemDoTipo<"raca"> | null;
   readonly subRaca: ItemDoTipo<"sub-raca"> | null;
   readonly classe: ItemDoTipo<"classe"> | null;
+  /** Só a partir do nível em que a classe a escolhe. */
+  readonly subclasse: ItemDoTipo<"subclasse"> | null;
+  readonly antecedente: ItemDoTipo<"antecedente"> | null;
 }
 
-export function acharItens(
-  { raca, subRaca, classe }: FichaCompleta,
-  biblioteca: BibliotecaDaFicha,
-): ItensDaFicha {
+export function acharItens(ficha: FichaCompleta, biblioteca: BibliotecaDaFicha): ItensDaFicha {
+  const { raca, subRaca, classe, antecedente } = ficha;
   const achar = <Tipo extends TipoDaBiblioteca>(tipo: Tipo, id: string | null) => {
     const item = id === null ? null : biblioteca.conteudo(id);
     return item?.tipo === tipo ? (item as ItemDoTipo<Tipo>) : null;
   };
   const daRaca = achar("sub-raca", subRaca);
+  const daClasse = achar("classe", classe);
+  const subclasse = achar("subclasse", subclasseEscolhida(ficha));
   return {
     raca: achar("raca", raca),
     // Uma sub-raça de Conteúdo próprio pode ter passado a ser de outra raça.
     subRaca: daRaca && ehDaRaca(daRaca, raca) ? daRaca : null,
-    classe: achar("classe", classe),
+    classe: daClasse,
+    subclasse: jaEscolheSubclasse(ficha, daClasse) && subclasse && ehDaClasse(subclasse, classe) ? subclasse : null,
+    antecedente: achar("antecedente", antecedente),
   };
+}
+
+/** A da classe atual, mesmo que não esteja na Biblioteca. */
+export function subclasseEscolhida({ classe, subclasses }: FichaCompleta): string | null {
+  return classe !== null && Object.hasOwn(subclasses, classe) ? subclasses[classe]! : null;
+}
+
+/** O nível em que a classe escolhe a subclasse; o 1º, se ela não disser. */
+function nivelDaSubclasse({ dados }: ItemDoTipo<"classe">): number {
+  return dados.subclasse?.niveis[0] ?? 1;
+}
+
+export function jaEscolheSubclasse(
+  { nivel }: FichaCompleta,
+  classe: ItemDoTipo<"classe"> | null,
+): boolean {
+  return classe !== null && (nivel ?? 1) >= nivelDaSubclasse(classe);
+}
+
+export function ehDaClasse({ dados }: ItemDoTipo<"subclasse">, classe: string | null): boolean {
+  return idNaBiblioteca({ tipo: "classe", chave: dados.classe }) === classe;
 }
 
 export function ehDaRaca({ dados }: ItemDoTipo<"sub-raca">, raca: string | null): boolean {
   return idNaBiblioteca({ tipo: "raca", chave: dados.raca }) === raca;
 }
 
-/** Os itens da Biblioteca de que a Ficha depende. */
-export function linksDaFicha({ raca, subRaca, classe }: FichaCompleta): string[] {
-  return [raca, subRaca, classe].filter((id) => id !== null);
+/** Os itens da Biblioteca que a Ficha guarda, também os que só voltam a valer com outra classe. */
+export function linksDaFicha(ficha: FichaCompleta): string[] {
+  const { raca, subRaca, classe, subclasses, antecedente, decisoes } = ficha;
+  const escolhidos = decisoes
+    .flatMap(({ opcoes }) => opcoes)
+    .filter((opcao) => opcao !== null && ehDaBiblioteca(opcao));
+  return [raca, subRaca, classe, antecedente, ...Object.values(subclasses), ...escolhidos].filter(
+    (id) => id !== null,
+  );
 }
 
 export function mudarFichaCompleta(
@@ -125,14 +230,16 @@ export function mudarFichaCompleta(
   mudanca: MudancaDaFichaCompleta,
   biblioteca: BibliotecaDaFicha,
 ): { readonly ok: true; readonly ficha: FichaCompleta } | Falha {
-  const nova = { ...ficha, ...mudanca, atributos: { ...ficha.atributos, ...mudanca.atributos } };
+  const { subclasse, decisoes = [], atributos: digitados, ...outras } = mudanca;
+  const nova = { ...ficha, ...outras, atributos: { ...ficha.atributos, ...digitados } };
   // A escolha anterior pode estar ausente da Biblioteca; uma nova, não.
   const foraDela = (tipo: TipoDaBiblioteca, id: string | null, antes: string | null) =>
     id !== null && id !== antes && biblioteca.conteudo(id)?.tipo !== tipo;
   if (
     foraDela("raca", nova.raca, ficha.raca) ||
     foraDela("sub-raca", nova.subRaca, ficha.subRaca) ||
-    foraDela("classe", nova.classe, ficha.classe)
+    foraDela("classe", nova.classe, ficha.classe) ||
+    foraDela("antecedente", nova.antecedente, ficha.antecedente)
   ) {
     return foraDaBiblioteca;
   }
@@ -152,11 +259,73 @@ export function mudarFichaCompleta(
       `${atributos[errado]} deve ser um número inteiro de 1 a ${MAXIMO_DE_UM_ATRIBUTO}.`,
     );
   }
+  let mudada: ReturnType<typeof mudarFichaCompleta> =
+    subclasse === undefined
+      ? { ok: true, ficha: nova }
+      : escolherSubclasse(nova, subclasse, biblioteca);
+  for (const decisao of decisoes) {
+    if (!mudada.ok) break;
+    mudada = decidir(mudada.ficha, decisao, biblioteca);
+  }
+  return mudada;
+}
+
+function decidir(
+  ficha: FichaCompleta,
+  { origem, chave, nivel, vez, opcoes }: Decisao,
+  biblioteca: BibliotecaDaFicha,
+): ReturnType<typeof mudarFichaCompleta> {
+  const alvo = { origem, chave, nivel, vez };
+  const { escolhas } = reunirEfeitos(ficha, acharItens(ficha, biblioteca), biblioteca);
+  const escolha = escolhas.find((outra) => ehOAlvo(outra.alvo, alvo));
+  if (!escolha) return semEssaEscolha;
+  const { quantidade, nome } = escolha.escolha;
+  if (opcoes.length > quantidade) {
+    return falha("dados-invalidos", `A escolha “${nome}” pede ${quantidade}.`);
+  }
+  const antes = escolha.lugares.map(({ opcao }) => opcao);
+  // A que já estava pode não servir mais; uma nova, não.
+  const fora = opcoes.some(
+    (opcao) => opcao !== null && !antes.includes(opcao) && !ehOpcaoDe(escolha, opcao, biblioteca),
+  );
+  if (fora) return falha("dados-invalidos", `A opção escolhida não está entre as opções de “${nome}”.`);
+  const preenchidas = opcoes.slice(0, opcoes.findLastIndex((opcao) => opcao !== null) + 1);
+  const nova = preenchidas.length > 0 ? [{ ...alvo, opcoes: preenchidas }] : [];
+  const outras = ficha.decisoes.filter((outra) => !ehOAlvo(outra, alvo));
+  return { ok: true, ficha: { ...ficha, decisoes: [...outras, ...nova] } };
+}
+
+function escolherSubclasse(
+  ficha: FichaCompleta,
+  subclasse: string | null,
+  biblioteca: BibliotecaDaFicha,
+): ReturnType<typeof mudarFichaCompleta> {
+  const { classe, subclasses } = ficha;
+  if (subclasse === subclasseEscolhida(ficha)) return { ok: true, ficha };
+  if (classe === null) return faltaAClasse;
+  if (subclasse === null) {
+    const { [classe]: _retirada, ...outras } = subclasses;
+    return { ok: true, ficha: { ...ficha, subclasses: outras } };
+  }
+  const item = biblioteca.conteudo(subclasse);
+  if (item?.tipo !== "subclasse") return foraDaBiblioteca;
+  if (!ehDaClasse(item, classe)) return subclasseDeOutra;
+  const nova = { ...ficha, subclasses: { ...subclasses, [classe]: subclasse } };
+  const { classe: daFicha, subclasse: emVigor } = acharItens(nova, biblioteca);
+  if (daFicha && !emVigor) {
+    return falha(
+      "dados-invalidos",
+      `${daFicha.nome} só escolhe a subclasse no ${nivelDaSubclasse(daFicha)}º nível.`,
+    );
+  }
   return { ok: true, ficha: nova };
 }
 
 const foraDaBiblioteca = falha("item-nao-encontrado", "Este item não está mais na Biblioteca.");
 const subRacaDeOutra = falha("dados-invalidos", "Esta sub-raça não é da raça escolhida.");
+const semEssaEscolha = falha("dados-invalidos", "Este Personagem não tem esta escolha.");
+const subclasseDeOutra = falha("dados-invalidos", "Esta subclasse não é da classe escolhida.");
+const faltaAClasse = falha("dados-invalidos", "Escolha antes a classe.");
 const nivelInvalido = falha(
   "dados-invalidos",
   `O nível deve ser um número inteiro de 1 a ${NIVEL_MAXIMO}.`,

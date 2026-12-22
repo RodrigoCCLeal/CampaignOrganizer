@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { FichaCompletaDescrita, MudancaDaFichaCompleta, Opcao } from "../regras";
   import CampoDeNumero from "./CampoDeNumero.svelte";
+  import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
+  import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import EstadoAtual from "./EstadoAtual.svelte";
   import { obterRegras } from "./regras";
   import ValorCalculado from "./ValorCalculado.svelte";
@@ -42,7 +44,7 @@
     <div>
       <p>Falta para a Ficha ficar pronta:</p>
       <ul>
-        {#each ficha.pendencias as pendencia (pendencia)}<li>{pendencia}</li>{/each}
+        {#each ficha.pendencias as pendencia, indice (indice)}<li>{pendencia}</li>{/each}
       </ul>
     </div>
   </div>
@@ -59,10 +61,25 @@
     {@render escolha("Classe", opcoes.classes, ficha.escolhas.classe, (classe) =>
       mudar({ classe }),
     )}
+    {#if opcoes.subclasses.length > 0}
+      {@render escolha("Subclasse", opcoes.subclasses, ficha.escolhas.subclasse, (subclasse) =>
+        mudar({ subclasse }),
+      )}
+    {/if}
+    {@render escolha("Antecedente", opcoes.antecedentes, ficha.escolhas.antecedente, (antecedente) =>
+      mudar({ antecedente }),
+    )}
     {@render escolha("Nível", opcoes.niveis, ficha.escolhas.nivel, (nivel) => mudar({ nivel }))}
   </div>
 {/if}
 {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
+
+{#if opcoes && ficha.decisoes.length > 0}
+  <section aria-labelledby={`${base}-escolhas`}>
+    <h3 id={`${base}-escolhas`}>Escolhas</h3>
+    <DecisoesDaFicha {id} decisoes={ficha.decisoes} opcoes={opcoes.decisoes} />
+  </section>
+{/if}
 
 <EstadoAtual {id} estado={ficha.estado} />
 
@@ -70,7 +87,7 @@
   <h3 id={`${base}-principais`}>Valores principais</h3>
   <p class="discreto">Abra um valor para ver de onde ele vem.</p>
   <div class="colunas">
-    {#each [ficha.pv, ficha.ca, ficha.iniciativa, ficha.proficiencia] as valor (valor.chave)}
+    {#each [ficha.pv, ficha.ca, ficha.iniciativa, ficha.proficiencia, ...ficha.deslocamentos] as valor (valor.chave)}
       <ValorCalculado {valor} />
     {/each}
   </div>
@@ -79,7 +96,7 @@
 <section aria-labelledby={`${base}-atributos`}>
   <h3 id={`${base}-atributos`}>Atributos e salvaguardas</h3>
   <p class="discreto">
-    Digite cada valor como foi rolado ou distribuído, sem os aumentos da raça e da classe.
+    Digite cada valor como foi rolado ou distribuído, sem os aumentos da raça, da classe e dos talentos.
   </p>
   <div class="colunas atributos">
     {#each ficha.atributos as { atributo, nome, valor, modificador, salvaguarda } (atributo)}
@@ -105,20 +122,78 @@
   </div>
 </section>
 
-<section aria-labelledby={`${base}-fora`}>
-  <h3 id={`${base}-fora`}>Ainda fora do cálculo</h3>
-  <p class="discreto">
-    A Ficha ainda não aplica o que está nesta lista, nem subclasse, antecedente, talentos, itens e
-    magias. Um valor que algo da lista pode mudar aparece como “parcial”.
-  </p>
-  {#if ficha.foraDoCalculo.length > 0}
+{#if ficha.recursos.length > 0}
+  <section aria-labelledby={`${base}-recursos`}>
+    <h3 id={`${base}-recursos`}>Recursos</h3>
+    <div class="colunas">
+      {#each ficha.recursos as { chave, nome, usos, recupera } (chave)}
+        <ValorCalculado valor={usos} rotulo={`${nome}, usos por ${recupera}`} />
+      {/each}
+    </div>
+  </section>
+{/if}
+
+{#if ficha.magias.length > 0}
+  <section aria-labelledby={`${base}-magias`}>
+    <h3 id={`${base}-magias`}>Magias concedidas</h3>
+    <ul>
+      {#each ficha.magias as { nome, forma, origem }, indice (indice)}
+        <li><strong>{nome}</strong>, {forma} <span class="discreto">({origem})</span></li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
+{#if ficha.listas.length > 0}
+  <section aria-labelledby={`${base}-listas`}>
+    <h3 id={`${base}-listas`}>Defesas, bônus e proficiências</h3>
+    <div class="colunas grupos">
+      {#each ficha.listas as { titulo, itens } (titulo)}
+        <div>
+          <h4>{titulo}</h4>
+          <ul>
+            {#each itens as { nome, origem } (nome)}
+              <li>{nome} <span class="discreto">({origem})</span></li>
+            {/each}
+          </ul>
+        </div>
+      {/each}
+    </div>
+  </section>
+{/if}
+
+{#if ficha.caracteristicas.length > 0}
+  <section aria-labelledby={`${base}-caracteristicas`}>
+    <h3 id={`${base}-caracteristicas`}>Características</h3>
+    <p class="discreto">
+      O que vale só em certas situações, como vantagem em um teste, está nestes textos e não entra
+      nos números.
+    </p>
+    <div class="colunas grupos">
+      {#each ficha.caracteristicas as { titulo, itens }, indice (`${indice} ${titulo}`)}
+        <div>
+          <h4>{titulo}</h4>
+          <!-- Com o nome na chave, um texto aberto não abre o que tomar o lugar dele. -->
+          {#each itens as { nome, texto }, indice (`${indice} ${nome}`)}
+            <CaracteristicaDaFicha {nome} {texto} />
+          {/each}
+        </div>
+      {/each}
+    </div>
+  </section>
+{/if}
+
+{#if ficha.foraDoCalculo.length > 0}
+  <section aria-labelledby={`${base}-fora`}>
+    <h3 id={`${base}-fora`}>Fora do cálculo</h3>
+    <p class="discreto">Um valor que algo desta lista mudaria aparece como “parcial”.</p>
     <ul>
       {#each ficha.foraDoCalculo as { origem, texto }, indice (indice)}
         <li><strong>{origem}:</strong> {texto}</li>
       {/each}
     </ul>
-  {/if}
-</section>
+  </section>
+{/if}
 
 <style>
   section {
@@ -128,6 +203,7 @@
   }
 
   h3,
+  h4,
   p {
     margin: 0;
   }
@@ -151,7 +227,8 @@
     gap: 0 1.5rem;
   }
 
-  .atributos {
+  .atributos,
+  .grupos {
     row-gap: 1.25rem;
   }
 

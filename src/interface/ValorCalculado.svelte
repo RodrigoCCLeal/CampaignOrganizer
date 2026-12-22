@@ -27,6 +27,7 @@
     {/if}
     {#if valor.faltam.length > 0}<p>Para calcular, falta: {valor.faltam.join(", ")}.</p>{/if}
     {#each valor.ressalvas as ressalva (ressalva)}<p>{ressalva}</p>{/each}
+    {#each valor.situacionais as situacional, indice (indice)}<p>À parte: {situacional}.</p>{/each}
   </div>
 </details>
 

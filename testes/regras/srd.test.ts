@@ -245,7 +245,7 @@ describe("Guerreiro, páginas 24 e 25", () => {
       ["Surto de Ação (2º nível)", "Recurso: Surto de Ação, 1 uso por descanso curto ou longo"],
       [
         "Incremento no Valor de Habilidade (4º, 6º, 8º, 12º, 14º, 16º e 19º níveis)",
-        "Incremento ou talento: escolha 1",
+        "Incremento ou talento: escolha 1 (pode repetir)",
       ],
       ["Indomável (9º nível)", "Recurso: Indomável, 1 uso por descanso longo"],
       ["Indomável: dois usos (13º nível)", "Recurso: Indomável, 2 usos por descanso longo"],
@@ -335,7 +335,7 @@ describe("Mago, páginas 52 a 54", () => {
       ["Recuperação Arcana (1º nível)", "Recurso: Recuperação Arcana, 1 uso por descanso longo"],
       [
         "Incremento no Valor de Habilidade (4º, 8º, 12º, 16º e 19º níveis)",
-        "Incremento ou talento: escolha 1",
+        "Incremento ou talento: escolha 1 (pode repetir)",
       ],
       [
         "Dominar Magia (18º nível)",

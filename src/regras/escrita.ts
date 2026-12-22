@@ -7,6 +7,10 @@ export function comObservacao(texto: string, observacao: string | undefined): st
   return observacao === undefined ? texto : `${texto} (${observacao})`;
 }
 
+export function semRepetir(textos: readonly string[]): string[] {
+  return [...new Set(textos)];
+}
+
 export function maiuscula(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }

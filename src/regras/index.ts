@@ -124,10 +124,19 @@ export type { EstadoDescrito, MudancaDoEstado } from "./estado-atual";
 export type {
   AtributoDaFicha,
   EfeitoForaDoCalculo,
+  ListaDaFicha,
+  MagiaConcedidaNaFicha,
   Parcela,
+  RecursoDaFicha,
   ValorDaFicha,
 } from "./calculo-da-ficha";
-export type { FichaCompletaDescrita, OpcoesDaFicha } from "./descricao-da-ficha";
+export type {
+  DecisaoDescrita,
+  EscolhasFeitas,
+  FichaCompletaDescrita,
+  OpcoesDaFicha,
+} from "./descricao-da-ficha";
+export type { AlvoDaDecisao, Decisao, GrupoDeTextos, TextoDaFicha } from "./efeitos-da-ficha";
 export type { MudancaDaFichaCompleta } from "./ficha-completa";
 export type { FichaSimplesDescrita } from "./ficha-simples";
 export {
@@ -225,8 +234,7 @@ export interface Acoes {
    */
   alterarFichaSimples(id: string, rascunho: Rascunho): Resultado;
   /**
-   * As escolhas da Ficha completa em uso: raça, sub-raça, classe, nível e atributos. Só o que
-   * for dado muda, e `null` volta a ser algo por escolher.
+   * As escolhas da Ficha completa em uso, da raça aos atributos. Só o que for dado muda, e `null` volta a ser algo por escolher.
    */
   alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado;
   /** PV atuais, PV temporários e condições da Ficha em uso. Só o que for dado muda. */

@@ -1,0 +1,447 @@
+import {
+  escreverNiveis,
+  type CaracteristicaComEfeitos,
+  type CaracteristicaPorNivel,
+} from "./caracteristicas";
+import { pericias, type Pericia } from "./dnd5e";
+import { escolhasDe, type Efeito, type Escolha } from "./efeitos";
+import { chavesDe, comObservacao } from "./escrita";
+import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
+import type { Opcao } from "./formulario";
+import { ehDeConteudoProprio } from "./pacote";
+import type { TextoFormatado } from "./texto-formatado";
+import { chaveNaBiblioteca, idNaBiblioteca, type ItemGuardado } from "./tipos-da-biblioteca";
+
+/**
+ * Qual é a escolha. A mesma `chave` pode voltar em outros níveis, e um item que se recebe duas
+ * vezes no mesmo nível, como um talento repetível, tem a `vez` 1 e a 2.
+ */
+export interface AlvoDaDecisao {
+  /** O identificador, na Biblioteca, do item que pede a escolha. */
+  readonly origem: string;
+  readonly chave: string;
+  readonly nivel: number;
+  readonly vez: number;
+}
+
+/** O que o Mestre escolheu. Continua guardado enquanto o Personagem não tem mais a escolha. */
+export interface Decisao extends AlvoDaDecisao {
+  /**
+   * Chaves de opções ou de perícias, ou identificadores de magias ou talentos. `null` é um lugar
+   * ainda vazio antes de um preenchido.
+   */
+  readonly opcoes: readonly (string | null)[];
+}
+
+/** O que resta de uma escolha é o que ela dá. */
+export type EfeitoDireto = Exclude<Efeito, { readonly tipo: "escolha" }>;
+
+/** Um Efeito que já vale no nível do Personagem. */
+export interface EfeitoDaFicha {
+  readonly efeito: EfeitoDireto;
+  /** Como "Anão, Resiliência Anã". */
+  readonly origem: string;
+  /** O nível em que o Personagem o recebeu. */
+  readonly nivel: number;
+}
+
+/** Uma escolha que o Personagem já tem para fazer, feita ou não. */
+export interface EscolhaDaFicha {
+  readonly alvo: AlvoDaDecisao;
+  readonly escolha: Escolha;
+  /** De onde saem as opções; `null` se são as de outra escolha, que ele não tem. */
+  readonly raiz: Raiz | null;
+  /** De onde vem, como "Guerreiro, Perícias". */
+  readonly origem: string;
+  /** Um por opção a escolher. */
+  readonly lugares: readonly Lugar[];
+}
+
+/** A escolha de onde saem as opções; quase sempre, a própria. */
+interface Raiz {
+  readonly item: ItemComEfeitos;
+  readonly chave: string;
+  readonly entre: Fonte;
+}
+
+export type Fonte = Exclude<Escolha["entre"], { readonly de: "escolha" }>;
+
+export interface Lugar {
+  readonly opcao: string | null;
+  /** `null` se vazio. */
+  readonly nome: string | null;
+  readonly situacao:
+    | "vazio"
+    | "vale"
+    /** Já foi escolhida, e só conta uma vez. */
+    | "repetida"
+    /** O item não está na Biblioteca; a escolha volta a valer com ele. */
+    | "ausente"
+    /** O item que pede a escolha mudou, e ela não está mais entre as opções. */
+    | "retirada";
+  /** O que ela dá diretamente, em uma escolha de perícia. */
+  readonly efeito?: EfeitoDireto;
+}
+
+/** O texto de uma característica. Só ele diz o que é situacional, por isso vêm todas. */
+export interface TextoDaFicha {
+  readonly nome: string;
+  readonly texto: TextoFormatado;
+}
+
+/** As de um item, como as da classe. */
+export interface GrupoDeTextos {
+  readonly titulo: string;
+  readonly itens: readonly TextoDaFicha[];
+}
+
+interface Reunido {
+  readonly efeitos: readonly EfeitoDaFicha[];
+  readonly escolhas: readonly EscolhaDaFicha[];
+  readonly caracteristicas: readonly GrupoDeTextos[];
+}
+
+type Caracteristica = CaracteristicaComEfeitos | CaracteristicaPorNivel;
+
+/** Um item que dá Efeitos à Ficha. */
+type ItemComEfeitos = NonNullable<ItensDaFicha[keyof ItensDaFicha]> | Extract<ItemGuardado, { tipo: "talento" }>;
+
+/** De onde sai o que se recebe em um ponto do percurso. */
+interface Contexto {
+  readonly item: ItemComEfeitos;
+  readonly de: "item" | "caracteristica" | "opcao";
+  /** O que vai na origem de cada Efeito. */
+  readonly origem: string;
+  /** Em uma opção, a origem da escolha mais de fora: as do meio só alongariam o texto. */
+  readonly base: string;
+  /** Onde entram os textos. */
+  readonly textos: TextoDaFicha[];
+  readonly desde: number;
+}
+
+/** O que os itens do Personagem dão a ele até o nível atual, com o que o Mestre escolheu. */
+export function reunirEfeitos(
+  { nivel, decisoes }: Pick<FichaCompleta, "nivel" | "decisoes">,
+  { raca, subRaca, classe, subclasse, antecedente }: ItensDaFicha,
+  biblioteca: BibliotecaDaFicha,
+): Reunido {
+  const nivelAtual = nivel ?? 1;
+  const principais = [raca, subRaca, classe, subclasse, antecedente].filter((item) => item !== null);
+  const efeitos: EfeitoDaFicha[] = [];
+  const escolhas: EscolhaDaFicha[] = [];
+  const tomadas = new Tomadas();
+  const vezes = new Map<string, number>();
+
+  const dosTalentos: TextoDaFicha[] = [];
+  const caracteristicas = principais.map((item) => {
+    const itens: TextoDaFicha[] = [];
+    receberItem(item, 1, itens);
+    return { titulo: item.nome, itens };
+  });
+  return {
+    efeitos,
+    escolhas,
+    caracteristicas: [...caracteristicas, { titulo: "Talentos", itens: dosTalentos }].filter(
+      ({ itens }) => itens.length > 0,
+    ),
+  };
+
+  function receberItem(item: ItemComEfeitos, desde: number, textos: TextoDaFicha[]): void {
+    const { dados } = item;
+    // Um talento repetível pode vir duas vezes: o nível diz qual é qual.
+    const repetivel = item.tipo === "talento" && item.dados.repetivel;
+    const nome = comObservacao(item.nome, repetivel ? escreverNiveis([desde]) : undefined);
+    if (item.tipo === "talento") textos.push({ nome, texto: item.texto });
+    if (item.tipo === "antecedente" && item.dados.idiomas !== undefined) {
+      const trechos = [{ texto: item.dados.idiomas }];
+      textos.push({ nome: "Idiomas", texto: [{ tipo: "paragrafo", trechos }] });
+    }
+    receber(dados.efeitos, { item, de: "item", origem: nome, base: nome, textos, desde });
+    if (!("caracteristicas" in dados)) return;
+    for (const caracteristica of dados.caracteristicas as readonly Caracteristica[]) {
+      const niveis = niveisDe(caracteristica);
+      const recebida = niveis.filter((nivel) => nivel <= nivelAtual);
+      if (recebida.length === 0) continue;
+      const quando = niveis.length > 1 ? escreverNiveis(recebida) : undefined;
+      textos.push({ nome: comObservacao(caracteristica.nome, quando), texto: caracteristica.texto });
+      for (const nivel of recebida) {
+        const quando = niveis.length > 1 ? escreverNiveis([nivel]) : undefined;
+        const origem = comObservacao(`${nome}, ${caracteristica.nome}`, quando);
+        receber(caracteristica.efeitos, { item, de: "caracteristica", origem, base: origem, textos, desde: nivel });
+      }
+    }
+  }
+
+  function receber(dados: readonly Efeito[] | undefined, contexto: Contexto): void {
+    for (const efeito of dados ?? []) {
+      const nivel = Math.max(contexto.desde, efeito.nivel ?? 1);
+      if (nivel > nivelAtual) continue;
+      if (efeito.tipo === "escolha") receberEscolha(efeito, { ...contexto, desde: nivel });
+      else efeitos.push({ efeito, origem: contexto.origem, nivel });
+    }
+  }
+
+  function receberEscolha(escolha: Escolha, contexto: Contexto): void {
+    const { item, de, base, textos, desde: nivel } = contexto;
+    // O nome de uma característica já diz qual é a escolha.
+    const origem = de === "caracteristica" ? base : `${base}, ${escolha.nome}`;
+    const semVez = { origem: idNaBiblioteca(item), chave: escolha.chave, nivel };
+    const vez = (vezes.get(escreverAlvo(semVez)) ?? 0) + 1;
+    vezes.set(escreverAlvo(semVez), vez);
+    const alvo = { ...semVez, vez };
+    const raiz = acharRaiz(escolha, item);
+    const feitas = decisoes.find((decisao) => ehOAlvo(decisao, alvo))?.opcoes ?? [];
+    const lugares: Lugar[] = [];
+    // Antes do que vem dentro dela, para as escolhas ficarem na ordem em que são feitas.
+    escolhas.push({ alvo, escolha, raiz, origem, lugares });
+
+    for (let indice = 0; indice < escolha.quantidade; indice++) {
+      const opcao = feitas[indice] ?? null;
+      if (opcao === null) {
+        lugares.push({ opcao, nome: null, situacao: "vazio" });
+        continue;
+      }
+      const achada = raiz && acharOpcao(raiz.entre, opcao, biblioteca);
+      if (!raiz || !achada || achada === "ausente") {
+        const situacao = achada === "ausente" ? "ausente" : "retirada";
+        lugares.push({ opcao, nome: escreverOpcao(opcao, biblioteca), situacao });
+        continue;
+      }
+      const repetida = !tomadas.tomar({ escolha, raiz, opcao, achada });
+      lugares.push({
+        opcao,
+        nome: achada.nome,
+        situacao: repetida ? "repetida" : "vale",
+        ...(achada.efeito && { efeito: achada.efeito }),
+      });
+      if (repetida) continue;
+      if (achada.efeito) efeitos.push({ efeito: achada.efeito, origem, nivel });
+      else if (achada.talento) receberItem(achada.talento, nivel, dosTalentos);
+      else {
+        if (achada.texto) textos.push({ nome: `${escolha.nome}: ${achada.nome}`, texto: achada.texto });
+        const daOpcao = de === "opcao" ? base : origem;
+        receber(achada.efeitos, {
+          item: raiz.item,
+          de: "opcao",
+          origem: `${daOpcao}, ${achada.nome}`,
+          base: daOpcao,
+          textos,
+          desde: nivel,
+        });
+      }
+    }
+  }
+
+  /** Segue de uma escolha à outra até a que tem as opções. Procura primeiro no próprio item. */
+  function acharRaiz(escolha: Escolha, item: ItemComEfeitos): Raiz | null {
+    let atual = escolha;
+    let dono = item;
+    const vistas = new Set<string>();
+    while (atual.entre.de === "escolha") {
+      const { escolha: chave } = atual.entre;
+      if (vistas.has(chave)) return null;
+      vistas.add(chave);
+      const achada = [dono, ...principais].flatMap((candidato) =>
+        escolhasDe(todosOsEfeitosDe(candidato))
+          .filter((outra) => outra.chave === chave)
+          .map((outra) => ({ outra, candidato })),
+      )[0];
+      if (!achada) return null;
+      atual = achada.outra;
+      dono = achada.candidato;
+    }
+    return { item: dono, chave: atual.chave, entre: atual.entre };
+  }
+}
+
+interface OpcaoAchada {
+  readonly nome: string;
+  readonly texto?: TextoFormatado;
+  readonly efeitos?: readonly Efeito[];
+  /** No lugar de `efeitos`, quando o que ela dá é um só. */
+  readonly efeito?: EfeitoDireto;
+  readonly talento?: Extract<ItemGuardado, { tipo: "talento" }>;
+}
+
+/** `null` se ela não está entre as opções. */
+function acharOpcao(
+  entre: Fonte,
+  opcao: string,
+  biblioteca: BibliotecaDaFicha,
+): OpcaoAchada | "ausente" | null {
+  switch (entre.de) {
+    case "opcoes": {
+      const achada = entre.opcoes.find(({ chave }) => chave === opcao);
+      if (!achada) return null;
+      const { nome, texto, efeitos = [] } = achada;
+      return { nome, efeitos, ...(texto && { texto }) };
+    }
+    case "pericias": {
+      if (!(periciasEntre(entre) as readonly string[]).includes(opcao)) return null;
+      const pericia = opcao as Pericia;
+      return { nome: pericias[pericia].nome, efeito: { tipo: entre.efeito, pericias: [pericia] } };
+    }
+    case "magias": {
+      const item = biblioteca.conteudo(opcao);
+      if (!item) return ehDaBiblioteca(opcao) ? "ausente" : null;
+      if (!ehMagiaEntre(item, entre)) return null;
+      const { atributo, usos, preparada } = entre;
+      return {
+        nome: item.nome,
+        efeito: {
+          tipo: "magia",
+          magia: item.chave,
+          ...(atributo && { atributo }),
+          ...(usos && { usos }),
+          ...(preparada && { preparada }),
+        },
+      };
+    }
+    case "talentos": {
+      const item = biblioteca.conteudo(opcao);
+      if (!item) return ehDaBiblioteca(opcao) ? "ausente" : null;
+      return item.tipo === "talento" ? { nome: item.nome, talento: item } : null;
+    }
+  }
+}
+
+export function ehOpcaoDe(
+  { raiz }: EscolhaDaFicha,
+  opcao: string,
+  biblioteca: BibliotecaDaFicha,
+): boolean {
+  const achada = raiz && acharOpcao(raiz.entre, opcao, biblioteca);
+  return achada !== null && achada !== "ausente";
+}
+
+function periciasEntre({ pericias: quais }: Extract<Fonte, { de: "pericias" }>): readonly Pericia[] {
+  return quais ?? chavesDe(pericias);
+}
+
+function ehMagiaEntre(
+  item: ItemGuardado,
+  { classe, nivelDaMagia }: Extract<Fonte, { de: "magias" }>,
+): boolean {
+  return (
+    item.tipo === "magia" && item.dados.nivel === nivelDaMagia && item.dados.classes.includes(classe)
+  );
+}
+
+/** O nome do que foi escolhido, mesmo que não sirva mais. */
+function escreverOpcao(opcao: string, biblioteca: BibliotecaDaFicha): string {
+  if (ehDaBiblioteca(opcao)) return biblioteca.nomeDoLink(opcao);
+  return Object.hasOwn(pericias, opcao) ? pericias[opcao as Pericia].nome : opcao;
+}
+
+/** Se é um item, como uma magia, e não a chave de uma opção. */
+export function ehDaBiblioteca(opcao: string): boolean {
+  return chaveNaBiblioteca(opcao) !== null;
+}
+
+interface Tomada {
+  readonly escolha: Escolha;
+  readonly raiz: Raiz;
+  readonly opcao: string;
+  readonly achada: OpcaoAchada;
+}
+
+/**
+ * O que já foi escolhido, para nada contar duas vezes. Uma opção não se repete na mesma escolha,
+ * também em outro nível, nem entre ela e outra que usa as opções dela, nem um talento no Personagem
+ * inteiro. As que podem repetir, como os aumentos de atributo, dizem isso com `repetir`.
+ */
+class Tomadas {
+  readonly #feitas: Tomada[] = [];
+
+  /** `false` se repete outra e não pode. */
+  tomar(nova: Tomada): boolean {
+    const repete = this.#feitas.some((outra) => outra.opcao === nova.opcao && seExcluem(outra, nova));
+    const pode = nova.escolha.repetir || nova.achada.talento?.dados.repetivel;
+    if (repete && !pode) return false;
+    this.#feitas.push(nova);
+    return true;
+  }
+}
+
+function seExcluem(a: Pick<Tomada, "raiz">, b: Pick<Tomada, "raiz">): boolean {
+  if (a.raiz.entre.de === "talentos" && b.raiz.entre.de === "talentos") return true;
+  return a.raiz.chave === b.raiz.chave && idNaBiblioteca(a.raiz.item) === idNaBiblioteca(b.raiz.item);
+}
+
+/**
+ * O que oferecer em cada lugar de cada escolha, pelo `escreverAlvo` dela: o que já está nele e o
+ * que ainda não foi escolhido em outro.
+ */
+export function opcoesDasEscolhas(
+  escolhas: readonly EscolhaDaFicha[],
+  biblioteca: BibliotecaDaFicha,
+): Readonly<Record<string, readonly (readonly Opcao<string>[])[]>> {
+  const comOpcoes = escolhas.map((daFicha) => {
+    const { escolha, alvo, raiz, lugares } = daFicha;
+    const todas = raiz ? opcoesDaFonte(raiz.entre, biblioteca) : [];
+    const deOutras = escolhas
+      .filter((outra) => outra !== daFicha && raiz && outra.raiz)
+      .filter((outra) => seExcluem({ raiz: outra.raiz! }, { raiz: raiz! }))
+      .flatMap((outra) => outra.lugares.map(({ opcao }) => opcao));
+    const porLugar = lugares.map(({ opcao: atual, nome }, lugar) => {
+      const daqui = lugares.filter((_, outro) => outro !== lugar).map(({ opcao }) => opcao);
+      const tomadas = new Set(escolha.repetir ? [] : [...deOutras, ...daqui]);
+      const livres = todas.filter(
+        ({ valor, repetivel }) => valor === atual || repetivel || !tomadas.has(valor),
+      );
+      // A que não serve mais continua à vista, para o Mestre saber o que está trocando.
+      const fora = atual !== null && !livres.some(({ valor }) => valor === atual);
+      return [
+        ...(fora ? [{ valor: atual, rotulo: nome ?? atual }] : []),
+        ...livres.map(({ valor, rotulo }) => ({ valor, rotulo })),
+      ];
+    });
+    return [escreverAlvo(alvo), porLugar] as const;
+  });
+  return Object.fromEntries(comOpcoes);
+}
+
+/** Para uma lista de itens da Biblioteca. */
+export function opcaoDoItem(item: ItemGuardado): Opcao<string> {
+  const valor = idNaBiblioteca(item);
+  const observacao = ehDeConteudoProprio(valor) ? "Conteúdo próprio" : undefined;
+  return { valor, rotulo: comObservacao(item.nome, observacao) };
+}
+
+function opcoesDaFonte(
+  entre: Fonte,
+  biblioteca: BibliotecaDaFicha,
+): readonly (Opcao<string> & { readonly repetivel?: true | undefined })[] {
+  switch (entre.de) {
+    case "opcoes":
+      return entre.opcoes.map(({ chave, nome }) => ({ valor: chave, rotulo: nome }));
+    case "pericias":
+      return periciasEntre(entre).map((pericia) => ({ valor: pericia, rotulo: pericias[pericia].nome }));
+    case "magias":
+      return biblioteca.doTipo("magia").filter((magia) => ehMagiaEntre(magia, entre)).map(opcaoDoItem);
+    case "talentos":
+      return biblioteca
+        .doTipo("talento")
+        .map((talento) => ({ ...opcaoDoItem(talento), repetivel: talento.dados.repetivel }));
+  }
+}
+
+export function ehOAlvo(a: AlvoDaDecisao, b: AlvoDaDecisao): boolean {
+  return a.origem === b.origem && a.chave === b.chave && a.nivel === b.nivel && a.vez === b.vez;
+}
+
+export function escreverAlvo(alvo: Omit<AlvoDaDecisao, "vez"> & { readonly vez?: number }): string {
+  const { origem, chave, nivel, vez } = alvo;
+  return [origem, chave, nivel, ...(vez === undefined ? [] : [vez])].join("|");
+}
+
+/** Todos os níveis em que é recebida. */
+function niveisDe(caracteristica: Caracteristica): readonly number[] {
+  const outros = "tambemEm" in caracteristica ? (caracteristica.tambemEm ?? []) : [];
+  return [caracteristica.nivel ?? 1, ...outros];
+}
+
+function todosOsEfeitosDe({ dados }: ItemComEfeitos): readonly Efeito[] {
+  const caracteristicas: readonly Caracteristica[] = "caracteristicas" in dados ? dados.caracteristicas : [];
+  return [...(dados.efeitos ?? []), ...caracteristicas.flatMap(({ efeitos = [] }) => efeitos)];
+}

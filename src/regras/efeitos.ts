@@ -121,7 +121,7 @@ interface FormulaDeCA {
   readonly escudo: boolean;
 }
 
-interface Proficiencias {
+export interface Proficiencias {
   readonly pericias?: readonly Pericia[];
   readonly salvaguardas?: readonly Atributo[];
   readonly armaduras?: readonly TipoDeArmadura[];
@@ -400,7 +400,8 @@ export function problemasDasEscolhas(efeitos: readonly Efeito[]): string[] {
   ];
 }
 
-function escolhasDe(efeitos: readonly Efeito[]): Escolha[] {
+/** As de uma opção vêm logo depois da escolha em que ela está. */
+export function escolhasDe(efeitos: readonly Efeito[]): Escolha[] {
   return efeitos.flatMap((efeito) => {
     if (efeito.tipo !== "escolha") return [];
     const { entre } = efeito;
@@ -425,7 +426,7 @@ export function descreverEfeitos(
     const opcoes =
       efeito.tipo === "escolha" && efeito.entre.de === "opcoes" ? efeito.entre.opcoes : [];
     return {
-      texto: inicio + escrever(efeito, nomear),
+      texto: inicio + escreverEfeito(efeito, nomear),
       opcoes: opcoes.map(({ nome, texto = [], efeitos }) => ({
         nome,
         texto,
@@ -435,7 +436,8 @@ export function descreverEfeitos(
   });
 }
 
-function escrever(efeito: Efeito, nomear: Nomear): string {
+/** Sem o nível em que passa a valer. */
+export function escreverEfeito(efeito: Efeito, nomear: Nomear): string {
   switch (efeito.tipo) {
     case "bonus":
       return escreverBonus(efeito);
@@ -545,7 +547,7 @@ function escreverDanos({ danos = [], condicao }: { danos?: readonly TipoDeDano[]
   return condicao === undefined ? nomes : `${nomes} ${condicao}`;
 }
 
-function escreverFormaDeConjurar({ atributo, usos, preparada }: FormaDeConjurar): string[] {
+export function escreverFormaDeConjurar({ atributo, usos, preparada }: FormaDeConjurar): string[] {
   return [
     ...(usos === "a-vontade" ? ["à vontade"] : []),
     ...(typeof usos === "object"
