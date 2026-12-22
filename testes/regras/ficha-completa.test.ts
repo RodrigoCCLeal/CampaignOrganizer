@@ -550,7 +550,7 @@ describe("guardar", () => {
   test("o arquivo só tem as escolhas e o estado atual", async () => {
     criar(bruenor);
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(7);
+    expect(arquivo().versaoDoFormato).toBe(8);
     expect(arquivo().personagens[0].fichaCompleta).toEqual({
       raca: "raca:dwarf",
       subRaca: "sub-raca:test-dwarf",
@@ -559,6 +559,7 @@ describe("guardar", () => {
       antecedente: "antecedente:acolyte",
       nivel: 1,
       decisoes: [],
+      fixados: {},
       atributos: { for: 15, des: 10, con: 14, int: 8, sab: 13, car: 12 },
       estado: { pvAtuais: null, pvTemporarios: 0, condicoes: [] },
     });
@@ -703,7 +704,9 @@ describe("abrir o que está no disco", () => {
     const versao6 = arquivo();
     versao6.versaoDoFormato = 6;
     const [personagem] = versao6.personagens;
-    for (const novo of ["subclasses", "antecedente", "decisoes"]) delete personagem.fichaCompleta[novo];
+    for (const novo of ["subclasses", "antecedente", "decisoes", "fixados"]) {
+      delete personagem.fichaCompleta[novo];
+    }
     const semFicha = { ...personagem, id: "s", fichaCompleta: null };
     versao6.personagens.push(semFicha);
     const item = { ...personagem, id: "x", nome: "Izek" };
@@ -714,7 +717,7 @@ describe("abrir o que está no disco", () => {
     regras.acoes.restaurar("x");
     await reabrir();
     expect(completa("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(7);
+    expect(arquivo().versaoDoFormato).toBe(8);
   });
 
   const decisao = { origem: "classe:fighter", chave: "skills", nivel: 1, vez: 1, opcoes: ["atletismo"] };

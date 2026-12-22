@@ -50,6 +50,26 @@
   </div>
 {/if}
 
+{#if ficha.fixadosSemUso.length > 0}
+  <div class="aviso informacao">
+    <div>
+      <p>Alterados à mão, mas este Personagem não os tem agora. Voltam a valer se ele os tiver:</p>
+      <ul>
+        {#each ficha.fixadosSemUso as { chave, rotulo, escrito } (chave)}
+          <li>
+            {rotulo}: <strong>{escrito}</strong>
+            <button
+              type="button"
+              aria-label={`Retirar ${rotulo}`}
+              onclick={() => mudar({ fixados: { [chave]: null } })}>Retirar</button
+            >
+          </li>
+        {/each}
+      </ul>
+    </div>
+  </div>
+{/if}
+
 {#if opcoes}
   <div class="escolhas">
     {@render escolha("Raça", opcoes.racas, ficha.escolhas.raca, (raca) => mudar({ raca }))}
@@ -85,10 +105,10 @@
 
 <section aria-labelledby={`${base}-principais`}>
   <h3 id={`${base}-principais`}>Valores principais</h3>
-  <p class="discreto">Abra um valor para ver de onde ele vem.</p>
+  <p class="discreto">Abra um valor para ver de onde ele vem ou alterá-lo à mão.</p>
   <div class="colunas">
     {#each [ficha.pv, ficha.ca, ficha.iniciativa, ficha.proficiencia, ...ficha.deslocamentos] as valor (valor.chave)}
-      <ValorCalculado {valor} />
+      <ValorCalculado {id} {valor} />
     {/each}
   </div>
 </section>
@@ -107,9 +127,9 @@
           aoMudar={(digitado) =>
             acoes.alterarFichaCompleta(id, { atributos: { [atributo]: digitado } })}
         />
-        <ValorCalculado {valor} rotulo="Valor final" />
-        <ValorCalculado valor={modificador} rotulo="Modificador" />
-        <ValorCalculado valor={salvaguarda} rotulo="Salvaguarda" />
+        <ValorCalculado {id} {valor} rotulo="Valor final" />
+        <ValorCalculado {id} valor={modificador} rotulo="Modificador" />
+        <ValorCalculado {id} valor={salvaguarda} rotulo="Salvaguarda" />
       </div>
     {/each}
   </div>
@@ -118,7 +138,7 @@
 <section aria-labelledby={`${base}-pericias`}>
   <h3 id={`${base}-pericias`}>Perícias</h3>
   <div class="colunas">
-    {#each ficha.pericias as valor (valor.chave)}<ValorCalculado {valor} />{/each}
+    {#each ficha.pericias as valor (valor.chave)}<ValorCalculado {id} {valor} />{/each}
   </div>
 </section>
 
@@ -127,7 +147,7 @@
     <h3 id={`${base}-recursos`}>Recursos</h3>
     <div class="colunas">
       {#each ficha.recursos as { chave, nome, usos, recupera } (chave)}
-        <ValorCalculado valor={usos} rotulo={`${nome}, usos por ${recupera}`} />
+        <ValorCalculado {id} valor={usos} rotulo={`${nome}, usos por ${recupera}`} />
       {/each}
     </div>
   </section>

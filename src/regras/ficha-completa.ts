@@ -1,4 +1,5 @@
-import { atributos, NIVEL_MAXIMO, type Atributo } from "./dnd5e";
+import { calcularFicha, listarValores } from "./calculo-da-ficha";
+import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "./dnd5e";
 import { estadoInicial, regraDoEstado, type EstadoAtual } from "./estado-atual";
 import type { Nomear } from "./efeitos";
 import {
@@ -28,6 +29,7 @@ import {
   type ItemGuardado,
   type TipoDaBiblioteca,
 } from "./tipos-da-biblioteca";
+import { problemaDoFixado, regraDosFixados, type Fixados } from "./valor-fixado";
 
 /**
  * O que o Mestre escolheu e o que muda em jogo. O que se calcula disso nunca é guardado: veja
@@ -49,6 +51,8 @@ export interface FichaCompleta {
   readonly atributos: Readonly<Record<Atributo, number | null>>;
   /** Também as que o Personagem não tem mais, porque voltam a valer com o nível ou a classe. */
   readonly decisoes: readonly Decisao[];
+  /** Também os de valores que o Personagem não tem mais, porque podem voltar. */
+  readonly fixados: Fixados;
   readonly estado: EstadoAtual;
 }
 
@@ -61,12 +65,13 @@ export const fichaEmBranco: FichaCompleta = {
   nivel: null,
   atributos: { for: null, des: null, con: null, int: null, sab: null, car: null },
   decisoes: [],
+  fixados: {},
   estado: estadoInicial,
 };
 
 /** Só o que for dado muda. `null` volta a ser algo por escolher. */
 export interface MudancaDaFichaCompleta
-  extends Partial<Omit<FichaCompleta, "atributos" | "estado" | "subclasses" | "decisoes">> {
+  extends Partial<Omit<FichaCompleta, "atributos" | "estado" | "subclasses" | "decisoes" | "fixados">> {
   /** A da classe atual ou da que vier na mesma mudança. */
   readonly subclasse?: string | null;
   readonly atributos?: Partial<FichaCompleta["atributos"]>;
@@ -75,10 +80,11 @@ export interface MudancaDaFichaCompleta
    * faz surgir a seguinte.
    */
   readonly decisoes?: readonly Decisao[];
+  /** Pela `chave` de cada valor. `null` o volta ao cálculo. */
+  readonly fixados?: Readonly<Record<string, number | null>>;
 }
 
 const nivel = inteiro(1, NIVEL_MAXIMO);
-const MAXIMO_DE_UM_ATRIBUTO = 30;
 const valorDeAtributo = inteiro(1, MAXIMO_DE_UM_ATRIBUTO);
 
 function ouNada(regra: Regra): Regra {
@@ -140,6 +146,7 @@ const regraDaFichaCompleta = objeto({
         ? []
         : ["não pode repetir uma escolha"],
   ),
+  fixados: regraDosFixados,
   estado: regraDoEstado,
 });
 
@@ -230,7 +237,7 @@ export function mudarFichaCompleta(
   mudanca: MudancaDaFichaCompleta,
   biblioteca: BibliotecaDaFicha,
 ): { readonly ok: true; readonly ficha: FichaCompleta } | Falha {
-  const { subclasse, decisoes = [], atributos: digitados, ...outras } = mudanca;
+  const { subclasse, decisoes = [], atributos: digitados, fixados = {}, ...outras } = mudanca;
   const nova = { ...ficha, ...outras, atributos: { ...ficha.atributos, ...digitados } };
   // A escolha anterior pode estar ausente da Biblioteca; uma nova, não.
   const foraDela = (tipo: TipoDaBiblioteca, id: string | null, antes: string | null) =>
@@ -267,7 +274,34 @@ export function mudarFichaCompleta(
     if (!mudada.ok) break;
     mudada = decidir(mudada.ficha, decisao, biblioteca);
   }
-  return mudada;
+  return mudada.ok ? fixarValores(mudada.ficha, fixados, biblioteca) : mudada;
+}
+
+function fixarValores(
+  ficha: FichaCompleta,
+  mudancas: NonNullable<MudancaDaFichaCompleta["fixados"]>,
+  biblioteca: BibliotecaDaFicha,
+): ReturnType<typeof mudarFichaCompleta> {
+  const fixados = { ...ficha.fixados };
+  const novos: [string, number][] = [];
+  for (const [chave, valor] of Object.entries(mudancas)) {
+    if (valor === null) delete fixados[chave];
+    else novos.push([chave, valor]);
+  }
+  if (novos.length > 0) {
+    const itens = acharItens(ficha, biblioteca);
+    const { efeitos } = reunirEfeitos(ficha, itens, biblioteca);
+    const valores = listarValores(calcularFicha(ficha, itens, efeitos, [], biblioteca));
+    for (const [chave, valor] of novos) {
+      const daFicha = valores.find((outro) => outro.chave === chave);
+      if (!daFicha) return semEsseValor;
+      const problema = problemaDoFixado(chave, valor);
+      if (problema) return falha("dados-invalidos", `“${daFicha.rotulo}” ${problema}.`);
+      // Sem isto, -0 apareceria com o sinal.
+      fixados[chave] = valor + 0;
+    }
+  }
+  return { ok: true, ficha: { ...ficha, fixados } };
 }
 
 function decidir(
@@ -323,6 +357,7 @@ function escolherSubclasse(
 
 const foraDaBiblioteca = falha("item-nao-encontrado", "Este item não está mais na Biblioteca.");
 const subRacaDeOutra = falha("dados-invalidos", "Esta sub-raça não é da raça escolhida.");
+const semEsseValor = falha("dados-invalidos", "Este Personagem não tem este valor na Ficha.");
 const semEssaEscolha = falha("dados-invalidos", "Este Personagem não tem esta escolha.");
 const subclasseDeOutra = falha("dados-invalidos", "Esta subclasse não é da classe escolhida.");
 const faltaAClasse = falha("dados-invalidos", "Escolha antes a classe.");

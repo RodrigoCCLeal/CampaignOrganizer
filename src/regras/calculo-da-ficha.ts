@@ -1,3 +1,4 @@
+import { escreverMetros } from "./deslocamento";
 import {
   armaduras,
   atributos,
@@ -23,8 +24,8 @@ import {
   type Quantidade,
 } from "./efeitos";
 import type { EfeitoDaFicha, EfeitoDireto, Fonte } from "./efeitos-da-ficha";
-import { chavesDe, comObservacao, numero, semRepetir } from "./escrita";
-import type { FichaCompleta, ItensDaFicha } from "./ficha-completa";
+import { chavesDe, comObservacao, semRepetir } from "./escrita";
+import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
 import { idNaBiblioteca } from "./tipos-da-biblioteca";
 
 /** Uma parte de um valor e de onde ela vem. A soma das parcelas é sempre o valor. */
@@ -35,10 +36,8 @@ export interface Parcela {
   readonly escrito: string;
 }
 
-export interface ValorDaFicha {
-  /** Não se repete na Ficha, como "pv", "modificador:for" ou "pericia:atletismo". */
-  readonly chave: string;
-  readonly rotulo: string;
+/** O que as contas dizem de um valor. */
+export interface Calculo {
   /** `null` se ainda falta algo para calculá-lo. */
   readonly valor: number | null;
   /** Pronto para a tela; "—" sem o valor. */
@@ -49,6 +48,14 @@ export interface ValorDaFicha {
   readonly faltam: readonly string[];
   /** O que pode mudá-lo e ainda não entrou na conta. Com alguma, o valor é parcial. */
   readonly ressalvas: readonly string[];
+}
+
+export interface ValorDaFicha extends Calculo {
+  /** Não se repete na Ficha, como "pv", "modificador:for" ou "pericia:atletismo". */
+  readonly chave: string;
+  readonly rotulo: string;
+  /** O que ele seria sem o Valor fixado que está no lugar dele; `null` se é o próprio calculado. */
+  readonly calculado: Calculo | null;
   /** O que o muda só em certas situações, e por isso não está nele. */
   readonly situacionais: readonly string[];
 }
@@ -124,12 +131,29 @@ export const todosOsValores: readonly string[] = [
   "iniciativa",
 ];
 
+/** Todos, um a um, sem os agrupar. */
+export function listarValores(valores: ValoresDaFicha): ValorDaFicha[] {
+  const { atributos, pericias, proficiencia, pv, ca, iniciativa, deslocamentos, recursos } = valores;
+  return [
+    ...atributos.flatMap(({ valor, modificador, salvaguarda }) => [valor, modificador, salvaguarda]),
+    ...pericias,
+    proficiencia,
+    pv,
+    ca,
+    iniciativa,
+    ...deslocamentos,
+    ...recursos.map(({ usos }) => usos),
+  ];
+}
+
 /** Uma parcela que pode ainda não ser conhecida. */
 interface Termo {
   readonly origem: string;
   readonly valor: number | null;
   readonly faltam?: readonly string[];
   readonly ressalvas?: readonly string[];
+  /** O rótulo do Valor fixado de onde ele sai, se sai de um. */
+  readonly fixado?: string | undefined;
 }
 
 /** Até onde um aumento leva um atributo, se o Efeito não disser outro limite. */
@@ -144,12 +168,38 @@ export interface Incerteza {
 
 /** Das escolhas e dos Efeitos que já valem aos valores. */
 export function calcularFicha(
-  { nivel, atributos: digitados }: FichaCompleta,
+  { nivel, atributos: digitados, fixados }: FichaCompleta,
   { raca, classe }: ItensDaFicha,
   efeitos: readonly EfeitoDaFicha[],
   incertezas: readonly Incerteza[],
-  { nomear, temItem }: { readonly nomear: Nomear; readonly temItem: (id: string) => boolean },
+  { nomear, conteudo }: Pick<BibliotecaDaFicha, "nomear" | "conteudo">,
 ): ValoresDaFicha {
+  /** O fixado, se houver, já entra aqui no lugar do calculado: é ele que os outros valores usam. */
+  const somar = (
+    chave: string,
+    rotulo: string,
+    escrever: (valor: number) => string,
+    termos: readonly Termo[],
+    ressalvas: readonly string[] = [],
+    situacionais: readonly string[] = [],
+  ): ValorDaFicha => {
+    const calculado = calcular(escrever, termos, ressalvas);
+    const fixado = fixados[chave];
+    if (fixado === undefined) return { chave, rotulo, ...calculado, calculado: null, situacionais };
+    const parcela = { origem: "Alterado à mão", valor: fixado, escrito: escrever(fixado) };
+    return {
+      chave,
+      rotulo,
+      valor: fixado,
+      escrito: parcela.escrito,
+      parcelas: [parcela],
+      faltam: [],
+      ressalvas: [],
+      calculado,
+      situacionais,
+    };
+  };
+
   const foraDoCalculo = efeitos.flatMap(({ efeito, origem }) =>
     ehAumento(efeito) && dependeDeAtributo(efeito.valor)
       ? [{ origem, texto: escreverEfeito(efeito, nomear), muda: `atributo:${efeito.atributo}` }]
@@ -174,7 +224,7 @@ export function calcularFicha(
   const comProficiencia = (origens: readonly string[], rotulo = proficiencia.rotulo): Termo[] =>
     origens.length === 0
       ? []
-      : [{ ...termoDe(proficiencia), origem: `${rotulo} (${origens.join("; ")})` }];
+      : [citarFixado(termoDe(proficiencia), `${rotulo} (${origens.join("; ")})`, rotulo)];
 
   const medir = (quantidade: Quantidade, origem: string): Termo => {
     if (typeof quantidade === "number") return { origem, valor: quantidade };
@@ -186,8 +236,7 @@ export function calcularFicha(
           ? termoDe(proficiencia)
           : modificadorDe(de);
     return {
-      ...base,
-      origem,
+      ...citarFixado(base, origem),
       valor: base.valor === null ? null : Math.max(minimo, base.valor * vezes),
     };
   };
@@ -214,8 +263,7 @@ export function calcularFicha(
     );
     const mod = somar(`modificador:${atributo}`, `Modificador de ${nome}`, comSinal, [
       {
-        ...termoDe(valor),
-        origem: `${nome} ${valor.escrito}`,
+        ...citarFixado(termoDe(valor), `${nome} ${valor.escrito}`, nome),
         valor: valor.valor === null ? null : modificador(valor.valor),
       },
     ]);
@@ -224,7 +272,9 @@ export function calcularFicha(
   // Nenhum depende do modificador de outro: veja `foraDoCalculo`.
   const semSalvaguardas = chavesDe(atributos).map(calcularAtributo);
   function modificadorDe(atributo: Atributo): Termo {
-    return termoDe(semSalvaguardas.find((outro) => outro.atributo === atributo)!.modificador);
+    const { valor, modificador } = semSalvaguardas.find((outro) => outro.atributo === atributo)!;
+    if (modificador.calculado) return termoDe(modificador);
+    return citarFixado({ ...termoDe(modificador), fixado: termoDe(valor).fixado }, modificador.rotulo);
   }
 
   return {
@@ -289,7 +339,7 @@ export function calcularFicha(
       const id = idNaBiblioteca({ tipo: "magia", chave: efeito.magia });
       return [
         {
-          id: temItem(id) ? id : null,
+          id: conteudo(id) ? id : null,
           nome: nomear("magia", efeito.magia),
           forma: escreverFormaDeConjurar(efeito).join(", "),
           origem,
@@ -346,7 +396,7 @@ export function calcularFicha(
         somar(
           chave,
           comObservacao(`Deslocamento de ${deslocamentos[modo]}`, doModo?.observacao),
-          (metros) => `${numero.format(metros)} m`,
+          escreverMetros,
           [...base, ...sempre],
           ressalvasDe(chave),
           situacionais,
@@ -596,26 +646,30 @@ function juntarIguais(termos: readonly Termo[]): Termo[] {
   return juntos;
 }
 
-function termoDe({ rotulo, valor, faltam, ressalvas }: ValorDaFicha): Termo {
-  return { origem: rotulo, valor, faltam, ressalvas };
+function termoDe({ rotulo, valor, faltam, ressalvas, calculado }: ValorDaFicha): Termo {
+  const fixado = calculado ? rotulo : undefined;
+  return citarFixado({ origem: rotulo, valor, faltam, ressalvas, fixado }, rotulo, rotulo);
 }
 
-function somar(
-  chave: string,
-  rotulo: string,
+/** O termo com outra origem, que diz se ele sai de um Valor fixado. `proprio` é o rótulo que ela já traz. */
+function citarFixado(termo: Termo, origem: string, proprio?: string): Termo {
+  const { fixado } = termo;
+  if (fixado === undefined) return { ...termo, origem };
+  const qual = fixado === proprio ? "" : `com “${fixado}” `;
+  return { ...termo, origem: `${origem}, ${qual}alterado à mão` };
+}
+
+function calcular(
   escrever: (valor: number) => string,
   termos: readonly Termo[],
-  ressalvas: readonly string[] = [],
-  situacionais: readonly string[] = [],
-): ValorDaFicha {
+  ressalvas: readonly string[],
+): Calculo {
   const conhecidos = termos.flatMap(({ origem, valor }) => (valor === null ? [] : [{ origem, valor }]));
   const valor =
     conhecidos.length < termos.length
       ? null
       : conhecidos.reduce((soma, parcela) => soma + parcela.valor, 0);
   return {
-    chave,
-    rotulo,
     valor,
     escrito: valor === null ? "—" : escrever(valor),
     parcelas: conhecidos.map((parcela, indice) => ({
@@ -625,6 +679,5 @@ function somar(
     })),
     faltam: semRepetir(termos.flatMap((termo) => (termo.valor === null ? (termo.faltam ?? []) : []))),
     ressalvas: semRepetir([...ressalvas, ...termos.flatMap((termo) => termo.ressalvas ?? [])]),
-    situacionais,
   };
 }

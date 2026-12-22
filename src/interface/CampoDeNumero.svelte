@@ -6,12 +6,15 @@
     rotulo: string;
     /** `null` se ainda não há nenhum. */
     valor: number | null;
+    /** `null` se também pode ser negativo. */
+    minimo?: number | null;
     maximo?: number | undefined;
+    decimal?: boolean;
     /** Recebe `null` com o campo em branco, que não é zero. */
     aoMudar: (valor: number | null) => Resultado;
   }
 
-  let { rotulo, valor, maximo, aoMudar }: Props = $props();
+  let { rotulo, valor, minimo = 0, maximo, decimal = false, aoMudar }: Props = $props();
 
   /** `undefined` quando o Mestre não está no campo: vale então o que está salvo. */
   let digitado = $state<number | null>();
@@ -32,7 +35,14 @@
 <div>
   <label>
     {rotulo}
-    <input type="number" min="0" max={maximo} bind:value={() => (digitado === undefined ? valor : digitado), mudar} onblur={sair} />
+    <input
+      type="number"
+      min={minimo}
+      max={maximo}
+      step={decimal ? "any" : undefined}
+      bind:value={() => (digitado === undefined ? valor : digitado), mudar}
+      onblur={sair}
+    />
   </label>
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
 </div>

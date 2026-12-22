@@ -172,6 +172,7 @@ export function proficienciaPorNivel(nivel: number): number {
 }
 
 export const NIVEL_MAXIMO = 20;
+export const MAXIMO_DE_UM_ATRIBUTO = 30;
 
 /** No singular, como na descrição de um item, e no plural, como em uma proficiência. */
 export const armaduras = {

@@ -441,6 +441,24 @@ function niveisDe(caracteristica: Caracteristica): readonly number[] {
   return [caracteristica.nivel ?? 1, ...outros];
 }
 
+const tiposComEfeitos = ["raca", "sub-raca", "classe", "subclasse", "antecedente", "talento"] as const;
+
+/** Para um que o Personagem não tem mais. `null` se nenhum item da Biblioteca o dá. */
+export function nomeDoRecurso(chave: string, biblioteca: BibliotecaDaFicha): string | null {
+  for (const tipo of tiposComEfeitos) {
+    for (const item of biblioteca.doTipo(tipo)) {
+      const efeitos = todosOsEfeitosDe(item);
+      const dasOpcoes = escolhasDe(efeitos).flatMap(({ entre }) =>
+        entre.de === "opcoes" ? entre.opcoes.flatMap((opcao) => opcao.efeitos ?? []) : [],
+      );
+      for (const efeito of [...efeitos, ...dasOpcoes]) {
+        if (efeito.tipo === "recurso" && efeito.chave === chave) return efeito.nome;
+      }
+    }
+  }
+  return null;
+}
+
 function todosOsEfeitosDe({ dados }: ItemComEfeitos): readonly Efeito[] {
   const caracteristicas: readonly Caracteristica[] = "caracteristicas" in dados ? dados.caracteristicas : [];
   return [...(dados.efeitos ?? []), ...caracteristicas.flatMap(({ efeitos = [] }) => efeitos)];

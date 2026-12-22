@@ -123,6 +123,7 @@ export type {
 export type { EstadoDescrito, MudancaDoEstado } from "./estado-atual";
 export type {
   AtributoDaFicha,
+  Calculo,
   EfeitoForaDoCalculo,
   ListaDaFicha,
   MagiaConcedidaNaFicha,
@@ -134,6 +135,7 @@ export type {
   DecisaoDescrita,
   EscolhasFeitas,
   FichaCompletaDescrita,
+  FixadoSemUso,
   OpcoesDaFicha,
 } from "./descricao-da-ficha";
 export type { AlvoDaDecisao, Decisao, GrupoDeTextos, TextoDaFicha } from "./efeitos-da-ficha";
@@ -234,7 +236,9 @@ export interface Acoes {
    */
   alterarFichaSimples(id: string, rascunho: Rascunho): Resultado;
   /**
-   * As escolhas da Ficha completa em uso, da raça aos atributos. Só o que for dado muda, e `null` volta a ser algo por escolher.
+   * As escolhas da Ficha completa em uso, da raça aos atributos. Só o que for dado muda, e
+   * `null` volta a ser algo por escolher. Em `fixados`, põe um Valor fixado no lugar do
+   * calculado, e `null` volta ao cálculo.
    */
   alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado;
   /** PV atuais, PV temporários e condições da Ficha em uso. Só o que for dado muda. */

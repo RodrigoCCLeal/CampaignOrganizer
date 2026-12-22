@@ -29,10 +29,14 @@ export const campoDoDeslocamento: Campo = {
   ],
 };
 
+export function escreverMetros(metros: number): string {
+  return `${numero.format(metros)} m`;
+}
+
 export function escreverDeslocamento(deslocamento: Deslocamento): string {
   return deslocamento
     .map(({ modo, metros, observacao }) => {
-      const distancia = `${numero.format(metros)} m`;
+      const distancia = escreverMetros(metros);
       const escrito = modo === "caminhada" ? distancia : `${deslocamentos[modo]} ${distancia}`;
       return comObservacao(escrito, observacao);
     })

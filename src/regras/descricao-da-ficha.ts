@@ -1,5 +1,6 @@
 import {
   calcularFicha,
+  listarValores,
   todasAsPericias,
   todosOsValores,
   valoresQueMuda,
@@ -7,11 +8,13 @@ import {
   type ValoresDaFicha,
 } from "./calculo-da-ficha";
 import { opcoesDeNivel } from "./caracteristicas";
-import { atributos, type Pericia } from "./dnd5e";
+import { escreverMetros } from "./deslocamento";
+import { atributos, deslocamentos, type ModoDeDeslocamento, type Pericia } from "./dnd5e";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
 import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
 import {
   escreverAlvo,
+  nomeDoRecurso,
   opcaoDoItem,
   opcoesDasEscolhas,
   reunirEfeitos,
@@ -52,7 +55,16 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   readonly pendencias: readonly string[];
   /** O que foi escolhido e não está na Biblioteca deste computador, com o Pacote que falta. */
   readonly ausentes: readonly string[];
+  /** Os guardados de valores que ele não tem agora, como os usos de um recurso que perdeu. */
+  readonly fixadosSemUso: readonly FixadoSemUso[];
   readonly estado: EstadoDescrito;
+}
+
+/** Volta a valer se o Personagem tiver o valor de novo. */
+export interface FixadoSemUso {
+  readonly chave: string;
+  readonly rotulo: string;
+  readonly escrito: string;
 }
 
 /** Uma escolha pedida por um Efeito, como as perícias da classe. */
@@ -72,7 +84,7 @@ export interface DecisaoDescrita {
   readonly avisos: readonly string[];
 }
 
-export interface EscolhasFeitas extends Omit<FichaCompleta, "estado" | "subclasses" | "decisoes"> {
+export interface EscolhasFeitas extends Omit<FichaCompleta, "estado" | "subclasses" | "decisoes" | "fixados"> {
   /** A da classe atual. */
   readonly subclasse: string | null;
 }
@@ -96,7 +108,7 @@ export function descreverFichaCompleta(
   biblioteca: BibliotecaDaFicha,
   simplesGuardada: boolean,
 ): FichaCompletaDescrita {
-  const { estado, subclasses: _subclasses, decisoes: _decisoes, ...escolhas } = ficha;
+  const { estado, subclasses: _subclasses, decisoes: _decisoes, fixados: _fixados, ...escolhas } = ficha;
   const itens = acharItens(ficha, biblioteca);
   const { efeitos, escolhas: aFazer, caracteristicas } = reunirEfeitos(ficha, itens, biblioteca);
   const faltas = acharFaltas(ficha, itens, biblioteca);
@@ -105,7 +117,9 @@ export function descreverFichaCompleta(
     const faltam = quantasFaltam(escolha);
     return faltam > 0 ? [{ ...escolha, faltam }] : [];
   });
-  const semValor = chavesDe(atributos).filter((atributo) => ficha.atributos[atributo] === null);
+  const semValor = chavesDe(atributos).filter(
+    (atributo) => ficha.atributos[atributo] === null && ficha.fixados[`atributo:${atributo}`] === undefined,
+  );
   const valores = calcularFicha(
     ficha,
     itens,
@@ -118,7 +132,7 @@ export function descreverFichaCompleta(
         muda: raiz ? valoresQueMuda(raiz.entre) : [],
       })),
     ],
-    { nomear: biblioteca.nomear, temItem: (id) => biblioteca.conteudo(id) !== null },
+    biblioteca,
   );
   const subclasse = subclasseEscolhida(ficha);
   return {
@@ -142,8 +156,28 @@ export function descreverFichaCompleta(
     ),
     ...valores,
     caracteristicas,
+    fixadosSemUso: descreverFixadosSemUso(ficha, valores, biblioteca),
     estado: descreverEstado(estado, valores.pv.valor),
   };
+}
+
+/** Só um deslocamento e um recurso podem deixar de existir: os outros valores toda Ficha tem. */
+function descreverFixadosSemUso(
+  { fixados }: FichaCompleta,
+  valores: ValoresDaFicha,
+  biblioteca: BibliotecaDaFicha,
+): FixadoSemUso[] {
+  const daFicha = new Set(listarValores(valores).map(({ chave }) => chave));
+  return Object.entries(fixados)
+    .filter(([chave]) => !daFicha.has(chave))
+    .map(([chave, valor]) => {
+      const nome = chave.slice(chave.indexOf(":") + 1);
+      if (chave.startsWith("deslocamento:")) {
+        const modo = deslocamentos[nome as ModoDeDeslocamento];
+        return { chave, rotulo: `Deslocamento de ${modo}`, escrito: escreverMetros(valor) };
+      }
+      return { chave, rotulo: `Usos de ${nomeDoRecurso(nome, biblioteca) ?? nome}`, escrito: String(valor) };
+    });
 }
 
 function estaAusente(id: string | null, biblioteca: BibliotecaDaFicha): boolean {
@@ -300,7 +334,10 @@ export function resumirFichaCompleta(
   biblioteca: BibliotecaDaFicha,
 ): Pick<ConteudoDoResumo, "descricao" | "dados"> {
   const { descricao, ca, pv, iniciativa } = descreverFichaCompleta(ficha, biblioteca, false);
-  const observar = ({ ressalvas }: ValorDaFicha) => (ressalvas.length > 0 ? "parcial" : undefined);
+  const observar = ({ calculado, ressalvas }: ValorDaFicha) => {
+    if (calculado) return "alterado à mão";
+    return ressalvas.length > 0 ? "parcial" : undefined;
+  };
   const escrever = (valor: ValorDaFicha) =>
     valor.valor === null
       ? []
