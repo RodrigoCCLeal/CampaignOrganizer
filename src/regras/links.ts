@@ -3,7 +3,7 @@ import { proximidade } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 
 /** Os tipos de item que podem ser citados em um texto e citar outros. */
-export type TipoDeItem = "nota" | "personagem";
+export type TipoDeItem = "nota" | "personagem" | "mapa";
 
 /** O bastante para mostrar um link para um item e abri-lo. */
 export interface ItemDaCampanha {

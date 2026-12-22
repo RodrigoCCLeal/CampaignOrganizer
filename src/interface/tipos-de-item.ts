@@ -5,4 +5,5 @@ import type { Tela } from "./navegacao.svelte";
 export const tiposDeItem: Readonly<Record<TipoDeItem, { rotulo: string; tela: Tela }>> = {
   nota: { rotulo: "Nota", tela: "notas" },
   personagem: { rotulo: "Personagem", tela: "personagens" },
+  mapa: { rotulo: "Mapa", tela: "mapas" },
 };

@@ -67,20 +67,20 @@ fn substituir_com(
             escrever(&mut destino)?;
             destino.sync_all()
         })
-        .and_then(|()| renomear(&temporario, arquivo));
+        .and_then(|()| renomear(&temporario, arquivo, TENTATIVAS));
     if resultado.is_err() {
         let _ = fs::remove_file(&temporario);
     }
     resultado.map_err(Erro::from)
 }
 
-/// No Windows, `rename` substitui o destino de uma vez, mas falha enquanto um
+/// No Windows, `rename` substitui um arquivo de uma vez, mas falha enquanto um
 /// antivírus ou sincronizador estiver com o arquivo aberto. Costuma durar pouco.
-fn renomear(de: &Path, para: &Path) -> io::Result<()> {
+pub fn renomear(de: &Path, para: &Path, tentativas: u32) -> io::Result<()> {
     let mut tentativa = 1;
     loop {
         match fs::rename(de, para) {
-            Err(erro) if tentativa < TENTATIVAS && pode_ser_passageiro(&erro) => {
+            Err(erro) if tentativa < tentativas && pode_ser_passageiro(&erro) => {
                 tentativa += 1;
                 thread::sleep(ESPERA);
             }

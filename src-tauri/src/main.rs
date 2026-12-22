@@ -5,16 +5,19 @@ mod arquivos;
 mod erro;
 mod imagens;
 mod pastas;
+mod pedacos;
 
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use erro::Erro;
 use imagens::ImagensEscolhidas;
 use pastas::{Pasta, Pastas};
+use pedacos::{ImagemDeMapa, Preparacoes};
 
 /// Impede duas gravações ao mesmo tempo.
 #[derive(Default)]
@@ -86,6 +89,44 @@ fn copiar_imagem(
     arquivos::copiar(&mut escolhidas.abrir(&origem)?, &destino)
 }
 
+/// Largura e altura, sem decodificar a imagem.
+#[tauri::command(async)]
+fn medir_imagem_de_mapa(
+    escolhidas: State<ImagensEscolhidas>,
+    origem: String,
+) -> Result<pedacos::Tamanho, Erro> {
+    pedacos::medir(escolhidas.abrir_sem_conferir(&origem)?)
+}
+
+/// Só termina quando os pedaços do Mapa estão completos em disco. `preparacao` é o
+/// identificador a usar em `cancelar_preparacao`.
+#[tauri::command]
+async fn preparar_mapa(
+    app: AppHandle,
+    pasta: Pasta,
+    imagem: ImagemDeMapa,
+    refazer: bool,
+    preparacao: String,
+    andamento: Channel<f64>,
+) -> Result<(), Erro> {
+    // Pode levar minutos: não pode ocupar as threads que atendem os outros comandos.
+    tauri::async_runtime::spawn_blocking(move || {
+        let campanha = app.state::<Pastas>().localizar(&pasta)?;
+        let ao_andar = |fracao| {
+            let _ = andamento.send(fracao);
+        };
+        app.state::<Preparacoes>()
+            .preparar(&preparacao, &campanha, &imagem, refazer, &ao_andar)
+    })
+    .await
+    .unwrap_or_else(|erro| Err(Erro::novo("outro", erro.to_string())))
+}
+
+#[tauri::command(async)]
+fn cancelar_preparacao(preparacoes: State<Preparacoes>, preparacao: String) {
+    preparacoes.cancelar(preparacao);
+}
+
 #[tauri::command(async)]
 fn ler_texto(
     pastas: State<Pastas>,
@@ -108,6 +149,15 @@ fn gravar_texto(
     arquivos::substituir(&destino, conteudo.as_bytes())
 }
 
+/// A origem da página do app: a do servidor do Vite só existe em desenvolvimento.
+fn origem_da_pagina(app: &AppHandle) -> String {
+    match &app.config().build.dev_url {
+        Some(endereco) if tauri::is_dev() => endereco.origin().ascii_serialization(),
+        _ if cfg!(windows) => "http://tauri.localhost".to_owned(),
+        _ => "tauri://localhost".to_owned(),
+    }
+}
+
 /// A interface mostra a janela quando fica pronta. Se ela falhar antes disso, o app
 /// não pode continuar rodando sem janela.
 fn mostrar_de_todo_jeito(app: AppHandle) {
@@ -126,11 +176,16 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(VezDeGravar::default())
         .manage(ImagensEscolhidas::default())
+        .manage(Preparacoes::default())
         .register_asynchronous_uri_scheme_protocol("imagem", |contexto, pedido, resposta| {
             // Fora da thread principal: a imagem pode ser grande, e o disco, lento.
             let app = contexto.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
-                resposta.respond(imagens::responder(&app.state::<Pastas>(), pedido.uri().path()));
+                resposta.respond(imagens::responder(
+                    &app.state::<Pastas>(),
+                    &origem_da_pagina(&app),
+                    pedido.uri().path(),
+                ));
             });
         })
         .setup(|app| {
@@ -143,6 +198,9 @@ fn main() {
             escolher_pasta,
             escolher_imagem,
             copiar_imagem,
+            medir_imagem_de_mapa,
+            preparar_mapa,
+            cancelar_preparacao,
             ler_texto,
             gravar_texto
         ])

@@ -33,7 +33,7 @@ Todos na raiz do repositório.
 - `consultas`: o que a tela mostra, sempre a partir da memória e com valores imutáveis.
 - `observar`: avisa quando alguma consulta pode ter mudado.
 
-`index.ts` exporta também `EdicaoDeTexto`, a edição em andamento de um texto formatado (veja [Texto formatado e links](#texto-formatado-e-links)).
+`index.ts` exporta também `EdicaoDeTexto`, a edição em andamento de um texto formatado (veja [Texto formatado e links](#texto-formatado-e-links)), e `Enquadramento`, o zoom e a posição de um Mapa na tela (veja [Mapas](#mapas)).
 
 Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.campanhaAberta())` dentro de `$derived` se refaz sozinho.
 
@@ -42,7 +42,7 @@ Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.
 `Estrutura.svelte` monta o menu, a área central e a barra lateral, e escolhe a tela pelo lugar atual. Ela recomeça a cada Campanha aberta ou fechada. Em qualquer tela ou resumo:
 
 - `obterNavegacao()`: `abrir("mapas", id)` abre um item, `abrir("mapas")` abre a tela e `voltar()` volta à anterior.
-- `navegacao.lembrar("vista", { x: 0, y: 0, zoom: 1 })`, chamado ao criar o componente, devolve um estado reativo próprio daquele lugar (tela e item), que continua lá quando o Mestre volta. A rolagem já é lembrada.
+- `navegacao.lembrar("filtro", { nome: "" })`, chamado ao criar o componente, devolve um estado reativo próprio daquele lugar (tela e item), que continua lá quando o Mestre volta. A rolagem já é lembrada.
 - `obterBarra().mostrar(Componente, { id })` abre um resumo na barra lateral, que continua aberta ao trocar de tela. Passe ids, não dados, e consulte o item dentro do componente.
 
 As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aberta, só Início e Biblioteca ficam disponíveis no menu.
@@ -56,7 +56,9 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 | Pasta da Campanha | `campanha.json` | Dados da Campanha |
 | Pasta da Campanha | `notas.json` | Todas as Notas; só existe depois da primeira |
 | Pasta da Campanha | `personagens.json` | Todos os Personagens; só existe depois do primeiro |
+| Pasta da Campanha | `mapas.json` | Todos os Mapas; só existe depois do primeiro |
 | Pasta da Campanha | `imagens/<id>.<extensão>` | Cópias das imagens escolhidas pelo Mestre |
+| Pasta da Campanha | `pedacos/<id da imagem>/` | Imagens dos Mapas divididas para a tela; derivadas, podem ser apagadas |
 | `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
 | `%APPDATA%\local.campaign-organizer\dados` | `preferencias.json` | Tema escolhido |
 | `%APPDATA%\local.campaign-organizer` | `pastas-autorizadas.json` | Pastas que o Mestre escolheu; só a camada nativa lê e grava |
@@ -88,8 +90,19 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 - A cópia demora: a ação que a usa entra na fila (`naFila`) e lê o item de novo depois dela, porque o Mestre pode tê-lo editado.
 - A camada nativa só copia imagens escolhidas no diálogo do sistema desde que o app abriu e confere pelo conteúdo que são PNG, JPEG, WebP ou GIF. A lista está em `extensoesDeImagem` e em `tipo_da_imagem` (`src-tauri/src/imagens.rs`).
 - Trocar ou retirar a imagem de um item não apaga o arquivo copiado. Dois itens podem usar o mesmo arquivo, como um Personagem e o seu duplicado.
-- O protocolo `imagem` entrega à tela só imagens, e só de pastas autorizadas. A CSP o libera em `img-src`; ler com `fetch` exigiria também `connect-src` e `Access-Control-Allow-Origin`.
+- O protocolo `imagem` entrega à tela só imagens, e só de pastas autorizadas. A CSP o libera em `img-src` e, para ler com `fetch`, em `connect-src`; a resposta só autoriza a origem da página do app (`origem_da_pagina`, em `main.rs`), que muda em desenvolvimento.
 - Nos componentes, `CampoDeImagem` escolhe, troca e retira, e `Imagem` mostra, com aviso no lugar se o arquivo sumiu. O JSON mantém a referência: se o arquivo voltar, a imagem volta.
+
+## Mapas
+
+- Um Mapa aceita só PNG e JPEG, de até 16000 px de lado. `criarMapa` lê as dimensões do cabeçalho antes de copiar a imagem; o JSON guarda a referência ao original e as dimensões, já na orientação em que a imagem é vista.
+- A tela nunca carrega o original. A camada nativa (`src-tauri/src/pedacos.rs`) o divide em pedaços JPEG de 1024 px, `pedacos/<id da imagem>/<nível>-<coluna>-<linha>.jpg`: o nível 0 tem o tamanho original, e cada nível seguinte, a metade do anterior, até caber em um pedaço. O que era transparente fica branco.
+- Os pedaços são derivados e devem ficar fora das cópias de segurança e da exportação: ignore a pasta `pedacos` inteira. Eles são refeitos quando faltam, ao abrir o Mapa.
+- Gerar os pedaços demora, por isso corre fora da fila de ações. `acoes.prepararMapa(id)` confere se estão completos e, se faltar algum, refaz todos; com `{ refazer: true }`, refaz sem conferir, porque um pedaço pode existir e não abrir; `consultas.preparoDoMapa(id)` diz o andamento. Sair da Campanha cancela a geração. Corre uma por vez, porque a de um Mapa de 16000 px ocupa mais de 800 MB.
+- Os pedaços nascem em `pedacos/<id da imagem>.<processo>.tmp`, e a pasta só recebe o nome definitivo quando está completa. A sobra de uma geração interrompida é apagada na próxima.
+- `Enquadramento` (`src/regras/enquadramento.ts`) é o único lugar que converte entre pontos da tela (`posicaoEm`) e posições relativas à imagem (`pontoDe`). O que se guarda é a `Vista`: a posição no meio da tela e o zoom, ou o ajuste à tela.
+- `AreaDoMapa.svelte` recebe a roda na área toda, mas o arraste só começa no canvas: um elemento posto por cima dele recebe os próprios cliques. `PintorDoMapa` (`src/interface/pintor-do-mapa.ts`) desenha uma vez por quadro e guarda até 40 pedaços decodificados.
+- Para conferir a fluidez, os números de referência estão nos comentários da issue 04.
 
 ## Sem rede
 

@@ -1,5 +1,5 @@
 /** Liga o módulo de regras à camada nativa (`src-tauri/src/main.rs`). */
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ErroDeArmazenamento,
@@ -12,6 +12,15 @@ const armazenamento: Armazenamento = {
   lerTexto: (pasta, arquivo) => chamar("ler_texto", { pasta, arquivo }),
   gravarTexto: (pasta, arquivo, conteudo) => chamar("gravar_texto", { pasta, arquivo, conteudo }),
   copiarImagem: (origem, pasta, arquivo) => chamar("copiar_imagem", { origem, pasta, arquivo }),
+  medirImagemDeMapa: (origem) => chamar("medir_imagem_de_mapa", { origem }),
+  prepararMapa(pasta, imagem, refazer, aoAndar) {
+    const preparacao = crypto.randomUUID();
+    const andamento = new Channel<number>(aoAndar);
+    return {
+      fim: chamar("preparar_mapa", { pasta, imagem, refazer, preparacao, andamento }),
+      cancelar: () => void chamar("cancelar_preparacao", { preparacao }),
+    };
+  },
 };
 
 export const portas: Portas = {
@@ -36,7 +45,7 @@ export function escolherImagem(extensoes: readonly string[]): Promise<string | n
   return chamar("escolher_imagem", { titulo: "Escolha uma imagem", extensoes });
 }
 
-/** Endereço, para um `<img>`, de uma imagem na pasta de uma Campanha (`src-tauri/src/imagens.rs`). */
+/** Endereço, para um `<img>` ou `fetch`, de uma imagem na pasta de uma Campanha (`src-tauri/src/imagens.rs`). */
 export function enderecoDaImagem(pasta: string, imagem: string): string {
   const raiz = convertFileSrc("", "imagem");
   return `${raiz}${encodeURIComponent(pasta)}/${encodeURIComponent(imagem)}`;

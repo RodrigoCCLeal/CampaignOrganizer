@@ -9,6 +9,8 @@ import {
 import { interpretarItens, type Formato, type Item } from "./colecao";
 import type { Lido } from "./formato";
 import type { Gravador } from "./gravador";
+import { formatoDosMapas, type Mapa } from "./mapa";
+import type { Mapas } from "./mapas";
 import { explicarFalha } from "./mensagens";
 import { formatoDasNotas, type Nota } from "./nota";
 import type { Notas } from "./notas";
@@ -36,9 +38,10 @@ export interface MudancaDeCampanha {
 interface Itens {
   readonly notas: readonly Nota[];
   readonly personagens: readonly Personagem[];
+  readonly mapas: readonly Mapa[];
 }
 
-const semItens: Itens = { notas: [], personagens: [] };
+const semItens: Itens = { notas: [], personagens: [], mapas: [] };
 
 /** Cria, abre, altera e fecha a Campanha. Há no máximo uma aberta por vez. */
 export class CampanhaAberta {
@@ -46,19 +49,21 @@ export class CampanhaAberta {
   readonly #gravador: Gravador;
   readonly #notas: Notas;
   readonly #personagens: Personagens;
+  readonly #mapas: Mapas;
   readonly #aoMudar: () => void;
   #atual: Campanha | null = null;
 
   constructor(
     portas: Portas,
     gravador: Gravador,
-    itens: { readonly notas: Notas; readonly personagens: Personagens },
+    itens: { readonly notas: Notas; readonly personagens: Personagens; readonly mapas: Mapas },
     aoMudar: () => void,
   ) {
     this.#portas = portas;
     this.#gravador = gravador;
     this.#notas = itens.notas;
     this.#personagens = itens.personagens;
+    this.#mapas = itens.mapas;
     this.#aoMudar = aoMudar;
   }
 
@@ -83,7 +88,7 @@ export class CampanhaAberta {
         );
       }
       // Sobrou de uma Campanha sem o arquivo principal: o primeiro item novo o substituiria.
-      for (const { arquivo } of [formatoDasNotas, formatoDosPersonagens]) {
+      for (const { arquivo } of [formatoDasNotas, formatoDosPersonagens, formatoDosMapas]) {
         if (!(await this.#existe(pasta, arquivo))) continue;
         return falha(
           "campanha-ja-existe",
@@ -131,12 +136,15 @@ export class CampanhaAberta {
     if (!notas.ok) return notas;
     const personagens = await this.#lerItens(caminho, formatoDosPersonagens);
     if (!personagens.ok) return personagens;
+    const mapas = await this.#lerItens(caminho, formatoDosMapas);
+    if (!mapas.ok) return mapas;
 
     const pendencias = await this.#salvarAtual();
     if (!pendencias.ok) return pendencias;
     this.#trocar(campanha.conteudo, {
       notas: notas.conteudo,
       personagens: personagens.conteudo,
+      mapas: mapas.conteudo,
     });
     return sucesso;
   }
@@ -218,6 +226,7 @@ export class CampanhaAberta {
     this.#atual = campanha;
     this.#notas.trocarCampanha(pasta, itens.notas);
     this.#personagens.trocarCampanha(pasta, itens.personagens);
+    this.#mapas.trocarCampanha(pasta, itens.mapas);
     this.#aoMudar();
   }
 

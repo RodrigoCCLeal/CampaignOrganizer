@@ -29,35 +29,52 @@ impl ImagensEscolhidas {
 
     /// Abre para copiar, depois de conferir que o conteúdo é de uma imagem.
     pub fn abrir(&self, caminho: &str) -> Result<File, Erro> {
+        let mut arquivo = self.abrir_sem_conferir(caminho)?;
+        let mut inicio = Vec::new();
+        arquivo
+            .by_ref()
+            .take(TAMANHO_DA_ASSINATURA)
+            .read_to_end(&mut inicio)
+            .and_then(|_| arquivo.rewind())
+            .map_err(ilegivel)?;
+        if tipo_da_imagem(&inicio).is_none() {
+            return Err(Erro::novo("imagem-invalida", caminho));
+        }
+        Ok(arquivo)
+    }
+
+    pub fn abrir_sem_conferir(&self, caminho: &str) -> Result<File, Erro> {
         let escolhidas = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if !escolhidas.contains(caminho) {
             return Err(Erro::novo("imagem-ilegivel", caminho));
         }
         drop(escolhidas);
 
-        let ilegivel = |erro: std::io::Error| Erro::novo("imagem-ilegivel", erro.to_string());
-        let mut arquivo = File::open(caminho).map_err(ilegivel)?;
-        let mut inicio = Vec::new();
-        arquivo
-            .by_ref()
-            .take(TAMANHO_DA_ASSINATURA)
-            .read_to_end(&mut inicio)
-            .map_err(ilegivel)?;
-        arquivo.rewind().map_err(ilegivel)?;
-        if tipo_da_imagem(&inicio).is_none() {
-            return Err(Erro::novo("imagem-invalida", caminho));
-        }
-        Ok(arquivo)
+        File::open(caminho).map_err(ilegivel)
     }
 }
 
+fn ilegivel(erro: std::io::Error) -> Erro {
+    Erro::novo("imagem-ilegivel", erro.to_string())
+}
+
 /// Responde a `/<pasta da Campanha>/<arquivo>`, com as duas partes codificadas. Só
-/// entrega imagens, e só de pastas que o Mestre escolheu.
-pub fn responder(pastas: &Pastas, endereco: &str) -> Response<Vec<u8>> {
-    match ler(pastas, endereco) {
-        Ok((tipo, bytes)) => montar(StatusCode::OK, tipo, bytes),
-        Err(situacao) => montar(situacao, "text/plain", Vec::new()),
-    }
+/// entrega imagens, e só de pastas que o Mestre escolheu. `origem` é a da página do
+/// app, a única que pode ler a resposta com `fetch`.
+pub fn responder(pastas: &Pastas, origem: &str, endereco: &str) -> Response<Vec<u8>> {
+    let (situacao, tipo, bytes) = match ler(pastas, endereco) {
+        Ok((tipo, bytes)) => (StatusCode::OK, tipo, bytes),
+        Err(situacao) => (situacao, "text/plain", Vec::new()),
+    };
+    Response::builder()
+        .status(situacao)
+        .header(header::CONTENT_TYPE, tipo)
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, origem)
+        // O arquivo pode sumir ou voltar enquanto o app está aberto.
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(bytes)
+        .expect("a resposta só usa cabeçalhos válidos")
 }
 
 fn ler(pastas: &Pastas, endereco: &str) -> Result<(&'static str, Vec<u8>), StatusCode> {
@@ -87,17 +104,6 @@ fn decodificar(parte: &str) -> Result<String, StatusCode> {
         .decode_utf8()
         .map(|texto| texto.into_owned())
         .map_err(|_| StatusCode::BAD_REQUEST)
-}
-
-fn montar(situacao: StatusCode, tipo: &str, bytes: Vec<u8>) -> Response<Vec<u8>> {
-    Response::builder()
-        .status(situacao)
-        .header(header::CONTENT_TYPE, tipo)
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-        // O arquivo pode sumir ou voltar enquanto o app está aberto.
-        .header(header::CACHE_CONTROL, "no-store")
-        .body(bytes)
-        .expect("a resposta só usa cabeçalhos fixos")
 }
 
 const TAMANHO_DA_ASSINATURA: u64 = 12;

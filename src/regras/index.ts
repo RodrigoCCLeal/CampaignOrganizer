@@ -6,8 +6,10 @@ import type { Campanha } from "./campanha";
 import { CampanhaAberta, type MudancaDeCampanha, type NovaCampanha } from "./campanha-aberta";
 import { interpretarCopia, serializarCopia } from "./copia";
 import { Gravador, type Gravacao } from "./gravador";
-import { extensoesDeImagem } from "./imagens";
+import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Links, type ItemDaCampanha } from "./links";
+import type { Mapa } from "./mapa";
+import { Mapas, type MudancaDeMapa, type NovoMapa } from "./mapas";
 import type { Nota } from "./nota";
 import { Notas, type FiltroDeNotas, type MudancaDeNota, type NovaNota } from "./notas";
 import type { Personagem } from "./personagem";
@@ -18,6 +20,7 @@ import {
   type NovoPersonagem,
 } from "./personagens";
 import type { Portas } from "./portas";
+import type { PreparoDoMapa } from "./preparo";
 import { Preferencias, type Tema } from "./preferencias";
 import { Recentes, type CampanhaRecente } from "./recentes";
 import { sucesso, type Resultado, type ResultadoDaCriacao } from "./resultado";
@@ -27,8 +30,18 @@ import type { TextoFormatado } from "./texto-formatado";
 export type { Campanha, Evolucao } from "./campanha";
 export type { MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
+export {
+  Enquadramento,
+  vistaAjustada,
+  type Pedaco,
+  type Ponto,
+  type Posicao as PosicaoNoMapa,
+  type Vista,
+} from "./enquadramento";
 export type { Gravacao } from "./gravador";
 export type { ItemDaCampanha, TipoDeItem } from "./links";
+export type { Mapa } from "./mapa";
+export type { MudancaDeMapa, NovoMapa } from "./mapas";
 export type { Nota } from "./nota";
 export type { FiltroDeNotas, MudancaDeNota, NovaNota } from "./notas";
 export type { Personagem, TipoDePersonagem } from "./personagem";
@@ -38,10 +51,14 @@ export {
   type Armazenamento,
   type CodigoDeErroDeArmazenamento,
   type GeradorDeIds,
+  type ImagemDeMapa,
   type Pasta,
   type Portas,
+  type Preparacao,
   type Relogio,
+  type Tamanho,
 } from "./portas";
+export type { PreparoDoMapa } from "./preparo";
 export type { Tema } from "./preferencias";
 export type { CampanhaRecente } from "./recentes";
 export type { CodigoDeErro, Erro, Resultado, ResultadoDaCriacao } from "./resultado";
@@ -88,6 +105,18 @@ export interface Acoes {
   duplicarPersonagem(id: string): ResultadoDaCriacao;
   /** Como `escolherImagemDaNota`. */
   escolherImagemDoPersonagem(id: string, origem: string): Promise<Resultado>;
+  /**
+   * Copia a imagem para a pasta da Campanha e começa a prepará-la para a tela. A
+   * preparação continua depois que esta ação termina.
+   */
+  criarMapa(novo: NovoMapa): Promise<ResultadoDaCriacao>;
+  alterarMapa(id: string, mudanca: MudancaDeMapa): Resultado;
+  /**
+   * Confere se a imagem do Mapa está pronta para a tela e, se não estiver, a
+   * prepara. Com `refazer`, prepara de novo mesmo que pareça pronta, porque algo
+   * não pôde ser mostrado. O andamento está em `consultas.preparoDoMapa`.
+   */
+  prepararMapa(id: string, opcoes?: { readonly refazer?: boolean }): Resultado;
   /** Vale na hora e é lembrado neste computador. */
   escolherTema(tema: Tema): void;
   /** Espera o que está em andamento e tenta de novo as gravações que falharam. */
@@ -109,6 +138,10 @@ export interface Consultas {
   /** Os da Campanha aberta, em ordem alfabética. */
   personagens(filtro?: FiltroDePersonagens): readonly Personagem[];
   personagem(id: string): Personagem | null;
+  /** Os da Campanha aberta, em ordem alfabética. */
+  mapas(): readonly Mapa[];
+  mapa(id: string): Mapa | null;
+  preparoDoMapa(id: string): PreparoDoMapa;
   /** Qualquer item, para abrir um link; `null` se ele não existir. */
   item(id: string): ItemDaCampanha | null;
   /** O que um link mostra: o nome atual do item ou um aviso de que ele não existe. */
@@ -125,6 +158,8 @@ export interface Consultas {
   textoDaCopia(conteudo: string): TextoFormatado | null;
   /** Extensões aceitas, sem ponto, para o diálogo de escolha. */
   extensoesDeImagem(): readonly string[];
+  /** Como `extensoesDeImagem`, para `criarMapa`. */
+  extensoesDeMapa(): readonly string[];
   /** Escuro até o Mestre escolher outro. */
   tema(): Tema;
   gravacao(): Gravacao;
@@ -145,14 +180,15 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const gravador = new Gravador(portas.armazenamento, avisar);
   const notas = new Notas(portas, gravador, avisar);
   const personagens = new Personagens(portas, gravador, avisar);
-  const links = new Links([notas.fonte, personagens.fonte]);
-  const campanha = new CampanhaAberta(portas, gravador, { notas, personagens }, avisar);
+  const mapas = new Mapas(portas, gravador, avisar);
+  const links = new Links([notas.fonte, personagens.fonte, mapas.fonte]);
+  const campanha = new CampanhaAberta(portas, gravador, { notas, personagens, mapas }, avisar);
   const recentes = new Recentes(portas, gravador, avisar);
   const preferencias = new Preferencias(portas, gravador, avisar);
 
   // As ações demoradas acontecem uma de cada vez, na ordem em que foram pedidas.
   let ultimaDaFila: Promise<unknown> = Promise.resolve();
-  function naFila(acao: () => Promise<Resultado>): Promise<Resultado> {
+  function naFila<T>(acao: () => Promise<T>): Promise<T> {
     const resultado = ultimaDaFila.then(acao);
     ultimaDaFila = resultado.catch(() => undefined);
     return resultado;
@@ -185,6 +221,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       duplicarPersonagem: (id) => personagens.duplicar(id),
       escolherImagemDoPersonagem: (id, origem) =>
         naFila(() => personagens.escolherImagem(id, origem)),
+      criarMapa: (novo) => naFila(() => mapas.criar(novo)),
+      alterarMapa: (id, mudanca) => mapas.alterar(id, mudanca),
+      prepararMapa: (id, opcoes) => mapas.preparar(id, opcoes),
       escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },
@@ -198,6 +237,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       etiquetasDasNotas: () => notas.etiquetas(),
       personagens: (filtro) => personagens.listar(filtro),
       personagem: (id) => personagens.achar(id),
+      mapas: () => mapas.lista,
+      mapa: (id) => mapas.achar(id),
+      preparoDoMapa: (id) => mapas.preparo(id),
       item: (id) => links.item(id),
       nomeDoLink: (id) => links.nomeDoLink(id),
       sugestoesDeLink: (busca) => links.sugestoes(busca),
@@ -206,6 +248,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       copia: (texto) => serializarCopia(texto, campanha.atual?.id ?? null),
       textoDaCopia: (conteudo) => interpretarCopia(conteudo, campanha.atual?.id ?? null),
       extensoesDeImagem: () => extensoesDeImagem,
+      extensoesDeMapa: () => extensoesDeMapa,
       tema: () => preferencias.tema,
       gravacao: () => gravador.situacao(),
     },

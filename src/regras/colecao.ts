@@ -11,7 +11,7 @@ import {
   type ResultadoDaCriacao,
 } from "./resultado";
 
-/** O que Notas e Personagens têm em comum. */
+/** O que os itens da Campanha têm em comum. */
 export interface Item {
   readonly id: string;
   /** Referência relativa à pasta da Campanha. O arquivo pode ter sumido de lá. */

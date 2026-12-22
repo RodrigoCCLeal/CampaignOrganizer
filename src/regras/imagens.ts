@@ -5,6 +5,9 @@ import { falha, type Falha } from "./resultado";
 /** As extensões aceitas, sem ponto. O conteúdo é conferido pela camada nativa ao copiar. */
 export const extensoesDeImagem: readonly string[] = ["png", "jpg", "jpeg", "webp", "gif"];
 
+/** As de Mapas: só os formatos que a camada nativa sabe dividir em pedaços. */
+export const extensoesDeMapa: readonly string[] = ["png", "jpg", "jpeg"];
+
 export type ImagemCopiada = { readonly ok: true; readonly imagem: string } | Falha;
 
 /**
@@ -33,7 +36,15 @@ export async function copiarParaCampanha(
   return { ok: true, imagem };
 }
 
-function extensaoDe(caminho: string): string {
-  const nome = caminho.split(/[\\/]/).at(-1) ?? "";
+export function extensaoDe(caminho: string): string {
+  const nome = nomeDoArquivo(caminho);
   return nome.includes(".") ? nome.slice(nome.lastIndexOf(".") + 1).toLowerCase() : "";
+}
+
+export function nomeSemExtensao(caminho: string): string {
+  return nomeDoArquivo(caminho).replace(/\.[^.]*$/, "");
+}
+
+function nomeDoArquivo(caminho: string): string {
+  return caminho.split(/[\\/]/).at(-1) ?? "";
 }

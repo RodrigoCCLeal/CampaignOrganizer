@@ -4,15 +4,33 @@ import {
   type Armazenamento,
   type CodigoDeErroDeArmazenamento,
   type ModuloDeRegras,
+  type ImagemDeMapa,
   type Pasta,
+  type Preparacao,
+  type Tamanho,
 } from "../../src/regras";
+
+export interface PreparacaoSegurada {
+  readonly imagem: string;
+  readonly andar: (fracao: number) => void;
+  concluir: () => void;
+  cancelada: boolean;
+}
+
+/** Faz as vezes dos pedaços no disco em memória. */
+export function pedacosDe(imagem: string): string {
+  return `pedaços de ${imagem}`;
+}
 
 /** Disco em memória. Sobrevive ao módulo de regras, como o disco sobrevive ao app. */
 export class ArmazenamentoEmMemoria implements Armazenamento {
   readonly #pastas = new Map<string, Map<string, string>>([["dados", new Map()]]);
   readonly #falhas = new Map<string, CodigoDeErroDeArmazenamento>();
-  readonly #imagensDoComputador = new Map<string, string>();
+  readonly #imagensDoComputador = new Map<string, { conteudo: string; tamanho: Tamanho | null }>();
   #segurando: (() => void)[] | null = null;
+  #segurandoPreparacoes = false;
+  /** As preparações de Mapa ainda sem fim, na ordem. */
+  readonly preparacoes: PreparacaoSegurada[] = [];
   /** Conteúdo de cada gravação concluída, na ordem. */
   readonly gravacoes: { caminho: string; conteudo: string }[] = [];
 
@@ -29,6 +47,10 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
     return this.#pastas.get(pasta)?.get(arquivo);
   }
 
+  arquivos(pasta: string): readonly string[] {
+    return [...(this.#pastas.get(pasta)?.keys() ?? [])];
+  }
+
   colocar(pasta: string, arquivo: string, conteudo: string): void {
     this.#pastas.get(pasta)?.set(arquivo, conteudo);
   }
@@ -37,9 +59,13 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
     this.#pastas.get(pasta)?.delete(arquivo);
   }
 
-  /** Uma imagem fora da Campanha, que o Mestre pode escolher. */
-  colocarImagemNoComputador(caminho: string, conteudo: string): void {
-    this.#imagensDoComputador.set(caminho, conteudo);
+  /** Uma imagem fora da Campanha, que o Mestre pode escolher. Só PNG e JPEG têm tamanho. */
+  colocarImagemNoComputador(
+    caminho: string,
+    conteudo: string,
+    tamanho: Tamanho | null = null,
+  ): void {
+    this.#imagensDoComputador.set(caminho, { conteudo, tamanho });
   }
 
   /** Toda gravação na pasta falha até `normalizarGravacao`. */
@@ -83,9 +109,50 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
 
   async copiarImagem(origem: string, pasta: Pasta, arquivo: string): Promise<void> {
     await this.#esperarSoltar();
-    const conteudo = this.#imagensDoComputador.get(origem);
-    if (conteudo === undefined) throw new ErroDeArmazenamento("imagem-ilegivel");
-    this.#acessar("gravar", pasta).set(arquivo, conteudo);
+    this.#acessar("gravar", pasta).set(arquivo, this.#escolhida(origem).conteudo);
+  }
+
+  async medirImagemDeMapa(origem: string): Promise<Tamanho> {
+    const { tamanho } = this.#escolhida(origem);
+    if (!tamanho) throw new ErroDeArmazenamento("mapa-invalido");
+    return tamanho;
+  }
+
+  #escolhida(origem: string) {
+    const imagem = this.#imagensDoComputador.get(origem);
+    if (!imagem) throw new ErroDeArmazenamento("imagem-ilegivel");
+    return imagem;
+  }
+
+  /** As próximas preparações só andam e terminam quando o teste mandar, por `preparacoes`. */
+  segurarPreparacoes(): void {
+    this.#segurandoPreparacoes = true;
+  }
+
+  prepararMapa(
+    pasta: Pasta,
+    { imagem }: ImagemDeMapa,
+    refazer: boolean,
+    aoAndar: (fracao: number) => void,
+  ): Preparacao {
+    const gravar = () => {
+      const arquivos = this.#acessar("gravar", pasta);
+      if (!arquivos.has(imagem)) throw new ErroDeArmazenamento("original-ausente");
+      const prontos = arquivos.has(pedacosDe(imagem)) && !refazer;
+      if (!prontos) arquivos.set(pedacosDe(imagem), "pedaços");
+    };
+    if (!this.#segurandoPreparacoes) {
+      return { fim: Promise.resolve().then(gravar), cancelar: () => undefined };
+    }
+    const segurada: PreparacaoSegurada = {
+      imagem,
+      andar: aoAndar,
+      concluir: () => undefined,
+      cancelada: false,
+    };
+    this.preparacoes.push(segurada);
+    const fim = new Promise<void>((concluir) => (segurada.concluir = concluir)).then(gravar);
+    return { fim, cancelar: () => (segurada.cancelada = true) };
   }
 
   async #esperarSoltar(): Promise<void> {

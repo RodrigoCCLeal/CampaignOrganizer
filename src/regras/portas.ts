@@ -12,6 +12,24 @@ export function pastaDeCampanha(caminho: string): Pasta {
   return { tipo: "campanha", caminho };
 }
 
+/** Em pixels. */
+export interface Tamanho {
+  readonly largura: number;
+  readonly altura: number;
+}
+
+/** A imagem original de um Mapa, na pasta da Campanha, e as dimensões que ela tem. */
+export interface ImagemDeMapa extends Tamanho {
+  readonly imagem: string;
+}
+
+/** Um trabalho demorado em andamento. */
+export interface Preparacao {
+  readonly fim: Promise<void>;
+  /** Interrompe assim que der, sem deixar nada incompleto valendo. `fim` falha ou não chega. */
+  cancelar(): void;
+}
+
 /**
  * Arquivos são indicados pelo caminho relativo à pasta, sempre com `/` e só com
  * nomes válidos em Windows e Ubuntu. As falhas são `ErroDeArmazenamento`.
@@ -30,6 +48,22 @@ export interface Armazenamento {
    * se o conteúdo não for uma imagem.
    */
   copiarImagem(origem: string, pasta: Pasta, arquivo: string): Promise<void>;
+  /**
+   * Mede, sem decodificar, a imagem escolhida no diálogo do sistema. Falha com
+   * `mapa-invalido` se ela não for PNG nem JPEG.
+   */
+  medirImagemDeMapa(origem: string): Promise<Tamanho>;
+  /**
+   * Garante que os pedaços do Mapa (`enquadramento.ts`) estão completos em disco,
+   * refazendo-os a partir do original se faltar algum. Com `refazer`, não confia
+   * nos que existem. Só chama `aoAndar`, com valores de 0 a 1, se precisar gerar.
+   */
+  prepararMapa(
+    pasta: Pasta,
+    imagem: ImagemDeMapa,
+    refazer: boolean,
+    aoAndar: (fracao: number) => void,
+  ): Preparacao;
 }
 
 export type CodigoDeErroDeArmazenamento =
@@ -41,6 +75,11 @@ export type CodigoDeErroDeArmazenamento =
   /** A imagem de origem não pôde ser aberta. */
   | "imagem-ilegivel"
   | "imagem-invalida"
+  /** A imagem de um Mapa não é PNG nem JPEG ou está danificada. */
+  | "mapa-invalido"
+  /** O original de um Mapa sumiu da pasta da Campanha. */
+  | "original-ausente"
+  | "memoria-insuficiente"
   | "outro";
 
 export class ErroDeArmazenamento extends Error {
