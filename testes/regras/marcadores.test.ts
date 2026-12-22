@@ -428,7 +428,7 @@ describe("abrir o que está no disco", () => {
     expect(acoes.criarMarcador("m", AQUI)).toMatchObject({ ok: true });
     await acoes.salvarPendencias();
     expect(JSON.parse(disco.conteudo(PASTA, "mapas.json")!)).toMatchObject({
-      versaoDoFormato: 4,
+      versaoDoFormato: 5,
       mapas: [{ marcadores: [{ posicao: AQUI }] }],
     });
   });

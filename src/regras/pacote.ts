@@ -20,6 +20,7 @@ import { congelar } from "./imutavel";
 import { falha, type Falha } from "./resultado";
 import { sistemas } from "./sistemas";
 import {
+  chaveNaBiblioteca,
   ehTipoDaBiblioteca,
   regraDosDados,
   temTexto,
@@ -125,6 +126,11 @@ function conferirItens(valor: unknown, lugar: Lugar, problemas: Problema[]): voi
 
 /** As chaves do Conteúdo próprio começam assim, e nenhum item de Pacote pode ter uma. */
 export const PREFIXO_DO_PROPRIO = "proprio-";
+
+/** Pelo identificador, mesmo que o item não esteja na Biblioteca. */
+export function ehDeConteudoProprio(id: string): boolean {
+  return chaveNaBiblioteca(id)?.startsWith(PREFIXO_DO_PROPRIO) ?? false;
+}
 
 function chaveDeConteudoBase(valor: unknown, lugar: Lugar, problemas: Problema[]): void {
   chave(valor, lugar, problemas);

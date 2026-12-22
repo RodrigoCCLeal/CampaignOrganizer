@@ -1,6 +1,7 @@
 import { Colecao, type ItensGuardados } from "./colecao";
 import type { Gravador } from "./gravador";
 import { copiarParaCampanha, extensaoDe, extensoesDeMapa, nomeSemExtensao } from "./imagens";
+import type { ItensCitados } from "./itens-citados";
 import type { FonteDeItens } from "./links";
 import type { FonteDaLixeira } from "./lixeira";
 import { formatoDosMapas, type Mapa } from "./mapa";
@@ -39,9 +40,14 @@ export class Mapas {
   readonly marcadores: Marcadores;
   #pasta: Pasta | null = null;
 
-  constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
+  constructor(
+    portas: Portas,
+    gravador: Gravador,
+    citados: ItensCitados,
+    aoMudar: () => void,
+  ) {
     this.#preparos = new Preparos(portas, aoMudar);
-    this.#colecao = new Colecao(formatoDosMapas, portas, gravador, aoMudar, (id) =>
+    this.#colecao = new Colecao(formatoDosMapas, portas, gravador, citados, aoMudar, (id) =>
       this.#preparos.cancelar(id),
     );
     this.#portas = portas;

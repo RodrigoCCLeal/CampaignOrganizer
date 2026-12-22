@@ -1,6 +1,6 @@
 import type { Colecao } from "./colecao";
 import type { Posicao } from "./enquadramento";
-import type { ItemDaCampanha } from "./links";
+import type { ItemParaLigar } from "./links";
 import type { Mapa } from "./mapa";
 import { estaNaImagem, novoMarcador, type Marcador, type TipoDeMarcador } from "./marcador";
 import type { GeradorDeIds } from "./portas";
@@ -75,8 +75,8 @@ export class Marcadores {
     return this.#substituir(mapa, novo);
   }
 
-  /** `item` é `null` quando não existe na Campanha. */
-  ligar(id: string, item: ItemDaCampanha | null): Resultado {
+  /** `item` é `null` quando não existe. */
+  ligar(id: string, item: ItemParaLigar | null): Resultado {
     const achado = this.#localizar(id);
     if (!achado.ok) return achado;
     const { mapa, marcador } = achado;

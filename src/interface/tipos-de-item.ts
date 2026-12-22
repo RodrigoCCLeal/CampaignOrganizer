@@ -1,12 +1,17 @@
-import type { Citacao, TipoDeItem } from "../regras";
+import type { Citacao, ItemParaLigar, TipoDeItem } from "../regras";
 import type { Tela } from "./navegacao.svelte";
 
-/** Como cada tipo de item aparece em links e citações, e a tela que o abre. */
+/** Como cada tipo de item da Campanha aparece em links e citações, e a tela que o abre. */
 export const tiposDeItem: Readonly<Record<TipoDeItem, { rotulo: string; tela: Tela }>> = {
   nota: { rotulo: "Nota", tela: "notas" },
   personagem: { rotulo: "Personagem", tela: "personagens" },
   mapa: { rotulo: "Mapa", tela: "mapas" },
 };
+
+/** O mesmo, para um item da Campanha ou da Biblioteca, que já vem com o que o distingue. */
+export function descreverItem(item: ItemParaLigar): { rotulo: string; tela: Tela } {
+  return "detalhe" in item ? { rotulo: item.detalhe, tela: "biblioteca" } : tiposDeItem[item.tipo];
+}
 
 /** Como uma citação aparece em uma lista. O `id` é o do Marcador, se o link estiver em um. */
 export function descreverCitacao({ tipo, id, nome, marcador }: Citacao) {

@@ -1,27 +1,13 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { ModuloDeRegras, Resultado, ResultadoDaImportacao } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
-import { item, paragrafo, type Objeto } from "./apoio-da-biblioteca";
+import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
 
 let disco: ArmazenamentoEmMemoria;
 let regras: ModuloDeRegras;
 
 function talento(chave: string, nome: string, outros: Objeto = {}): Objeto {
   return { ...item("talento", chave, nome, {}), ...outros };
-}
-
-function pacote(id: string, livro: string, publicadoEm: string, itens: Objeto[], outros: Objeto = {}) {
-  return {
-    versaoDoFormato: 1,
-    id,
-    nome: livro,
-    versao: 1,
-    sistema: "dnd5e-2014",
-    livro,
-    publicadoEm,
-    itens,
-    ...outros,
-  };
 }
 
 /** O que vem no aplicativo, com a data real do SRD 5.1, posterior à dos livros. */

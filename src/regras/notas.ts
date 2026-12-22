@@ -1,6 +1,7 @@
 import { Colecao, ordemAlfabetica, type ItensGuardados } from "./colecao";
 import { arrumarEtiquetas, mesmaEtiqueta } from "./etiquetas";
 import type { Gravador } from "./gravador";
+import type { ItensCitados } from "./itens-citados";
 import type { FonteDeItens } from "./links";
 import type { FonteDaLixeira } from "./lixeira";
 import { formatoDasNotas, type Nota } from "./nota";
@@ -27,8 +28,13 @@ export interface FiltroDeNotas {
 export class Notas {
   readonly #colecao: Colecao<Nota>;
 
-  constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
-    this.#colecao = new Colecao(formatoDasNotas, portas, gravador, aoMudar);
+  constructor(
+    portas: Portas,
+    gravador: Gravador,
+    citados: ItensCitados,
+    aoMudar: () => void,
+  ) {
+    this.#colecao = new Colecao(formatoDasNotas, portas, gravador, citados, aoMudar);
   }
 
   /** Para os links, as citações e a Lixeira. */

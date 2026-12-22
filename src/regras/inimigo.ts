@@ -40,7 +40,8 @@ import {
 } from "./esquema";
 import { campoDaObservacao, opcoesDe, type Campo } from "./formulario";
 import type { TextoFormatado } from "./texto-formatado";
-import type { ConteudoDoItem, SecaoDoItem } from "./tipos-da-biblioteca";
+import type { DadoDoResumo } from "./links";
+import type { ConteudoDoItem, DestaquesDoItem, SecaoDoItem } from "./tipos-da-biblioteca";
 
 /**
  * Os dados de jogo de um Inimigo. Guarda as escolhas, não as contas:
@@ -415,7 +416,7 @@ export function resumirInimigo({ nd }: DadosDeInimigo): string {
 }
 
 export function descreverInimigo(inimigo: DadosDeInimigo): ConteudoDoItem {
-  const { ca, pv, nd } = inimigo;
+  const { nd } = inimigo;
   const opcionais: [string, string][] = [
     ["Testes de resistência", escreverSalvaguardas(inimigo)],
     ["Perícias", escreverPericias(inimigo)],
@@ -430,9 +431,7 @@ export function descreverInimigo(inimigo: DadosDeInimigo): ConteudoDoItem {
   return {
     descricao: identificar(inimigo),
     dados: [
-      { rotulo: "CA", valor: escreverCa(ca) },
-      { rotulo: "PV", valor: comObservacao(String(pv.media), pv.formula) },
-      { rotulo: "Deslocamento", valor: escreverDeslocamento(inimigo.deslocamento) },
+      ...defesasEDeslocamento(inimigo),
       ...opcionais
         .filter(([, valor]) => valor !== "")
         .map(([rotulo, valor]) => ({ rotulo, valor })),
@@ -502,6 +501,19 @@ function escreverDefesas(defesas: readonly DefesaContraDano[] = []): string {
       return condicao === undefined ? nomes : `${nomes} ${condicao}`;
     })
     .join("; ");
+}
+
+/** O bastante para conduzi-lo na mesa. O resto está na tela dele. */
+export function destacarInimigo(inimigo: DadosDeInimigo): DestaquesDoItem {
+  return { dados: defesasEDeslocamento(inimigo), secoes: secoesDasAcoes(inimigo) };
+}
+
+function defesasEDeslocamento({ ca, pv, deslocamento }: DadosDeInimigo): DadoDoResumo[] {
+  return [
+    { rotulo: "CA", valor: escreverCa(ca) },
+    { rotulo: "PV", valor: comObservacao(String(pv.media), pv.formula) },
+    { rotulo: "Deslocamento", valor: escreverDeslocamento(deslocamento) },
+  ];
 }
 
 /** O que ele pode fazer em combate, para consultar de relance. */

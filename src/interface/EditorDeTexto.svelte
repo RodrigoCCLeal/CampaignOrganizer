@@ -6,7 +6,7 @@
   import { obterRegras } from "./regras";
   import SugestoesDeItens, { andarNasSugestoes } from "./SugestoesDeItens.svelte";
   import { consultaDeLink, linkDe, TextoNoDom } from "./texto-no-dom";
-  import { tiposDeItem } from "./tipos-de-item";
+  import { descreverItem } from "./tipos-de-item";
 
   interface Props {
     rotulo: string;
@@ -215,7 +215,7 @@
 
   function abrirTela(link: HTMLElement): void {
     const item = ler((consultas) => consultas.item(link.dataset.link!));
-    if (item) navegacao.abrir(tiposDeItem[item.tipo].tela, item.id);
+    if (item) navegacao.abrir(descreverItem(item).tela, item.id);
   }
 
   function aoClicar(evento: MouseEvent): void {

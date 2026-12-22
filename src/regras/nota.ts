@@ -16,7 +16,7 @@ export interface Nota extends Item {
 export const formatoDasNotas: Formato<Nota> = {
   tipo: "nota",
   arquivo: "notas.json",
-  versao: 3,
+  versao: 4,
   campo: "notas",
   ehValido: ({ titulo, texto, etiquetas }) =>
     typeof titulo === "string" &&
@@ -24,7 +24,8 @@ export const formatoDasNotas: Formato<Nota> = {
     ehTextoFormatado(texto) &&
     Array.isArray(etiquetas) &&
     etiquetas.every((etiqueta) => typeof etiqueta === "string"),
-  // Na versão 1, o texto era uma string sem formatação; na 2, não havia Lixeira.
+  // Na versão 1, o texto era uma string sem formatação; na 2, não havia Lixeira; na 3,
+  // nem a lista dos itens citados da Biblioteca.
   migrar: (nota, versao) =>
     versao === 1 ? { ...nota, texto: migrarTexto(nota.texto) } : nota,
   descricao: "as Notas",

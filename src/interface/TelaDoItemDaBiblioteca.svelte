@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CitadoEm from "./CitadoEm.svelte";
   import ConteudoDoItem from "./ConteudoDoItem.svelte";
   import EdicaoDoItem from "./EdicaoDoItem.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
@@ -53,6 +54,8 @@
       {#if item.referencia}<p>Referência: {item.referencia}</p>{/if}
       {#if item.atribuicao}<p class="discreto">{item.atribuicao}</p>{/if}
     </footer>
+
+    {#if ler((consultas) => consultas.campanhaAberta())}<CitadoEm {id} />{/if}
   </article>
 {:else}
   <h1>Biblioteca</h1>

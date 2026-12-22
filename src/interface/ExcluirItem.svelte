@@ -5,9 +5,9 @@
   import { obterNavegacao } from "./navegacao.svelte";
   import QuemCita from "./QuemCita.svelte";
   import { obterRegras } from "./regras";
-  import { tiposDeItem } from "./tipos-de-item";
+  import { descreverItem } from "./tipos-de-item";
 
-  /** De qualquer tipo. Mostra o botão e leva o item para a Lixeira, depois de confirmar. */
+  /** De qualquer tipo da Campanha. Mostra o botão e leva o item para a Lixeira, depois de confirmar. */
   let { id }: { id: string } = $props();
 
   const { acoes, ler } = obterRegras();
@@ -22,7 +22,7 @@
     if (!item) return;
     // Quando a barra se esvazia, este componente sai com ela, e a propriedade deixa de valer.
     const excluido = id;
-    const { tela } = tiposDeItem[item.tipo];
+    const { tela } = descreverItem(item);
     // Depois de excluir um Mapa, não dá mais para saber de quem era o Marcador da barra.
     const base = barra.base?.props.id;
     const naBarra =
@@ -44,7 +44,7 @@
 </script>
 
 {#if item}
-  {const { rotulo } = $derived(tiposDeItem[item.tipo])}
+  {const { rotulo } = $derived(descreverItem(item))}
   <button type="button" onclick={() => confirmacao?.abrir()}>Excluir {rotulo}</button>
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
   <Confirmacao

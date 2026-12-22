@@ -30,7 +30,8 @@ import type { EfeitoDescrito } from "./efeitos";
 import { opcoesDeCondicao, type MudancaDoEstado } from "./estado-atual";
 import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
-import { Links, type Citacao, type ItemDaCampanha, type Resumo } from "./links";
+import { ItensCitados } from "./itens-citados";
+import { Links, type AvisoDoLink, type Citacao, type ItemParaLigar, type Resumo } from "./links";
 import { Lixeira, type ItemNaLixeira, type ResultadoDeApagar } from "./lixeira";
 import type { Posicao as PosicaoNoMapa } from "./enquadramento";
 import type { Mapa } from "./mapa";
@@ -94,7 +95,14 @@ export {
   type ValorDeOpcao,
 } from "./formulario";
 export type { Gravacao } from "./gravador";
-export type { Citacao, ItemDaCampanha, Resumo, TipoDeItem } from "./links";
+export type {
+  AvisoDoLink,
+  Citacao,
+  ItemDaCampanha,
+  ItemParaLigar,
+  Resumo,
+  TipoDeItem,
+} from "./links";
 export type { ItemNaLixeira, ResultadoDeApagar } from "./lixeira";
 export type { Mapa } from "./mapa";
 export type { MudancaDeMapa, NovoMapa } from "./mapas";
@@ -312,18 +320,23 @@ export interface Consultas {
   /** Um Marcador de qualquer Mapa da Campanha aberta. Os de um Mapa estão nele. */
   marcador(id: string): MarcadorNoMapa | null;
   preparoDoMapa(id: string): PreparoDoMapa;
-  /** Qualquer item, para abrir um link; `null` se ele não existir. */
-  item(id: string): ItemDaCampanha | null;
+  /** Qualquer item, da Campanha ou da Biblioteca, para abrir um link; `null` se ele não existir. */
+  item(id: string): ItemParaLigar | null;
   /** O que mostrar de qualquer item sem sair de onde o Mestre está; `null` se ele não existir. */
   resumo(id: string): Resumo | null;
   /** Do excluído por último para o mais antigo. */
   lixeira(): readonly ItemNaLixeira[];
-  /** O que um link mostra: o nome atual do item ou "item excluído", na Lixeira ou apagado de vez. */
+  /**
+   * O que um link mostra: o nome atual do item; "item excluído", na Lixeira ou apagado de vez;
+   * ou, se ele é da Biblioteca e não está neste computador, o nome e o Pacote que o traz.
+   */
   nomeDoLink(id: string): string;
+  /** `null` se o link leva a um item. */
+  avisoDoLink(id: string): AvisoDoLink | null;
   /** Poucos itens com a busca no nome, do mais provável para o menos. */
-  sugestoesDeLink(busca: string): readonly ItemDaCampanha[];
+  sugestoesDeLink(busca: string): readonly ItemParaLigar[];
   /** Como `sugestoesDeLink`, só com os itens a que o Marcador ainda pode ser ligado. */
-  sugestoesParaMarcador(id: string, busca: string): readonly ItemDaCampanha[];
+  sugestoesParaMarcador(id: string, busca: string): readonly ItemParaLigar[];
   /**
    * Os itens com um link para este, em ordem alfabética. Cada Marcador com um
    * link é uma citação, com o título dele no lugar do nome do Mapa na ordem.
@@ -390,17 +403,22 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     for (const observador of observadores) observador();
   };
   const gravador = new Gravador(portas.armazenamento, avisar);
-  const notas = new Notas(portas, gravador, avisar);
-  const biblioteca = new Biblioteca(portas, gravador, avisar);
+  const biblioteca = new Biblioteca(portas, gravador, () => {
+    links.atualizarCitados();
+    avisar();
+  });
+  const citados = new ItensCitados((id) => biblioteca.citar(id));
+  const notas = new Notas(portas, gravador, citados, avisar);
   const personagens = new Personagens(
     portas,
     gravador,
+    citados,
     (inimigo) => biblioteca.copiarInimigo(inimigo),
     avisar,
   );
-  const mapas = new Mapas(portas, gravador, avisar);
+  const mapas = new Mapas(portas, gravador, citados, avisar);
   const fontes = { nota: notas.fonte, personagem: personagens.fonte, mapa: mapas.fonte };
-  const links = new Links(fontes);
+  const links = new Links(fontes, biblioteca, citados);
   const copias = new Copias(portas);
   const itens = { notas, personagens, mapas };
   const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar);
@@ -506,6 +524,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       resumo: (id) => links.resumo(id),
       lixeira: () => lixeira.lista,
       nomeDoLink: (id) => links.nomeDoLink(id),
+      avisoDoLink: (id) => links.avisoDoLink(id),
       sugestoesDeLink: (busca) => links.sugestoes(busca),
       sugestoesParaMarcador: (id, busca) => {
         const achado = mapas.marcadores.achar(id);

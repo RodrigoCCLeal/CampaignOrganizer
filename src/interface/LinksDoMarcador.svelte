@@ -6,7 +6,7 @@
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import SugestoesDeItens, { andarNasSugestoes } from "./SugestoesDeItens.svelte";
-  import { tiposDeItem } from "./tipos-de-item";
+  import { descreverItem } from "./tipos-de-item";
 
   /** Os itens ligados ao Marcador fora do texto das anotações. */
   let { id, links }: { id: string; links: readonly string[] } = $props();
@@ -22,6 +22,7 @@
         link,
         nome: consultas.nomeDoLink(link),
         item: consultas.item(link),
+        aviso: consultas.avisoDoLink(link),
       })),
     ),
   );
@@ -89,10 +90,10 @@
   <span id={`${grupo}-titulo`}>Links</span>
   {#if ligados.length > 0}
     <ul>
-      {#each ligados as { link, nome, item } (link)}
+      {#each ligados as { link, nome, item, aviso } (link)}
         <li>
           {#if item}
-            {const { rotulo, tela } = $derived(tiposDeItem[item.tipo])}
+            {const { rotulo, tela } = $derived(descreverItem(item))}
             <button
               type="button"
               class="resumo"
@@ -112,7 +113,10 @@
               <Icone nome="abrir" />
             </button>
           {:else}
-            <span class="sem-item">{nome}</span>
+            <span
+              class={["sem-item", { ausente: aviso?.situacao === "ausente" }]}
+              title={aviso?.mensagem}>{nome}</span
+            >
           {/if}
           <button
             type="button"
@@ -213,6 +217,10 @@
     color: var(--texto-discreto);
     font-style: italic;
     text-decoration: line-through;
+  }
+
+  .ausente {
+    text-decoration: none;
   }
 
   .novo {

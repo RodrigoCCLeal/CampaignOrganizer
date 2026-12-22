@@ -224,3 +224,8 @@ dialog::backdrop {
   text-decoration: line-through;
   cursor: text;
 }
+
+/* Continua valendo: só falta o Pacote. */
+.texto-formatado .sem-item.ausente {
+  text-decoration: underline dotted;
+}

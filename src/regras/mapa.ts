@@ -18,7 +18,7 @@ export interface Mapa extends Item {
 export const formatoDosMapas: Formato<Mapa> = {
   tipo: "mapa",
   arquivo: "mapas.json",
-  versao: 4,
+  versao: 5,
   campo: "mapas",
   ehValido: ({ nome, imagem, largura, altura, marcadores }) =>
     typeof nome === "string" &&
@@ -30,7 +30,7 @@ export const formatoDosMapas: Formato<Mapa> = {
     marcadores.every(ehMarcador) &&
     new Set(marcadores.map(({ id }) => id)).size === marcadores.length,
   // Na versão 1, não havia Marcadores; na 2, eles não tinham links fora do texto; na 3,
-  // não havia Lixeira.
+  // não havia Lixeira; na 4, nem a lista dos itens citados da Biblioteca.
   migrar: (mapa, versao) => {
     if (versao === 1) return { ...mapa, marcadores: [] };
     return versao === 2 ? { ...mapa, marcadores: semLinks(mapa.marcadores) } : mapa;

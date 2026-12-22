@@ -28,10 +28,10 @@ import {
   type EquipamentoInicial,
 } from "./equipamento-inicial";
 import { chave, inteiro, lista, objeto, texto, umaChaveDe, umDe, type Regra } from "./esquema";
-import { maiuscula } from "./escrita";
+import { comObservacao, maiuscula } from "./escrita";
 import { opcoesDe, type Campo } from "./formulario";
 import type { DadoDoResumo } from "./links";
-import type { ConteudoDoItem, ItensParaCitar, TabelaDoItem } from "./tipos-da-biblioteca";
+import type { ConteudoDoItem, DestaquesDoItem, ItensParaCitar, TabelaDoItem } from "./tipos-da-biblioteca";
 
 export interface DadosDeClasse extends ComCaracteristicas<CaracteristicaPorNivel> {
   /** Os lados do dado de vida. Os PV de cada nível saem dele. */
@@ -267,6 +267,29 @@ export function descreverSubclasse(subclasse: DadosDeSubclasse, nomear: Nomear):
       ...secaoDosEfeitos(subclasse.efeitos, nomear),
       ...secaoDasCaracteristicas("Características", subclasse.caracteristicas, nomear),
     ],
+  };
+}
+
+/** Os textos das características de vinte níveis não são consulta rápida: vão só os nomes. */
+export function destacarClasse(classe: DadosDeClasse, nomear: Nomear): DestaquesDoItem {
+  return soOsNomes(descreverClasse(classe, nomear), classe);
+}
+
+export function destacarSubclasse(subclasse: DadosDeSubclasse, nomear: Nomear): DestaquesDoItem {
+  return soOsNomes(descreverSubclasse(subclasse, nomear), subclasse);
+}
+
+function soOsNomes(
+  { dados }: ConteudoDoItem,
+  { caracteristicas }: Pick<DadosDeClasse, "caracteristicas">,
+): DestaquesDoItem {
+  const nomes = caracteristicas.map(({ nome, nivel, tambemEm = [] }) =>
+    comObservacao(nome, escreverNiveis([nivel, ...tambemEm])),
+  );
+  if (nomes.length === 0) return { dados, secoes: [] };
+  return {
+    dados: [...dados, { rotulo: "Características", valor: nomes.join(", ") }],
+    secoes: [],
   };
 }
 

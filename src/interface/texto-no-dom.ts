@@ -1,5 +1,6 @@
 import type { RegrasNaTela } from "./regras";
 import type {
+  AvisoDoLink,
   Bloco,
   Posicao,
   Selecao,
@@ -14,12 +15,12 @@ const elementoDoBloco: Readonly<Record<TipoDeBloco, string>> = {
   lista: "li",
 };
 
-/** O que mostrar em um link e se há o que abrir. */
-type ConsultaDeLink = (id: string) => { readonly nome: string; readonly existe: boolean };
+/** O que mostrar em um link; com `aviso`, não há o que abrir. */
+type ConsultaDeLink = (id: string) => { readonly nome: string; readonly aviso: AvisoDoLink | null };
 
 export function consultaDeLink(ler: RegrasNaTela["ler"]): ConsultaDeLink {
   return (id) =>
-    ler((consultas) => ({ nome: consultas.nomeDoLink(id), existe: consultas.item(id) !== null }));
+    ler((consultas) => ({ nome: consultas.nomeDoLink(id), aviso: consultas.avisoDoLink(id) }));
 }
 
 /** O link, com item, em que um evento aconteceu. O identificador está em `data-link`. */
@@ -176,13 +177,16 @@ export class TextoNoDom {
   }
 
   #preencherLink(link: HTMLElement): void {
-    const { nome, existe } = this.#consultarLink(link.dataset.link!);
+    const { nome, aviso } = this.#consultarLink(link.dataset.link!);
     if (link.textContent !== nome) link.textContent = nome;
-    link.classList.toggle("sem-item", !existe);
-    if (existe) {
+    link.classList.toggle("sem-item", aviso !== null);
+    link.classList.toggle("ausente", aviso?.situacao === "ausente");
+    if (!aviso) {
       link.setAttribute("role", "link");
+      link.removeAttribute("title");
       link.tabIndex = 0;
     } else {
+      link.title = aviso.mensagem;
       link.removeAttribute("role");
       link.removeAttribute("tabindex");
     }

@@ -18,6 +18,21 @@ export function item(tipo: string, chave: string, nome: string, dados: Objeto): 
   };
 }
 
+/** Um Pacote inteiro, como vai no arquivo. O nome dele é o do livro. */
+export function pacote(id: string, livro: string, publicadoEm: string, itens: Objeto[], outros: Objeto = {}) {
+  return {
+    versaoDoFormato: 1,
+    id,
+    nome: livro,
+    versao: 1,
+    sistema: "dnd5e-2014",
+    livro,
+    publicadoEm,
+    itens,
+    ...outros,
+  };
+}
+
 /** Abre o app só com um Pacote, com estes itens. */
 export async function abrirItens(
   ...itens: Objeto[]

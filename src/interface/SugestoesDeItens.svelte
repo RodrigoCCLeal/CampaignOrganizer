@@ -8,14 +8,14 @@
 </script>
 
 <script lang="ts">
-  import type { ItemDaCampanha } from "../regras";
-  import { tiposDeItem } from "./tipos-de-item";
+  import type { ItemParaLigar } from "../regras";
+  import { descreverItem } from "./tipos-de-item";
 
   interface Props {
     /** O campo aponta para este id e, em `aria-activedescendant`, para `<id>-<indice>`. */
     id: string;
     rotulo: string;
-    itens: readonly ItemDaCampanha[];
+    itens: readonly ItemParaLigar[];
     marcada: number;
     aoEscolher: (item: string) => void;
   }
@@ -25,17 +25,17 @@
 
 <!-- Fica em `--x` e `--y`, dentro do elemento posicionado mais próximo. -->
 <ul {id} role="listbox" aria-label={rotulo}>
-  {#each itens as { tipo, id: item, nome }, indice (item)}
+  {#each itens as item, indice (item.id)}
     <!-- svelte-ignore a11y_click_events_have_key_events (o teclado escolhe a partir do campo) -->
     <li
       id={`${id}-${indice}`}
       role="option"
       aria-selected={indice === marcada}
       onmousedown={(evento) => evento.preventDefault()}
-      onclick={() => aoEscolher(item)}
+      onclick={() => aoEscolher(item.id)}
     >
-      {nome}
-      <span>{tiposDeItem[tipo].rotulo}</span>
+      {item.nome}
+      <span>{descreverItem(item).rotulo}</span>
     </li>
   {/each}
 </ul>
@@ -73,7 +73,9 @@
 
   li span {
     flex-shrink: 0;
+    max-width: 55%;
     color: var(--texto-discreto);
     font-size: 0.875rem;
+    text-align: right;
   }
 </style>

@@ -18,6 +18,8 @@ import { estadoInicial } from "./estado-atual";
 import type { FichaSimples } from "./ficha-simples";
 import { emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
+import type { ItemCitado, PacoteDoItem } from "./itens-citados";
+import type { Resumo } from "./links";
 import type { Portas } from "./portas";
 import { nomeDaCopia } from "./nome-da-copia";
 import { PREFIXO_DO_PROPRIO } from "./pacote";
@@ -32,11 +34,13 @@ import {
   type ResultadoDaImportacao,
 } from "./resultado";
 import { sistemas } from "./sistemas";
-import { contem } from "./texto";
+import { contem, proximidadeSimples, simplificar, type Proximidade } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import {
   descrever,
+  destacar,
   filtrosDe,
+  idNaBiblioteca,
   pluralDe,
   resumir,
   tiposDaBiblioteca,
@@ -110,11 +114,15 @@ interface Origem {
   readonly conteudo: ItemGuardado;
   readonly referencia: ItemProprio["referencia"];
   readonly atribuicao: string | null;
+  /** `null` em Conteúdo próprio. */
+  readonly pacote: PacoteDoItem | null;
   readonly proprio: ItemProprio | null;
 }
 
 interface Entrada extends Origem {
   readonly item: ItemDaBiblioteca;
+  /** Em português e em inglês, já por `simplificar`: são milhares a comparar a cada tecla. */
+  readonly nomesParaBusca: readonly string[];
 }
 
 /** O único Sistema que o aplicativo conhece. */
@@ -132,6 +140,7 @@ export class Biblioteca {
   /** Em ordem alfabética, como `#entradas`. */
   #base: readonly Entrada[] = [];
   #entradas: readonly Entrada[] = [];
+  #porId: ReadonlyMap<string, Entrada> = new Map();
   /** Pelo identificador. */
   #nomes: ReadonlyMap<string, string> = new Map();
 
@@ -159,11 +168,13 @@ export class Biblioteca {
   /** Refaz o que depende dos Pacotes. */
   #juntarPacotes(): void {
     const porId = new Map<string, Origem>();
-    for (const { livro, atribuicao = null, itens } of this.#pacotes.lista) {
+    for (const { id: idDoPacote, nome, livro, atribuicao = null, itens } of this.#pacotes.lista) {
+      const pacote = { id: idDoPacote, nome };
       for (const conteudo of itens) {
-        const id = idDe(conteudo);
+        const id = idNaBiblioteca(conteudo);
         const referencia = { livro, ...conteudo.referencia };
-        if (!porId.has(id)) porId.set(id, { conteudo, referencia, atribuicao, proprio: null });
+        if (porId.has(id)) continue;
+        porId.set(id, { conteudo, referencia, atribuicao, pacote, proprio: null });
       }
     }
     const base = [...porId.values()];
@@ -173,7 +184,7 @@ export class Biblioteca {
   }
 
   #nomear(origens: readonly Origem[]): void {
-    this.#nomes = new Map(origens.map(({ conteudo }) => [idDe(conteudo), conteudo.nome]));
+    this.#nomes = new Map(origens.map(({ conteudo }) => [idNaBiblioteca(conteudo), conteudo.nome]));
   }
 
   /** Refaz o que depende do Conteúdo próprio. */
@@ -183,6 +194,7 @@ export class Biblioteca {
         conteudo: proprio,
         referencia: proprio.referencia,
         atribuicao: proprio.atribuicao ?? null,
+        pacote: null,
         proprio,
       }),
     );
@@ -192,13 +204,14 @@ export class Biblioteca {
       ...this.#base,
       ...proprias.map((origem) => this.#entrar(origem)).sort(porNome),
     ].sort(porNome);
+    this.#porId = new Map(this.#entradas.map((entrada) => [entrada.item.id, entrada]));
     this.#aoMudar();
   }
 
   #entrar(origem: Origem): Entrada {
     const { conteudo, referencia, proprio } = origem;
     const item = Object.freeze({
-      id: idDe(conteudo),
+      id: idNaBiblioteca(conteudo),
       tipo: conteudo.tipo,
       nome: conteudo.nome,
       nomeOriginal: conteudo.nomeOriginal,
@@ -206,11 +219,12 @@ export class Biblioteca {
       proprio: proprio !== null,
       detalhe: resumir(conteudo, this.#nomeDe),
     });
-    return { ...origem, item };
+    const nomes = new Set([simplificar(conteudo.nome), simplificar(conteudo.nomeOriginal)]);
+    return { ...origem, item, nomesParaBusca: [...nomes] };
   }
 
   readonly #nomeDe: Nomear = (tipo, chave) =>
-    this.#nomes.get(idDe({ tipo, chave })) ??
+    this.#nomes.get(idNaBiblioteca({ tipo, chave })) ??
     (tipo === "classe" && Object.hasOwn(classesConjuradoras, chave)
       ? classesConjuradoras[chave]
       : undefined) ??
@@ -253,7 +267,7 @@ export class Biblioteca {
   }
 
   duplicar(id: string): ResultadoDaCriacao {
-    const original = this.#entradas.find(({ item }) => item.id === id);
+    const original = this.#porId.get(id);
     if (!original) return foraDaBiblioteca;
     const { conteudo } = original;
     const doMesmoTipo = this.#entradas.filter(({ item }) => item.tipo === conteudo.tipo);
@@ -268,7 +282,7 @@ export class Biblioteca {
     if (this.#proprio.impedimento) return this.#proprio.impedimento;
     this.#proprio.acrescentar(item);
     this.#juntarProprio();
-    return { ok: true, id: idDe(item) };
+    return { ok: true, id: idNaBiblioteca(item) };
   }
 
   /** Diferente da chave de qualquer item de Pacote, para um nunca tomar o lugar do outro. */
@@ -277,7 +291,7 @@ export class Biblioteca {
   }
 
   #acharProprio(id: string): { readonly ok: true; readonly item: ItemProprio } | Falha {
-    const entrada = this.#entradas.find(({ item }) => item.id === id);
+    const entrada = this.#porId.get(id);
     if (!entrada) return foraDaBiblioteca;
     return entrada.proprio ? { ok: true, item: entrada.proprio } : conteudoBase;
   }
@@ -314,8 +328,65 @@ export class Biblioteca {
       .map(({ item }) => item);
   }
 
+  item(id: string): ItemDaBiblioteca | null {
+    return this.#porId.get(id)?.item ?? null;
+  }
+
+  temPacote(id: string): boolean {
+    return this.#pacotes.lista.some((pacote) => pacote.id === id);
+  }
+
+  /** O que a Campanha guarda de um item que cita, com o Pacote da versão que está valendo. */
+  citar(id: string): ItemCitado | null {
+    const entrada = this.#porId.get(id);
+    if (!entrada) return null;
+    const { item, pacote } = entrada;
+    return { id, nome: item.nome, ...(pacote && { pacote }) };
+  }
+
+  /** Para um link: pelo nome em português ou em inglês. */
+  sugestoes(
+    busca: string,
+    exceto: readonly string[],
+    maximo: number,
+  ): readonly ItemDaBiblioteca[] {
+    const procurado = simplificar(busca.trim());
+    // As entradas já estão em ordem alfabética: basta separá-las pela proximidade.
+    const porProximidade: Record<Proximidade, ItemDaBiblioteca[]> = { 0: [], 1: [], 2: [] };
+    for (const { item, nomesParaBusca } of this.#entradas) {
+      const [melhor] = nomesParaBusca
+        .map((nome) => proximidadeSimples(nome, procurado))
+        .filter((proximidade) => proximidade !== null)
+        .sort();
+      if (melhor !== undefined && !exceto.includes(item.id)) porProximidade[melhor].push(item);
+    }
+    return [...porProximidade[0], ...porProximidade[1], ...porProximidade[2]].slice(0, maximo);
+  }
+
+  /** Para a barra lateral. */
+  resumo(id: string): Resumo | null {
+    const entrada = this.#porId.get(id);
+    const detalhes = this.achar(id);
+    if (!entrada || !detalhes) return null;
+    const { descricao, texto, referencia, atribuicao } = detalhes;
+    const { dados, secoes } = destacar(entrada.conteudo, this.#nomeDe);
+    const rodape = [referencia && `Referência: ${referencia}`, atribuicao].filter(
+      (linha) => linha !== null,
+    );
+    return {
+      ...entrada.item,
+      ...(!entrada.item.detalhe.startsWith(descricao) && { descricao }),
+      dados,
+      secoes,
+      tituloDoTexto: "Descrição",
+      texto,
+      rodape,
+      imagem: null,
+    };
+  }
+
   achar(id: string): DetalhesDoItem | null {
-    const entrada = this.#entradas.find(({ item }) => item.id === id);
+    const entrada = this.#porId.get(id);
     if (!entrada) return null;
     const { item, conteudo, referencia, atribuicao, proprio } = entrada;
     return {
@@ -330,7 +401,7 @@ export class Biblioteca {
 
   /** Para o NPC que nasce de um Inimigo. Os dados não mudam mais: a Ficha pode usar os mesmos. */
   copiarInimigo(id: string): { readonly ok: true; readonly ficha: FichaSimples } | Falha {
-    const entrada = this.#entradas.find(({ item }) => item.id === id);
+    const entrada = this.#porId.get(id);
     if (entrada?.conteudo.tipo !== "inimigo") return foraDaBiblioteca;
     const { conteudo, atribuicao } = entrada;
     const { dados, texto } = conteudo;
@@ -385,10 +456,6 @@ function comparador(ordem: readonly ValorDeFiltro[] | undefined) {
     if (typeof a.valor === "number" && typeof b.valor === "number") return a.valor - b.valor;
     return ordemAlfabetica.compare(a.rotulo, b.rotulo);
   };
-}
-
-function idDe({ tipo, chave }: { readonly tipo: TipoDaBiblioteca; readonly chave: string }): string {
-  return `${tipo}:${chave}`;
 }
 
 function porNome(a: Entrada, b: Entrada): number {

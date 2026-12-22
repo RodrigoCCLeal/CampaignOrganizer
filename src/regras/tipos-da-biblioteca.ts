@@ -8,8 +8,10 @@ import {
 import {
   camposDaClasse,
   descreverClasse,
+  destacarClasse,
   camposDaSubclasse,
   descreverSubclasse,
+  destacarSubclasse,
   regraDaClasse,
   regraDaSubclasse,
   resumirClasse,
@@ -34,7 +36,14 @@ import {
   type DadosDeEquipamento,
 } from "./equipamento";
 import type { Regra } from "./esquema";
-import { camposDoInimigo, descreverInimigo, regraDoInimigo, resumirInimigo, type DadosDeInimigo } from "./inimigo";
+import {
+  camposDoInimigo,
+  descreverInimigo,
+  destacarInimigo,
+  regraDoInimigo,
+  resumirInimigo,
+  type DadosDeInimigo,
+} from "./inimigo";
 import {
   camposDoItemMagico,
   descreverItemMagico,
@@ -94,6 +103,9 @@ export interface ConteudoDoItem {
   readonly secoes: readonly SecaoDoItem[];
 }
 
+/** Do conteúdo de um item, o que cabe em uma consulta rápida. */
+export type DestaquesDoItem = Pick<ConteudoDoItem, "dados" | "secoes">;
+
 export interface TabelaDoItem {
   readonly titulo: string;
   readonly colunas: readonly string[];
@@ -149,6 +161,8 @@ interface Tipo<Dados> {
   readonly regra: Regra;
   readonly resumir: (dados: Dados, nomear: Nomear) => string;
   readonly descrever: (dados: Dados, nomear: Nomear) => ConteudoDoItem;
+  /** O que mostrar na barra lateral. Ausente, os `dados` e as `secoes` de `descrever`. */
+  readonly destacar?: (dados: Dados, nomear: Nomear) => DestaquesDoItem;
   /** Para preencher `dados`. */
   readonly campos: (citar: ItensParaCitar) => readonly Campo[];
   /** Se há texto do item também em `dados`, e o campo `texto` pode ficar vazio. */
@@ -193,6 +207,7 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     regra: regraDoInimigo,
     resumir: resumirInimigo,
     descrever: descreverInimigo,
+    destacar: destacarInimigo,
     campos: camposDoInimigo,
     temTexto: ({ tracos, acoes }) => Boolean(tracos?.length || acoes?.length),
     filtros: [
@@ -244,6 +259,7 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     regra: regraDaClasse,
     resumir: resumirClasse,
     descrever: descreverClasse,
+    destacar: destacarClasse,
     campos: camposDaClasse,
     temTexto: temCaracteristicas,
     filtros: [
@@ -258,6 +274,7 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     regra: regraDaSubclasse,
     resumir: ({ classe }, nomear) => `Subclasse de ${nomear("classe", classe)}`,
     descrever: descreverSubclasse,
+    destacar: destacarSubclasse,
     campos: camposDaSubclasse,
     temTexto: temCaracteristicas,
     filtros: [
@@ -354,6 +371,23 @@ export function ehTipoDaBiblioteca(valor: unknown): valor is TipoDaBiblioteca {
   return tiposDaBiblioteca.some((tipo) => tipo === valor);
 }
 
+/** O identificador de um item da Biblioteca. O de um item da Campanha nunca tem ":". */
+export function idNaBiblioteca({
+  tipo,
+  chave,
+}: {
+  readonly tipo: TipoDaBiblioteca;
+  readonly chave: string;
+}): string {
+  return `${tipo}:${chave}`;
+}
+
+/** O contrário, esteja o item na Biblioteca ou não; `null` se o identificador não é de lá. */
+export function chaveNaBiblioteca(id: string): string | null {
+  const [tipo, chave] = id.split(":");
+  return ehTipoDaBiblioteca(tipo) && chave ? chave : null;
+}
+
 export function singularDe(tipo: TipoDaBiblioteca): string {
   return tipos[tipo].singular;
 }
@@ -405,6 +439,14 @@ export function descrever<Nome extends TipoDaBiblioteca>(
   nomear: Nomear,
 ): ConteudoDoItem {
   return tipos[tipo].descrever(dados, nomear);
+}
+
+export function destacar<Nome extends TipoDaBiblioteca>(
+  { tipo, dados }: Item<Nome>,
+  nomear: Nomear,
+): DestaquesDoItem {
+  const { destacar, descrever } = tipos[tipo];
+  return (destacar ?? descrever)(dados, nomear);
 }
 
 export function temTexto<Nome extends TipoDaBiblioteca>({ tipo, texto, dados }: Item<Nome>): boolean {

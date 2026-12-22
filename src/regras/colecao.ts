@@ -1,6 +1,7 @@
 import { ehObjeto, interpretar, serializar, type Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { copiarParaCampanha, mesmaImagem } from "./imagens";
+import { ehItemCitado, type ItemCitado, type ItensCitados } from "./itens-citados";
 import type {
   Citacao,
   ConteudoDoResumo,
@@ -40,9 +41,11 @@ interface Excluido<T extends Item> {
 export interface ItensGuardados<T extends Item> {
   readonly itens: readonly T[];
   readonly lixeira: readonly Excluido<T>[];
+  /** Os itens da Biblioteca citados nas duas listas: um pode não estar neste computador. */
+  readonly citados: readonly ItemCitado[];
 }
 
-export const nadaGuardado: ItensGuardados<never> = { itens: [], lixeira: [] };
+export const nadaGuardado: ItensGuardados<never> = { itens: [], lixeira: [], citados: [] };
 
 /**
  * Como um tipo de item é guardado: um arquivo por tipo, na pasta da Campanha. Os
@@ -92,9 +95,10 @@ export function interpretarItens<T extends Item>(
     migrar && lido.versao < versao && ehObjeto(item) ? migrar(item, lido.versao) : item;
 
   const gravados = lido.conteudo[campo];
-  // Os arquivos de antes da Lixeira não têm essa lista.
-  const { lixeira: excluidos = [] } = lido.conteudo;
+  // Os arquivos de antes da Lixeira e dos links para a Biblioteca não têm essas listas.
+  const { lixeira: excluidos = [], citados = [] } = lido.conteudo;
   if (!Array.isArray(gravados) || !Array.isArray(excluidos)) return { situacao: "danificado" };
+  if (!Array.isArray(citados) || !citados.every(ehItemCitado)) return { situacao: "danificado" };
   const itens = gravados.map(atualizar);
   const lixeira = excluidos.map((excluido) =>
     ehObjeto(excluido) ? { ...excluido, item: atualizar(excluido.item) } : excluido,
@@ -102,7 +106,7 @@ export function interpretarItens<T extends Item>(
   if (!itens.every(ehItem) || !lixeira.every(ehExcluido)) return { situacao: "danificado" };
   const todos = [...itens, ...lixeira.map(({ item }) => item)];
   if (new Set(todos.map(({ id }) => id)).size !== todos.length) return { situacao: "danificado" };
-  return { situacao: "valido", conteudo: { itens, lixeira } };
+  return { situacao: "valido", conteudo: { itens, lixeira, citados } };
 }
 
 function ehData(valor: unknown): boolean {
@@ -114,9 +118,12 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
   readonly #formato: Formato<T>;
   readonly #portas: Portas;
   readonly #gravador: Gravador;
+  readonly #citados: ItensCitados;
   readonly #aoMudar: () => void;
   readonly #aoExcluir: (id: string) => void;
   #pasta: Pasta | null = null;
+  /** Os itens da Biblioteca citados, como estão no arquivo ou a caminho dele. */
+  #citadosGravados = "[]";
   #lista: readonly T[] = [];
   #lixeira: readonly Excluido<T>[] = [];
   /** Ainda está na Lixeira, mas já não vai para o disco. */
@@ -127,12 +134,14 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
     formato: Formato<T>,
     portas: Portas,
     gravador: Gravador,
+    citados: ItensCitados,
     aoMudar: () => void,
     aoExcluir: (id: string) => void = () => undefined,
   ) {
     this.#formato = formato;
     this.#portas = portas;
     this.#gravador = gravador;
+    this.#citados = citados;
     this.#aoMudar = aoMudar;
     this.#aoExcluir = aoExcluir;
   }
@@ -143,9 +152,29 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
   }
 
   /** Passa a cuidar dos itens de outra Campanha; `null` quando nenhuma fica aberta. */
-  trocarCampanha(pasta: Pasta | null, { itens, lixeira }: ItensGuardados<T>): void {
+  trocarCampanha(pasta: Pasta | null, { itens, lixeira, citados }: ItensGuardados<T>): void {
     this.#pasta = pasta;
+    this.#citados.lembrar(citados);
+    this.#citadosGravados = JSON.stringify(citados);
     this.#substituir(itens, lixeira);
+    this.atualizarCitados();
+  }
+
+  atualizarCitados(): void {
+    if (!this.#pasta) return;
+    if (JSON.stringify(this.#citar()) !== this.#citadosGravados) this.#agendar(this.#pasta);
+  }
+
+  /** O que se sabe agora dos itens da Biblioteca citados, também na Lixeira. */
+  #citar(): readonly ItemCitado[] {
+    const itens = [...this.#lista, ...this.#paraGravar().map(({ item }) => item)];
+    const origens = itens.flatMap(this.#formato.linksDe);
+    return this.#citados.entre(origens.flatMap(({ links }) => links));
+  }
+
+  /** A Lixeira sem o que está sendo apagado de vez. */
+  #paraGravar(): readonly Excluido<T>[] {
+    return this.#lixeira.filter((excluido) => excluido !== this.#apagando);
   }
 
   achar(id: string): T | null {
@@ -301,12 +330,17 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
   }
 
   #agendar(pasta: Pasta): void {
-    const lixeira = this.#lixeira.filter((excluido) => excluido !== this.#apagando);
     const { arquivo, versao, campo, descricao } = this.#formato;
+    const citados = this.#citar();
+    this.#citadosGravados = JSON.stringify(citados);
     this.#gravador.agendar({
       pasta,
       arquivo,
-      conteudo: serializar(versao, { [campo]: this.#lista, lixeira }),
+      conteudo: serializar(versao, {
+        [campo]: this.#lista,
+        lixeira: this.#paraGravar(),
+        citados,
+      }),
       descricao,
     });
   }

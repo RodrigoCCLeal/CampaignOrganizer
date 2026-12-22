@@ -1,7 +1,10 @@
+import type { ItemDaBiblioteca } from "./biblioteca";
 import { ordemAlfabetica } from "./colecao";
+import type { ItensCitados, PacoteDoItem } from "./itens-citados";
+import { ehDeConteudoProprio } from "./pacote";
 import { proximidade } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
-import type { SecaoDoItem } from "./tipos-da-biblioteca";
+import { chaveNaBiblioteca, type SecaoDoItem } from "./tipos-da-biblioteca";
 
 /** Os tipos de item que podem ser citados em um texto e citar outros. */
 export type TipoDeItem = "nota" | "personagem" | "mapa";
@@ -13,6 +16,9 @@ export interface ItemDaCampanha {
   readonly nome: string;
 }
 
+/** Qualquer item a que um link leva: da Campanha aberta ou da Biblioteca. */
+export type ItemParaLigar = ItemDaCampanha | ItemDaBiblioteca;
+
 /** Uma informação curta, como "CA: 15". Os textos vão prontos para a tela. */
 export interface DadoDoResumo {
   readonly rotulo: string;
@@ -21,6 +27,8 @@ export interface DadoDoResumo {
 
 /** O que cada tipo de item escolhe mostrar quando o Mestre o consulta sem sair de onde está. */
 export interface ConteudoDoResumo {
+  /** A linha abaixo do nome, como "Humanoide Pequeno, neutro e mau". */
+  readonly descricao?: string;
   /** Na ordem em que devem aparecer. */
   readonly dados: readonly DadoDoResumo[];
   /** Referência relativa à pasta da Campanha. O arquivo pode ter sumido de lá. */
@@ -28,9 +36,13 @@ export interface ConteudoDoResumo {
   /** Grupos de características, como as ações. Ausente se o item não as tem. */
   readonly secoes?: readonly SecaoDoItem[];
   readonly texto: TextoFormatado;
+  /** Para separá-lo das `secoes`, quando há. */
+  readonly tituloDoTexto?: string;
+  /** Na Biblioteca, a Referência e o que a licença do conteúdo exige mostrar. */
+  readonly rodape?: readonly string[];
 }
 
-export interface Resumo extends ItemDaCampanha, ConteudoDoResumo {}
+export type Resumo = ItemParaLigar & ConteudoDoResumo;
 
 /** O Marcador em que um link está. */
 export interface MarcadorDoLink {
@@ -56,32 +68,131 @@ export interface FonteDeItens {
   resumo(id: string): Resumo | null;
   /** Uma citação por lugar com um link para este item. */
   queCitam(id: string): readonly Citacao[];
+  /** A Biblioteca mudou: grava de novo o que se guarda dos itens dela, se for outro. */
+  atualizarCitados(): void;
 }
 
-const MAXIMO_DE_SUGESTOES = 8;
+/** O que os links usam da Biblioteca. Ela não cita ninguém: os textos dela não têm links. */
+export interface BibliotecaParaLinks {
+  item(id: string): ItemDaBiblioteca | null;
+  resumo(id: string): Resumo | null;
+  temPacote(id: string): boolean;
+  /** Até `maximo`, do nome mais próximo da busca para o menos. */
+  sugestoes(
+    busca: string,
+    exceto: readonly string[],
+    maximo: number,
+  ): readonly ItemDaBiblioteca[];
+}
 
-/** Liga os itens da Campanha entre si. As citações saem sempre dos links, sem ser gravadas. */
+/** Por que um link não abre nada, e o que fazer. */
+export interface AvisoDoLink {
+  /** `ausente` é o item da Biblioteca que não está neste computador. */
+  readonly situacao: "excluido" | "ausente";
+  readonly mensagem: string;
+}
+
+interface ItemAusente {
+  /** A chave, se nada foi gravado sobre ele. */
+  readonly nome: string;
+  readonly proprio: boolean;
+  readonly pacote: PacoteDoItem | null;
+}
+
+const ITEM_EXCLUIDO = "item excluído";
+const MAXIMO_DE_SUGESTOES = 8;
+/** Lugares que a Campanha deixa à Biblioteca quando as duas têm muitos itens com o nome. */
+const RESERVA_DA_BIBLIOTECA = 3;
+
+/** Liga os itens da Campanha entre si e aos da Biblioteca. As citações saem sempre dos links, sem ser gravadas. */
 export class Links {
   readonly #fontes: readonly FonteDeItens[];
+  readonly #biblioteca: BibliotecaParaLinks;
+  readonly #citados: ItensCitados;
 
-  /** Uma por tipo, para nenhum ficar de fora ao ser criado. */
-  constructor(fontes: Readonly<Record<TipoDeItem, FonteDeItens>>) {
+  /** Uma fonte por tipo, para nenhum ficar de fora ao ser criado. */
+  constructor(
+    fontes: Readonly<Record<TipoDeItem, FonteDeItens>>,
+    biblioteca: BibliotecaParaLinks,
+    citados: ItensCitados,
+  ) {
     this.#fontes = Object.values(fontes);
+    this.#biblioteca = biblioteca;
+    this.#citados = citados;
   }
 
-  item(id: string): ItemDaCampanha | null {
-    return this.#procurar((fonte) => fonte.item(id));
+  item(id: string): ItemParaLigar | null {
+    return this.#procurar((fonte) => fonte.item(id)) ?? this.#biblioteca.item(id);
   }
 
   resumo(id: string): Resumo | null {
-    return this.#procurar((fonte) => fonte.resumo(id));
+    return this.#procurar((fonte) => fonte.resumo(id)) ?? this.#biblioteca.resumo(id);
   }
 
   nomeDoLink(id: string): string {
-    return this.item(id)?.nome ?? "item excluído";
+    const item = this.item(id);
+    if (item) return item.nome;
+    const ausente = this.#ausente(id);
+    if (!ausente) return ITEM_EXCLUIDO;
+    const { nome, proprio, pacote } = ausente;
+    if (proprio) return `${nome} (ausente: Conteúdo próprio)`;
+    return pacote ? `${nome} (ausente: Pacote “${pacote.nome}”)` : `${nome} (ausente da Biblioteca)`;
   }
 
-  sugestoes(busca: string, exceto: readonly string[] = []): readonly ItemDaCampanha[] {
+  /** `null` se o link leva a um item. */
+  avisoDoLink(id: string): AvisoDoLink | null {
+    if (this.item(id)) return null;
+    const ausente = this.#ausente(id);
+    return ausente
+      ? { situacao: "ausente", mensagem: this.#explicar(ausente) }
+      : {
+          situacao: "excluido",
+          mensagem: "Item excluído. Se ele ainda estiver na Lixeira, restaure-o para vê-lo de novo.",
+        };
+  }
+
+  #explicar({ nome, proprio, pacote }: ItemAusente): string {
+    const volta = "Se ele voltar, o link volta a funcionar.";
+    if (proprio) {
+      return `“${nome}” é Conteúdo próprio e não está na Biblioteca deste computador. ${volta}`;
+    }
+    const falta = `“${nome}” não está na Biblioteca deste computador.`;
+    if (!pacote) return `${falta} ${volta}`;
+    return this.#biblioteca.temPacote(pacote.id)
+      ? `${falta} O Pacote “${pacote.nome}” importado aqui não traz este item. ${volta}`
+      : `${falta} Ele vem do Pacote “${pacote.nome}”: importe-o, e o link volta a funcionar.`;
+  }
+
+  /** O que se sabe de um item da Biblioteca que não está nela; `null` se o link não é para uma. */
+  #ausente(id: string): ItemAusente | null {
+    const chave = chaveNaBiblioteca(id);
+    if (chave === null) return null;
+    const citado = this.#citados.achar(id);
+    return {
+      nome: citado?.nome ?? chave,
+      proprio: ehDeConteudoProprio(id),
+      pacote: citado?.pacote ?? null,
+    };
+  }
+
+  /** Para um texto sem links: só o nome, mesmo que o item não esteja aqui. */
+  #nomeSemLink(id: string): string {
+    return this.item(id)?.nome ?? this.#ausente(id)?.nome ?? ITEM_EXCLUIDO;
+  }
+
+  /** Primeiro os da Campanha, que são poucos perto dos milhares da Biblioteca. */
+  sugestoes(busca: string, exceto: readonly string[] = []): readonly ItemParaLigar[] {
+    const daCampanha = this.#daCampanha(busca, exceto);
+    const daBiblioteca = this.#biblioteca.sugestoes(busca, exceto, MAXIMO_DE_SUGESTOES);
+    // Sem nada digitado, os da Biblioteca seriam só os primeiros do alfabeto.
+    const reserva = busca.trim() ? Math.min(daBiblioteca.length, RESERVA_DA_BIBLIOTECA) : 0;
+    return [...daCampanha.slice(0, MAXIMO_DE_SUGESTOES - reserva), ...daBiblioteca].slice(
+      0,
+      MAXIMO_DE_SUGESTOES,
+    );
+  }
+
+  #daCampanha(busca: string, exceto: readonly string[]): readonly ItemDaCampanha[] {
     return this.#fontes
       .flatMap((fonte) => fonte.itens())
       .filter(({ id }) => !exceto.includes(id))
@@ -90,7 +201,6 @@ export class Links {
         return distancia === null ? [] : [{ item, distancia }];
       })
       .sort((a, b) => a.distancia - b.distancia || porNome(a.item, b.item))
-      .slice(0, MAXIMO_DE_SUGESTOES)
       .map(({ item }) => item);
   }
 
@@ -101,6 +211,11 @@ export class Links {
       .sort((a, b) => ordemAlfabetica.compare(tituloDe(a), tituloDe(b)));
   }
 
+  /** Quando a Biblioteca muda. */
+  atualizarCitados(): void {
+    for (const fonte of this.#fontes) fonte.atualizarCitados();
+  }
+
   /** Cada link vira o nome atual do item. */
   semLinks(texto: TextoFormatado): TextoFormatado {
     return texto.map((bloco) => ({
@@ -108,7 +223,7 @@ export class Links {
       trechos: bloco.trechos.map((trecho) => {
         if (!("link" in trecho)) return trecho;
         const { link, ...formatacao } = trecho;
-        return { ...formatacao, texto: this.nomeDoLink(link) };
+        return { ...formatacao, texto: this.#nomeSemLink(link) };
       }),
     }));
   }
@@ -117,7 +232,7 @@ export class Links {
     return texto
       .map(({ trechos }) =>
         trechos
-          .map((trecho) => ("link" in trecho ? this.nomeDoLink(trecho.link) : trecho.texto))
+          .map((trecho) => ("link" in trecho ? this.#nomeSemLink(trecho.link) : trecho.texto))
           .join(""),
       )
       .join("\n");

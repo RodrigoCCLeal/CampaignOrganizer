@@ -37,7 +37,7 @@ export function ehTipoDePersonagem(valor: unknown): valor is TipoDePersonagem {
 export const formatoDosPersonagens: Formato<Personagem> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 4,
+  versao: 5,
   campo: "personagens",
   ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples }) =>
     ehTipoDePersonagem(tipo) &&
@@ -47,12 +47,11 @@ export const formatoDosPersonagens: Formato<Personagem> = {
     (tipoDeFicha === "completa" || (tipoDeFicha === "simples" && fichaSimples !== null)) &&
     (fichaSimples === null || ehFichaSimples(fichaSimples)),
   // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira; até a
-  // 3, não havia Fichas.
+  // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca.
   migrar: (personagem, versao) => ({
     ...personagem,
     ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
-    tipoDeFicha: "completa",
-    fichaSimples: null,
+    ...(versao <= 3 && { tipoDeFicha: "completa", fichaSimples: null }),
   }),
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,
@@ -64,7 +63,7 @@ export const formatoDosPersonagens: Formato<Personagem> = {
     return {
       dados: [{ rotulo: "Tipo", valor: tipo === "pc" ? "PC" : "NPC" }, ...dados],
       imagem,
-      ...(secoes && { secoes }),
+      ...(secoes && { secoes, tituloDoTexto: "Anotações" }),
       texto: anotacoes,
     };
   },

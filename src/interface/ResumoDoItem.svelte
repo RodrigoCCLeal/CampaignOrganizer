@@ -1,12 +1,13 @@
 <script lang="ts">
   import { consultarItem } from "./abrir-resumo";
   import { obterBarra } from "./barra.svelte";
+  import EfeitosDoItem from "./EfeitosDoItem.svelte";
   import Icone from "./Icone.svelte";
   import Imagem from "./Imagem.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import TextoParaLer from "./TextoParaLer.svelte";
-  import { tiposDeItem } from "./tipos-de-item";
+  import { descreverItem } from "./tipos-de-item";
 
   /** De qualquer tipo. O que mostrar de cada um vem pronto das regras. */
   let { id }: { id: string } = $props();
@@ -34,7 +35,7 @@
     </button>
   {/if}
   {#if resumo}
-    {const { tela } = $derived(tiposDeItem[resumo.tipo])}
+    {const { tela } = $derived(descreverItem(resumo))}
     {#if navegacao.atual.tela !== tela || navegacao.atual.item !== id}
       <button type="button" onclick={() => navegacao.abrir(tela, id)}>
         <Icone nome="abrir" />
@@ -48,7 +49,8 @@
   <article aria-label={resumo.nome}>
     <header>
       <h3>{resumo.nome}</h3>
-      <p>{tiposDeItem[resumo.tipo].rotulo}</p>
+      <p>{descreverItem(resumo).rotulo}</p>
+      {#if resumo.descricao}<p><em>{resumo.descricao}</em></p>{/if}
     </header>
     {#if resumo.dados.length > 0}
       <dl>
@@ -61,23 +63,32 @@
       </dl>
     {/if}
     {#if resumo.imagem}<Imagem imagem={resumo.imagem} alt={`Imagem de ${resumo.nome}`} />{/if}
-    {#each resumo.secoes ?? [] as { titulo, texto, itens } (titulo)}
+    {#each resumo.secoes ?? [] as { titulo, texto, efeitos, itens } (titulo)}
       <section aria-label={titulo}>
         <h4>{titulo}</h4>
         <TextoParaLer {texto} aoAbrirLink={(link) => consultarItem(barra, link)} />
+        {#if efeitos?.length}<EfeitosDoItem {efeitos} />{/if}
         {#each itens as item, indice (indice)}
           <div>
             <h5>{item.nome}</h5>
             <TextoParaLer texto={item.texto} aoAbrirLink={(link) => consultarItem(barra, link)} />
+            {#if item.efeitos?.length}<EfeitosDoItem efeitos={item.efeitos} />{/if}
           </div>
         {/each}
       </section>
     {/each}
-    {#if resumo.secoes?.length && resumo.texto.length > 0}<h4>Anotações</h4>{/if}
+    {#if resumo.secoes?.length && resumo.texto.length > 0}
+      <h4>{resumo.tituloDoTexto}</h4>
+    {/if}
     <TextoParaLer texto={resumo.texto} aoAbrirLink={(link) => consultarItem(barra, link)} />
+    {#if resumo.rodape?.length}
+      <footer>
+        {#each resumo.rodape as linha (linha)}<p>{linha}</p>{/each}
+      </footer>
+    {/if}
   </article>
 {:else}
-  <p>Item excluído. Se ele ainda estiver na Lixeira, restaure-o para vê-lo de novo.</p>
+  <p>{ler((consultas) => consultas.avisoDoLink(id))?.mensagem}</p>
 {/if}
 
 <style>
@@ -141,6 +152,14 @@
   section {
     display: grid;
     gap: 0.5rem;
+  }
+
+  footer {
+    display: grid;
+    gap: 0.375rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--divisoria);
+    font-size: 0.875rem;
   }
 
   h4 {

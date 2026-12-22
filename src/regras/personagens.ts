@@ -10,6 +10,7 @@ import {
 } from "./ficha-simples";
 import type { Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
+import type { ItensCitados } from "./itens-citados";
 import type { FonteDeItens } from "./links";
 import type { FonteDaLixeira } from "./lixeira";
 import { nomeDaCopia } from "./nome-da-copia";
@@ -72,11 +73,12 @@ export class Personagens {
   constructor(
     portas: Portas,
     gravador: Gravador,
+    citados: ItensCitados,
     copiarInimigo: CopiarInimigo,
     aoMudar: () => void,
   ) {
     this.#copiarInimigo = copiarInimigo;
-    this.#colecao = new Colecao(formatoDosPersonagens, portas, gravador, aoMudar);
+    this.#colecao = new Colecao(formatoDosPersonagens, portas, gravador, citados, aoMudar);
   }
 
   /** Para os links, as citações e a Lixeira. */
