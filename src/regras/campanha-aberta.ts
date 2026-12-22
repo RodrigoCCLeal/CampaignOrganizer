@@ -6,10 +6,13 @@ import {
   type Campanha,
   type Evolucao,
 } from "./campanha";
+import type { Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { explicarFalha } from "./mensagens";
+import { ARQUIVO_DAS_NOTAS, interpretarNotas, type Nota } from "./nota";
+import type { Notas } from "./notas";
 import { ehTextoInvalido, pastaDeCampanha, type Pasta, type Portas } from "./portas";
-import { falha, sucesso, type Resultado } from "./resultado";
+import { falha, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
 import { acharSistema } from "./sistemas";
 
 export interface NovaCampanha {
@@ -30,12 +33,14 @@ export interface MudancaDeCampanha {
 export class CampanhaAberta {
   readonly #portas: Portas;
   readonly #gravador: Gravador;
+  readonly #notas: Notas;
   readonly #aoMudar: () => void;
   #atual: Campanha | null = null;
 
-  constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
+  constructor(portas: Portas, gravador: Gravador, notas: Notas, aoMudar: () => void) {
     this.#portas = portas;
     this.#gravador = gravador;
+    this.#notas = notas;
     this.#aoMudar = aoMudar;
   }
 
@@ -53,10 +58,17 @@ export class CampanhaAberta {
 
     const pasta = pastaDeCampanha(nova.pasta);
     try {
-      if (await this.#temCampanha(pasta)) {
+      if (await this.#existe(pasta, ARQUIVO_DA_CAMPANHA)) {
         return falha(
           "campanha-ja-existe",
           `A pasta "${nova.pasta}" já tem uma Campanha, que não foi alterada. Abra-a ou escolha outra pasta.`,
+        );
+      }
+      // Sobrou de uma Campanha sem o arquivo principal: a primeira Nota nova o substituiria.
+      if (await this.#existe(pasta, ARQUIVO_DAS_NOTAS)) {
+        return falha(
+          "campanha-ja-existe",
+          `A pasta "${nova.pasta}" tem as Notas de outra Campanha (${ARQUIVO_DAS_NOTAS}), que não foram alteradas. Escolha outra pasta.`,
         );
       }
     } catch (erro) {
@@ -78,46 +90,36 @@ export class CampanhaAberta {
     } catch (erro) {
       return naoFoiPossivel("falha-de-gravacao", "criar", erro, pasta);
     }
-    this.#trocar(campanha);
+    this.#trocar(campanha, []);
     return sucesso;
   }
 
   async abrir(caminho: string): Promise<Resultado> {
     if (this.#atual?.pasta === caminho) return sucesso;
 
-    const pasta = pastaDeCampanha(caminho);
-    let texto: string | null;
-    try {
-      texto = await this.#portas.armazenamento.lerTexto(pasta, ARQUIVO_DA_CAMPANHA);
-    } catch (erro) {
-      if (ehTextoInvalido(erro)) return campanhaDanificada(caminho);
-      return naoFoiPossivel("falha-de-leitura", "abrir", erro, pasta);
-    }
-    if (texto === null) {
+    const campanha = await this.#ler(caminho, ARQUIVO_DA_CAMPANHA, (texto) =>
+      interpretarCampanha(texto, caminho),
+    );
+    if (!campanha.ok) return campanha;
+    if (campanha.conteudo === null) {
       return falha(
         "campanha-nao-encontrada",
         `A pasta "${caminho}" não tem uma Campanha (falta o arquivo ${ARQUIVO_DA_CAMPANHA}). Verifique se é a pasta certa.`,
       );
     }
 
-    const lida = interpretarCampanha(texto, caminho);
-    if (lida.situacao === "danificado") return campanhaDanificada(caminho);
-    if (lida.situacao === "versao-mais-nova") {
-      return falha(
-        "versao-mais-nova",
-        `A Campanha em "${caminho}" foi salva por uma versão mais nova do aplicativo. Atualize o aplicativo para abri-la.`,
-      );
-    }
+    const notas = await this.#ler(caminho, ARQUIVO_DAS_NOTAS, interpretarNotas);
+    if (!notas.ok) return notas;
 
     const pendencias = await this.#salvarAtual();
     if (!pendencias.ok) return pendencias;
-    this.#trocar(lida.campanha);
+    this.#trocar(campanha.conteudo, notas.conteudo ?? []);
     return sucesso;
   }
 
   /** Vale na hora; a gravação segue em segundo plano. */
   alterar(mudanca: MudancaDeCampanha): Resultado {
-    if (!this.#atual) return falha("nenhuma-campanha-aberta", "Nenhuma Campanha está aberta.");
+    if (!this.#atual) return nenhumaCampanhaAberta;
     const nome = (mudanca.nome ?? this.#atual.nome).trim();
     const evolucao = mudanca.evolucao ?? this.#atual.evolucao;
     if (!nome) return nomeObrigatorio;
@@ -140,7 +142,7 @@ export class CampanhaAberta {
       if (!descartarNaoSalvo || !this.#atual) return pendencias;
       this.#gravador.descartar(pastaDeCampanha(this.#atual.pasta));
     }
-    this.#trocar(null);
+    this.#trocar(null, []);
     return sucesso;
   }
 
@@ -149,15 +151,43 @@ export class CampanhaAberta {
     return this.#gravador.concluir(pastaDeCampanha(this.#atual.pasta));
   }
 
-  #trocar(campanha: Campanha | null): void {
+  /** Lê um arquivo da Campanha; `conteudo` é `null` se ele não existir. */
+  async #ler<T>(
+    caminho: string,
+    arquivo: string,
+    interpretar: (texto: string) => Lido<T>,
+  ): Promise<{ ok: true; conteudo: T | null } | Falha> {
+    const pasta = pastaDeCampanha(caminho);
+    let texto: string | null;
+    try {
+      texto = await this.#portas.armazenamento.lerTexto(pasta, arquivo);
+    } catch (erro) {
+      if (ehTextoInvalido(erro)) return arquivoDanificado(caminho, arquivo);
+      return naoFoiPossivel("falha-de-leitura", "abrir", erro, pasta);
+    }
+    if (texto === null) return { ok: true, conteudo: null };
+
+    const lido = interpretar(texto);
+    if (lido.situacao === "danificado") return arquivoDanificado(caminho, arquivo);
+    if (lido.situacao === "versao-mais-nova") {
+      return falha(
+        "versao-mais-nova",
+        `A Campanha em "${caminho}" foi salva por uma versão mais nova do aplicativo. Atualize o aplicativo para abri-la.`,
+      );
+    }
+    return { ok: true, conteudo: lido.conteudo };
+  }
+
+  #trocar(campanha: Campanha | null, notas: readonly Nota[]): void {
     this.#atual = campanha;
+    this.#notas.trocarCampanha(campanha && pastaDeCampanha(campanha.pasta), notas);
     this.#aoMudar();
   }
 
-  /** Um arquivo ilegível também conta: pode ser uma Campanha danificada, a preservar. */
-  async #temCampanha(pasta: Pasta): Promise<boolean> {
+  /** Um arquivo ilegível também conta: pode estar danificado, e é preciso preservá-lo. */
+  async #existe(pasta: Pasta, arquivo: string): Promise<boolean> {
     try {
-      return (await this.#portas.armazenamento.lerTexto(pasta, ARQUIVO_DA_CAMPANHA)) !== null;
+      return (await this.#portas.armazenamento.lerTexto(pasta, arquivo)) !== null;
     } catch (erro) {
       if (ehTextoInvalido(erro)) return true;
       throw erro;
@@ -173,13 +203,13 @@ function naoFoiPossivel(
   acao: "criar" | "abrir",
   erro: unknown,
   pasta: Pasta,
-): Resultado {
+): Falha {
   return falha(codigo, `Não foi possível ${acao} a Campanha: ${explicarFalha(erro, pasta)}`);
 }
 
-function campanhaDanificada(caminho: string): Resultado {
+function arquivoDanificado(caminho: string, arquivo: string): Falha {
   return falha(
     "arquivo-danificado",
-    `O arquivo ${ARQUIVO_DA_CAMPANHA} em "${caminho}" está danificado, por isso a Campanha não foi aberta. O arquivo não foi alterado.`,
+    `O arquivo ${arquivo} em "${caminho}" está danificado, por isso a Campanha não foi aberta. O arquivo não foi alterado.`,
   );
 }

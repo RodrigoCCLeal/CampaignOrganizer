@@ -1,5 +1,5 @@
 /** Liga o módulo de regras à camada nativa (`src-tauri/src/main.rs`). */
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ErroDeArmazenamento,
@@ -11,6 +11,7 @@ import {
 const armazenamento: Armazenamento = {
   lerTexto: (pasta, arquivo) => chamar("ler_texto", { pasta, arquivo }),
   gravarTexto: (pasta, arquivo, conteudo) => chamar("gravar_texto", { pasta, arquivo, conteudo }),
+  copiarImagem: (origem, pasta, arquivo) => chamar("copiar_imagem", { origem, pasta, arquivo }),
 };
 
 export const portas: Portas = {
@@ -25,6 +26,20 @@ export const portas: Portas = {
  */
 export function escolherPasta(titulo: string): Promise<string | null> {
   return chamar("escolher_pasta", { titulo });
+}
+
+/**
+ * Abre o diálogo do sistema. Devolve `null` se o Mestre cancelar. Só as imagens
+ * escolhidas aqui podem ser copiadas para uma Campanha.
+ */
+export function escolherImagem(extensoes: readonly string[]): Promise<string | null> {
+  return chamar("escolher_imagem", { titulo: "Escolha uma imagem", extensoes });
+}
+
+/** Endereço, para um `<img>`, de uma imagem na pasta de uma Campanha (`src-tauri/src/imagens.rs`). */
+export function enderecoDaImagem(pasta: string, imagem: string): string {
+  const raiz = convertFileSrc("", "imagem");
+  return `${raiz}${encodeURIComponent(pasta)}/${encodeURIComponent(imagem)}`;
 }
 
 /** A janela é criada escondida (`tauri.conf.json`), para não piscar no tema errado. */

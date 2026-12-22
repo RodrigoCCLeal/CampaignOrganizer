@@ -1,4 +1,4 @@
-import { interpretar, serializar } from "./formato";
+import { interpretar, serializar, type Lido } from "./formato";
 import { acharSistema, type Sistema } from "./sistemas";
 
 export const ARQUIVO_DA_CAMPANHA = "campanha.json";
@@ -15,11 +15,6 @@ export interface Campanha {
   readonly pasta: string;
 }
 
-export type CampanhaLida =
-  | { readonly situacao: "valido"; readonly campanha: Campanha }
-  | { readonly situacao: "danificado" }
-  | { readonly situacao: "versao-mais-nova" };
-
 export function ehEvolucao(valor: unknown): valor is Evolucao {
   return valor === "xp" || valor === "marco";
 }
@@ -29,15 +24,15 @@ export function serializarCampanha({ id, nome, sistema, evolucao }: Campanha): s
   return serializar(VERSAO_DO_FORMATO, { id, nome, sistema: sistema.id, evolucao });
 }
 
-export function interpretarCampanha(texto: string, pasta: string): CampanhaLida {
+export function interpretarCampanha(texto: string, pasta: string): Lido<Campanha> {
   const lido = interpretar(texto, VERSAO_DO_FORMATO);
   if (lido.situacao !== "valido") return lido;
 
-  const { id, nome, evolucao } = lido.dados;
-  const sistema = acharSistema(lido.dados.sistema);
+  const { id, nome, evolucao } = lido.conteudo;
+  const sistema = acharSistema(lido.conteudo.sistema);
   if (typeof id !== "string" || !id || typeof nome !== "string" || !nome.trim()) {
     return { situacao: "danificado" };
   }
   if (!sistema || !ehEvolucao(evolucao)) return { situacao: "danificado" };
-  return { situacao: "valido", campanha: { id, nome, sistema, evolucao, pasta } };
+  return { situacao: "valido", conteudo: { id, nome, sistema, evolucao, pasta } };
 }

@@ -24,6 +24,12 @@ export interface Armazenamento {
    * original continua como estava. Nunca recria uma pasta de Campanha que sumiu.
    */
   gravarTexto(pasta: Pasta, arquivo: string, conteudo: string): Promise<void>;
+  /**
+   * Copia uma imagem de fora, com a mesma segurança de `gravarTexto`. `origem` é o
+   * caminho devolvido pelo diálogo do sistema; `arquivo`, o destino na pasta. Falha
+   * se o conteúdo não for uma imagem.
+   */
+  copiarImagem(origem: string, pasta: Pasta, arquivo: string): Promise<void>;
 }
 
 export type CodigoDeErroDeArmazenamento =
@@ -32,6 +38,9 @@ export type CodigoDeErroDeArmazenamento =
   | "sem-permissao"
   | "disco-cheio"
   | "texto-invalido"
+  /** A imagem de origem não pôde ser aberta. */
+  | "imagem-ilegivel"
+  | "imagem-invalida"
   | "outro";
 
 export class ErroDeArmazenamento extends Error {
@@ -55,7 +64,10 @@ export interface Relogio {
 }
 
 export interface GeradorDeIds {
-  /** Um identificador novo, que nunca se repete. */
+  /**
+   * Um identificador novo, que nunca se repete. Também nomeia arquivos: só
+   * minúsculas sem acento, números e hífen.
+   */
   novo(): string;
 }
 

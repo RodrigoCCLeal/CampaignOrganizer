@@ -5,15 +5,20 @@
 import type { Campanha } from "./campanha";
 import { CampanhaAberta, type MudancaDeCampanha, type NovaCampanha } from "./campanha-aberta";
 import { Gravador, type Gravacao } from "./gravador";
+import { extensoesDeImagem } from "./imagens";
+import type { Nota } from "./nota";
+import { Notas, type FiltroDeNotas, type MudancaDeNota, type NovaNota } from "./notas";
 import type { Portas } from "./portas";
 import { Preferencias, type Tema } from "./preferencias";
 import { Recentes, type CampanhaRecente } from "./recentes";
-import { sucesso, type Resultado } from "./resultado";
+import { sucesso, type Resultado, type ResultadoDaCriacao } from "./resultado";
 import { sistemas, type Sistema } from "./sistemas";
 
 export type { Campanha, Evolucao } from "./campanha";
 export type { MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { Gravacao } from "./gravador";
+export type { Nota } from "./nota";
+export type { FiltroDeNotas, MudancaDeNota, NovaNota } from "./notas";
 export {
   ErroDeArmazenamento,
   type Armazenamento,
@@ -25,7 +30,7 @@ export {
 } from "./portas";
 export type { Tema } from "./preferencias";
 export type { CampanhaRecente } from "./recentes";
-export type { CodigoDeErro, Erro, Resultado } from "./resultado";
+export type { CodigoDeErro, Erro, Resultado, ResultadoDaCriacao } from "./resultado";
 export type { Sistema } from "./sistemas";
 
 export interface Aplicativo {
@@ -49,6 +54,13 @@ export interface Acoes {
   alterarCampanha(mudanca: MudancaDeCampanha): Resultado;
   /** Se algo não puder ser salvo, só fecha com `descartarNaoSalvo`. */
   fecharCampanha(opcoes?: { readonly descartarNaoSalvo?: boolean }): Promise<Resultado>;
+  criarNota(nova: NovaNota): ResultadoDaCriacao;
+  alterarNota(id: string, mudanca: MudancaDeNota): Resultado;
+  /**
+   * Copia a imagem para a pasta da Campanha e passa a usá-la na Nota. `origem` é
+   * o caminho de um arquivo que o Mestre escolheu no diálogo do sistema.
+   */
+  escolherImagemDaNota(id: string, origem: string): Promise<Resultado>;
   /** Vale na hora e é lembrado neste computador. */
   escolherTema(tema: Tema): void;
   /** Espera o que está em andamento e tenta de novo as gravações que falharam. */
@@ -62,6 +74,13 @@ export interface Consultas {
   campanhaAberta(): Campanha | null;
   /** Da mais recente para a mais antiga. A pasta pode não existir mais. */
   campanhasRecentes(): readonly CampanhaRecente[];
+  /** As da Campanha aberta, em ordem alfabética. */
+  notas(filtro?: FiltroDeNotas): readonly Nota[];
+  nota(id: string): Nota | null;
+  /** As etiquetas em uso, em ordem alfabética, para o filtro e as sugestões. */
+  etiquetasDasNotas(): readonly string[];
+  /** Extensões aceitas, sem ponto, para o diálogo de escolha. */
+  extensoesDeImagem(): readonly string[];
   /** Escuro até o Mestre escolher outro. */
   tema(): Tema;
   gravacao(): Gravacao;
@@ -80,7 +99,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     for (const observador of observadores) observador();
   };
   const gravador = new Gravador(portas.armazenamento, avisar);
-  const campanha = new CampanhaAberta(portas, gravador, avisar);
+  const notas = new Notas(portas, gravador, avisar);
+  const campanha = new CampanhaAberta(portas, gravador, notas, avisar);
   const recentes = new Recentes(portas, gravador, avisar);
   const preferencias = new Preferencias(portas, gravador, avisar);
 
@@ -111,6 +131,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
         return resultado;
       },
       fecharCampanha: (opcoes) => naFila(() => campanha.fechar(opcoes)),
+      criarNota: (nova) => notas.criar(nova),
+      alterarNota: (id, mudanca) => notas.alterar(id, mudanca),
+      escolherImagemDaNota: (id, origem) => naFila(() => notas.escolherImagem(id, origem)),
       escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },
@@ -119,6 +142,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       sistemas: () => sistemas,
       campanhaAberta: () => campanha.atual,
       campanhasRecentes: () => recentes.lista,
+      notas: (filtro) => notas.listar(filtro),
+      nota: (id) => notas.achar(id),
+      etiquetasDasNotas: () => notas.etiquetas(),
+      extensoesDeImagem: () => extensoesDeImagem,
       tema: () => preferencias.tema,
       gravacao: () => gravador.situacao(),
     },

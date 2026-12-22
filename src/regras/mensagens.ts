@@ -15,6 +15,10 @@ export function explicarFalha(erro: unknown, pasta: Pasta): string {
       return `o disco está cheio. Libere espaço no disco onde fica ${lugar}.`;
     case "texto-invalido":
       return `um arquivo em ${lugar} não contém texto legível.`;
+    case "imagem-ilegivel":
+      return "a imagem escolhida não pôde ser lida. Verifique se o arquivo ainda existe e escolha-o de novo.";
+    case "imagem-invalida":
+      return "o arquivo escolhido não é uma imagem PNG, JPEG, WebP ou GIF ou está danificado.";
     case "outro": {
       const detalhe = erro instanceof Error && erro.message ? ` (${erro.message})` : "";
       return `houve um erro inesperado ao acessar ${lugar}${detalhe}.`;

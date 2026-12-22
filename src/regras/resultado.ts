@@ -1,5 +1,13 @@
 /** O que uma ação devolve. Falhas previstas nunca são lançadas como exceção. */
-export type Resultado = { readonly ok: true } | { readonly ok: false; readonly erro: Erro };
+export type Resultado = { readonly ok: true } | Falha;
+
+export interface Falha {
+  readonly ok: false;
+  readonly erro: Erro;
+}
+
+/** Criar um item devolve o identificador dele, para a tela poder abri-lo. */
+export type ResultadoDaCriacao = { readonly ok: true; readonly id: string } | Falha;
 
 export interface Erro {
   readonly codigo: CodigoDeErro;
@@ -10,6 +18,7 @@ export interface Erro {
 export type CodigoDeErro =
   | "dados-invalidos"
   | "nenhuma-campanha-aberta"
+  | "item-nao-encontrado"
   | "campanha-ja-existe"
   | "campanha-nao-encontrada"
   | "arquivo-danificado"
@@ -19,6 +28,8 @@ export type CodigoDeErro =
 
 export const sucesso: Resultado = { ok: true };
 
-export function falha(codigo: CodigoDeErro, mensagem: string): { ok: false; erro: Erro } {
+export function falha(codigo: CodigoDeErro, mensagem: string): Falha {
   return { ok: false, erro: { codigo, mensagem } };
 }
+
+export const nenhumaCampanhaAberta = falha("nenhuma-campanha-aberta", "Nenhuma Campanha está aberta.");

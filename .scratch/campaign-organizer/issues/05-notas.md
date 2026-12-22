@@ -1,6 +1,6 @@
 # 05: Notas com imagem e etiquetas
 
-Status: ready-for-agent
+Status: done
 Blocked by: 02, 03
 
 Spec: `.scratch/campaign-organizer/spec.md` (histórias 59, 60)
@@ -16,8 +16,8 @@ O Mestre cria, edita e lista Notas com título, texto simples, imagem e etiqueta
 
 ## Critérios de aceite
 
-- [ ] Notas podem ser criadas, editadas e reabertas com o mesmo conteúdo
-- [ ] A lista filtra por etiqueta
-- [ ] A imagem escolhida é copiada para a pasta da Campanha, e o JSON guarda só a referência relativa, com `/` e nome válido em Windows e Ubuntu
-- [ ] Uma imagem que sumiu da pasta é indicada sem impedir a abertura da Nota
-- [ ] Testes pela interface pública cobrem criação, edição, filtro e referência de imagem
+- [x] Notas podem ser criadas, editadas e reabertas com o mesmo conteúdo
+- [x] A lista filtra por etiqueta
+- [x] A imagem escolhida é copiada para a pasta da Campanha, e o JSON guarda só a referência relativa, com `/` e nome válido em Windows e Ubuntu
+- [x] Uma imagem que sumiu da pasta é indicada sem impedir a abertura da Nota
+- [x] Testes pela interface pública cobrem criação, edição, filtro e referência de imagem

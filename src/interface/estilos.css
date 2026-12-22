@@ -80,12 +80,14 @@ h2 {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
 button,
 select,
+textarea,
 input[type="text"] {
   box-sizing: border-box;
   padding: 0.5rem 0.75rem;
@@ -129,7 +131,12 @@ aside:focus-visible {
   outline: none;
 }
 
-label:has(input[type="text"], select) {
+textarea {
+  line-height: 1.5;
+  resize: vertical;
+}
+
+label:has(input[type="text"], select, textarea) {
   display: grid;
   gap: 0.375rem;
   width: 100%;

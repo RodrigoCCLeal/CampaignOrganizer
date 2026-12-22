@@ -43,21 +43,35 @@ pub fn ler_texto(arquivo: &Path) -> Result<Option<String>, Erro> {
 /// O temporário leva o número do processo para que o app aberto duas vezes não
 /// misture as gravações. Dentro do processo, quem chama grava um por vez.
 pub fn substituir(arquivo: &Path, conteudo: &[u8]) -> Result<(), Erro> {
+    substituir_com(arquivo, |destino| destino.write_all(conteudo))
+}
+
+/// Copia sem carregar o arquivo inteiro na memória, criando a subpasta se faltar.
+pub fn copiar(origem: &mut File, arquivo: &Path) -> Result<(), Erro> {
+    if let Some(subpasta) = arquivo.parent() {
+        fs::create_dir_all(subpasta)?;
+    }
+    substituir_com(arquivo, |destino| io::copy(origem, destino).map(|_| ()))
+}
+
+fn substituir_com(
+    arquivo: &Path,
+    escrever: impl FnOnce(&mut File) -> io::Result<()>,
+) -> Result<(), Erro> {
     let mut nome = arquivo.as_os_str().to_owned();
     nome.push(format!(".{}.tmp", std::process::id()));
     let temporario = PathBuf::from(nome);
 
-    let resultado = escrever(&temporario, conteudo).and_then(|()| renomear(&temporario, arquivo));
+    let resultado = File::create(&temporario)
+        .and_then(|mut destino| {
+            escrever(&mut destino)?;
+            destino.sync_all()
+        })
+        .and_then(|()| renomear(&temporario, arquivo));
     if resultado.is_err() {
         let _ = fs::remove_file(&temporario);
     }
     resultado.map_err(Erro::from)
-}
-
-fn escrever(arquivo: &Path, conteudo: &[u8]) -> io::Result<()> {
-    let mut destino = File::create(arquivo)?;
-    destino.write_all(conteudo)?;
-    destino.sync_all()
 }
 
 /// No Windows, `rename` substitui o destino de uma vez, mas falha enquanto um

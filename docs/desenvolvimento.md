@@ -52,6 +52,8 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 | Onde | Arquivo | Conteúdo |
 | --- | --- | --- |
 | Pasta da Campanha | `campanha.json` | Dados da Campanha |
+| Pasta da Campanha | `notas.json` | Todas as Notas; só existe depois da primeira |
+| Pasta da Campanha | `imagens/<id>.<extensão>` | Cópias das imagens escolhidas pelo Mestre |
 | `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
 | `%APPDATA%\local.campaign-organizer\dados` | `preferencias.json` | Tema escolhido |
 | `%APPDATA%\local.campaign-organizer` | `pastas-autorizadas.json` | Pastas que o Mestre escolheu; só a camada nativa lê e grava |
@@ -60,9 +62,19 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 - Arquivos da pasta de dados usam `ArquivoDeDados` (`src/regras/arquivo-de-dados.ts`): um arquivo danificado vira `<nome>-danificado.json` antes de ser substituído, e um que não pôde ser lido nunca é substituído.
 - Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa.
 - `gravar_texto` escreve em `<arquivo>.<processo>.tmp`, na mesma pasta, e depois substitui o original. Uma sobra de `.tmp` após queda de energia pode ser ignorada.
+- Ao abrir a Campanha, um arquivo dela danificado ou de versão mais nova impede a abertura e fica como estava. Criar uma Campanha é recusado se a pasta já tiver algum deles.
 - A tela só alcança a pasta de dados e as pastas escolhidas no diálogo do sistema. Ela não tem permissão para os plugins de diálogo ou de arquivos, só para os comandos de `src-tauri/src/main.rs`.
 - A janela nasce escondida e a interface a mostra com o tema já aplicado; se ela não o fizer em 5 segundos, a camada nativa mostra.
 - Fechar a janela espera as gravações; se algo falhar, o app pergunta antes de sair.
+
+## Imagens
+
+- `copiarParaCampanha` (`src/regras/imagens.ts`) copia a imagem escolhida e devolve a referência a guardar no item, como `imagens/<id>.png`. O nome original não é usado, e cada cópia é um arquivo novo.
+- A cópia demora: a ação que a usa entra na fila (`naFila`) e lê o item de novo depois dela, porque o Mestre pode tê-lo editado.
+- A camada nativa só copia imagens escolhidas no diálogo do sistema desde que o app abriu e confere pelo conteúdo que são PNG, JPEG, WebP ou GIF. A lista está em `extensoesDeImagem` e em `tipo_da_imagem` (`src-tauri/src/imagens.rs`).
+- Trocar ou retirar a imagem de um item não apaga o arquivo copiado.
+- O protocolo `imagem` entrega à tela só imagens, e só de pastas autorizadas. A CSP o libera em `img-src`; ler com `fetch` exigiria também `connect-src` e `Access-Control-Allow-Origin`.
+- Nos componentes, `CampoDeImagem` escolhe, troca e retira, e `Imagem` mostra, com aviso no lugar se o arquivo sumiu. O JSON mantém a referência: se o arquivo voltar, a imagem volta.
 
 ## Sem rede
 

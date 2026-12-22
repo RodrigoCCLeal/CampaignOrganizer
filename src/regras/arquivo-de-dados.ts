@@ -60,7 +60,7 @@ export class ArquivoDeDados<T extends object> {
       this.#podeGravar = false;
       return falha("versao-mais-nova", avisos.versaoMaisNova);
     }
-    const conteudo = lido.situacao === "valido" ? ler(lido.dados) : null;
+    const conteudo = lido.situacao === "valido" ? ler(lido.conteudo) : null;
     if (conteudo === null) {
       this.#agendar(`${nome}-danificado.json`, texto);
       return danificado;

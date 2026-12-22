@@ -3,20 +3,30 @@
 
 mod arquivos;
 mod erro;
+mod imagens;
 mod pastas;
 
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, State, WebviewWindow};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use erro::Erro;
+use imagens::ImagensEscolhidas;
 use pastas::{Pasta, Pastas};
 
 /// Impede duas gravações ao mesmo tempo.
 #[derive(Default)]
 struct VezDeGravar(Mutex<()>);
+
+fn em_texto(escolhido: FilePath) -> Result<String, Erro> {
+    escolhido
+        .into_path()
+        .ok()
+        .and_then(|caminho| caminho.into_os_string().into_string().ok())
+        .ok_or_else(|| Erro::novo("outro", "o caminho escolhido não pode ser usado"))
+}
 
 /// Abre o diálogo do sistema e libera a pasta escolhida. `None` se o Mestre cancelar.
 #[tauri::command(async)]
@@ -34,13 +44,46 @@ fn escolher_pasta(
     let Some(escolhida) = escolhida else {
         return Ok(None);
     };
-    let caminho = escolhida
-        .into_path()
-        .ok()
-        .and_then(|caminho| caminho.into_os_string().into_string().ok())
-        .ok_or_else(|| Erro::novo("outro", "o caminho da pasta não pode ser usado"))?;
+    let caminho = em_texto(escolhida)?;
     pastas.autorizar(&caminho);
     Ok(Some(caminho))
+}
+
+/// Abre o diálogo do sistema e libera a cópia da imagem escolhida. `None` se o
+/// Mestre cancelar.
+#[tauri::command(async)]
+fn escolher_imagem(
+    janela: WebviewWindow,
+    escolhidas: State<ImagensEscolhidas>,
+    titulo: String,
+    extensoes: Vec<String>,
+) -> Result<Option<String>, Erro> {
+    let extensoes: Vec<&str> = extensoes.iter().map(String::as_str).collect();
+    let escolhida = janela
+        .dialog()
+        .file()
+        .set_parent(&janela)
+        .set_title(titulo)
+        .add_filter("Imagens", &extensoes)
+        .blocking_pick_file();
+    let Some(escolhida) = escolhida else {
+        return Ok(None);
+    };
+    let caminho = em_texto(escolhida)?;
+    escolhidas.liberar(&caminho);
+    Ok(Some(caminho))
+}
+
+#[tauri::command(async)]
+fn copiar_imagem(
+    pastas: State<Pastas>,
+    escolhidas: State<ImagensEscolhidas>,
+    origem: String,
+    pasta: Pasta,
+    arquivo: String,
+) -> Result<(), Erro> {
+    let destino = arquivos::dentro_de(&pastas.localizar(&pasta)?, &arquivo)?;
+    arquivos::copiar(&mut escolhidas.abrir(&origem)?, &destino)
 }
 
 #[tauri::command(async)]
@@ -82,6 +125,14 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(VezDeGravar::default())
+        .manage(ImagensEscolhidas::default())
+        .register_asynchronous_uri_scheme_protocol("imagem", |contexto, pedido, resposta| {
+            // Fora da thread principal: a imagem pode ser grande, e o disco, lento.
+            let app = contexto.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                resposta.respond(imagens::responder(&app.state::<Pastas>(), pedido.uri().path()));
+            });
+        })
         .setup(|app| {
             let raiz = app.path().app_data_dir()?;
             app.manage(Pastas::carregar(&raiz));
@@ -90,6 +141,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             escolher_pasta,
+            escolher_imagem,
+            copiar_imagem,
             ler_texto,
             gravar_texto
         ])
