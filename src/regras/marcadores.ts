@@ -1,12 +1,19 @@
 import type { Colecao } from "./colecao";
 import type { Posicao } from "./enquadramento";
 import type { Mapa } from "./mapa";
-import { estaNaImagem, novoMarcador, type Marcador } from "./marcador";
+import { estaNaImagem, novoMarcador, type Marcador, type TipoDeMarcador } from "./marcador";
 import type { GeradorDeIds } from "./portas";
 import { falha, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
 
 /** `posicao` move o Marcador. */
 export type MudancaDeMarcador = Partial<Omit<Marcador, "id">>;
+
+export interface FiltroDeMarcadores {
+  /** Um ou vários. Sem nenhum, todos aparecem. */
+  readonly tipos: readonly TipoDeMarcador[];
+  /** O que o Mestre está lendo: aparece mesmo que o Tipo dele esteja escondido. */
+  readonly aberto?: string | null;
+}
 
 export interface MarcadorNoMapa {
   readonly mapa: Mapa;
@@ -29,6 +36,14 @@ export class Marcadores {
       if (marcador) return { mapa, marcador };
     }
     return null;
+  }
+
+  listar(idDoMapa: string, filtro?: FiltroDeMarcadores): readonly Marcador[] {
+    const marcadores = this.#mapas.achar(idDoMapa)?.marcadores ?? [];
+    if (!filtro?.tipos.length) return marcadores;
+    return marcadores.filter(
+      ({ id, tipo }) => filtro.tipos.includes(tipo) || id === filtro.aberto,
+    );
   }
 
   criar(idDoMapa: string, posicao: Posicao): ResultadoDaCriacao {

@@ -10,8 +10,9 @@ import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Links, type Citacao, type ItemDaCampanha } from "./links";
 import type { Posicao as PosicaoNoMapa } from "./enquadramento";
 import type { Mapa } from "./mapa";
+import type { Marcador } from "./marcador";
 import { Mapas, type MudancaDeMapa, type NovoMapa } from "./mapas";
-import type { MarcadorNoMapa, MudancaDeMarcador } from "./marcadores";
+import type { FiltroDeMarcadores, MarcadorNoMapa, MudancaDeMarcador } from "./marcadores";
 import type { Nota } from "./nota";
 import { Notas, type FiltroDeNotas, type MudancaDeNota, type NovaNota } from "./notas";
 import type { Personagem } from "./personagem";
@@ -45,7 +46,7 @@ export type { Citacao, ItemDaCampanha, TipoDeItem } from "./links";
 export type { Mapa } from "./mapa";
 export type { MudancaDeMapa, NovoMapa } from "./mapas";
 export type { CorDeMarcador, IconeDeMarcador, Marcador, TipoDeMarcador } from "./marcador";
-export type { MarcadorNoMapa, MudancaDeMarcador } from "./marcadores";
+export type { FiltroDeMarcadores, MarcadorNoMapa, MudancaDeMarcador } from "./marcadores";
 export type { Nota } from "./nota";
 export type { FiltroDeNotas, MudancaDeNota, NovaNota } from "./notas";
 export type { Personagem, TipoDePersonagem } from "./personagem";
@@ -151,6 +152,8 @@ export interface Consultas {
   /** Os da Campanha aberta, em ordem alfabética. */
   mapas(): readonly Mapa[];
   mapa(id: string): Mapa | null;
+  /** Os de um Mapa, na ordem em que foram criados. */
+  marcadores(mapa: string, filtro?: FiltroDeMarcadores): readonly Marcador[];
   /** Um Marcador de qualquer Mapa da Campanha aberta. Os de um Mapa estão nele. */
   marcador(id: string): MarcadorNoMapa | null;
   preparoDoMapa(id: string): PreparoDoMapa;
@@ -257,6 +260,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagem: (id) => personagens.achar(id),
       mapas: () => mapas.lista,
       mapa: (id) => mapas.achar(id),
+      marcadores: (mapa, filtro) => mapas.marcadores.listar(mapa, filtro),
       marcador: (id) => mapas.marcadores.achar(id),
       preparoDoMapa: (id) => mapas.preparo(id),
       item: (id) => links.item(id),

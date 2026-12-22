@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, test } from "vitest";
 import {
   Enquadramento,
   vistaAjustada,
+  type FiltroDeMarcadores,
   type ModuloDeRegras,
   type TextoFormatado,
+  type TipoDeMarcador,
 } from "../../src/regras";
 import { abrirApp, ArmazenamentoEmMemoria } from "./apoio";
 
@@ -99,6 +101,72 @@ describe("consultar um Marcador", () => {
     });
     expect(regras.consultas.marcador(noCastelo)?.mapa.id).toBe(castelo);
     expect(regras.consultas.marcador("nenhum")).toBeNull();
+  });
+});
+
+describe("filtrar por Tipo de marcador", () => {
+  const titulos = (filtro?: FiltroDeMarcadores, mapa = vale) =>
+    regras.consultas.marcadores(mapa, filtro).map(({ titulo }) => titulo);
+
+  function criarDoTipo(titulo: string, tipo: TipoDeMarcador, mapa = vale): string {
+    const id = criar(mapa);
+    expect(regras.acoes.alterarMarcador(id, { titulo, tipo })).toEqual({ ok: true });
+    return id;
+  }
+
+  test("um Tipo mostra só os Marcadores dele, na ordem em que foram criados", () => {
+    criarDoTipo("Taverna", "local");
+    criarDoTipo("Lobos", "perigo");
+    criarDoTipo("Igreja", "local");
+    expect(titulos({ tipos: ["local"] })).toEqual(["Taverna", "Igreja"]);
+    expect(titulos({ tipos: ["tesouro"] })).toEqual([]);
+  });
+
+  test("vários Tipos mostram os Marcadores de qualquer um deles", () => {
+    criarDoTipo("Taverna", "local");
+    criarDoTipo("Lobos", "perigo");
+    criarDoTipo("Ismark", "npc");
+    criarDoTipo("Ponte", "perigo");
+    expect(titulos({ tipos: ["npc", "perigo"] })).toEqual(["Lobos", "Ismark", "Ponte"]);
+  });
+
+  test("sem filtro ou sem nenhum Tipo escolhido, aparecem todos", () => {
+    criarDoTipo("Taverna", "local");
+    criarDoTipo("Lobos", "perigo");
+    expect(titulos()).toEqual(["Taverna", "Lobos"]);
+    expect(titulos({ tipos: [] })).toEqual(["Taverna", "Lobos"]);
+  });
+
+  test("o Marcador aberto aparece mesmo que o Tipo dele esteja escondido", () => {
+    criarDoTipo("Taverna", "local");
+    const aberto = criarDoTipo("Lobos", "perigo");
+    criarDoTipo("Ponte", "perigo");
+    criarDoTipo("Igreja", "local");
+    expect(titulos({ tipos: ["local"], aberto })).toEqual(["Taverna", "Lobos", "Igreja"]);
+    expect(titulos({ tipos: ["perigo"], aberto })).toEqual(["Lobos", "Ponte"]);
+    expect(titulos({ tipos: ["local"], aberto: null })).toEqual(["Taverna", "Igreja"]);
+  });
+
+  test("filtrar não altera os Marcadores, nem na memória nem no disco", async () => {
+    criarDoTipo("Taverna", "local");
+    const escondido = criarDoTipo("Lobos", "perigo");
+    await regras.acoes.salvarPendencias();
+    const mapa = regras.consultas.mapa(vale);
+    const noDisco = disco.conteudo(PASTA, "mapas.json");
+
+    expect(titulos({ tipos: ["local"] })).toEqual(["Taverna"]);
+    expect(regras.consultas.mapa(vale)).toBe(mapa);
+    expect(regras.consultas.marcador(escondido)?.marcador.titulo).toBe("Lobos");
+    expect((await reabrir()).consultas.marcadores(vale)).toHaveLength(2);
+    expect(disco.conteudo(PASTA, "mapas.json")).toBe(noDisco);
+  });
+
+  test("vale só para o Mapa pedido; um que não existe não tem Marcadores", async () => {
+    const castelo = await criarMapa("Castelo");
+    criarDoTipo("Taverna", "local");
+    criarDoTipo("Cripta", "local", castelo);
+    expect(titulos({ tipos: ["local"] }, castelo)).toEqual(["Cripta"]);
+    expect(titulos({ tipos: ["local"] }, "nenhum")).toEqual([]);
   });
 });
 

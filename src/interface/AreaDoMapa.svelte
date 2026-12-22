@@ -4,6 +4,7 @@
     Enquadramento,
     vistaAjustada,
     type Mapa,
+    type Marcador,
     type Ponto,
     type PosicaoNoMapa,
     type Vista,
@@ -15,6 +16,9 @@
 
   interface Props {
     mapa: Mapa;
+    /** Os que aparecem. */
+    marcadores: readonly Marcador[];
+    nomes: boolean;
     /** Pasta da Campanha aberta. */
     pasta: string;
     vista: Vista;
@@ -27,12 +31,14 @@
     /** Um clique no Mapa, sem arrastar, escolhe um ponto para `aoPosicionar`. */
     posicionando: "criar" | "mover" | null;
     aoPosicionar: (posicao: PosicaoNoMapa) => void;
-    /** Avisos por cima do Mapa. */
+    /** Avisos e controles por cima do Mapa. */
     children: Snippet;
   }
 
   let {
     mapa,
+    marcadores,
+    nomes,
     pasta,
     vista,
     aoMudarVista,
@@ -167,7 +173,8 @@
   {#if posicionando}<div class="mira"></div>{/if}
   {#if quadro}
     <CamadaDeMarcadores
-      marcadores={mapa.marcadores}
+      {marcadores}
+      {nomes}
       {quadro}
       {tela}
       {selecionado}

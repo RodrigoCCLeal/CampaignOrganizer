@@ -105,9 +105,11 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - Os Marcadores (`src/regras/marcador.ts`) ficam dentro do Mapa e guardam a posição relativa, de 0 a 1. `consultas.marcador(id)` acha um em qualquer Mapa. Ícones, cores e Tipos de marcador são listas fechadas: um valor novo entra ali e em `aparencia-do-marcador.ts` (o ícone, também em `Icone.svelte`), e um retirado exige migração.
 - Excluir um Marcador é definitivo, com confirmação na tela: ele não vai para a Lixeira.
 - `CamadaDeMarcadores.svelte` fica por cima do canvas, fora da escala. No arraste, só a camada muda; no zoom, cada Marcador recebe `Enquadramento.deslocamentoDe`. Se a barra lateral, ao abrir, esconder o Marcador aberto, o Mapa anda o mínimo para ele aparecer. A tecla Tab para em um só Marcador, e as setas passam pelos outros.
+- `consultas.marcadores(mapa, { tipos, aberto })` aplica o filtro por Tipo de marcador: sem nenhum Tipo, todos aparecem, e o `aberto` aparece sempre. `CamadaDeMarcadores` mostra só o que a consulta devolve; o que precisar de todos os Marcadores usa `mapa.marcadores`.
+- O filtro e os nomes são preferência de vista (`exibicaoDosMarcadores`, em `abrir-marcador.ts`): não vão para o disco e, como o zoom, são lembrados por Mapa até a Campanha fechar. O Marcador na barra lateral continua no Mapa mesmo com o Tipo escondido, e a barra avisa que ele sai ao fechá-la.
 - Criar e mover acontecem em um modo (`posicionando`, em `TelaDoMapa.svelte`), em que um clique sem arrastar escolhe o ponto. Fora dele, nenhum gesto cria ou move um Marcador.
 - Para mostrar um Marcador a partir de outra tela, use `abrirMarcador` (`src/interface/abrir-marcador.ts`).
-- Para conferir a fluidez, os números de referência estão nos comentários das issues 04, 08 e 09.
+- Para conferir a fluidez, os números de referência estão nos comentários das issues 04, 08, 09 e 10.
 
 ## Sem rede
 

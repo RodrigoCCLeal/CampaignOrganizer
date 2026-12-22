@@ -5,6 +5,8 @@
 
   interface Props {
     marcadores: readonly Marcador[];
+    /** Mostra o título ao lado de cada um. */
+    nomes: boolean;
     quadro: Enquadramento;
     /** Outro objeto a cada mudança de tamanho. */
     tela: object;
@@ -16,7 +18,16 @@
     aoMudarVista: (vista: Vista) => void;
   }
 
-  let { marcadores, quadro, tela, selecionado, inerte, aoAbrir, aoMudarVista }: Props = $props();
+  let {
+    marcadores,
+    nomes,
+    quadro,
+    tela,
+    selecionado,
+    inerte,
+    aoAbrir,
+    aoMudarVista,
+  }: Props = $props();
 
   let camada: HTMLElement;
   let focado = $state<string | null>(null);
@@ -55,8 +66,8 @@
     else if (evento.key === "End") destino = ultimo;
     else return;
     evento.preventDefault();
-    const alvo = camada.children[Math.min(Math.max(destino, 0), ultimo)];
-    if (alvo instanceof HTMLElement) alvo.focus({ preventScroll: true });
+    const alvo = camada.querySelectorAll("button")[Math.min(Math.max(destino, 0), ultimo)];
+    alvo?.focus({ preventScroll: true });
   }
 
   function aoFocar({ currentTarget }: { currentTarget: HTMLElement }, marcador: Marcador): void {
@@ -96,6 +107,16 @@
     >
       <Icone nome={marcador.icone} />
     </button>
+    {#if nomes}
+      <!-- Do lado do meio da imagem, para não sair dela. O leitor de tela já tem o nome no botão. -->
+      <span
+        class={{ "a-esquerda": marcador.posicao.x > 0.5 }}
+        aria-hidden="true"
+        style:transform={`translate(${x}px, ${y}px)`}
+      >
+        {marcador.titulo}
+      </span>
+    {/if}
   {/each}
 </div>
 
@@ -129,8 +150,42 @@
     border-color: #ffffff;
   }
 
-  button:is(:hover, :focus-visible, .selecionado) {
+  /* Os nomes ficam abaixo de todos os Marcadores, para um não esconder o outro. */
+  button {
     z-index: 1;
+  }
+
+  button:is(:hover, :focus-visible, .selecionado) {
+    z-index: 2;
+  }
+
+  span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 10rem;
+    padding: 0.0625rem 0.375rem;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #17181c;
+    color: #ffffff;
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    translate: 1.25rem -50%;
+  }
+
+  .a-esquerda {
+    translate: calc(-100% - 1.25rem) -50%;
+  }
+
+  /* Inteiro e por cima dos outros. */
+  button:is(:hover, :focus-visible, .selecionado) + span {
+    z-index: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .selecionado {

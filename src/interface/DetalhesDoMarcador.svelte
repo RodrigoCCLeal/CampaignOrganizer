@@ -1,14 +1,14 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { MudancaDeMarcador, TipoDeMarcador } from "../regras";
-  import { abrirMarcador } from "./abrir-marcador";
+  import { abrirMarcador, exibicaoDosMarcadores } from "./abrir-marcador";
   import {
     coresDeMarcador,
     iconesDeMarcador,
     listar,
     tiposDeMarcador,
   } from "./aparencia-do-marcador";
-  import { obterBarra } from "./barra.svelte";
+  import { ID_DA_BARRA, obterBarra } from "./barra.svelte";
   import CampoDeNome from "./CampoDeNome.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
   import Icone from "./Icone.svelte";
@@ -25,9 +25,24 @@
   const noProprioMapa = $derived(
     navegacao.atual.tela === "mapas" && navegacao.atual.item === achado?.mapa.id,
   );
+  // A barra continua aberta ao trocar de tela, por isso a lembrança acompanha o lugar atual.
+  const exibicao = $derived(noProprioMapa ? exibicaoDosMarcadores(navegacao) : null);
+  /** Ele só aparece no Mapa por estar aqui, e o Mestre não pode achar que o perdeu depois. */
+  const escondido = $derived.by(() => {
+    if (!exibicao || !achado) return false;
+    const { tipos } = exibicao;
+    const mostrados = ler((consultas) => consultas.marcadores(achado.mapa.id, { tipos }));
+    return !mostrados.some((marcador) => marcador.id === id);
+  });
   const grupo = $props.id();
 
   let dialogo = $state<HTMLDialogElement>();
+
+  /** O aviso some com o filtro; o teclado segue na barra. */
+  function limparFiltro(): void {
+    if (exibicao) exibicao.tipos = [];
+    document.getElementById(ID_DA_BARRA)?.focus({ preventScroll: true });
+  }
 
   function alterar(mudanca: MudancaDeMarcador) {
     return acoes.alterarMarcador(id, mudanca);
@@ -52,7 +67,7 @@
   {const { mapa, marcador } = $derived(achado)}
   <div class="detalhes">
     {#if !noProprioMapa}
-      <div class="origem">
+      <div class="caixa">
         <span>Marcador do Mapa <strong>{mapa.nome}</strong></span>
         <button type="button" onclick={() => abrirMarcador(navegacao, barra, mapa.id, marcador)}>
           Ver no Mapa
@@ -114,6 +129,16 @@
       Excluir Marcador
     </button>
   </div>
+  <div class={["filtro", { caixa: escondido }]}>
+    <p role="status">
+      {#if escondido}
+        O filtro do Mapa esconde este Tipo. O Marcador só aparece enquanto estiver aberto aqui.
+      {/if}
+    </p>
+    {#if escondido}
+      <button type="button" onclick={limparFiltro}>Mostrar todos os Tipos</button>
+    {/if}
+  </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc no diálogo) -->
   <dialog bind:this={dialogo} aria-labelledby={`${grupo}-excluir`} onkeydown={aoTeclarNoDialogo}>
@@ -143,13 +168,28 @@
     margin: 0;
   }
 
-  .origem {
+  .caixa {
     display: grid;
     gap: 0.5rem;
     padding: 0.75rem;
     border: 1px solid var(--divisoria);
     border-radius: 4px;
     background: var(--fundo);
+  }
+
+  /* Sempre à vista, mesmo com anotações longas; no topo, cobriria os botões do editor. */
+  .filtro {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+
+  .filtro.caixa {
+    margin-top: 1rem;
+  }
+
+  .filtro p {
+    margin: 0;
   }
 
   fieldset {

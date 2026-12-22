@@ -29,7 +29,9 @@
   async function sairDaBarra(): Promise<void> {
     const origem = barra.fechar();
     await tick();
-    (origem ?? alternador).focus();
+    origem?.focus();
+    // A origem pode ter saído com a barra, como um Marcador que o filtro esconde.
+    if (!origem || document.activeElement !== origem) alternador.focus();
   }
 </script>
 

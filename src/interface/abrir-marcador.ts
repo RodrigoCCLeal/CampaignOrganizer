@@ -1,4 +1,4 @@
-import { vistaAjustada, type PosicaoNoMapa, type Vista } from "../regras";
+import { vistaAjustada, type PosicaoNoMapa, type TipoDeMarcador, type Vista } from "../regras";
 import type { Barra } from "./barra.svelte";
 import DetalhesDoMarcador from "./DetalhesDoMarcador.svelte";
 import type { Navegacao } from "./navegacao.svelte";
@@ -6,6 +6,21 @@ import type { Navegacao } from "./navegacao.svelte";
 /** A vista do Mapa aberto, lembrada enquanto a Campanha estiver aberta. */
 export function vistaDoMapa(navegacao: Navegacao): { vista: Vista } {
   return navegacao.lembrar<{ vista: Vista }>("vista", { vista: vistaAjustada });
+}
+
+/** Como o Mestre quer ver os Marcadores de um Mapa. Não muda nada neles. */
+export interface Exibicao {
+  /** Os Tipos que o filtro mostra. Sem nenhum, não há filtro. */
+  tipos: readonly TipoDeMarcador[];
+  nomes: boolean;
+}
+
+/**
+ * Lembrada como a vista do Mapa aberto. Fechar a Campanha a esquece: um filtro de
+ * outra sessão faria os Marcadores parecerem perdidos.
+ */
+export function exibicaoDosMarcadores(navegacao: Navegacao): Exibicao {
+  return navegacao.lembrar<Exibicao>("marcadores", { tipos: [], nomes: false });
 }
 
 /** Vai ao Mapa, com o Marcador no meio da tela e na barra lateral. O zoom continua o que era. */
