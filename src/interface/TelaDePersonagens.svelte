@@ -1,0 +1,113 @@
+<script lang="ts">
+  import type { TipoDePersonagem } from "../regras";
+  import ListaDeItens from "./ListaDeItens.svelte";
+  import { obterNavegacao } from "./navegacao.svelte";
+  import { obterRegras } from "./regras";
+  import TipoDoPersonagem from "./TipoDoPersonagem.svelte";
+  import { tiposDePersonagem } from "./tipos-de-personagem";
+
+  const { acoes, ler } = obterRegras();
+  const navegacao = obterNavegacao();
+  const novo = navegacao.lembrar<{ tipo: TipoDePersonagem; nome: string }>("novo", {
+    tipo: "npc",
+    nome: "",
+  });
+  const filtro = navegacao.lembrar<{ tipo: TipoDePersonagem | ""; nome: string }>("filtro", {
+    tipo: "",
+    nome: "",
+  });
+
+  const personagens = $derived.by(() => {
+    const { tipo, nome } = filtro;
+    return ler((consultas) => consultas.personagens(tipo ? { tipo, nome } : { nome }));
+  });
+  const temAlgum = $derived(ler((consultas) => consultas.personagens()).length > 0);
+  const itens = $derived(
+    personagens.map(({ id, nome, tipo }) => ({
+      id,
+      nome,
+      detalhe: tiposDePersonagem.find(({ valor }) => valor === tipo)?.rotulo ?? "",
+    })),
+  );
+
+  let erro = $state("");
+
+  function criar(evento: SubmitEvent): void {
+    evento.preventDefault();
+    const criacao = acoes.criarPersonagem(novo);
+    erro = criacao.ok ? "" : criacao.erro.mensagem;
+    if (!criacao.ok) return;
+    novo.nome = "";
+    navegacao.abrir("personagens", criacao.id);
+  }
+</script>
+
+<div class="tela">
+  <h1>Personagens</h1>
+
+  <form onsubmit={criar}>
+    <label>
+      Nome do novo Personagem
+      <input type="text" bind:value={novo.nome} />
+    </label>
+    <TipoDoPersonagem tipo={novo.tipo} aoMudar={(tipo) => (novo.tipo = tipo)} />
+    <button type="submit" class="principal">Criar Personagem</button>
+  </form>
+  {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
+
+  {#if temAlgum}
+    <div class="filtros" role="group" aria-label="Filtros">
+      <label>
+        Mostrar
+        <select bind:value={filtro.tipo}>
+          <option value="">PCs e NPCs</option>
+          {#each tiposDePersonagem as { valor, rotulo } (valor)}
+            <option value={valor}>Só {rotulo}s</option>
+          {/each}
+        </select>
+      </label>
+      <label>
+        Procurar pelo nome
+        <input type="text" bind:value={filtro.nome} />
+      </label>
+    </div>
+  {/if}
+
+  {#if itens.length > 0}
+    <ListaDeItens {itens} aoAbrir={(id) => navegacao.abrir("personagens", id)} />
+  {:else if temAlgum}
+    <p class="discreto" role="status">Nenhum Personagem corresponde aos filtros.</p>
+  {:else}
+    <p class="discreto">Esta Campanha ainda não tem Personagens.</p>
+  {/if}
+</div>
+
+<style>
+  .tela {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 60rem;
+  }
+
+  h1,
+  .tela > .aviso {
+    margin-bottom: 0;
+  }
+
+  form {
+    display: flex;
+    align-items: end;
+    gap: 1.25rem;
+  }
+
+  .filtros {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .discreto {
+    color: var(--texto-discreto);
+    font-size: 0.875rem;
+  }
+</style>

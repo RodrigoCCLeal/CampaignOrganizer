@@ -267,6 +267,7 @@ describe("abrir com problemas nas Notas", () => {
     ["cortado no meio", '{ "versaoDoFormato": 1, "notas": ['],
     ["sem a lista", arquivo(undefined)],
     ["com uma Nota incompleta", arquivo([{ ...nota, titulo: undefined }])],
+    ["com um título vazio", arquivo([{ ...nota, titulo: " " }])],
     ["com etiquetas que não são texto", arquivo([{ ...nota, etiquetas: [1] }])],
     ["com identificador repetido", arquivo([nota, nota])],
   ])("um arquivo %s é dado como danificado e continua como estava", async (_caso, conteudo) => {

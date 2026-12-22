@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ListaDeItens from "./ListaDeItens.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
 
@@ -10,6 +11,9 @@
   // A etiqueta lembrada pode ter saído da última Nota que a usava.
   const etiqueta = $derived(etiquetas.includes(lista.etiqueta) ? lista.etiqueta : "");
   const notas = $derived(ler((consultas) => consultas.notas(etiqueta ? { etiqueta } : {})));
+  const itens = $derived(
+    notas.map(({ id, titulo, etiquetas }) => ({ id, nome: titulo, detalhe: etiquetas.join(", ") })),
+  );
 
   let erro = $state("");
 
@@ -47,17 +51,8 @@
     </label>
   {/if}
 
-  {#if notas.length > 0}
-    <ul>
-      {#each notas as nota (nota.id)}
-        <li>
-          <button type="button" onclick={() => navegacao.abrir("notas", nota.id)}>
-            <strong>{nota.titulo}</strong>
-            {#if nota.etiquetas.length > 0}<span>{nota.etiquetas.join(", ")}</span>{/if}
-          </button>
-        </li>
-      {/each}
-    </ul>
+  {#if itens.length > 0}
+    <ListaDeItens {itens} aoAbrir={(id) => navegacao.abrir("notas", id)} />
   {:else}
     <p class="discreto">Esta Campanha ainda não tem Notas.</p>
   {/if}
@@ -85,23 +80,6 @@
     max-width: 20rem;
   }
 
-  ul {
-    display: grid;
-    gap: 0.5rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li button {
-    display: grid;
-    gap: 0.25rem;
-    width: 100%;
-    text-align: left;
-    overflow-wrap: anywhere;
-  }
-
-  li span,
   .discreto {
     color: var(--texto-discreto);
     font-size: 0.875rem;

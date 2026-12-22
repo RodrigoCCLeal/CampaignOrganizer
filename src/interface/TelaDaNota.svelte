@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { MudancaDeNota } from "../regras";
   import CampoDeEtiquetas from "./CampoDeEtiquetas.svelte";
   import CampoDeImagem from "./CampoDeImagem.svelte";
+  import CampoDeNome from "./CampoDeNome.svelte";
   import { obterRegras } from "./regras";
 
   let { id }: { id: string } = $props();
@@ -9,40 +9,20 @@
   const { acoes, ler } = obterRegras();
   const nota = $derived(ler((consultas) => consultas.nota(id)));
   const etiquetasEmUso = $derived(ler((consultas) => consultas.etiquetasDasNotas()));
-
-  // O texto digitado pode estar vazio ou com espaços nas pontas antes de valer como título.
-  // svelte-ignore state_referenced_locally (Estrutura recria a tela a cada Nota)
-  let titulo = $state(nota?.titulo ?? "");
-  let erro = $state("");
-
-  function alterar(mudanca: MudancaDeNota): void {
-    const resultado = acoes.alterarNota(id, mudanca);
-    erro = resultado.ok ? "" : resultado.erro.mensagem;
-  }
-
-  function sairDoTitulo(): void {
-    titulo = nota?.titulo ?? "";
-    erro = "";
-  }
 </script>
 
 {#if nota}
   <div class="tela">
     <h1>{nota.titulo}</h1>
-    <label>
-      Título
-      <input
-        type="text"
-        bind:value={titulo}
-        oninput={() => alterar({ titulo })}
-        onblur={sairDoTitulo}
-      />
-    </label>
-    {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
+    <CampoDeNome
+      rotulo="Título"
+      valor={nota.titulo}
+      aoMudar={(titulo) => acoes.alterarNota(id, { titulo })}
+    />
     <CampoDeEtiquetas
       etiquetas={nota.etiquetas}
       sugestoes={etiquetasEmUso}
-      aoMudar={(etiquetas) => alterar({ etiquetas })}
+      aoMudar={(etiquetas) => acoes.alterarNota(id, { etiquetas })}
     />
     <CampoDeImagem
       imagem={nota.imagem}
@@ -55,7 +35,7 @@
       <textarea
         rows="16"
         value={nota.texto}
-        oninput={(evento) => alterar({ texto: evento.currentTarget.value })}
+        oninput={(evento) => acoes.alterarNota(id, { texto: evento.currentTarget.value })}
       ></textarea>
     </label>
   </div>
@@ -76,7 +56,7 @@
     overflow-wrap: anywhere;
   }
 
-  .tela > .aviso {
+  .tela > :global(.aviso) {
     margin: 0;
   }
 </style>

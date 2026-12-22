@@ -53,12 +53,14 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 | --- | --- | --- |
 | Pasta da Campanha | `campanha.json` | Dados da Campanha |
 | Pasta da Campanha | `notas.json` | Todas as Notas; só existe depois da primeira |
+| Pasta da Campanha | `personagens.json` | Todos os Personagens; só existe depois do primeiro |
 | Pasta da Campanha | `imagens/<id>.<extensão>` | Cópias das imagens escolhidas pelo Mestre |
 | `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
 | `%APPDATA%\local.campaign-organizer\dados` | `preferencias.json` | Tema escolhido |
 | `%APPDATA%\local.campaign-organizer` | `pastas-autorizadas.json` | Pastas que o Mestre escolheu; só a camada nativa lê e grava |
 
 - Todo JSON tem `versaoDoFormato`. Um campo que a versão atual não conhece se perde na próxima gravação; por isso, ao acrescentar campos a um arquivo, aumente a versão dele e trate a anterior.
+- Um arquivo por tipo de item da Campanha: um `Formato` (como `src/regras/nota.ts`) diz como ele é guardado, e `Colecao` (`src/regras/colecao.ts`) cuida da lista, da gravação e da imagem. Um tipo novo entra também em `src/regras/campanha-aberta.ts`, ao criar, abrir e trocar de Campanha.
 - Arquivos da pasta de dados usam `ArquivoDeDados` (`src/regras/arquivo-de-dados.ts`): um arquivo danificado vira `<nome>-danificado.json` antes de ser substituído, e um que não pôde ser lido nunca é substituído.
 - Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa.
 - `gravar_texto` escreve em `<arquivo>.<processo>.tmp`, na mesma pasta, e depois substitui o original. Uma sobra de `.tmp` após queda de energia pode ser ignorada.
@@ -72,7 +74,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 - `copiarParaCampanha` (`src/regras/imagens.ts`) copia a imagem escolhida e devolve a referência a guardar no item, como `imagens/<id>.png`. O nome original não é usado, e cada cópia é um arquivo novo.
 - A cópia demora: a ação que a usa entra na fila (`naFila`) e lê o item de novo depois dela, porque o Mestre pode tê-lo editado.
 - A camada nativa só copia imagens escolhidas no diálogo do sistema desde que o app abriu e confere pelo conteúdo que são PNG, JPEG, WebP ou GIF. A lista está em `extensoesDeImagem` e em `tipo_da_imagem` (`src-tauri/src/imagens.rs`).
-- Trocar ou retirar a imagem de um item não apaga o arquivo copiado.
+- Trocar ou retirar a imagem de um item não apaga o arquivo copiado. Dois itens podem usar o mesmo arquivo, como um Personagem e o seu duplicado.
 - O protocolo `imagem` entrega à tela só imagens, e só de pastas autorizadas. A CSP o libera em `img-src`; ler com `fetch` exigiria também `connect-src` e `Access-Control-Allow-Origin`.
 - Nos componentes, `CampoDeImagem` escolhe, troca e retira, e `Imagem` mostra, com aviso no lugar se o arquivo sumiu. O JSON mantém a referência: se o arquivo voltar, a imagem volta.
 

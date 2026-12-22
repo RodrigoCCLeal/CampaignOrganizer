@@ -6,11 +6,14 @@ import {
   type Campanha,
   type Evolucao,
 } from "./campanha";
+import { interpretarItens, type Formato, type Item } from "./colecao";
 import type { Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { explicarFalha } from "./mensagens";
-import { ARQUIVO_DAS_NOTAS, interpretarNotas, type Nota } from "./nota";
+import { formatoDasNotas, type Nota } from "./nota";
 import type { Notas } from "./notas";
+import { formatoDosPersonagens, type Personagem } from "./personagem";
+import type { Personagens } from "./personagens";
 import { ehTextoInvalido, pastaDeCampanha, type Pasta, type Portas } from "./portas";
 import { falha, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
 import { acharSistema } from "./sistemas";
@@ -29,18 +32,33 @@ export interface MudancaDeCampanha {
   readonly evolucao?: Evolucao;
 }
 
+/** O que é lido dos arquivos da Campanha ao abri-la. */
+interface Itens {
+  readonly notas: readonly Nota[];
+  readonly personagens: readonly Personagem[];
+}
+
+const semItens: Itens = { notas: [], personagens: [] };
+
 /** Cria, abre, altera e fecha a Campanha. Há no máximo uma aberta por vez. */
 export class CampanhaAberta {
   readonly #portas: Portas;
   readonly #gravador: Gravador;
   readonly #notas: Notas;
+  readonly #personagens: Personagens;
   readonly #aoMudar: () => void;
   #atual: Campanha | null = null;
 
-  constructor(portas: Portas, gravador: Gravador, notas: Notas, aoMudar: () => void) {
+  constructor(
+    portas: Portas,
+    gravador: Gravador,
+    itens: { readonly notas: Notas; readonly personagens: Personagens },
+    aoMudar: () => void,
+  ) {
     this.#portas = portas;
     this.#gravador = gravador;
-    this.#notas = notas;
+    this.#notas = itens.notas;
+    this.#personagens = itens.personagens;
     this.#aoMudar = aoMudar;
   }
 
@@ -64,11 +82,12 @@ export class CampanhaAberta {
           `A pasta "${nova.pasta}" já tem uma Campanha, que não foi alterada. Abra-a ou escolha outra pasta.`,
         );
       }
-      // Sobrou de uma Campanha sem o arquivo principal: a primeira Nota nova o substituiria.
-      if (await this.#existe(pasta, ARQUIVO_DAS_NOTAS)) {
+      // Sobrou de uma Campanha sem o arquivo principal: o primeiro item novo o substituiria.
+      for (const { arquivo } of [formatoDasNotas, formatoDosPersonagens]) {
+        if (!(await this.#existe(pasta, arquivo))) continue;
         return falha(
           "campanha-ja-existe",
-          `A pasta "${nova.pasta}" tem as Notas de outra Campanha (${ARQUIVO_DAS_NOTAS}), que não foram alteradas. Escolha outra pasta.`,
+          `A pasta "${nova.pasta}" tem dados de outra Campanha (${arquivo}), que não foram alterados. Escolha outra pasta.`,
         );
       }
     } catch (erro) {
@@ -90,7 +109,7 @@ export class CampanhaAberta {
     } catch (erro) {
       return naoFoiPossivel("falha-de-gravacao", "criar", erro, pasta);
     }
-    this.#trocar(campanha, []);
+    this.#trocar(campanha, semItens);
     return sucesso;
   }
 
@@ -108,12 +127,17 @@ export class CampanhaAberta {
       );
     }
 
-    const notas = await this.#ler(caminho, ARQUIVO_DAS_NOTAS, interpretarNotas);
+    const notas = await this.#lerItens(caminho, formatoDasNotas);
     if (!notas.ok) return notas;
+    const personagens = await this.#lerItens(caminho, formatoDosPersonagens);
+    if (!personagens.ok) return personagens;
 
     const pendencias = await this.#salvarAtual();
     if (!pendencias.ok) return pendencias;
-    this.#trocar(campanha.conteudo, notas.conteudo ?? []);
+    this.#trocar(campanha.conteudo, {
+      notas: notas.conteudo,
+      personagens: personagens.conteudo,
+    });
     return sucesso;
   }
 
@@ -142,13 +166,24 @@ export class CampanhaAberta {
       if (!descartarNaoSalvo || !this.#atual) return pendencias;
       this.#gravador.descartar(pastaDeCampanha(this.#atual.pasta));
     }
-    this.#trocar(null, []);
+    this.#trocar(null, semItens);
     return sucesso;
   }
 
   async #salvarAtual(): Promise<Resultado> {
     if (!this.#atual) return sucesso;
     return this.#gravador.concluir(pastaDeCampanha(this.#atual.pasta));
+  }
+
+  /** Sem o arquivo, a Campanha ainda não tem itens desse tipo. */
+  async #lerItens<T extends Item>(
+    caminho: string,
+    formato: Formato<T>,
+  ): Promise<{ ok: true; conteudo: readonly T[] } | Falha> {
+    const lido = await this.#ler(caminho, formato.arquivo, (texto) =>
+      interpretarItens(formato, texto),
+    );
+    return lido.ok ? { ok: true, conteudo: lido.conteudo ?? [] } : lido;
   }
 
   /** Lê um arquivo da Campanha; `conteudo` é `null` se ele não existir. */
@@ -178,9 +213,11 @@ export class CampanhaAberta {
     return { ok: true, conteudo: lido.conteudo };
   }
 
-  #trocar(campanha: Campanha | null, notas: readonly Nota[]): void {
+  #trocar(campanha: Campanha | null, itens: Itens): void {
+    const pasta = campanha && pastaDeCampanha(campanha.pasta);
     this.#atual = campanha;
-    this.#notas.trocarCampanha(campanha && pastaDeCampanha(campanha.pasta), notas);
+    this.#notas.trocarCampanha(pasta, itens.notas);
+    this.#personagens.trocarCampanha(pasta, itens.personagens);
     this.#aoMudar();
   }
 

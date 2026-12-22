@@ -10,6 +10,8 @@
   import TelaDaCampanha from "./TelaDaCampanha.svelte";
   import TelaDaNota from "./TelaDaNota.svelte";
   import TelaDeNotas from "./TelaDeNotas.svelte";
+  import TelaDePersonagens from "./TelaDePersonagens.svelte";
+  import TelaDoPersonagem from "./TelaDoPersonagem.svelte";
   import TelaInicial from "./TelaInicial.svelte";
   import TelaVazia from "./TelaVazia.svelte";
 
@@ -58,7 +60,11 @@
         {#if navegacao.atual.tela === "inicio"}
           {#if campanha}<TelaDaCampanha {campanha} />{:else}<TelaInicial />{/if}
         {:else if navegacao.atual.tela === "personagens"}
-          <TelaVazia titulo="Personagens" mensagem="Esta Campanha ainda não tem Personagens." />
+          {#if navegacao.atual.item}
+            <TelaDoPersonagem id={navegacao.atual.item} />
+          {:else}
+            <TelaDePersonagens />
+          {/if}
         {:else if navegacao.atual.tela === "mapas"}
           <TelaVazia titulo="Mapas" mensagem="Esta Campanha ainda não tem Mapas." />
         {:else if navegacao.atual.tela === "notas"}

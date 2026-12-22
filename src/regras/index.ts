@@ -8,6 +8,13 @@ import { Gravador, type Gravacao } from "./gravador";
 import { extensoesDeImagem } from "./imagens";
 import type { Nota } from "./nota";
 import { Notas, type FiltroDeNotas, type MudancaDeNota, type NovaNota } from "./notas";
+import type { Personagem } from "./personagem";
+import {
+  Personagens,
+  type FiltroDePersonagens,
+  type MudancaDePersonagem,
+  type NovoPersonagem,
+} from "./personagens";
 import type { Portas } from "./portas";
 import { Preferencias, type Tema } from "./preferencias";
 import { Recentes, type CampanhaRecente } from "./recentes";
@@ -19,6 +26,8 @@ export type { MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { Gravacao } from "./gravador";
 export type { Nota } from "./nota";
 export type { FiltroDeNotas, MudancaDeNota, NovaNota } from "./notas";
+export type { Personagem, TipoDePersonagem } from "./personagem";
+export type { FiltroDePersonagens, MudancaDePersonagem, NovoPersonagem } from "./personagens";
 export {
   ErroDeArmazenamento,
   type Armazenamento,
@@ -61,6 +70,12 @@ export interface Acoes {
    * o caminho de um arquivo que o Mestre escolheu no diálogo do sistema.
    */
   escolherImagemDaNota(id: string, origem: string): Promise<Resultado>;
+  criarPersonagem(novo: NovoPersonagem): ResultadoDaCriacao;
+  alterarPersonagem(id: string, mudanca: MudancaDePersonagem): Resultado;
+  /** Cria outro, independente do original. */
+  duplicarPersonagem(id: string): ResultadoDaCriacao;
+  /** Como `escolherImagemDaNota`. */
+  escolherImagemDoPersonagem(id: string, origem: string): Promise<Resultado>;
   /** Vale na hora e é lembrado neste computador. */
   escolherTema(tema: Tema): void;
   /** Espera o que está em andamento e tenta de novo as gravações que falharam. */
@@ -79,6 +94,9 @@ export interface Consultas {
   nota(id: string): Nota | null;
   /** As etiquetas em uso, em ordem alfabética, para o filtro e as sugestões. */
   etiquetasDasNotas(): readonly string[];
+  /** Os da Campanha aberta, em ordem alfabética. */
+  personagens(filtro?: FiltroDePersonagens): readonly Personagem[];
+  personagem(id: string): Personagem | null;
   /** Extensões aceitas, sem ponto, para o diálogo de escolha. */
   extensoesDeImagem(): readonly string[];
   /** Escuro até o Mestre escolher outro. */
@@ -100,7 +118,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   };
   const gravador = new Gravador(portas.armazenamento, avisar);
   const notas = new Notas(portas, gravador, avisar);
-  const campanha = new CampanhaAberta(portas, gravador, notas, avisar);
+  const personagens = new Personagens(portas, gravador, avisar);
+  const campanha = new CampanhaAberta(portas, gravador, { notas, personagens }, avisar);
   const recentes = new Recentes(portas, gravador, avisar);
   const preferencias = new Preferencias(portas, gravador, avisar);
 
@@ -134,6 +153,11 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       criarNota: (nova) => notas.criar(nova),
       alterarNota: (id, mudanca) => notas.alterar(id, mudanca),
       escolherImagemDaNota: (id, origem) => naFila(() => notas.escolherImagem(id, origem)),
+      criarPersonagem: (novo) => personagens.criar(novo),
+      alterarPersonagem: (id, mudanca) => personagens.alterar(id, mudanca),
+      duplicarPersonagem: (id) => personagens.duplicar(id),
+      escolherImagemDoPersonagem: (id, origem) =>
+        naFila(() => personagens.escolherImagem(id, origem)),
       escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },
@@ -145,6 +169,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       notas: (filtro) => notas.listar(filtro),
       nota: (id) => notas.achar(id),
       etiquetasDasNotas: () => notas.etiquetas(),
+      personagens: (filtro) => personagens.listar(filtro),
+      personagem: (id) => personagens.achar(id),
       extensoesDeImagem: () => extensoesDeImagem,
       tema: () => preferencias.tema,
       gravacao: () => gravador.situacao(),
