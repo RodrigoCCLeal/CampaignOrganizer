@@ -113,6 +113,13 @@ export class Barra {
     this.#aberta = true;
   }
 
+  /** Fecha e esquece o que mostrava, porque o item deixou de existir. */
+  esvaziar(): void {
+    this.fechar();
+    this.#pilha = [];
+    this.#retornos = [];
+  }
+
   /** Devolve o elemento que tinha o foco quando o conteúdo foi mostrado, se ainda existir. */
   fechar(): HTMLElement | null {
     const origem = this.#origemDoFoco;

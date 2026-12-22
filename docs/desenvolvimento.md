@@ -55,9 +55,9 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 | Onde | Arquivo | Conteúdo |
 | --- | --- | --- |
 | Pasta da Campanha | `campanha.json` | Dados da Campanha |
-| Pasta da Campanha | `notas.json` | Todas as Notas; só existe depois da primeira |
-| Pasta da Campanha | `personagens.json` | Todos os Personagens; só existe depois do primeiro |
-| Pasta da Campanha | `mapas.json` | Todos os Mapas, cada um com os seus Marcadores; só existe depois do primeiro |
+| Pasta da Campanha | `notas.json` | Todas as Notas, também as da Lixeira; só existe depois da primeira |
+| Pasta da Campanha | `personagens.json` | Todos os Personagens, também os da Lixeira; só existe depois do primeiro |
+| Pasta da Campanha | `mapas.json` | Todos os Mapas, também os da Lixeira, cada um com os seus Marcadores; só existe depois do primeiro |
 | Pasta da Campanha | `imagens/<id>.<extensão>` | Cópias das imagens escolhidas pelo Mestre |
 | Pasta da Campanha | `pedacos/<id da imagem>/` | Imagens dos Mapas divididas para a tela; derivadas, podem ser apagadas |
 | `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
@@ -65,8 +65,8 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 | `%APPDATA%\local.campaign-organizer` | `pastas-autorizadas.json` | Pastas que o Mestre escolheu; só a camada nativa lê e grava |
 
 - Todo JSON tem `versaoDoFormato`. Um campo que a versão atual não conhece se perde na próxima gravação; por isso, ao acrescentar campos a um arquivo, aumente a versão dele e trate a anterior.
-- Um arquivo por tipo de item da Campanha: um `Formato` (como `src/regras/nota.ts`) diz como ele é guardado, e `Colecao` (`src/regras/colecao.ts`) cuida da lista, da gravação e da imagem. Um tipo novo entra também em `src/regras/campanha-aberta.ts`, ao criar, abrir e trocar de Campanha.
-- Ao subir a versão de um `Formato`, `migrar` passa cada item da versão anterior para a atual. O arquivo só é regravado na próxima mudança.
+- Um arquivo por tipo de item da Campanha: um `Formato` (como `src/regras/nota.ts`) diz como ele é guardado, e `Colecao` (`src/regras/colecao.ts`) cuida da lista, da Lixeira, da gravação e da imagem. Um tipo novo entra também em `src/regras/campanha-aberta.ts`, ao criar, abrir e trocar de Campanha.
+- Ao subir a versão de um `Formato`, `migrar` passa cada item, também os da Lixeira, da versão em que o arquivo foi gravado para a atual: confira o número da versão, porque nem toda versão mudou os itens. O arquivo só é regravado na próxima mudança.
 - Arquivos da pasta de dados usam `ArquivoDeDados` (`src/regras/arquivo-de-dados.ts`): um arquivo danificado vira `<nome>-danificado.json` antes de ser substituído, e um que não pôde ser lido nunca é substituído.
 - Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa.
 - `gravar_texto` escreve em `<arquivo>.<processo>.tmp`, na mesma pasta, e depois substitui o original. Uma sobra de `.tmp` após queda de energia pode ser ignorada.
@@ -78,20 +78,29 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 ## Texto formatado e links
 
 - Um `TextoFormatado` (`src/regras/texto-formatado.ts`) é uma lista de blocos (parágrafo, título ou linha de lista), cada um com trechos de texto ou links. Não há marcação dentro do texto: nenhum caractere precisa de escape.
-- Um link guarda só o identificador do item. O que ele mostra vem de `consultas.nomeDoLink(id)`, com um aviso se o item não existe; `consultas.item(id)` diz qual abrir. Sem o item, o link continua no texto e volta a funcionar se o item voltar.
+- Um link guarda só o identificador do item. O que ele mostra vem de `consultas.nomeDoLink(id)`, que é "item excluído" se o item está na Lixeira ou foi apagado de vez; `consultas.item(id)` diz qual abrir. Sem o item, o link continua no texto e volta a funcionar se o item voltar.
 - `consultas.citacoes(id)` é derivada dos links e não inclui o próprio item. Cada Marcador com um link é uma citação, uma só mesmo que o link esteja nas anotações e na lista dele: o item é o Mapa, e `marcador` diz qual. Um Marcador não é um item, por isso não aparece nas sugestões do `@`.
-- Para um tipo novo de item entrar nas sugestões e nas citações: acrescente-o a `TipoDeItem`, dê `tipo`, `linksDe` (os links, separados pelo lugar em que estão) e `resumir` ao `Formato` dele, passe a coleção a `new Links({...})` em `src/regras/index.ts` e preencha `src/interface/tipos-de-item.ts`. Com isso, ele também pode ser ligado a um Marcador, sem mudar nada nele.
+- Para um tipo novo de item entrar nas sugestões e nas citações: acrescente-o a `TipoDeItem`, dê `tipo`, `linksDe` (os links, separados pelo lugar em que estão) e `resumir` ao `Formato` dele, acrescente a coleção a `fontes`, em `src/regras/index.ts`, que serve também à Lixeira, e preencha `src/interface/tipos-de-item.ts`. Com isso, ele também pode ser ligado a um Marcador, sem mudar nada nele.
 - `resumir` é o único lugar que diz o que a barra mostra de um tipo: `dados` (rótulo e valor, como "CA" e "15"), `imagem` e `texto`. `ResumoDoItem.svelte` só apresenta e serve a todos; o que vem de fora de uma `Colecao` dá o mesmo em `FonteDeItens.resumo`.
 - `EditorDeTexto` é o único editor: recebe `rotulo`, `texto`, `aoMudar` e, se um link não deve abrir a tela do item, `aoAbrirLink`; e se ajusta à largura de onde estiver; `--altura-minima-do-texto` reduz a altura. Guarde o texto recebido como está; um objeto diferente conta como mudança de fora e recomeça a edição. `TextoParaLer` mostra o mesmo texto sem edição. `CitadoEm` mostra as citações de qualquer item.
 - O editor não deixa o navegador alterar o texto: cada tecla vira uma chamada a `EdicaoDeTexto`, que também cuida do desfazer e do `@`, e `TextoNoDom` redesenha os blocos que mudaram. Só a composição de caracteres (acentos no Ubuntu, por exemplo) passa pelo navegador, e é refeita ao terminar.
 - Colar de fora aproveita só o texto puro. Entre textos da mesma Campanha, a cópia leva formatação e links.
+
+## Lixeira
+
+- Cada arquivo de itens tem duas listas: a do tipo (`notas`, por exemplo) e `lixeira`, com `{ excluidoEm, item }`. Excluir e restaurar passam o item de uma para a outra em uma única gravação: se ela falhar ou o app cair, o item continua em uma das duas, nunca em ambas nem em nenhuma. Um arquivo com o mesmo identificador nas duas é dado como danificado.
+- `acoes.excluir`, `restaurar` e `apagarDeVez` servem a itens de qualquer tipo. O que está na Lixeira não existe para as outras consultas: não aparece em listas, sugestões nem etiquetas, e os links que partem dele não contam como citação.
+- `apagarDeVez` primeiro grava o que faltar na pasta, depois o arquivo sem o item, e só então apaga a imagem, se nenhum item de nenhum tipo, na Lixeira ou fora dela, a usar. Uma falha ou queda no meio deixa, no máximo, uma imagem sem uso. Se a imagem não puder ser apagada, a ação dá certo com um `aviso`.
+- De um Mapa, saem também os pedaços. Excluí-lo cancela a preparação em andamento, e `apagar_pedacos` espera ela parar.
+- Só uma referência com a forma das que o app cria (`imagens/<nome>.<extensão>`, com letras sem acento, números, `-` e `_`) pode levar a apagar um arquivo. A camada nativa confere de novo e recusa se `imagens` ou `pedacos` for um atalho para outro lugar.
+- Na tela, `ExcluirItem` é o botão com o aviso, para qualquer tipo. Ele também tira o item do caminho de volta (`navegacao.esquecer`) e da barra (`barra.esvaziar`). `Confirmacao` é o diálogo de qualquer ação que peça confirmação.
 
 ## Imagens
 
 - `copiarParaCampanha` (`src/regras/imagens.ts`) copia a imagem escolhida e devolve a referência a guardar no item, como `imagens/<id>.png`. O nome original não é usado, e cada cópia é um arquivo novo.
 - A cópia demora: a ação que a usa entra na fila (`naFila`) e lê o item de novo depois dela, porque o Mestre pode tê-lo editado.
 - A camada nativa só copia imagens escolhidas no diálogo do sistema desde que o app abriu e confere pelo conteúdo que são PNG, JPEG, WebP ou GIF. A lista está em `extensoesDeImagem` e em `tipo_da_imagem` (`src-tauri/src/imagens.rs`).
-- Trocar ou retirar a imagem de um item não apaga o arquivo copiado. Dois itens podem usar o mesmo arquivo, como um Personagem e o seu duplicado.
+- Trocar ou retirar a imagem de um item não apaga o arquivo copiado, que fica sem uso em `imagens/`; só `apagarDeVez` apaga imagens. Dois itens podem usar o mesmo arquivo, como um Personagem e o seu duplicado.
 - O protocolo `imagem` entrega à tela só imagens, e só de pastas autorizadas. A CSP o libera em `img-src` e, para ler com `fetch`, em `connect-src`; a resposta só autoriza a origem da página do app (`origem_da_pagina`, em `main.rs`), que muda em desenvolvimento.
 - Nos componentes, `CampoDeImagem` escolhe, troca e retira, e `Imagem` mostra, com aviso no lugar se o arquivo sumiu. O JSON mantém a referência: se o arquivo voltar, a imagem volta.
 
@@ -100,7 +109,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - Um Mapa aceita só PNG e JPEG, de até 16000 px de lado. `criarMapa` lê as dimensões do cabeçalho antes de copiar a imagem; o JSON guarda a referência ao original e as dimensões, já na orientação em que a imagem é vista.
 - A tela nunca carrega o original. A camada nativa (`src-tauri/src/pedacos.rs`) o divide em pedaços JPEG de 1024 px, `pedacos/<id da imagem>/<nível>-<coluna>-<linha>.jpg`: o nível 0 tem o tamanho original, e cada nível seguinte, a metade do anterior, até caber em um pedaço. O que era transparente fica branco.
 - Os pedaços são derivados e devem ficar fora das cópias de segurança e da exportação: ignore a pasta `pedacos` inteira. Eles são refeitos quando faltam, ao abrir o Mapa.
-- Gerar os pedaços demora, por isso corre fora da fila de ações. `acoes.prepararMapa(id)` confere se estão completos e, se faltar algum, refaz todos; com `{ refazer: true }`, refaz sem conferir, porque um pedaço pode existir e não abrir; `consultas.preparoDoMapa(id)` diz o andamento. Sair da Campanha cancela a geração. Corre uma por vez, porque a de um Mapa de 16000 px ocupa mais de 800 MB.
+- Gerar os pedaços demora, por isso corre fora da fila de ações. `acoes.prepararMapa(id)` confere se estão completos e, se faltar algum, refaz todos; com `{ refazer: true }`, refaz sem conferir, porque um pedaço pode existir e não abrir; `consultas.preparoDoMapa(id)` diz o andamento. Sair da Campanha ou excluir o Mapa cancela a geração. Corre uma por vez, porque a de um Mapa de 16000 px ocupa mais de 800 MB.
 - Os pedaços nascem em `pedacos/<id da imagem>.<processo>.tmp`, e a pasta só recebe o nome definitivo quando está completa. A sobra de uma geração interrompida é apagada na próxima.
 - `Enquadramento` (`src/regras/enquadramento.ts`) é o único lugar que converte entre pontos da tela (`posicaoEm`) e posições relativas à imagem (`pontoDe`). O que se guarda é a `Vista`: a posição no meio da tela e o zoom, ou o ajuste à tela.
 - `AreaDoMapa.svelte` recebe a roda na área toda, mas o arraste só começa no canvas: um elemento posto por cima dele recebe os próprios cliques. `PintorDoMapa` (`src/interface/pintor-do-mapa.ts`) desenha uma vez por quadro e guarda até 40 pedaços decodificados.

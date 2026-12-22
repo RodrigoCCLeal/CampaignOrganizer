@@ -27,6 +27,7 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
   readonly #pastas = new Map<string, Map<string, string>>([["dados", new Map()]]);
   readonly #falhas = new Map<string, CodigoDeErroDeArmazenamento>();
   readonly #imagensDoComputador = new Map<string, { conteudo: string; tamanho: Tamanho | null }>();
+  readonly #trancados = new Set<string>();
   #segurando: (() => void)[] | null = null;
   #segurandoPreparacoes = false;
   /** As preparações de Mapa ainda sem fim, na ordem. */
@@ -73,12 +74,22 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
     this.#falhas.set(`gravar ${pasta}`, codigo);
   }
 
+  /** Só a gravação deste arquivo falha, como se outro programa o estivesse usando. */
+  trancar(arquivo: string): void {
+    this.#trancados.add(arquivo);
+  }
+
   normalizarGravacao(pasta: string): void {
     this.#falhas.delete(`gravar ${pasta}`);
   }
 
   falharAoLer(pasta: string, codigo: CodigoDeErroDeArmazenamento): void {
     this.#falhas.set(`ler ${pasta}`, codigo);
+  }
+
+  /** Só apagar falha, como com um arquivo aberto em outro programa. */
+  falharAoApagar(pasta: string, codigo: CodigoDeErroDeArmazenamento): void {
+    this.#falhas.set(`apagar ${pasta}`, codigo);
   }
 
   /** Disco lento: gravações e cópias só andam quando `soltarGravacoes` for chamado. */
@@ -103,6 +114,7 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
 
   async gravarTexto(pasta: Pasta, arquivo: string, conteudo: string): Promise<void> {
     await this.#esperarSoltar();
+    if (this.#trancados.has(arquivo)) throw new ErroDeArmazenamento("sem-permissao");
     this.#acessar("gravar", pasta).set(arquivo, conteudo);
     this.gravacoes.push({ caminho: arquivo, conteudo });
   }
@@ -155,12 +167,20 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
     return { fim, cancelar: () => (segurada.cancelada = true) };
   }
 
+  async apagarImagem(pasta: Pasta, imagem: string): Promise<void> {
+    this.#acessar("apagar", pasta).delete(imagem);
+  }
+
+  async apagarPedacos(pasta: Pasta, imagem: string): Promise<void> {
+    this.#acessar("apagar", pasta).delete(pedacosDe(imagem));
+  }
+
   async #esperarSoltar(): Promise<void> {
     const fila = this.#segurando;
     if (fila) await new Promise<void>((soltar) => fila.push(soltar));
   }
 
-  #acessar(operacao: "ler" | "gravar", pasta: Pasta): Map<string, string> {
+  #acessar(operacao: "ler" | "gravar" | "apagar", pasta: Pasta): Map<string, string> {
     const nome = pasta.tipo === "dados" ? "dados" : pasta.caminho;
     const arquivos = this.#pastas.get(nome);
     if (!arquivos) throw new ErroDeArmazenamento("pasta-inexistente");

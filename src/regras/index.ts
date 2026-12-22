@@ -8,6 +8,7 @@ import { interpretarCopia, serializarCopia } from "./copia";
 import { Gravador, type Gravacao } from "./gravador";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Links, type Citacao, type ItemDaCampanha, type Resumo } from "./links";
+import { Lixeira, type ItemNaLixeira, type ResultadoDeApagar } from "./lixeira";
 import type { Posicao as PosicaoNoMapa } from "./enquadramento";
 import type { Mapa } from "./mapa";
 import type { Marcador } from "./marcador";
@@ -22,7 +23,7 @@ import {
   type MudancaDePersonagem,
   type NovoPersonagem,
 } from "./personagens";
-import type { Portas } from "./portas";
+import { pastaDeCampanha, type Portas } from "./portas";
 import type { PreparoDoMapa } from "./preparo";
 import { Preferencias, type Tema } from "./preferencias";
 import { Recentes, type CampanhaRecente } from "./recentes";
@@ -43,6 +44,7 @@ export {
 } from "./enquadramento";
 export type { Gravacao } from "./gravador";
 export type { Citacao, ItemDaCampanha, Resumo, TipoDeItem } from "./links";
+export type { ItemNaLixeira, ResultadoDeApagar } from "./lixeira";
 export type { Mapa } from "./mapa";
 export type { MudancaDeMapa, NovoMapa } from "./mapas";
 export type { CorDeMarcador, IconeDeMarcador, Marcador, TipoDeMarcador } from "./marcador";
@@ -135,6 +137,18 @@ export interface Acoes {
   desligarMarcador(id: string, item: string): Resultado;
   /** Não vai para a Lixeira: peça confirmação antes. */
   excluirMarcador(id: string): Resultado;
+  /**
+   * Leva um item de qualquer tipo para a Lixeira. Os links para ele continuam nos
+   * textos e nos Marcadores. Antes, mostre `consultas.citacoes` ao Mestre.
+   */
+  excluir(id: string): Resultado;
+  /** Tira o item da Lixeira, como ele estava. Os links para ele voltam a valer. */
+  restaurar(id: string): Resultado;
+  /**
+   * Só para o que está na Lixeira, e sem volta: peça confirmação antes. Apaga
+   * também a imagem, se nenhum outro item a usar. O item só some depois de gravado.
+   */
+  apagarDeVez(id: string): Promise<ResultadoDeApagar>;
   /** Vale na hora e é lembrado neste computador. */
   escolherTema(tema: Tema): void;
   /** Espera o que está em andamento e tenta de novo as gravações que falharam. */
@@ -168,7 +182,9 @@ export interface Consultas {
   item(id: string): ItemDaCampanha | null;
   /** O que mostrar de qualquer item sem sair de onde o Mestre está; `null` se ele não existir. */
   resumo(id: string): Resumo | null;
-  /** O que um link mostra: o nome atual do item ou um aviso de que ele não existe. */
+  /** Do excluído por último para o mais antigo. */
+  lixeira(): readonly ItemNaLixeira[];
+  /** O que um link mostra: o nome atual do item ou "item excluído", na Lixeira ou apagado de vez. */
   nomeDoLink(id: string): string;
   /** Poucos itens com a busca no nome, do mais provável para o menos. */
   sugestoesDeLink(busca: string): readonly ItemDaCampanha[];
@@ -210,12 +226,14 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const notas = new Notas(portas, gravador, avisar);
   const personagens = new Personagens(portas, gravador, avisar);
   const mapas = new Mapas(portas, gravador, avisar);
-  const links = new Links({
-    nota: notas.fonte,
-    personagem: personagens.fonte,
-    mapa: mapas.fonte,
-  });
+  const fontes = { nota: notas.fonte, personagem: personagens.fonte, mapa: mapas.fonte };
+  const links = new Links(fontes);
   const campanha = new CampanhaAberta(portas, gravador, { notas, personagens, mapas }, avisar);
+  const lixeira = new Lixeira(
+    fontes,
+    portas.armazenamento,
+    () => campanha.atual && pastaDeCampanha(campanha.atual.pasta),
+  );
   const recentes = new Recentes(portas, gravador, avisar);
   const preferencias = new Preferencias(portas, gravador, avisar);
 
@@ -262,6 +280,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       ligarMarcador: (id, item) => mapas.marcadores.ligar(id, links.item(item)),
       desligarMarcador: (id, item) => mapas.marcadores.desligar(id, item),
       excluirMarcador: (id) => mapas.marcadores.excluir(id),
+      excluir: (id) => lixeira.excluir(id),
+      restaurar: (id) => lixeira.restaurar(id),
+      apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
       escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },
@@ -282,6 +303,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       preparoDoMapa: (id) => mapas.preparo(id),
       item: (id) => links.item(id),
       resumo: (id) => links.resumo(id),
+      lixeira: () => lixeira.lista,
       nomeDoLink: (id) => links.nomeDoLink(id),
       sugestoesDeLink: (busca) => links.sugestoes(busca),
       sugestoesParaMarcador: (id, busca) => {

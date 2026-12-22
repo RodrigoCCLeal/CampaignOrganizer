@@ -38,7 +38,7 @@ export class Preparos {
     const { id, imagem, largura, altura } = mapa;
     if (this.#emAndamento.has(id)) return;
 
-    // Depois de `cancelar`, o que ainda chegar desta preparação não vale mais.
+    // Depois de cancelar, o que ainda chegar desta preparação não vale mais.
     const mudar = (preparo: PreparoDoMapa) => {
       if (this.#emAndamento.get(id) !== preparacao) return;
       if (preparo.situacao !== "preparando") this.#emAndamento.delete(id);
@@ -59,10 +59,14 @@ export class Preparos {
     );
   }
 
-  cancelar(): void {
-    for (const preparacao of this.#emAndamento.values()) preparacao.cancelar();
-    this.#emAndamento.clear();
-    this.#preparos.clear();
+  cancelar(id: string): void {
+    this.#emAndamento.get(id)?.cancelar();
+    this.#emAndamento.delete(id);
+    this.#preparos.delete(id);
+  }
+
+  cancelarTodos(): void {
+    for (const id of [...this.#preparos.keys()]) this.cancelar(id);
   }
 }
 

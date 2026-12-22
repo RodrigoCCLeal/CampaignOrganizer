@@ -3,6 +3,7 @@
   import CampoDeNome from "./CampoDeNome.svelte";
   import CitadoEm from "./CitadoEm.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
+  import ExcluirItem from "./ExcluirItem.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import TipoDoPersonagem from "./TipoDoPersonagem.svelte";
@@ -24,6 +25,7 @@
     <header>
       <h1>{personagem.nome}</h1>
       <button type="button" onclick={duplicar}>Duplicar Personagem</button>
+      <ExcluirItem {id} />
     </header>
     <CampoDeNome
       rotulo="Nome"
@@ -59,14 +61,16 @@
     max-width: 60rem;
   }
 
+  /* Com a barra lateral aberta, os botões podem descer para o título não ficar espremido. */
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
   }
 
   h1 {
-    flex: 1;
+    flex: 1 0 12rem;
     min-width: 0;
     margin-bottom: 0;
     overflow-wrap: anywhere;

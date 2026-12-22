@@ -1,6 +1,13 @@
 import { createContext } from "svelte";
 
-export type Tela = "inicio" | "personagens" | "mapas" | "notas" | "encontros" | "biblioteca";
+export type Tela =
+  | "inicio"
+  | "personagens"
+  | "mapas"
+  | "notas"
+  | "encontros"
+  | "biblioteca"
+  | "lixeira";
 
 /** Uma tela e, quando couber, o identificador do item aberto nela. */
 export interface Lugar {
@@ -34,6 +41,21 @@ export class Navegacao {
 
   voltar(): void {
     if (this.podeVoltar) this.#visitados = this.#visitados.slice(0, -1);
+  }
+
+  /**
+   * Tira um item excluído do caminho de volta. Se o Mestre estiver nele, vai para a
+   * lista da tela.
+   */
+  esquecer(tela: Tela, item: string): void {
+    const ehEle = (lugar: Lugar) => lugar.tela === tela && lugar.item === item;
+    const restantes = this.#visitados.filter((lugar) => !ehEle(lugar));
+    if (ehEle(this.atual)) restantes.push({ tela, item: null });
+    // O que só o item separava ficou repetido, e voltar pareceria não funcionar.
+    this.#visitados = restantes.filter((lugar, indice) => {
+      const anterior = restantes[indice - 1];
+      return anterior?.tela !== lugar.tela || anterior.item !== lugar.item;
+    });
   }
 
   /**

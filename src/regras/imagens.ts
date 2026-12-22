@@ -36,6 +36,20 @@ export async function copiarParaCampanha(
   return { ok: true, imagem };
 }
 
+/**
+ * Se a referência tem a forma das que `copiarParaCampanha` cria. O JSON pode ter
+ * sido editado por fora: só uma assim pode levar a apagar um arquivo.
+ */
+export function ehImagemCopiada(imagem: string): boolean {
+  const nome = /^imagens\/[A-Za-z0-9_-]+\.([A-Za-z]+)$/.exec(imagem);
+  return nome !== null && extensoesDeImagem.includes(nome[1]!.toLowerCase());
+}
+
+/** No Windows, maiúsculas e minúsculas indicam o mesmo arquivo. */
+export function mesmaImagem(uma: string, outra: string): boolean {
+  return uma.toLowerCase() === outra.toLowerCase();
+}
+
 export function extensaoDe(caminho: string): string {
   const nome = nomeDoArquivo(caminho);
   return nome.includes(".") ? nome.slice(nome.lastIndexOf(".") + 1).toLowerCase() : "";

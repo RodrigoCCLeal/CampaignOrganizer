@@ -89,6 +89,24 @@ fn copiar_imagem(
     arquivos::copiar(&mut escolhidas.abrir(&origem)?, &destino)
 }
 
+/// Só apaga imagens da subpasta `imagens`.
+#[tauri::command(async)]
+fn apagar_imagem(pastas: State<Pastas>, pasta: Pasta, imagem: String) -> Result<(), Erro> {
+    imagens::apagar(&pastas.localizar(&pasta)?, &imagem)
+}
+
+/// Só apaga o que a preparação do Mapa criou na subpasta `pedacos`.
+#[tauri::command]
+async fn apagar_pedacos(app: AppHandle, pasta: Pasta, imagem: String) -> Result<(), Erro> {
+    // Pode esperar uma preparação parar: não pode ocupar as threads dos outros comandos.
+    tauri::async_runtime::spawn_blocking(move || {
+        let campanha = app.state::<Pastas>().localizar(&pasta)?;
+        app.state::<Preparacoes>().apagar(&campanha, &imagem)
+    })
+    .await
+    .unwrap_or_else(|erro| Err(Erro::novo("outro", erro.to_string())))
+}
+
 /// Largura e altura, sem decodificar a imagem.
 #[tauri::command(async)]
 fn medir_imagem_de_mapa(
@@ -198,6 +216,8 @@ fn main() {
             escolher_pasta,
             escolher_imagem,
             copiar_imagem,
+            apagar_imagem,
+            apagar_pedacos,
             medir_imagem_de_mapa,
             preparar_mapa,
             cancelar_preparacao,

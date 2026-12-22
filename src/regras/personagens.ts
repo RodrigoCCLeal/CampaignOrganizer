@@ -1,6 +1,7 @@
-import { Colecao } from "./colecao";
+import { Colecao, type ItensGuardados } from "./colecao";
 import type { Gravador } from "./gravador";
 import type { FonteDeItens } from "./links";
+import type { FonteDaLixeira } from "./lixeira";
 import {
   ehTipoDePersonagem,
   formatoDosPersonagens,
@@ -37,13 +38,13 @@ export class Personagens {
     this.#colecao = new Colecao(formatoDosPersonagens, portas, gravador, aoMudar);
   }
 
-  /** Para os links e as citações. */
-  get fonte(): FonteDeItens {
+  /** Para os links, as citações e a Lixeira. */
+  get fonte(): FonteDeItens & FonteDaLixeira {
     return this.#colecao;
   }
 
-  trocarCampanha(pasta: Pasta | null, lista: readonly Personagem[]): void {
-    this.#colecao.trocarCampanha(pasta, lista);
+  trocarCampanha(pasta: Pasta | null, itens: ItensGuardados<Personagem>): void {
+    this.#colecao.trocarCampanha(pasta, itens);
   }
 
   achar(id: string): Personagem | null {

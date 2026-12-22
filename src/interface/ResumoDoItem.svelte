@@ -64,7 +64,7 @@
     <TextoParaLer texto={resumo.texto} aoAbrirLink={(link) => consultarItem(barra, link)} />
   </article>
 {:else}
-  <p>Este item não existe mais.</p>
+  <p>Item excluído. Se ele ainda estiver na Lixeira, restaure-o para vê-lo de novo.</p>
 {/if}
 
 <style>

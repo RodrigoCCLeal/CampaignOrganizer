@@ -8,6 +8,7 @@
   import Menu from "./Menu.svelte";
   import { fornecerNavegacao, Navegacao } from "./navegacao.svelte";
   import TelaDaCampanha from "./TelaDaCampanha.svelte";
+  import TelaDaLixeira from "./TelaDaLixeira.svelte";
   import TelaDaNota from "./TelaDaNota.svelte";
   import TelaDeMapas from "./TelaDeMapas.svelte";
   import TelaDeNotas from "./TelaDeNotas.svelte";
@@ -83,6 +84,8 @@
           {/if}
         {:else if navegacao.atual.tela === "encontros"}
           <TelaVazia titulo="Encontros" mensagem="Esta Campanha ainda não tem Encontros." />
+        {:else if navegacao.atual.tela === "lixeira"}
+          <TelaDaLixeira />
         {:else}
           <TelaVazia titulo="Biblioteca" mensagem="A Biblioteca ainda está vazia." />
         {/if}

@@ -4,7 +4,14 @@ import type { ItemDaCampanha } from "./links";
 import type { Mapa } from "./mapa";
 import { estaNaImagem, novoMarcador, type Marcador, type TipoDeMarcador } from "./marcador";
 import type { GeradorDeIds } from "./portas";
-import { falha, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
+import {
+  falha,
+  itemNaoEncontrado,
+  sucesso,
+  type Falha,
+  type Resultado,
+  type ResultadoDaCriacao,
+} from "./resultado";
 
 /** `posicao` move o Marcador. Os links mudam por ações próprias. */
 export type MudancaDeMarcador = Partial<Omit<Marcador, "id" | "links">>;
@@ -117,7 +124,6 @@ export class Marcadores {
 }
 
 const naoEncontrado = falha("item-nao-encontrado", "Este Marcador não existe mais.");
-const itemNaoEncontrado = falha("item-nao-encontrado", "Este item não existe mais na Campanha.");
 const proprioMapa = falha("dados-invalidos", "O Marcador já está neste Mapa. Ligue-o a outro item.");
 const tituloObrigatorio = falha("dados-invalidos", "Dê um título ao Marcador.");
 const foraDaImagem = falha("dados-invalidos", "Escolha um ponto dentro da imagem do Mapa.");

@@ -10,7 +10,7 @@ use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, ErrorKind};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Condvar, Mutex, PoisonError};
 use std::thread;
 
 use image::codecs::jpeg::JpegEncoder;
@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::arquivos;
 use crate::erro::Erro;
+use crate::imagens;
 
 /// O mesmo que `LADO_DO_PEDACO`, em `src/regras/enquadramento.ts`.
 const LADO: usize = 1024;
@@ -69,6 +70,19 @@ fn tamanho_visto(decodificador: &mut impl ImageDecoder) -> Result<Tamanho, Erro>
 pub struct Preparacoes {
     vez: Mutex<()>,
     canceladas: Mutex<HashSet<String>>,
+    /// O nome da imagem que está sendo preparada.
+    em_andamento: Mutex<Option<String>>,
+    terminou: Condvar,
+}
+
+/// Ao sair de cena, mesmo por um `panic`, a preparação deixa de estar em andamento.
+struct EmAndamento<'a>(&'a Preparacoes);
+
+impl Drop for EmAndamento<'_> {
+    fn drop(&mut self) {
+        self.0.marcar(None);
+        self.0.terminou.notify_all();
+    }
 }
 
 impl Preparacoes {
@@ -78,6 +92,32 @@ impl Preparacoes {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(preparacao);
+    }
+
+    fn marcar(&self, nome: Option<String>) {
+        *self
+            .em_andamento
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = nome;
+    }
+
+    /// Apaga os pedaços de uma imagem. A preparação dela precisa ter sido cancelada: se
+    /// ainda estiver parando, espera, porque ela ainda mexe na pasta.
+    pub fn apagar(&self, campanha: &Path, imagem: &str) -> Result<(), Erro> {
+        let nome = Path::new(imagens::nome_da_copia(imagem)?)
+            .file_stem()
+            .and_then(|nome| nome.to_str())
+            .unwrap_or_default();
+        let em_andamento = self
+            .em_andamento
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        // Com a trava na mão até o fim, nenhuma outra começa durante o apagamento.
+        let _em_andamento = self
+            .terminou
+            .wait_while(em_andamento, |atual| atual.as_deref() == Some(nome))
+            .unwrap_or_else(PoisonError::into_inner);
+        arquivos::apagar_pasta(campanha, "pedacos", nome)
     }
 
     fn falhar_se_cancelada(&self, preparacao: &str) -> Result<(), Erro> {
@@ -115,6 +155,8 @@ impl Preparacoes {
         ao_andar(0.0);
 
         let _vez = self.vez.lock().unwrap_or_else(PoisonError::into_inner);
+        self.marcar(Some(nome.to_owned()));
+        let _em_andamento = EmAndamento(self);
         self.falhar_se_cancelada(preparacao)?;
         // Pode ter ficado pronto durante a espera.
         if !refazer && estao_completos(&destino, mapa) {

@@ -1,7 +1,8 @@
-import { Colecao } from "./colecao";
+import { Colecao, type ItensGuardados } from "./colecao";
 import type { Gravador } from "./gravador";
 import { copiarParaCampanha, extensaoDe, extensoesDeMapa, nomeSemExtensao } from "./imagens";
 import type { FonteDeItens } from "./links";
+import type { FonteDaLixeira } from "./lixeira";
 import { formatoDosMapas, type Mapa } from "./mapa";
 import { Marcadores } from "./marcadores";
 import { explicarFalha } from "./mensagens";
@@ -39,21 +40,23 @@ export class Mapas {
   #pasta: Pasta | null = null;
 
   constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
-    this.#colecao = new Colecao(formatoDosMapas, portas, gravador, aoMudar);
     this.#preparos = new Preparos(portas, aoMudar);
+    this.#colecao = new Colecao(formatoDosMapas, portas, gravador, aoMudar, (id) =>
+      this.#preparos.cancelar(id),
+    );
     this.#portas = portas;
     this.marcadores = new Marcadores(this.#colecao, portas.ids);
   }
 
-  /** Para os links e as citações. */
-  get fonte(): FonteDeItens {
+  /** Para os links, as citações e a Lixeira. */
+  get fonte(): FonteDeItens & FonteDaLixeira {
     return this.#colecao;
   }
 
-  trocarCampanha(pasta: Pasta | null, lista: readonly Mapa[]): void {
-    this.#preparos.cancelar();
+  trocarCampanha(pasta: Pasta | null, itens: ItensGuardados<Mapa>): void {
+    this.#preparos.cancelarTodos();
     this.#pasta = pasta;
-    this.#colecao.trocarCampanha(pasta, lista);
+    this.#colecao.trocarCampanha(pasta, itens);
   }
 
   achar(id: string): Mapa | null {

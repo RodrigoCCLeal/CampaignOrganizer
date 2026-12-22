@@ -1,6 +1,7 @@
 <script lang="ts">
   import CampoDeNome from "./CampoDeNome.svelte";
   import CitadoEm from "./CitadoEm.svelte";
+  import ExcluirItem from "./ExcluirItem.svelte";
   import { obterRegras } from "./regras";
 
   /** Aparece na barra lateral, para não tirar espaço do Mapa. */
@@ -17,8 +18,9 @@
       valor={mapa.nome}
       aoMudar={(nome) => acoes.alterarMapa(id, { nome })}
     />
-    <p>Imagem de {mapa.largura} × {mapa.altura} px</p>
+    <p class="medidas">Imagem de {mapa.largura} × {mapa.altura} px</p>
     <CitadoEm {id} />
+    <ExcluirItem {id} />
   </div>
 {:else}
   <p>Este Mapa não existe mais.</p>
@@ -31,11 +33,11 @@
   }
 
   .detalhes > :global(.aviso),
-  p {
+  .medidas {
     margin: 0;
   }
 
-  p {
+  .medidas {
     color: var(--texto-discreto);
     font-size: 0.875rem;
   }

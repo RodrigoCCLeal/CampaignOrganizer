@@ -12,6 +12,8 @@ const armazenamento: Armazenamento = {
   lerTexto: (pasta, arquivo) => chamar("ler_texto", { pasta, arquivo }),
   gravarTexto: (pasta, arquivo, conteudo) => chamar("gravar_texto", { pasta, arquivo, conteudo }),
   copiarImagem: (origem, pasta, arquivo) => chamar("copiar_imagem", { origem, pasta, arquivo }),
+  apagarImagem: (pasta, imagem) => chamar("apagar_imagem", { pasta, imagem }),
+  apagarPedacos: (pasta, imagem) => chamar("apagar_pedacos", { pasta, imagem }),
   medirImagemDeMapa: (origem) => chamar("medir_imagem_de_mapa", { origem }),
   prepararMapa(pasta, imagem, refazer, aoAndar) {
     const preparacao = crypto.randomUUID();

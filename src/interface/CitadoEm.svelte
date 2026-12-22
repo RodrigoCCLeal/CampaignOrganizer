@@ -4,7 +4,7 @@
   import ListaDeItens from "./ListaDeItens.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
-  import { tiposDeItem } from "./tipos-de-item";
+  import { descreverCitacao, tiposDeItem } from "./tipos-de-item";
 
   /** O item citado, de qualquer tipo. */
   let { id }: { id: string } = $props();
@@ -14,13 +14,7 @@
   const barra = obterBarra();
   const titulo = $props.id();
   const citacoes = $derived(ler((consultas) => consultas.citacoes(id)));
-  const itens = $derived(
-    citacoes.map(({ tipo, id, nome, marcador }) =>
-      marcador
-        ? { id: marcador.id, nome: marcador.titulo, detalhe: `Marcador no Mapa ${nome}` }
-        : { id, nome, detalhe: tiposDeItem[tipo].rotulo },
-    ),
-  );
+  const itens = $derived(citacoes.map(descreverCitacao));
 
   function abrir(aberto: string): void {
     const achado = ler((consultas) => consultas.marcador(aberto));

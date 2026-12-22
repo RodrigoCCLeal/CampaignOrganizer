@@ -138,7 +138,7 @@ describe("links", () => {
     const texto = citando("sumiu");
     const diario = criarNota("Diário", texto);
     expect(regras.consultas.item("sumiu")).toBeNull();
-    expect(regras.consultas.nomeDoLink("sumiu")).toBe("item não encontrado");
+    expect(regras.consultas.nomeDoLink("sumiu")).toBe("item excluído");
 
     const { consultas } = await reabrir();
     expect(consultas.nota(diario)?.texto).toEqual(texto);
@@ -268,5 +268,5 @@ test("o texto puro tem uma linha por bloco e o nome atual dos itens", () => {
     { tipo: "lista", trechos: [{ texto: "Dono: ", negrito: true }, { link: strahd }] },
     { tipo: "paragrafo", trechos: [{ link: "sumiu" }, { texto: "fim" }] },
   ];
-  expect(regras.consultas.textoPuro(texto)).toBe("Castelo\nDono: Strahd\nitem não encontradofim");
+  expect(regras.consultas.textoPuro(texto)).toBe("Castelo\nDono: Strahd\nitem excluídofim");
 });

@@ -33,3 +33,10 @@ export function falha(codigo: CodigoDeErro, mensagem: string): Falha {
 }
 
 export const nenhumaCampanhaAberta = falha("nenhuma-campanha-aberta", "Nenhuma Campanha está aberta.");
+
+export const itemNaoEncontrado = falha(
+  "item-nao-encontrado",
+  "Este item não existe mais na Campanha.",
+);
+
+export const foraDaLixeira = falha("item-nao-encontrado", "Este item não está mais na Lixeira.");

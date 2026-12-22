@@ -37,7 +37,18 @@
   {#if !temCampanha}
     <p>Abra ou crie uma Campanha para usar Personagens, Mapas, Notas e Encontros.</p>
   {/if}
-  <button type="button" class="tema" onclick={() => acoes.escolherTema(outroTema)}>
+  {#if temCampanha}
+    <button
+      type="button"
+      class="fim"
+      aria-current={navegacao.atual.tela === "lixeira" ? "page" : undefined}
+      onclick={() => navegacao.abrir("lixeira")}
+    >
+      <Icone nome="lixeira" />
+      Lixeira
+    </button>
+  {/if}
+  <button type="button" class={{ fim: !temCampanha }} onclick={() => acoes.escolherTema(outroTema)}>
     <Icone nome={outroTema} />
     Usar tema {outroTema}
   </button>
@@ -85,7 +96,8 @@
     font-size: 0.875rem;
   }
 
-  .tema {
+  /* O primeiro do pé do menu. */
+  .fim {
     margin-top: auto;
   }
 </style>

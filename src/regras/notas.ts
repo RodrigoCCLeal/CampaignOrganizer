@@ -1,7 +1,8 @@
-import { Colecao, ordemAlfabetica } from "./colecao";
+import { Colecao, ordemAlfabetica, type ItensGuardados } from "./colecao";
 import { arrumarEtiquetas, mesmaEtiqueta } from "./etiquetas";
 import type { Gravador } from "./gravador";
 import type { FonteDeItens } from "./links";
+import type { FonteDaLixeira } from "./lixeira";
 import { formatoDasNotas, type Nota } from "./nota";
 import type { Pasta, Portas } from "./portas";
 import { falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
@@ -30,13 +31,13 @@ export class Notas {
     this.#colecao = new Colecao(formatoDasNotas, portas, gravador, aoMudar);
   }
 
-  /** Para os links e as citações. */
-  get fonte(): FonteDeItens {
+  /** Para os links, as citações e a Lixeira. */
+  get fonte(): FonteDeItens & FonteDaLixeira {
     return this.#colecao;
   }
 
-  trocarCampanha(pasta: Pasta | null, lista: readonly Nota[]): void {
-    this.#colecao.trocarCampanha(pasta, lista);
+  trocarCampanha(pasta: Pasta | null, itens: ItensGuardados<Nota>): void {
+    this.#colecao.trocarCampanha(pasta, itens);
   }
 
   achar(id: string): Nota | null {

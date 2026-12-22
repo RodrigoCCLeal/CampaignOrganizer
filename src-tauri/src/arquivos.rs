@@ -74,12 +74,56 @@ fn substituir_com(
     resultado.map_err(Erro::from)
 }
 
-/// No Windows, `rename` substitui um arquivo de uma vez, mas falha enquanto um
-/// antivírus ou sincronizador estiver com o arquivo aberto. Costuma durar pouco.
+/// No Windows, `rename` substitui um arquivo de uma vez.
 pub fn renomear(de: &Path, para: &Path, tentativas: u32) -> io::Result<()> {
+    insistir(tentativas, || fs::rename(de, para))
+}
+
+/// Apaga um arquivo que está direto em uma subpasta da Campanha. Se ele não existir,
+/// não faz nada.
+pub fn apagar(campanha: &Path, subpasta: &str, nome: &str) -> Result<(), Erro> {
+    apagar_com(campanha, subpasta, nome, |alvo| fs::remove_file(alvo))
+}
+
+/// Como `apagar`, para uma pasta com tudo o que há nela. Não segue atalhos.
+pub fn apagar_pasta(campanha: &Path, subpasta: &str, nome: &str) -> Result<(), Erro> {
+    apagar_com(campanha, subpasta, nome, |alvo| fs::remove_dir_all(alvo))
+}
+
+fn apagar_com(
+    campanha: &Path,
+    subpasta: &str,
+    nome: &str,
+    remover: impl Fn(&Path) -> io::Result<()>,
+) -> Result<(), Erro> {
+    if nome.contains('/') {
+        return Err(Erro::novo("outro", format!("nome inválido: {nome}")));
+    }
+    let alvo = dentro_de(campanha, &format!("{subpasta}/{nome}"))?;
+    let real = match campanha.join(subpasta).canonicalize() {
+        Err(erro) if erro.kind() == ErrorKind::NotFound => return Ok(()),
+        resultado => resultado?,
+    };
+    let esta_na_campanha = real.parent() == Some(campanha.canonicalize()?.as_path())
+        && real
+            .file_name()
+            .is_some_and(|achado| achado.eq_ignore_ascii_case(subpasta));
+    if !esta_na_campanha {
+        // É um atalho: o que está nele não é da Campanha.
+        return Err(Erro::novo("outro", format!("{subpasta} leva a outra pasta")));
+    }
+    match insistir(TENTATIVAS, || remover(&alvo)) {
+        Err(erro) if erro.kind() != ErrorKind::NotFound => Err(erro.into()),
+        _ => Ok(()),
+    }
+}
+
+/// No Windows, mexer em um arquivo falha enquanto um antivírus ou sincronizador
+/// estiver com ele aberto. Costuma durar pouco.
+fn insistir(tentativas: u32, operacao: impl Fn() -> io::Result<()>) -> io::Result<()> {
     let mut tentativa = 1;
     loop {
-        match fs::rename(de, para) {
+        match operacao() {
             Err(erro) if tentativa < tentativas && pode_ser_passageiro(&erro) => {
                 tentativa += 1;
                 thread::sleep(ESPERA);

@@ -54,6 +54,16 @@ export interface Armazenamento {
    */
   medirImagemDeMapa(origem: string): Promise<Tamanho>;
   /**
+   * Apaga uma imagem de `imagens/`; se ela já não existir, não faz nada. Recusa
+   * qualquer outro arquivo.
+   */
+  apagarImagem(pasta: Pasta, imagem: string): Promise<void>;
+  /**
+   * Apaga os pedaços de uma imagem de Mapa, se houver. Se uma preparação dela,
+   * já cancelada, ainda estiver parando, espera.
+   */
+  apagarPedacos(pasta: Pasta, imagem: string): Promise<void>;
+  /**
    * Garante que os pedaços do Mapa (`enquadramento.ts`) estão completos em disco,
    * refazendo-os a partir do original se faltar algum. Com `refazer`, não confia
    * nos que existem. Só chama `aoAndar`, com valores de 0 a 1, se precisar gerar.

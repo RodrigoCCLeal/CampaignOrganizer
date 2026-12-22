@@ -11,6 +11,7 @@
   } from "./aparencia-do-marcador";
   import { ID_DA_BARRA, obterBarra } from "./barra.svelte";
   import CampoDeNome from "./CampoDeNome.svelte";
+  import Confirmacao from "./Confirmacao.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
   import Icone from "./Icone.svelte";
   import LinksDoMarcador from "./LinksDoMarcador.svelte";
@@ -38,7 +39,7 @@
   });
   const grupo = $props.id();
 
-  let dialogo = $state<HTMLDialogElement>();
+  let confirmacao = $state<Confirmacao>();
 
   /** O aviso some com o filtro; o teclado segue na barra. */
   function limparFiltro(): void {
@@ -51,17 +52,12 @@
   }
 
   async function excluir(): Promise<void> {
-    dialogo?.close();
+    confirmacao?.fechar();
     acoes.excluirMarcador(id);
     barra.fechar();
     await tick();
     // O Marcador e a barra sumiram; o teclado segue na tela.
     document.querySelector("main")?.focus({ preventScroll: true });
-  }
-
-  /** Esc fecha só o diálogo, não a barra em que ele está. */
-  function aoTeclarNoDialogo(evento: KeyboardEvent): void {
-    if (evento.key === "Escape") evento.stopPropagation();
   }
 </script>
 
@@ -129,7 +125,7 @@
         </label>
       {/each}
     </fieldset>
-    <button type="button" class="excluir" onclick={() => dialogo?.showModal()}>
+    <button type="button" class="excluir" onclick={() => confirmacao?.abrir()}>
       Excluir Marcador
     </button>
   </div>
@@ -144,18 +140,14 @@
     {/if}
   </div>
 
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Esc no diálogo) -->
-  <dialog bind:this={dialogo} aria-labelledby={`${grupo}-excluir`} onkeydown={aoTeclarNoDialogo}>
-    <h2 id={`${grupo}-excluir`}>Excluir o Marcador “{marcador.titulo}”?</h2>
+  <Confirmacao
+    bind:this={confirmacao}
+    titulo={`Excluir o Marcador “${marcador.titulo}”?`}
+    acao="Excluir"
+    aoConfirmar={excluir}
+  >
     <p>As anotações e os links dele serão apagados. Não é possível desfazer.</p>
-    <div class="botoes">
-      <button type="button" onclick={excluir}>Excluir</button>
-      <!-- svelte-ignore a11y_autofocus (em um diálogo, o foco começa na opção que não perde nada) -->
-      <button type="button" class="principal" autofocus onclick={() => dialogo?.close()}>
-        Cancelar
-      </button>
-    </div>
-  </dialog>
+  </Confirmacao>
 {:else}
   <p>Este Marcador não existe mais.</p>
 {/if}

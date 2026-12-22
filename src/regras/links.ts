@@ -75,7 +75,7 @@ export class Links {
   }
 
   nomeDoLink(id: string): string {
-    return this.item(id)?.nome ?? "item não encontrado";
+    return this.item(id)?.nome ?? "item excluído";
   }
 
   sugestoes(busca: string, exceto: readonly string[] = []): readonly ItemDaCampanha[] {

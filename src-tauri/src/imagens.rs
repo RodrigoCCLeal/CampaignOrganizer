@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Seek};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use percent_encoding::percent_decode_str;
@@ -105,6 +105,36 @@ fn decodificar(parte: &str) -> Result<String, StatusCode> {
         .map(|texto| texto.into_owned())
         .map_err(|_| StatusCode::BAD_REQUEST)
 }
+
+/// O nome do arquivo, em uma referência com a forma das que o app cria:
+/// `imagens/<nome>.<extensão>`. É a única que pode levar a apagar algo, porque a
+/// referência vem de um JSON que pode ter sido editado por fora. A mesma regra está em
+/// `ehImagemCopiada` (`src/regras/imagens.ts`).
+pub fn nome_da_copia(imagem: &str) -> Result<&str, Erro> {
+    let valido = |nome: &&str| {
+        nome.split_once('.').is_some_and(|(base, extensao)| {
+            !base.is_empty()
+                && base
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                && EXTENSOES
+                    .iter()
+                    .any(|aceita| extensao.eq_ignore_ascii_case(aceita))
+        })
+    };
+    imagem
+        .strip_prefix("imagens/")
+        .filter(valido)
+        .ok_or_else(|| Erro::novo("outro", format!("não é uma imagem copiada: {imagem}")))
+}
+
+/// Se ela já não existir, não faz nada.
+pub fn apagar(campanha: &Path, imagem: &str) -> Result<(), Erro> {
+    arquivos::apagar(campanha, "imagens", nome_da_copia(imagem)?)
+}
+
+/// As mesmas de `extensoesDeImagem` (`src/regras/imagens.ts`).
+const EXTENSOES: [&str; 5] = ["png", "jpg", "jpeg", "webp", "gif"];
 
 const TAMANHO_DA_ASSINATURA: u64 = 12;
 

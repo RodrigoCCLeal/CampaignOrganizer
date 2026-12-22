@@ -1,6 +1,6 @@
 import { ehObjeto, interpretar, serializar, type Lido } from "./formato";
 import type { Gravador } from "./gravador";
-import { copiarParaCampanha } from "./imagens";
+import { copiarParaCampanha, mesmaImagem } from "./imagens";
 import type {
   Citacao,
   ConteudoDoResumo,
@@ -10,8 +10,11 @@ import type {
   Resumo,
   TipoDeItem,
 } from "./links";
+import type { FonteDaLixeira, ItemApagado, ItemNaLixeira } from "./lixeira";
 import type { Pasta, Portas } from "./portas";
 import {
+  falha,
+  foraDaLixeira,
   nenhumaCampanhaAberta,
   sucesso,
   type Falha,
@@ -26,7 +29,26 @@ export interface Item {
   readonly imagem: string | null;
 }
 
-/** Como um tipo de item é guardado: um arquivo por tipo, na pasta da Campanha. */
+/** Um item inteiro, como estava ao ser excluído. */
+interface Excluido<T extends Item> {
+  /** Em ISO 8601. */
+  readonly excluidoEm: string;
+  readonly item: T;
+}
+
+/** O que há em um arquivo. Um item está sempre em só uma das listas. */
+export interface ItensGuardados<T extends Item> {
+  readonly itens: readonly T[];
+  readonly lixeira: readonly Excluido<T>[];
+}
+
+export const nadaGuardado: ItensGuardados<never> = { itens: [], lixeira: [] };
+
+/**
+ * Como um tipo de item é guardado: um arquivo por tipo, na pasta da Campanha. Os
+ * excluídos ficam no mesmo arquivo: assim, uma única gravação leva o item de uma
+ * lista para a outra, e nenhuma falha o deixa nas duas ou em nenhuma.
+ */
 export interface Formato<T extends Item> {
   readonly tipo: TipoDeItem;
   readonly arquivo: string;
@@ -54,7 +76,7 @@ export interface Formato<T extends Item> {
 export function interpretarItens<T extends Item>(
   { versao, campo, ehValido, migrar }: Formato<T>,
   texto: string,
-): Lido<readonly T[]> {
+): Lido<ItensGuardados<T>> {
   const lido = interpretar(texto, versao);
   if (lido.situacao !== "valido") return lido;
 
@@ -64,32 +86,55 @@ export function interpretarItens<T extends Item>(
     valor.id !== "" &&
     (valor.imagem === null || typeof valor.imagem === "string") &&
     ehValido(valor);
+  const ehExcluido = (valor: unknown): valor is Excluido<T> =>
+    ehObjeto(valor) && ehData(valor.excluidoEm) && ehItem(valor.item);
+  const atualizar = (item: unknown): unknown =>
+    migrar && lido.versao < versao && ehObjeto(item) ? migrar(item, lido.versao) : item;
+
   const gravados = lido.conteudo[campo];
-  if (!Array.isArray(gravados)) return { situacao: "danificado" };
-  const itens =
-    migrar && lido.versao < versao
-      ? gravados.map((item) => (ehObjeto(item) ? migrar(item, lido.versao) : item))
-      : gravados;
-  if (!itens.every(ehItem)) return { situacao: "danificado" };
-  const ids = new Set(itens.map(({ id }) => id));
-  if (ids.size !== itens.length) return { situacao: "danificado" };
-  return { situacao: "valido", conteudo: itens };
+  // Os arquivos de antes da Lixeira não têm essa lista.
+  const { lixeira: excluidos = [] } = lido.conteudo;
+  if (!Array.isArray(gravados) || !Array.isArray(excluidos)) return { situacao: "danificado" };
+  const itens = gravados.map(atualizar);
+  const lixeira = excluidos.map((excluido) =>
+    ehObjeto(excluido) ? { ...excluido, item: atualizar(excluido.item) } : excluido,
+  );
+  if (!itens.every(ehItem) || !lixeira.every(ehExcluido)) return { situacao: "danificado" };
+  const todos = [...itens, ...lixeira.map(({ item }) => item)];
+  if (new Set(todos.map(({ id }) => id)).size !== todos.length) return { situacao: "danificado" };
+  return { situacao: "valido", conteudo: { itens, lixeira } };
+}
+
+function ehData(valor: unknown): boolean {
+  return typeof valor === "string" && !Number.isNaN(Date.parse(valor));
 }
 
 /** Os itens de um tipo na Campanha aberta. Toda mudança vale na hora e é gravada em segundo plano. */
-export class Colecao<T extends Item> implements FonteDeItens {
+export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
   readonly #formato: Formato<T>;
   readonly #portas: Portas;
   readonly #gravador: Gravador;
   readonly #aoMudar: () => void;
+  readonly #aoExcluir: (id: string) => void;
   #pasta: Pasta | null = null;
   #lista: readonly T[] = [];
+  #lixeira: readonly Excluido<T>[] = [];
+  /** Ainda está na Lixeira, mas já não vai para o disco. */
+  #apagando: Excluido<T> | null = null;
 
-  constructor(formato: Formato<T>, portas: Portas, gravador: Gravador, aoMudar: () => void) {
+  /** `aoExcluir` é para o que o tipo tiver em andamento por causa do item. */
+  constructor(
+    formato: Formato<T>,
+    portas: Portas,
+    gravador: Gravador,
+    aoMudar: () => void,
+    aoExcluir: (id: string) => void = () => undefined,
+  ) {
     this.#formato = formato;
     this.#portas = portas;
     this.#gravador = gravador;
     this.#aoMudar = aoMudar;
+    this.#aoExcluir = aoExcluir;
   }
 
   /** Em ordem alfabética. */
@@ -98,9 +143,9 @@ export class Colecao<T extends Item> implements FonteDeItens {
   }
 
   /** Passa a cuidar dos itens de outra Campanha; `null` quando nenhuma fica aberta. */
-  trocarCampanha(pasta: Pasta | null, lista: readonly T[]): void {
+  trocarCampanha(pasta: Pasta | null, { itens, lixeira }: ItensGuardados<T>): void {
     this.#pasta = pasta;
-    this.#substituir(lista);
+    this.#substituir(itens, lixeira);
   }
 
   achar(id: string): T | null {
@@ -158,10 +203,91 @@ export class Colecao<T extends Item> implements FonteDeItens {
     const copia = await copiarParaCampanha(this.#portas, origem, this.#pasta);
     if (!copia.ok) return copia;
 
-    // O item pode ter mudado durante a cópia.
+    // O item pode ter mudado ou ido para a Lixeira durante a cópia.
+    if (this.#naLixeira(id)) {
+      const lixeira = this.#lixeira.map((excluido) =>
+        excluido.item.id === id
+          ? { ...excluido, item: { ...excluido.item, imagem: copia.imagem } }
+          : excluido,
+      );
+      this.#gravar(this.#pasta, this.#lista, lixeira);
+      return sucesso;
+    }
     const atual = this.localizar(id);
     if (!atual.ok) return atual;
     return this.trocar({ ...atual.item, imagem: copia.imagem });
+  }
+
+  excluidos(): readonly ItemNaLixeira[] {
+    return this.#lixeira.map(({ item, excluidoEm }) => ({ ...this.#identificar(item), excluidoEm }));
+  }
+
+  excluir(id: string): Resultado {
+    const achado = this.localizar(id);
+    if (!achado.ok) return achado;
+    if (!this.#pasta) return nenhumaCampanhaAberta;
+    this.#aoExcluir(id);
+    const excluidoEm = this.#portas.relogio.agora().toISOString();
+    this.#gravar(
+      this.#pasta,
+      this.#lista.filter((item) => item !== achado.item),
+      [...this.#lixeira, { excluidoEm, item: achado.item }],
+    );
+    return sucesso;
+  }
+
+  restaurar(id: string): Resultado {
+    if (!this.#pasta) return nenhumaCampanhaAberta;
+    const excluido = this.#naLixeira(id);
+    if (!excluido || excluido === this.#apagando) return foraDaLixeira;
+    this.#gravar(
+      this.#pasta,
+      [...this.#lista, excluido.item],
+      this.#lixeira.filter((outro) => outro !== excluido),
+    );
+    return sucesso;
+  }
+
+  /** Um por vez, e sem trocar de Campanha no meio: use pela fila de ações. */
+  async apagarDeVez(id: string): Promise<ItemApagado | Falha> {
+    const pasta = this.#pasta;
+    if (!pasta) return nenhumaCampanhaAberta;
+    if (!this.#naLixeira(id)) return foraDaLixeira;
+    // Antes, o resto da pasta: a imagem só pode sair depois que o disco souber quem ainda
+    // a usa, e a falha de outro arquivo não pode vir com este já gravado sem o item.
+    const anteriores = await this.#gravador.concluir(pasta);
+    // O Mestre pode ter restaurado o item enquanto isso.
+    const excluido = this.#naLixeira(id);
+    if (!excluido) return foraDaLixeira;
+    if (!anteriores.ok) return this.#continuaNaLixeira(excluido, anteriores);
+
+    this.#apagando = excluido;
+    this.#agendar(pasta);
+    const gravacao = await this.#gravador.concluir(pasta);
+    this.#apagando = null;
+    if (!gravacao.ok) {
+      // O que ficou pendente não tem o item: sem isto, a próxima tentativa o apagaria.
+      this.#agendar(pasta);
+      return this.#continuaNaLixeira(excluido, gravacao);
+    }
+    this.#substituir(
+      this.#lista,
+      this.#lixeira.filter((outro) => outro.item.id !== id),
+    );
+    return { ok: true, imagem: excluido.item.imagem };
+  }
+
+  #continuaNaLixeira({ item }: Excluido<T>, { erro: { codigo, mensagem } }: Falha): Falha {
+    return falha(codigo, `“${this.#formato.nomeDe(item)}” continua na Lixeira. ${mensagem}`);
+  }
+
+  usaImagem(imagem: string): boolean {
+    const todos = [...this.#lista, ...this.#lixeira.map(({ item }) => item)];
+    return todos.some((item) => item.imagem !== null && mesmaImagem(item.imagem, imagem));
+  }
+
+  #naLixeira(id: string): Excluido<T> | null {
+    return this.#lixeira.find(({ item }) => item.id === id) ?? null;
   }
 
   #identificar(item: T): ItemDaCampanha {
@@ -169,18 +295,24 @@ export class Colecao<T extends Item> implements FonteDeItens {
     return { tipo, id: item.id, nome: nomeDe(item) };
   }
 
-  #gravar(pasta: Pasta, lista: readonly T[]): void {
-    this.#substituir(lista);
+  #gravar(pasta: Pasta, lista: readonly T[], lixeira = this.#lixeira): void {
+    this.#substituir(lista, lixeira);
+    this.#agendar(pasta);
+  }
+
+  #agendar(pasta: Pasta): void {
+    const lixeira = this.#lixeira.filter((excluido) => excluido !== this.#apagando);
     const { arquivo, versao, campo, descricao } = this.#formato;
     this.#gravador.agendar({
       pasta,
       arquivo,
-      conteudo: serializar(versao, { [campo]: this.#lista }),
+      conteudo: serializar(versao, { [campo]: this.#lista, lixeira }),
       descricao,
     });
   }
 
-  #substituir(lista: readonly T[]): void {
+  #substituir(lista: readonly T[], lixeira: readonly Excluido<T>[]): void {
+    this.#lixeira = lixeira;
     const { nomeDe } = this.#formato;
     this.#lista = [...lista].sort((a, b) => ordemAlfabetica.compare(nomeDe(a), nomeDe(b)));
     this.#aoMudar();

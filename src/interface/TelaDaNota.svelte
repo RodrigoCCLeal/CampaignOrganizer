@@ -4,6 +4,7 @@
   import CampoDeNome from "./CampoDeNome.svelte";
   import CitadoEm from "./CitadoEm.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
+  import ExcluirItem from "./ExcluirItem.svelte";
   import { obterRegras } from "./regras";
 
   let { id }: { id: string } = $props();
@@ -15,7 +16,10 @@
 
 {#if nota}
   <div class="tela">
-    <h1>{nota.titulo}</h1>
+    <header>
+      <h1>{nota.titulo}</h1>
+      <ExcluirItem {id} />
+    </header>
     <CampoDeNome
       rotulo="Título"
       valor={nota.titulo}
@@ -51,7 +55,17 @@
     max-width: 60rem;
   }
 
+  /* Com a barra lateral aberta, os botões podem descer para o título não ficar espremido. */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+
   h1 {
+    flex: 1 0 12rem;
+    min-width: 0;
     margin-bottom: 0;
     overflow-wrap: anywhere;
   }

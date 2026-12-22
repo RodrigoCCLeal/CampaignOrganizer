@@ -6,7 +6,13 @@ import {
   type Campanha,
   type Evolucao,
 } from "./campanha";
-import { interpretarItens, type Formato, type Item } from "./colecao";
+import {
+  interpretarItens,
+  nadaGuardado,
+  type Formato,
+  type Item,
+  type ItensGuardados,
+} from "./colecao";
 import type { Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { formatoDosMapas, type Mapa } from "./mapa";
@@ -36,12 +42,12 @@ export interface MudancaDeCampanha {
 
 /** O que é lido dos arquivos da Campanha ao abri-la. */
 interface Itens {
-  readonly notas: readonly Nota[];
-  readonly personagens: readonly Personagem[];
-  readonly mapas: readonly Mapa[];
+  readonly notas: ItensGuardados<Nota>;
+  readonly personagens: ItensGuardados<Personagem>;
+  readonly mapas: ItensGuardados<Mapa>;
 }
 
-const semItens: Itens = { notas: [], personagens: [], mapas: [] };
+const semItens: Itens = { notas: nadaGuardado, personagens: nadaGuardado, mapas: nadaGuardado };
 
 /** Cria, abre, altera e fecha a Campanha. Há no máximo uma aberta por vez. */
 export class CampanhaAberta {
@@ -187,11 +193,11 @@ export class CampanhaAberta {
   async #lerItens<T extends Item>(
     caminho: string,
     formato: Formato<T>,
-  ): Promise<{ ok: true; conteudo: readonly T[] } | Falha> {
+  ): Promise<{ ok: true; conteudo: ItensGuardados<T> } | Falha> {
     const lido = await this.#ler(caminho, formato.arquivo, (texto) =>
       interpretarItens(formato, texto),
     );
-    return lido.ok ? { ok: true, conteudo: lido.conteudo ?? [] } : lido;
+    return lido.ok ? { ok: true, conteudo: lido.conteudo ?? nadaGuardado } : lido;
   }
 
   /** Lê um arquivo da Campanha; `conteudo` é `null` se ele não existir. */
