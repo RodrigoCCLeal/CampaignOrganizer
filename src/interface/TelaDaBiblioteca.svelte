@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { FiltroDaBiblioteca, TipoDaBiblioteca } from "../regras";
+  import type { FiltroDaBiblioteca, TipoDaBiblioteca, ValorDeFiltro } from "../regras";
   import AtribuicoesDaBiblioteca from "./AtribuicoesDaBiblioteca.svelte";
   import ListaDeItens from "./ListaDeItens.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
@@ -9,8 +9,8 @@
     busca: string;
     tipo: TipoDaBiblioteca | "";
     livro: string;
-    nivel: number | "";
-    nd: number | "";
+    /** Os filtros próprios dos tipos, pela chave. */
+    proprios: Record<string, ValorDeFiltro>;
   }
 
   const { ler } = obterRegras();
@@ -19,19 +19,25 @@
     busca: "",
     tipo: "",
     livro: "",
-    nivel: "",
-    nd: "",
+    proprios: {},
   });
 
   const opcoes = $derived(ler((consultas) => consultas.filtrosDaBiblioteca()));
   const total = $derived(ler((consultas) => consultas.biblioteca()).length);
   // Os filtros próprios de um tipo só valem enquanto aparecem.
+  const filtrosDoTipo = $derived(
+    opcoes.tipos.find(({ valor }) => valor === escolhas.tipo)?.filtros ?? [],
+  );
   const filtro = $derived<FiltroDaBiblioteca>({
     busca: escolhas.busca,
     ...(escolhas.tipo !== "" && { tipo: escolhas.tipo }),
     ...(escolhas.livro !== "" && { livro: escolhas.livro }),
-    ...(escolhas.tipo === "magia" && escolhas.nivel !== "" && { nivel: escolhas.nivel }),
-    ...(escolhas.tipo === "inimigo" && escolhas.nd !== "" && { nd: escolhas.nd }),
+    proprios: Object.fromEntries(
+      filtrosDoTipo.flatMap(({ chave }) => {
+        const valor = escolhas.proprios[chave] ?? "";
+        return valor === "" ? [] : [[chave, valor]];
+      }),
+    ),
   });
   const itens = $derived(
     ler((consultas) => consultas.biblioteca(filtro)).map(({ id, nome, nomeOriginal, detalhe }) => ({
@@ -69,27 +75,22 @@
           {/each}
         </select>
       </label>
-      {#if escolhas.tipo === "magia"}
+      {#each filtrosDoTipo as { chave, rotulo, opcoes } (chave)}
         <label>
-          Nível da magia
-          <select bind:value={escolhas.nivel}>
+          {rotulo}
+          <select
+            bind:value={
+              () => escolhas.proprios[chave] ?? "",
+              (valor) => (escolhas.proprios[chave] = valor)
+            }
+          >
             <option value="">Todos</option>
-            {#each opcoes.niveis as { valor, rotulo } (valor)}
+            {#each opcoes as { valor, rotulo } (valor)}
               <option value={valor}>{rotulo}</option>
             {/each}
           </select>
         </label>
-      {:else if escolhas.tipo === "inimigo"}
-        <label>
-          Nível de desafio
-          <select bind:value={escolhas.nd}>
-            <option value="">Todos</option>
-            {#each opcoes.niveisDeDesafio as { valor, rotulo } (valor)}
-              <option value={valor}>{rotulo}</option>
-            {/each}
-          </select>
-        </label>
-      {/if}
+      {/each}
     </div>
     <p class="discreto" role="status">
       {#if itens.length === 0}

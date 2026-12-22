@@ -156,39 +156,58 @@ describe("buscar e filtrar", () => {
   });
 
   test("filtra pelo nível da magia, inclusive truques, e deixa só magias", async () => {
-    expect(await nomes({ nivel: 3 })).toEqual(["Bola de Fogo"]);
-    expect(await nomes({ nivel: 0 })).toEqual(["Luz"]);
+    expect(await nomes({ proprios: { nivel: 3 } })).toEqual(["Bola de Fogo"]);
+    expect(await nomes({ proprios: { nivel: 0 } })).toEqual(["Luz"]);
   });
 
   test("filtra pelo nível de desafio e deixa só Inimigos", async () => {
-    expect(await nomes({ nd: 0.25 })).toEqual(["Goblin"]);
-    expect(await nomes({ nd: 17 })).toEqual(["Dragão Vermelho Adulto"]);
-    expect(await nomes({ nd: 0 })).toEqual([]);
+    expect(await nomes({ proprios: { nd: 0.25 } })).toEqual(["Goblin"]);
+    expect(await nomes({ proprios: { nd: 17 } })).toEqual(["Dragão Vermelho Adulto"]);
+    expect(await nomes({ proprios: { nd: 0 } })).toEqual([]);
   });
 
   test("junta busca e filtros", async () => {
-    expect(await nomes({ busca: "r", tipo: "magia", livro: "Livro de Teste", nivel: 1 })).toEqual([
-      "Curar Ferimentos",
-    ]);
+    const proprios = { nivel: 1 };
+    expect(
+      await nomes({ busca: "r", tipo: "magia", livro: "Livro de Teste", proprios }),
+    ).toEqual(["Curar Ferimentos"]);
   });
 
   test("oferece só as opções que levam a algum item, em ordem", async () => {
     const { regras } = await abrir(pacote([goblin, bolaDeFogo, curarFerimentos]), outroLivro);
     expect(regras.consultas.filtrosDaBiblioteca()).toEqual({
       tipos: [
-        { valor: "inimigo", rotulo: "Inimigos" },
-        { valor: "magia", rotulo: "Magias" },
+        {
+          valor: "inimigo",
+          rotulo: "Inimigos",
+          filtros: [
+            {
+              chave: "nd",
+              rotulo: "Nível de desafio",
+              opcoes: [
+                { valor: 0.25, rotulo: "1/4" },
+                { valor: 17, rotulo: "17" },
+              ],
+            },
+          ],
+        },
+        {
+          valor: "magia",
+          rotulo: "Magias",
+          filtros: [
+            {
+              chave: "nivel",
+              rotulo: "Nível da magia",
+              opcoes: [
+                { valor: 0, rotulo: "Truque" },
+                { valor: 1, rotulo: "1º nível" },
+                { valor: 3, rotulo: "3º nível" },
+              ],
+            },
+          ],
+        },
       ],
       livros: ["Livro de Teste", "Outro Livro"],
-      niveis: [
-        { valor: 0, rotulo: "Truque" },
-        { valor: 1, rotulo: "1º nível" },
-        { valor: 3, rotulo: "3º nível" },
-      ],
-      niveisDeDesafio: [
-        { valor: 0.25, rotulo: "1/4" },
-        { valor: 17, rotulo: "17" },
-      ],
     });
   });
 });

@@ -1,12 +1,72 @@
+import {
+  descreverAntecedente,
+  periciasDoAntecedente,
+  regraDoAntecedente,
+  type DadosDeAntecedente,
+} from "./antecedente";
+import {
+  descreverClasse,
+  descreverSubclasse,
+  regraDaClasse,
+  regraDaSubclasse,
+  resumirClasse,
+  type DadosDeClasse,
+  type DadosDeSubclasse,
+} from "./classe";
+import {
+  escreverNivelDeDesafio,
+  pericias,
+  raridades,
+  tamanhos,
+  tiposDeItemMagico,
+  type Pericia,
+} from "./dnd5e";
+import type { EfeitoDescrito, Nomear } from "./efeitos";
+import {
+  categoriasDeEquipamento,
+  descreverEquipamento,
+  identificarEquipamento,
+  regraDoEquipamento,
+  type DadosDeEquipamento,
+} from "./equipamento";
 import type { Regra } from "./esquema";
 import { descreverInimigo, regraDoInimigo, resumirInimigo, type DadosDeInimigo } from "./inimigo";
+import {
+  descreverItemMagico,
+  regraDoItemMagico,
+  resumirItemMagico,
+  type DadosDeItemMagico,
+} from "./item-magico";
 import type { DadoDoResumo } from "./links";
-import { descreverMagia, regraDaMagia, resumirMagia, type DadosDeMagia } from "./magia";
+import {
+  descreverMagia,
+  escreverNivelDaMagia,
+  regraDaMagia,
+  resumirMagia,
+  type DadosDeMagia,
+} from "./magia";
+import {
+  descreverRaca,
+  descreverSubRaca,
+  regraDaRaca,
+  regraDaSubRaca,
+  type DadosDeRaca,
+  type DadosDeSubRaca,
+} from "./raca";
+import { descreverTalento, regraDoTalento, type DadosDeTalento } from "./talento";
 import { temConteudo, type TextoFormatado } from "./texto-formatado";
 
 interface DadosPorTipo {
   readonly inimigo: DadosDeInimigo;
+  readonly raca: DadosDeRaca;
+  readonly "sub-raca": DadosDeSubRaca;
+  readonly classe: DadosDeClasse;
+  readonly subclasse: DadosDeSubclasse;
+  readonly antecedente: DadosDeAntecedente;
+  readonly talento: DadosDeTalento;
   readonly magia: DadosDeMagia;
+  readonly equipamento: DadosDeEquipamento;
+  readonly "item-magico": DadosDeItemMagico;
 }
 
 export type TipoDaBiblioteca = keyof DadosPorTipo;
@@ -19,7 +79,16 @@ export interface ConteudoDoItem {
   readonly dados: readonly DadoDoResumo[];
   /** Vazio nos tipos que não têm atributos. */
   readonly atributos: readonly AtributoDoItem[];
+  /** Só em classes e em subclasses que conjuram: o que se recebe em cada nível. */
+  readonly tabela?: TabelaDoItem;
   readonly secoes: readonly SecaoDoItem[];
+}
+
+export interface TabelaDoItem {
+  readonly titulo: string;
+  readonly colunas: readonly string[];
+  /** Cada uma com um texto por coluna. */
+  readonly linhas: readonly (readonly string[])[];
 }
 
 export interface AtributoDoItem {
@@ -29,12 +98,34 @@ export interface AtributoDoItem {
   readonly modificador: string;
 }
 
-/** Um grupo de características, como as ações de um Inimigo. */
+/** Um grupo de características, como as ações de um Inimigo, ou os Efeitos do item. */
 export interface SecaoDoItem {
   readonly titulo: string;
   /** O que vale para o grupo todo; costuma ser vazio. */
   readonly texto: TextoFormatado;
-  readonly itens: readonly { readonly nome: string; readonly texto: TextoFormatado }[];
+  /** Os que não são de uma das características. */
+  readonly efeitos?: readonly EfeitoDescrito[];
+  readonly itens: readonly CaracteristicaDescrita[];
+}
+
+export interface CaracteristicaDescrita {
+  readonly nome: string;
+  readonly texto: TextoFormatado;
+  readonly efeitos?: readonly EfeitoDescrito[];
+}
+
+export type ValorDeFiltro = string | number;
+
+/** Um filtro que só faz sentido em um tipo de item, como o nível da magia. */
+interface FiltroProprio<Dados> {
+  /** Não se repete, nem entre tipos diferentes. */
+  readonly chave: string;
+  readonly rotulo: string;
+  /** Os valores pelos quais o item é achado. */
+  readonly valores: (dados: Dados) => readonly ValorDeFiltro[];
+  readonly escrever: (valor: ValorDeFiltro, nomear: Nomear) => string;
+  /** A ordem das opções. Ausente, a dos números ou a alfabética. */
+  readonly ordem?: readonly ValorDeFiltro[];
 }
 
 /** O que muda de um tipo de item para outro. Um tipo novo entra aqui e em `DadosPorTipo`. */
@@ -42,11 +133,45 @@ interface Tipo<Dados> {
   readonly plural: string;
   /** Confere `dados`. */
   readonly regra: Regra;
-  readonly resumir: (dados: Dados) => string;
-  readonly descrever: (dados: Dados) => ConteudoDoItem;
+  readonly resumir: (dados: Dados, nomear: Nomear) => string;
+  readonly descrever: (dados: Dados, nomear: Nomear) => ConteudoDoItem;
   /** Se há texto do item também em `dados`, e o campo `texto` pode ficar vazio. */
   readonly temTexto: (dados: Dados) => boolean;
+  readonly filtros: readonly FiltroProprio<Dados>[];
 }
+
+/** Um filtro por um dos termos de `dnd5e.ts`, na ordem em que estão lá. */
+function filtroPorTermo<Dados>(
+  chave: string,
+  rotulo: string,
+  termos: Readonly<Record<string, string>>,
+  valor: (dados: Dados) => string,
+): FiltroProprio<Dados> {
+  return {
+    chave,
+    rotulo,
+    valores: (dados) => [valor(dados)],
+    escrever: (termo) => maiuscula(termos[termo] ?? String(termo)),
+    ordem: Object.keys(termos),
+  };
+}
+
+function filtroSimOuNao<Dados>(
+  chave: string,
+  rotulo: string,
+  sim: string,
+  nao: string,
+  tem: (dados: Dados) => boolean,
+): FiltroProprio<Dados> {
+  return filtroPorTermo(chave, rotulo, { sim, nao }, (dados) => (tem(dados) ? "sim" : "nao"));
+}
+
+function maiuscula(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+const temCaracteristicas = ({ caracteristicas }: { readonly caracteristicas: readonly unknown[] }) =>
+  caracteristicas.length > 0;
 
 /** Na ordem em que aparecem no filtro. */
 const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } = {
@@ -56,6 +181,98 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     resumir: resumirInimigo,
     descrever: descreverInimigo,
     temTexto: ({ tracos, acoes }) => Boolean(tracos?.length || acoes?.length),
+    filtros: [
+      {
+        chave: "nd",
+        rotulo: "Nível de desafio",
+        valores: ({ nd }) => [nd],
+        escrever: (nd) => escreverNivelDeDesafio(Number(nd)),
+      },
+    ],
+  },
+  raca: {
+    plural: "Raças",
+    regra: regraDaRaca,
+    resumir: () => "Raça",
+    descrever: descreverRaca,
+    temTexto: temCaracteristicas,
+    filtros: [
+      filtroPorTermo(
+        "tamanho",
+        "Tamanho",
+        Object.fromEntries(Object.entries(tamanhos).map(([chave, [nome]]) => [chave, nome])),
+        ({ tamanho }) => tamanho,
+      ),
+    ],
+  },
+  "sub-raca": {
+    plural: "Sub-raças",
+    regra: regraDaSubRaca,
+    resumir: ({ raca }, nomear) => `Sub-raça de ${nomear("raca", raca)}`,
+    descrever: descreverSubRaca,
+    temTexto: temCaracteristicas,
+    filtros: [
+      {
+        chave: "raca",
+        rotulo: "Raça",
+        valores: ({ raca }) => [raca],
+        escrever: (raca, nomear) => nomear("raca", String(raca)),
+      },
+    ],
+  },
+  classe: {
+    plural: "Classes",
+    regra: regraDaClasse,
+    resumir: resumirClasse,
+    descrever: descreverClasse,
+    temTexto: temCaracteristicas,
+    filtros: [
+      filtroSimOuNao("conjuracao", "Conjuração", "Conjura magias", "Não conjura magias", (classe) =>
+        Boolean(classe.conjuracao),
+      ),
+    ],
+  },
+  subclasse: {
+    plural: "Subclasses",
+    regra: regraDaSubclasse,
+    resumir: ({ classe }, nomear) => `Subclasse de ${nomear("classe", classe)}`,
+    descrever: descreverSubclasse,
+    temTexto: temCaracteristicas,
+    filtros: [
+      {
+        chave: "classe",
+        rotulo: "Classe",
+        valores: ({ classe }) => [classe],
+        escrever: (classe, nomear) => nomear("classe", String(classe)),
+      },
+    ],
+  },
+  antecedente: {
+    plural: "Antecedentes",
+    regra: regraDoAntecedente,
+    resumir: () => "Antecedente",
+    descrever: descreverAntecedente,
+    temTexto: temCaracteristicas,
+    filtros: [
+      {
+        chave: "pericia",
+        rotulo: "Perícia",
+        valores: periciasDoAntecedente,
+        escrever: (pericia) => pericias[pericia as Pericia].nome,
+      },
+    ],
+  },
+  talento: {
+    plural: "Talentos",
+    regra: regraDoTalento,
+    resumir: () => "Talento",
+    descrever: descreverTalento,
+    temTexto: () => false,
+    filtros: [
+      filtroSimOuNao("preRequisito", "Pré-requisito", "Tem", "Não tem", (talento) =>
+        Boolean(talento.preRequisito),
+      ),
+    ],
   },
   magia: {
     plural: "Magias",
@@ -63,6 +280,39 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     resumir: resumirMagia,
     descrever: descreverMagia,
     temTexto: () => false,
+    filtros: [
+      {
+        chave: "nivel",
+        rotulo: "Nível da magia",
+        valores: ({ nivel }) => [nivel],
+        escrever: (nivel) => escreverNivelDaMagia(Number(nivel)),
+      },
+    ],
+  },
+  equipamento: {
+    plural: "Equipamentos",
+    regra: regraDoEquipamento,
+    resumir: identificarEquipamento,
+    descrever: descreverEquipamento,
+    // De muitas armas e ferramentas, o livro só traz a linha da tabela.
+    temTexto: () => true,
+    filtros: [
+      filtroPorTermo("categoria", "Categoria", categoriasDeEquipamento, ({ categoria }) => categoria),
+    ],
+  },
+  "item-magico": {
+    plural: "Itens mágicos",
+    regra: regraDoItemMagico,
+    resumir: resumirItemMagico,
+    descrever: descreverItemMagico,
+    temTexto: () => false,
+    filtros: [
+      filtroPorTermo("tipoDeItem", "Tipo de item", tiposDeItemMagico, ({ tipoDeItem }) => tipoDeItem),
+      filtroPorTermo("raridade", "Raridade", raridades, ({ raridade }) => raridade),
+      filtroSimOuNao("sintonizacao", "Sintonização", "Necessária", "Não precisa", (item) =>
+        Boolean(item.sintonizacao),
+      ),
+    ],
   },
 };
 
@@ -99,17 +349,32 @@ interface Item<Nome extends TipoDaBiblioteca> {
 /** Um item da Biblioteca como vai no arquivo. */
 export type ItemDoPacote = { [Nome in TipoDaBiblioteca]: Item<Nome> }[TipoDaBiblioteca];
 
-export function resumir<Nome extends TipoDaBiblioteca>({ tipo, dados }: Item<Nome>): string {
-  return tipos[tipo].resumir(dados);
+export function resumir<Nome extends TipoDaBiblioteca>(
+  { tipo, dados }: Item<Nome>,
+  nomear: Nomear,
+): string {
+  return tipos[tipo].resumir(dados, nomear);
 }
 
-export function descrever<Nome extends TipoDaBiblioteca>({
-  tipo,
-  dados,
-}: Item<Nome>): ConteudoDoItem {
-  return tipos[tipo].descrever(dados);
+export function descrever<Nome extends TipoDaBiblioteca>(
+  { tipo, dados }: Item<Nome>,
+  nomear: Nomear,
+): ConteudoDoItem {
+  return tipos[tipo].descrever(dados, nomear);
 }
 
 export function temTexto<Nome extends TipoDaBiblioteca>({ tipo, texto, dados }: Item<Nome>): boolean {
   return temConteudo(texto) || tipos[tipo].temTexto(dados);
+}
+
+export function filtrosDe(tipo: TipoDaBiblioteca): readonly Omit<FiltroProprio<never>, "valores">[] {
+  return tipos[tipo].filtros;
+}
+
+/** Vazio se o filtro não é do tipo do item. */
+export function valoresNoFiltro<Nome extends TipoDaBiblioteca>(
+  { tipo, dados }: Item<Nome>,
+  chave: string,
+): readonly ValorDeFiltro[] {
+  return tipos[tipo].filtros.find((filtro) => filtro.chave === chave)?.valores(dados) ?? [];
 }

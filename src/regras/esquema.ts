@@ -28,10 +28,11 @@ export function objeto(obrigatorios: Campos, opcionais: Campos = {}): Regra {
   };
 }
 
-export function lista(regra: Regra, { minimo = 0 } = {}): Regra {
+export function lista(regra: Regra, { minimo = 0, maximo = Infinity } = {}): Regra {
   return (valor, lugar, problemas) => {
     if (!Array.isArray(valor)) return anotar(problemas, lugar, "deve ser uma lista");
     if (valor.length < minimo) anotar(problemas, lugar, "não pode ser uma lista vazia");
+    if (valor.length > maximo) anotar(problemas, lugar, `não pode ter mais de ${maximo} itens`);
     valor.forEach((item, indice) => regra(item, `${lugar}, ${indice + 1}º: `, problemas));
   };
 }
@@ -57,8 +58,42 @@ export const metros = conferir(
   "deve ser uma distância em metros",
 );
 
+/** Um peso em quilogramas ou outra medida que pode não ser inteira. */
+export const medida = conferir(
+  (valor) => typeof valor === "number" && Number.isFinite(valor) && valor >= 0,
+  "deve ser um número a partir de 0",
+);
+
 export function umDe(valores: readonly unknown[]): Regra {
   return conferir((valor) => valores.includes(valor), `deve ser um destes: ${valores.join(", ")}`);
+}
+
+/** Uma das chaves de um conjunto de termos, como os de `dnd5e.ts`. */
+export function umaChaveDe(termos: object): Regra {
+  return umDe(Object.keys(termos));
+}
+
+/** O campo `campo` diz qual das formas o objeto tem. Cada regra confere o objeto inteiro. */
+export function variante(campo: string, formas: Readonly<Record<string, Regra>>): Regra {
+  return (valor, lugar, problemas) => {
+    if (!ehObjeto(valor)) return anotar(problemas, lugar, "deve ser um objeto");
+    const qual = valor[campo];
+    if (qual === undefined) return anotar(problemas, dentro(lugar, campo), "falta");
+    if (typeof qual === "string" && Object.hasOwn(formas, qual)) {
+      return formas[qual]!(valor, lugar, problemas);
+    }
+    umaChaveDe(formas)(qual, dentro(lugar, campo), problemas);
+  };
+}
+
+/** Confere também o que depende de mais de um campo, se cada um já estiver certo. */
+export function comCondicao<T>(regra: Regra, conferir: (valor: T) => readonly string[]): Regra {
+  return (valor, lugar, problemas) => {
+    const antes = problemas.length;
+    regra(valor, lugar, problemas);
+    if (problemas.length > antes) return;
+    for (const problema of conferir(valor as T)) anotar(problemas, lugar, problema);
+  };
 }
 
 export const chave = conferir(

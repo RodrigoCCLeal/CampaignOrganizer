@@ -2,6 +2,7 @@
  * Termos e contas do D&D 5e de 2014. Os nomes seguem o Livro do Jogador em
  * português. As chaves vão para os arquivos: não as mude sem migrar os Pacotes.
  */
+import { numero } from "./escrita";
 
 export const atributos = {
   for: "Força",
@@ -158,10 +159,85 @@ export function proficienciaPorDesafio(nd: number): number {
   return nd < 1 ? 2 : 2 + Math.floor((nd - 1) / 4);
 }
 
-export function comSinal(numero: number): string {
-  return numero < 0 ? `−${-numero}` : `+${numero}`;
+export function comSinal(valor: number): string {
+  return valor < 0 ? `−${numero.format(-valor)}` : `+${numero.format(valor)}`;
 }
 
 export function escreverNivelDeDesafio(nd: number): string {
   return nd > 0 && nd < 1 ? `1/${1 / nd}` : String(nd);
 }
+
+export function proficienciaPorNivel(nivel: number): number {
+  return 2 + Math.floor((nivel - 1) / 4);
+}
+
+export const NIVEL_MAXIMO = 20;
+
+/** No singular, como na descrição de um item, e no plural, como em uma proficiência. */
+export const armaduras = {
+  leve: ["Armadura leve", "armaduras leves"],
+  media: ["Armadura média", "armaduras médias"],
+  pesada: ["Armadura pesada", "armaduras pesadas"],
+  escudo: ["Escudo", "escudos"],
+} as const;
+export type TipoDeArmadura = keyof typeof armaduras;
+
+export const gruposDeArmas = {
+  simples: ["Arma simples", "armas simples"],
+  marcial: ["Arma marcial", "armas marciais"],
+} as const;
+export type GrupoDeArmas = keyof typeof gruposDeArmas;
+
+export const propriedadesDeArma = {
+  acuidade: "acuidade",
+  alcance: "alcance",
+  arremesso: "arremesso",
+  "duas-maos": "duas mãos",
+  especial: "especial",
+  leve: "leve",
+  municao: "munição",
+  pesada: "pesada",
+  recarga: "recarga",
+  versatil: "versátil",
+} as const;
+export type PropriedadeDeArma = keyof typeof propriedadesDeArma;
+
+export const moedas = {
+  pc: "peças de cobre",
+  pp: "peças de prata",
+  pe: "peças de electro",
+  po: "peças de ouro",
+  pl: "peças de platina",
+} as const;
+export type Moeda = keyof typeof moedas;
+
+/** Da mais comum à mais rara. */
+export const raridades = {
+  comum: "comum",
+  incomum: "incomum",
+  raro: "raro",
+  "muito-raro": "muito raro",
+  lendario: "lendário",
+  artefato: "artefato",
+  variavel: "raridade variável",
+} as const;
+export type Raridade = keyof typeof raridades;
+
+export const tiposDeItemMagico = {
+  anel: "Anel",
+  arma: "Arma",
+  armadura: "Armadura",
+  bastao: "Bastão",
+  cajado: "Cajado",
+  maravilhoso: "Item maravilhoso",
+  pergaminho: "Pergaminho",
+  pocao: "Poção",
+  varinha: "Varinha",
+} as const;
+export type TipoDeItemMagico = keyof typeof tiposDeItemMagico;
+
+export const descansos = {
+  curto: "descanso curto ou longo",
+  longo: "descanso longo",
+} as const;
+export type Descanso = keyof typeof descansos;

@@ -2,7 +2,6 @@ import {
   atributos,
   comSinal,
   condicoes,
-  deslocamentos,
   escreverNivelDeDesafio,
   modificador,
   niveisDeDesafio,
@@ -14,13 +13,14 @@ import {
   tiposDeDano,
   type Atributo,
   type Condicao,
-  type ModoDeDeslocamento,
   type Pericia,
   type Sentido,
   type TamanhoDeCriatura,
   type TipoDeCriatura,
   type TipoDeDano,
 } from "./dnd5e";
+import { escreverDeslocamento, regraDoDeslocamento, type Deslocamento } from "./deslocamento";
+import { chavesDe, comObservacao, numero } from "./escrita";
 import {
   formula,
   inteiro,
@@ -30,8 +30,8 @@ import {
   texto,
   textoFormatadoComConteudo,
   textoFormatadoSemLinks,
+  umaChaveDe,
   umDe,
-  type Regra,
 } from "./esquema";
 import type { TextoFormatado } from "./texto-formatado";
 import type { ConteudoDoItem, SecaoDoItem } from "./tipos-da-biblioteca";
@@ -49,8 +49,7 @@ export interface DadosDeInimigo {
   readonly ca: { readonly valor: number; readonly descricao?: string };
   /** `formula` são os dados de vida, como "2d8+4". */
   readonly pv: { readonly media: number; readonly formula?: string };
-  /** O primeiro é o principal. */
-  readonly deslocamento: readonly Alcance<"modo", ModoDeDeslocamento>[];
+  readonly deslocamento: Deslocamento;
   readonly atributos: Readonly<Record<Atributo, number>>;
   /** Os testes de resistência em que tem proficiência. */
   readonly salvaguardas?: readonly { readonly atributo: Atributo; readonly bonus?: number }[];
@@ -111,7 +110,6 @@ export interface AcoesLendarias {
   readonly opcoes: readonly (Caracteristica & { readonly custo: number })[];
 }
 
-const umaChaveDe = (termos: object): Regra => umDe(Object.keys(termos));
 /** Bônus somado a um d20. */
 const bonus = inteiro(-20, 40);
 
@@ -136,10 +134,7 @@ export const regraDoInimigo = objeto(
     tendencia: texto,
     ca: objeto({ valor: inteiro(0) }, { descricao: texto }),
     pv: objeto({ media: inteiro(1) }, { formula }),
-    deslocamento: lista(
-      objeto({ modo: umaChaveDe(deslocamentos), metros }, { observacao: texto }),
-      { minimo: 1 },
-    ),
+    deslocamento: regraDoDeslocamento,
     atributos: objeto(
       Object.fromEntries(Object.keys(atributos).map((atributo) => [atributo, inteiro(0, 30)])),
     ),
@@ -198,7 +193,7 @@ export function descreverInimigo(inimigo: DadosDeInimigo): ConteudoDoItem {
     dados: [
       { rotulo: "CA", valor: comObservacao(String(ca.valor), ca.descricao) },
       { rotulo: "PV", valor: comObservacao(String(pv.media), pv.formula) },
-      { rotulo: "Deslocamento", valor: escreverDeslocamento(inimigo) },
+      { rotulo: "Deslocamento", valor: escreverDeslocamento(inimigo.deslocamento) },
       ...opcionais
         .filter(([, valor]) => valor !== "")
         .map(([rotulo, valor]) => ({ rotulo, valor })),
@@ -222,16 +217,6 @@ export function descreverInimigo(inimigo: DadosDeInimigo): ConteudoDoItem {
 function identificar({ tamanho, tipoDeCriatura, subtipo, tendencia }: DadosDeInimigo): string {
   const { nome, feminino } = tiposDeCriatura[tipoDeCriatura];
   return `${comObservacao(`${nome} ${tamanhos[tamanho][feminino ? 1 : 0]}`, subtipo)}, ${tendencia}`;
-}
-
-function escreverDeslocamento({ deslocamento }: DadosDeInimigo): string {
-  return deslocamento
-    .map(({ modo, metros, observacao }) => {
-      const distancia = `${numero.format(metros)} m`;
-      const escrito = modo === "caminhada" ? distancia : `${deslocamentos[modo]} ${distancia}`;
-      return comObservacao(escrito, observacao);
-    })
-    .join(", ");
 }
 
 function escreverSalvaguardas(inimigo: DadosDeInimigo): string {
@@ -302,14 +287,3 @@ function listarSecoes(inimigo: DadosDeInimigo): SecaoDoItem[] {
   }));
   return [...secoes, { titulo: "Ações lendárias", texto: acoesLendarias.texto, itens }];
 }
-
-function comObservacao(texto: string, observacao: string | undefined): string {
-  return observacao === undefined ? texto : `${texto} (${observacao})`;
-}
-
-function chavesDe<T extends object>(objeto: T): (keyof T)[] {
-  return Object.keys(objeto) as (keyof T)[];
-}
-
-/** "7,5" e "18.000". */
-const numero = new Intl.NumberFormat("pt-BR");

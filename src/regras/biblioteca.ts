@@ -1,18 +1,21 @@
 import { ordemAlfabetica } from "./colecao";
-import { escreverNivelDeDesafio } from "./dnd5e";
-import { escreverNivelDaMagia } from "./magia";
+import { classesConjuradoras } from "./dnd5e";
+import type { Nomear } from "./efeitos";
 import { lerPacote, type Pacote } from "./pacote";
 import { juntar, type Resultado } from "./resultado";
 import { contem } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import {
   descrever,
+  filtrosDe,
   pluralDe,
   resumir,
   tiposDaBiblioteca,
+  valoresNoFiltro,
   type ConteudoDoItem,
   type ItemDoPacote,
   type TipoDaBiblioteca,
+  type ValorDeFiltro,
 } from "./tipos-da-biblioteca";
 
 /** O bastante para mostrar um item da Biblioteca em uma lista e abri-lo. */
@@ -47,10 +50,11 @@ export interface FiltroDaBiblioteca {
   readonly busca?: string;
   readonly tipo?: TipoDaBiblioteca;
   readonly livro?: string;
-  /** Nível da magia; 0 são os truques. Deixa só magias. */
-  readonly nivel?: number;
-  /** Nível de desafio. Deixa só Inimigos. */
-  readonly nd?: number;
+  /**
+   * Os filtros próprios de um tipo, pela chave que está em `OpcoesDeFiltro`, como
+   * `{ nivel: 3 }`. Deixa só itens que têm todos eles.
+   */
+  readonly proprios?: Readonly<Record<string, ValorDeFiltro>>;
 }
 
 export interface Opcao<T> {
@@ -60,10 +64,17 @@ export interface Opcao<T> {
 
 /** Só o que leva a algum item. */
 export interface OpcoesDeFiltro {
-  readonly tipos: readonly Opcao<TipoDaBiblioteca>[];
+  readonly tipos: readonly TipoNoFiltro[];
   readonly livros: readonly string[];
-  readonly niveis: readonly Opcao<number>[];
-  readonly niveisDeDesafio: readonly Opcao<number>[];
+}
+
+export interface TipoNoFiltro extends Opcao<TipoDaBiblioteca> {
+  /** Os que só valem para itens deste tipo. */
+  readonly filtros: readonly {
+    readonly chave: string;
+    readonly rotulo: string;
+    readonly opcoes: readonly Opcao<ValorDeFiltro>[];
+  }[];
 }
 
 interface Entrada {
@@ -78,6 +89,8 @@ export class Biblioteca {
   readonly #aoMudar: () => void;
   #pacotes: readonly Pacote[] = [];
   #entradas: readonly Entrada[] = [];
+  /** Pelo identificador. */
+  #nomes: ReadonlyMap<string, string> = new Map();
 
   constructor(pacotes: readonly string[], aoMudar: () => void) {
     this.#textos = pacotes;
@@ -88,26 +101,48 @@ export class Biblioteca {
   carregar(): Resultado {
     const lidos = this.#textos.map(lerPacote);
     this.#pacotes = lidos.flatMap((lido) => (lido.ok ? [lido.pacote] : []));
-    const porId = new Map<string, Entrada>();
-    for (const entrada of this.#pacotes.flatMap(entradasDe)) {
-      if (!porId.has(entrada.item.id)) porId.set(entrada.item.id, entrada);
+    const porId = new Map<string, Omit<Entrada, "item">>();
+    for (const pacote of this.#pacotes) {
+      for (const conteudo of pacote.itens) {
+        const id = idDe(conteudo.tipo, conteudo.chave);
+        if (!porId.has(id)) porId.set(id, { conteudo, pacote });
+      }
     }
-    this.#entradas = [...porId.values()].sort((a, b) =>
-      ordemAlfabetica.compare(a.item.nome, b.item.nome),
-    );
+    this.#nomes = new Map([...porId].map(([id, { conteudo }]) => [id, conteudo.nome]));
+    // Só depois dos nomes: o resumo de um item pode citar outro.
+    this.#entradas = [...porId]
+      .map(([id, { conteudo, pacote }]) => ({
+        item: Object.freeze({
+          id,
+          tipo: conteudo.tipo,
+          nome: conteudo.nome,
+          nomeOriginal: conteudo.nomeOriginal,
+          livro: pacote.livro,
+          detalhe: resumir(conteudo, this.#nomear),
+        }),
+        conteudo,
+        pacote,
+      }))
+      .sort((a, b) => ordemAlfabetica.compare(a.item.nome, b.item.nome));
     this.#aoMudar();
     return juntar(...lidos);
   }
 
-  listar({ busca = "", tipo, livro, nivel, nd }: FiltroDaBiblioteca = {}): readonly ItemDaBiblioteca[] {
+  readonly #nomear: Nomear = (tipo, chave) =>
+    this.#nomes.get(idDe(tipo, chave)) ??
+    (tipo === "classe" ? classesConjuradoras[chave] : undefined) ??
+    chave;
+
+  listar({ busca = "", tipo, livro, proprios = {} }: FiltroDaBiblioteca = {}): readonly ItemDaBiblioteca[] {
     return this.#entradas
       .filter(
         ({ item, conteudo }) =>
           (contem(item.nome, busca) || contem(item.nomeOriginal, busca)) &&
           (tipo === undefined || item.tipo === tipo) &&
           (livro === undefined || item.livro === livro) &&
-          (nivel === undefined || nivelDe(conteudo) === nivel) &&
-          (nd === undefined || desafioDe(conteudo) === nd),
+          Object.entries(proprios).every(([chave, valor]) =>
+            valoresNoFiltro(conteudo, chave).includes(valor),
+          ),
       )
       .map(({ item }) => item);
   }
@@ -118,7 +153,7 @@ export class Biblioteca {
     const { item, conteudo, pacote } = entrada;
     return {
       ...item,
-      ...descrever(conteudo),
+      ...descrever(conteudo, this.#nomear),
       referencia: `${pacote.livro}, página ${conteudo.referencia.pagina}`,
       texto: conteudo.texto,
       atribuicao: pacote.atribuicao ?? null,
@@ -133,45 +168,37 @@ export class Biblioteca {
   }
 
   opcoes(): OpcoesDeFiltro {
-    const conteudos = this.#entradas.map(({ conteudo }) => conteudo);
-    const presentes = new Set(conteudos.map(({ tipo }) => tipo));
     return {
-      tipos: tiposDaBiblioteca
-        .filter((tipo) => presentes.has(tipo))
-        .map((tipo) => ({ valor: tipo, rotulo: pluralDe(tipo) })),
+      tipos: tiposDaBiblioteca.flatMap((tipo) => {
+        const conteudos = this.#entradas
+          .map(({ conteudo }) => conteudo)
+          .filter((conteudo) => conteudo.tipo === tipo);
+        if (conteudos.length === 0) return [];
+        const filtros = filtrosDe(tipo).map(({ chave, rotulo, escrever, ordem }) => {
+          const valores = conteudos.flatMap((conteudo) => valoresNoFiltro(conteudo, chave));
+          const opcoes = [...new Set(valores)].map((valor) => ({
+            valor,
+            rotulo: escrever(valor, this.#nomear),
+          }));
+          return { chave, rotulo, opcoes: opcoes.sort(comparador(ordem)) };
+        });
+        return [{ valor: tipo, rotulo: pluralDe(tipo), filtros }];
+      }),
       livros: [...new Set(this.#entradas.map(({ item }) => item.livro))].sort(
         ordemAlfabetica.compare,
       ),
-      niveis: opcoesDe(conteudos.map(nivelDe), escreverNivelDaMagia),
-      niveisDeDesafio: opcoesDe(conteudos.map(desafioDe), escreverNivelDeDesafio),
     };
   }
 }
 
-function nivelDe(item: ItemDoPacote): number | undefined {
-  return item.tipo === "magia" ? item.dados.nivel : undefined;
+function comparador(ordem: readonly ValorDeFiltro[] | undefined) {
+  return (a: Opcao<ValorDeFiltro>, b: Opcao<ValorDeFiltro>): number => {
+    if (ordem) return ordem.indexOf(a.valor) - ordem.indexOf(b.valor);
+    if (typeof a.valor === "number" && typeof b.valor === "number") return a.valor - b.valor;
+    return ordemAlfabetica.compare(a.rotulo, b.rotulo);
+  };
 }
 
-function desafioDe(item: ItemDoPacote): number | undefined {
-  return item.tipo === "inimigo" ? item.dados.nd : undefined;
-}
-
-function opcoesDe(
-  valores: readonly (number | undefined)[],
-  escrever: (valor: number) => string,
-): Opcao<number>[] {
-  return [...new Set(valores)]
-    .filter((valor) => valor !== undefined)
-    .sort((a, b) => a - b)
-    .map((valor) => ({ valor, rotulo: escrever(valor) }));
-}
-
-function entradasDe(pacote: Pacote): Entrada[] {
-  return pacote.itens.map((conteudo) => {
-    const { tipo, chave, nome, nomeOriginal } = conteudo;
-    const id = `${tipo}:${chave}`;
-    const detalhe = resumir(conteudo);
-    const item = Object.freeze({ id, tipo, nome, nomeOriginal, livro: pacote.livro, detalhe });
-    return { item, conteudo, pacote };
-  });
+function idDe(tipo: TipoDaBiblioteca, chave: string): string {
+  return `${tipo}:${chave}`;
 }

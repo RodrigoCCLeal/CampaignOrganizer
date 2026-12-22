@@ -2,7 +2,7 @@
   "versaoDoFormato": 1,
   "id": "srd-5-1",
   "nome": "SRD 5.1 (recorte)",
-  "versao": 1,
+  "versao": 2,
   "sistema": "dnd5e-2014",
   "livro": "SRD 5.1",
   "publicadoEm": "2023-01-27",
@@ -1606,6 +1606,4397 @@
           "sorcerer",
           "wizard"
         ]
+      }
+    },
+    {
+      "chave": "dwarf",
+      "tipo": "raca",
+      "nome": "Anão",
+      "nomeOriginal": "Dwarf",
+      "referencia": {
+        "pagina": 3
+      },
+      "texto": [],
+      "dados": {
+        "tamanho": "medio",
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 7.5
+          }
+        ],
+        "caracteristicas": [
+          {
+            "nome": "Aumento no Valor de Habilidade",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu valor de Constituição aumenta em 2."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "bonus",
+                "em": "atributo",
+                "atributo": "con",
+                "valor": 2
+              }
+            ]
+          },
+          {
+            "nome": "Idade",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os anões amadurecem no mesmo ritmo dos humanos, mas são tidos como jovens até os 50 anos. Vivem, em média, 350 anos."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Tendência",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "A maioria dos anões é leal e acredita nos benefícios de uma sociedade bem organizada. Também tendem ao bem, com um forte senso de justiça e a crença de que todos merecem partilhar os frutos de uma ordem justa."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Tamanho",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os anões têm entre 1,20 e 1,50 metro de altura e pesam, em média, 75 kg. O seu tamanho é Médio."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Deslocamento",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu deslocamento base de caminhada é de 7,5 metros. Usar armadura pesada não o reduz."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Visão no Escuro",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Acostumado à vida no subterrâneo, você enxerga melhor no escuro e na penumbra. Você enxerga na penumbra a até 18 metros como se fosse luz plena e, no escuro, como se fosse penumbra. No escuro, não distingue cores, só tons de cinza."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Resiliência Anã",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você tem vantagem em testes de resistência contra veneno e resistência a dano de veneno."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "resistencia",
+                "danos": [
+                  "veneno"
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Treinamento Anão em Combate",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você tem proficiência com machado de batalha, machadinha, martelo leve e martelo de guerra."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "proficiencia",
+                "armas": [
+                  "battleaxe",
+                  "handaxe",
+                  "light-hammer",
+                  "warhammer"
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Proficiência com Ferramentas",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você tem proficiência com um tipo de ferramenta de artesão à sua escolha: ferramentas de ferreiro, suprimentos de cervejeiro ou ferramentas de pedreiro."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "escolha",
+                "chave": "artisans-tools",
+                "nome": "Ferramenta de artesão",
+                "quantidade": 1,
+                "entre": {
+                  "de": "opcoes",
+                  "opcoes": [
+                    {
+                      "chave": "smiths-tools",
+                      "nome": "Ferramentas de ferreiro",
+                      "efeitos": [
+                        {
+                          "tipo": "proficiencia",
+                          "ferramentas": [
+                            "smiths-tools"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "brewers-supplies",
+                      "nome": "Suprimentos de cervejeiro",
+                      "efeitos": [
+                        {
+                          "tipo": "proficiencia",
+                          "ferramentas": [
+                            "brewers-supplies"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "masons-tools",
+                      "nome": "Ferramentas de pedreiro",
+                      "efeitos": [
+                        {
+                          "tipo": "proficiencia",
+                          "ferramentas": [
+                            "masons-tools"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "nome": "Especialização em Rochas",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Quando você faz um teste de Inteligência (História) sobre a origem de um trabalho em pedra, é considerado proficiente em História e soma o dobro do bônus de proficiência, em vez do bônus normal."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Idiomas",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você sabe falar, ler e escrever Comum e Anão. O Anão é cheio de consoantes duras e sons guturais, que marcam qualquer outro idioma que um anão fale."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "hill-dwarf",
+      "tipo": "sub-raca",
+      "nome": "Anão da Colina",
+      "nomeOriginal": "Hill Dwarf",
+      "referencia": {
+        "pagina": 4
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Como anão da colina, você tem sentidos aguçados, intuição profunda e uma resiliência notável."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "raca": "dwarf",
+        "caracteristicas": [
+          {
+            "nome": "Aumento no Valor de Habilidade",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu valor de Sabedoria aumenta em 1."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "bonus",
+                "em": "atributo",
+                "atributo": "sab",
+                "valor": 1
+              }
+            ]
+          },
+          {
+            "nome": "Tenacidade Anã",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu máximo de pontos de vida aumenta em 1, e em mais 1 a cada nível que você ganha."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "bonus",
+                "em": "pv",
+                "valor": {
+                  "de": "nivel"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "elf",
+      "tipo": "raca",
+      "nome": "Elfo",
+      "nomeOriginal": "Elf",
+      "referencia": {
+        "pagina": 4
+      },
+      "texto": [],
+      "dados": {
+        "tamanho": "medio",
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 9
+          }
+        ],
+        "caracteristicas": [
+          {
+            "nome": "Aumento no Valor de Habilidade",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu valor de Destreza aumenta em 2."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "bonus",
+                "em": "atributo",
+                "atributo": "des",
+                "valor": 2
+              }
+            ]
+          },
+          {
+            "nome": "Idade",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os elfos chegam à maturidade física mais ou menos na idade dos humanos, mas, para eles, ser adulto é também ter experiência do mundo. Um elfo costuma se declarar adulto e adotar um nome de adulto por volta dos 100 anos e pode viver até os 750."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Tendência",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os elfos amam a liberdade, a variedade e a expressão pessoal, por isso tendem fortemente aos aspectos mais gentis do caos. Prezam a liberdade dos outros tanto quanto a própria e são mais vezes bons do que não."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Tamanho",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os elfos têm de menos de 1,50 a mais de 1,80 metro de altura e são esguios. O seu tamanho é Médio."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Deslocamento",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu deslocamento base de caminhada é de 9 metros."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Visão no Escuro",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Acostumado às florestas sombrias e ao céu noturno, você enxerga melhor no escuro e na penumbra. Você enxerga na penumbra a até 18 metros como se fosse luz plena e, no escuro, como se fosse penumbra. No escuro, não distingue cores, só tons de cinza."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Sentidos Aguçados",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você tem proficiência na perícia Percepção."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "proficiencia",
+                "pericias": [
+                  "percepcao"
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Ancestral Feérico",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você tem vantagem em testes de resistência para não ser enfeitiçado, e nenhuma magia pode fazê-lo dormir."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Transe",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os elfos não precisam dormir. Eles meditam profundamente, semiconscientes, por 4 horas ao dia. Nesse estado você pode ter uma espécie de sonho: exercícios mentais que se tornaram reflexos com anos de prática. Esse descanso lhe dá o mesmo benefício que 8 horas de sono dão a um humano."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Idiomas",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você sabe falar, ler e escrever Comum e Élfico. O Élfico é fluido, de entonações sutis e gramática complexa. A literatura élfica é rica e variada, e muitos bardos aprendem o idioma para incluir baladas élficas no repertório."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "high-elf",
+      "tipo": "sub-raca",
+      "nome": "Alto Elfo",
+      "nomeOriginal": "High Elf",
+      "referencia": {
+        "pagina": 4
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Como alto elfo, você tem a mente afiada e domina pelo menos o básico da magia. Em muitos mundos de fantasia há dois tipos de altos elfos: um é altivo e recluso e se julga superior até aos outros elfos; o outro é mais comum e amigável e vive muitas vezes entre humanos e outras raças."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "raca": "elf",
+        "caracteristicas": [
+          {
+            "nome": "Aumento no Valor de Habilidade",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu valor de Inteligência aumenta em 1."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "bonus",
+                "em": "atributo",
+                "atributo": "int",
+                "valor": 1
+              }
+            ]
+          },
+          {
+            "nome": "Treinamento Élfico com Armas",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você tem proficiência com espada longa, espada curta, arco curto e arco longo."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "proficiencia",
+                "armas": [
+                  "longsword",
+                  "shortsword",
+                  "shortbow",
+                  "longbow"
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Truque",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você conhece um truque à sua escolha da lista de magias de mago. A habilidade de conjuração dele é Inteligência."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "escolha",
+                "chave": "cantrip",
+                "nome": "Truque",
+                "quantidade": 1,
+                "entre": {
+                  "de": "magias",
+                  "classe": "wizard",
+                  "nivelDaMagia": 0,
+                  "atributo": "int",
+                  "usos": "a-vontade"
+                }
+              }
+            ]
+          },
+          {
+            "nome": "Idioma Adicional",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você sabe falar, ler e escrever mais um idioma à sua escolha."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "dragonborn",
+      "tipo": "raca",
+      "nome": "Draconato",
+      "nomeOriginal": "Dragonborn",
+      "referencia": {
+        "pagina": 5
+      },
+      "texto": [],
+      "dados": {
+        "tamanho": "medio",
+        "deslocamento": [
+          {
+            "modo": "caminhada",
+            "metros": 9
+          }
+        ],
+        "caracteristicas": [
+          {
+            "nome": "Aumento no Valor de Habilidade",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu valor de Força aumenta em 2, e o de Carisma, em 1."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "bonus",
+                "em": "atributo",
+                "atributo": "for",
+                "valor": 2
+              },
+              {
+                "tipo": "bonus",
+                "em": "atributo",
+                "atributo": "car",
+                "valor": 1
+              }
+            ]
+          },
+          {
+            "nome": "Idade",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os draconatos crescem depressa. Andam poucas horas depois de sair do ovo, aos 3 anos têm o tamanho e o desenvolvimento de uma criança humana de 10 e são adultos aos 15. Vivem cerca de 80 anos."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Tendência",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os draconatos tendem aos extremos e escolhem de forma consciente um lado na guerra cósmica entre o bem e o mal. A maioria é boa, mas os que ficam do lado do mal podem ser vilões terríveis."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Tamanho",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os draconatos são mais altos e pesados que os humanos: passam bem de 1,80 metro e pesam, em média, quase 125 kg. O seu tamanho é Médio."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Deslocamento",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu deslocamento base de caminhada é de 9 metros."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Ancestral Dracônico",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você tem ancestrais dragões. Escolha um tipo de dragão: ele determina a sua arma de sopro e a sua resistência a dano."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "escolha",
+                "chave": "draconic-ancestry",
+                "nome": "Tipo de dragão",
+                "quantidade": 1,
+                "entre": {
+                  "de": "opcoes",
+                  "opcoes": [
+                    {
+                      "chave": "black",
+                      "nome": "Negro",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de ácido. Arma de sopro: linha de 1,5 por 9 metros (teste de resistência de Destreza)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "acido"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "blue",
+                      "nome": "Azul",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de elétrico. Arma de sopro: linha de 1,5 por 9 metros (teste de resistência de Destreza)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "eletrico"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "brass",
+                      "nome": "Latão",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de fogo. Arma de sopro: linha de 1,5 por 9 metros (teste de resistência de Destreza)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "fogo"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "bronze",
+                      "nome": "Bronze",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de elétrico. Arma de sopro: linha de 1,5 por 9 metros (teste de resistência de Destreza)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "eletrico"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "copper",
+                      "nome": "Cobre",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de ácido. Arma de sopro: linha de 1,5 por 9 metros (teste de resistência de Destreza)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "acido"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "gold",
+                      "nome": "Ouro",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de fogo. Arma de sopro: cone de 4,5 metros (teste de resistência de Destreza)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "fogo"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "green",
+                      "nome": "Verde",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de veneno. Arma de sopro: cone de 4,5 metros (teste de resistência de Constituição)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "veneno"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "red",
+                      "nome": "Vermelho",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de fogo. Arma de sopro: cone de 4,5 metros (teste de resistência de Destreza)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "fogo"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "silver",
+                      "nome": "Prata",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de frio. Arma de sopro: cone de 4,5 metros (teste de resistência de Constituição)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "frio"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "white",
+                      "nome": "Branco",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Dano de frio. Arma de sopro: cone de 4,5 metros (teste de resistência de Constituição)."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "resistencia",
+                          "danos": [
+                            "frio"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "nome": "Arma de Sopro",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode usar a sua ação para exalar energia destrutiva. O seu ancestral dracônico determina o tamanho, a forma e o tipo de dano do sopro."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Cada criatura na área do sopro faz um teste de resistência, do tipo determinado pelo seu ancestral. A CD é 8 + o seu modificador de Constituição + o seu bônus de proficiência. Quem falha sofre 2d6 de dano, e quem passa, metade. O dano aumenta para 3d6 no 6º nível, 4d6 no 11º e 5d6 no 16º."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Depois de usar o sopro, você só pode usá-lo de novo após um descanso curto ou longo."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "recurso",
+                "chave": "breath-weapon",
+                "nome": "Arma de Sopro",
+                "usos": 1,
+                "recupera": "curto"
+              }
+            ]
+          },
+          {
+            "nome": "Resistência a Dano",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você tem resistência ao tipo de dano do seu ancestral dracônico."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Idiomas",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você sabe falar, ler e escrever Comum e Dracônico. O Dracônico é tido como um dos idiomas mais antigos e é muito usado no estudo da magia. Soa áspero para a maioria das outras criaturas, com muitas consoantes duras e sibilantes."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "fighter",
+      "tipo": "classe",
+      "nome": "Guerreiro",
+      "nomeOriginal": "Fighter",
+      "referencia": {
+        "pagina": 24
+      },
+      "texto": [],
+      "dados": {
+        "dadoDeVida": 10,
+        "efeitos": [
+          {
+            "tipo": "proficiencia",
+            "armaduras": [
+              "leve",
+              "media",
+              "pesada",
+              "escudo"
+            ],
+            "categoriasDeArmas": [
+              "simples",
+              "marcial"
+            ]
+          },
+          {
+            "tipo": "proficiencia",
+            "salvaguardas": [
+              "for",
+              "con"
+            ]
+          },
+          {
+            "tipo": "escolha",
+            "chave": "skills",
+            "nome": "Perícias",
+            "quantidade": 2,
+            "entre": {
+              "de": "pericias",
+              "pericias": [
+                "acrobacia",
+                "adestrar-animais",
+                "atletismo",
+                "historia",
+                "intuicao",
+                "intimidacao",
+                "percepcao",
+                "sobrevivencia"
+              ],
+              "efeito": "proficiencia"
+            }
+          }
+        ],
+        "equipamentoInicial": [
+          {
+            "opcoes": [
+              {
+                "texto": "cota de malha",
+                "itens": [
+                  {
+                    "equipamento": "chain-mail"
+                  }
+                ]
+              },
+              {
+                "texto": "armadura de couro, arco longo e 20 flechas",
+                "itens": [
+                  {
+                    "equipamento": "leather"
+                  },
+                  {
+                    "equipamento": "longbow"
+                  },
+                  {
+                    "equipamento": "arrows"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "uma arma marcial e um escudo",
+                "itens": [
+                  {
+                    "equipamento": "shield"
+                  }
+                ]
+              },
+              {
+                "texto": "duas armas marciais"
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "uma besta leve e 20 virotes",
+                "itens": [
+                  {
+                    "equipamento": "crossbow-light"
+                  },
+                  {
+                    "equipamento": "crossbow-bolts"
+                  }
+                ]
+              },
+              {
+                "texto": "duas machadinhas",
+                "itens": [
+                  {
+                    "equipamento": "handaxe",
+                    "quantidade": 2
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "um pacote de aventureiro",
+                "itens": [
+                  {
+                    "equipamento": "dungeoneers-pack"
+                  }
+                ]
+              },
+              {
+                "texto": "um pacote de explorador",
+                "itens": [
+                  {
+                    "equipamento": "explorers-pack"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "subclasse": {
+          "nome": "Arquétipo Marcial",
+          "niveis": [
+            3,
+            7,
+            10,
+            15,
+            18
+          ]
+        },
+        "caracteristicas": [
+          {
+            "nome": "Estilo de Luta",
+            "nivel": 1,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você adota um estilo de luta como especialidade. Escolha uma das opções. Você não pode escolher o mesmo Estilo de Luta mais de uma vez, mesmo que mais tarde possa escolher de novo."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "escolha",
+                "chave": "fighting-style",
+                "nome": "Estilo de Luta",
+                "quantidade": 1,
+                "entre": {
+                  "de": "opcoes",
+                  "opcoes": [
+                    {
+                      "chave": "archery",
+                      "nome": "Arquearia",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Você tem +2 de bônus nas jogadas de ataque com armas à distância."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "bonus",
+                          "em": "ataque",
+                          "com": "armas-a-distancia",
+                          "valor": 2
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "defense",
+                      "nome": "Defesa",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Enquanto usa armadura, você tem +1 de bônus na CA."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "bonus",
+                          "em": "ca",
+                          "quando": "com-armadura",
+                          "valor": 1
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "dueling",
+                      "nome": "Duelismo",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Quando empunha uma arma corpo a corpo em uma das mãos e nenhuma outra arma, você tem +2 de bônus nas jogadas de dano com ela."
+                            }
+                          ]
+                        }
+                      ],
+                      "efeitos": [
+                        {
+                          "tipo": "bonus",
+                          "em": "dano",
+                          "com": "uma-arma-corpo-a-corpo",
+                          "valor": 2
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "great-weapon-fighting",
+                      "nome": "Combate com Armas Grandes",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Quando tira 1 ou 2 em um dado de dano de um ataque com uma arma corpo a corpo empunhada com as duas mãos, você pode rolar o dado de novo e fica com o novo resultado, mesmo que seja 1 ou 2. A arma precisa ter a propriedade duas mãos ou versátil."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "protection",
+                      "nome": "Proteção",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Quando uma criatura que você vê ataca um alvo que não seja você e esteja a até 1,5 metro de você, você pode usar a sua reação para impor desvantagem na jogada de ataque. Você precisa estar empunhando um escudo."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "two-weapon-fighting",
+                      "nome": "Combate com Duas Armas",
+                      "texto": [
+                        {
+                          "tipo": "paragrafo",
+                          "trechos": [
+                            {
+                              "texto": "Quando luta com duas armas, você pode somar o modificador de atributo ao dano do segundo ataque."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "nome": "Retomar o Fôlego",
+            "nivel": 1,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você tem uma reserva limitada de vigor para se proteger. No seu turno, pode usar uma ação bônus para recuperar pontos de vida iguais a 1d10 + o seu nível de guerreiro."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Depois de usar essa característica, você precisa terminar um descanso curto ou longo para usá-la de novo."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "recurso",
+                "chave": "second-wind",
+                "nome": "Retomar o Fôlego",
+                "usos": 1,
+                "recupera": "curto"
+              }
+            ]
+          },
+          {
+            "nome": "Surto de Ação",
+            "nivel": 2,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você consegue ir além dos seus limites por um momento. No seu turno, pode realizar uma ação adicional, além da ação normal e de uma possível ação bônus."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Depois de usar essa característica, você precisa terminar um descanso curto ou longo para usá-la de novo."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "recurso",
+                "chave": "action-surge",
+                "nome": "Surto de Ação",
+                "usos": 1,
+                "recupera": "curto"
+              }
+            ]
+          },
+          {
+            "nome": "Arquétipo Marcial",
+            "nivel": 3,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você escolhe um arquétipo que procura imitar no seu estilo e nas suas técnicas de combate, como o Campeão. O arquétipo lhe dá características no 3º nível e de novo no 7º, 10º, 15º e 18º."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Incremento no Valor de Habilidade",
+            "nivel": 4,
+            "tambemEm": [
+              6,
+              8,
+              12,
+              14,
+              16,
+              19
+            ],
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você aumenta em 2 um valor de atributo à sua escolha, ou em 1 dois deles, quando chega ao 4º nível e, de novo, no 6º, 8º, 12º, 14º, 16º e 19º. Essa característica não leva um atributo acima de 20."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Se o Mestre usar a regra opcional de talentos, você pode escolher um talento no lugar do aumento."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "escolha",
+                "chave": "ability-score-improvement",
+                "nome": "Incremento ou talento",
+                "quantidade": 1,
+                "entre": {
+                  "de": "opcoes",
+                  "opcoes": [
+                    {
+                      "chave": "ability-scores",
+                      "nome": "Aumentar atributos",
+                      "efeitos": [
+                        {
+                          "tipo": "escolha",
+                          "chave": "increased-abilities",
+                          "nome": "Atributos (o mesmo duas vezes, para +2, ou dois diferentes)",
+                          "quantidade": 2,
+                          "repetir": true,
+                          "entre": {
+                            "de": "opcoes",
+                            "opcoes": [
+                              {
+                                "chave": "strength",
+                                "nome": "Força",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "for",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "dexterity",
+                                "nome": "Destreza",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "des",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "constitution",
+                                "nome": "Constituição",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "con",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "intelligence",
+                                "nome": "Inteligência",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "int",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "wisdom",
+                                "nome": "Sabedoria",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "sab",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "charisma",
+                                "nome": "Carisma",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "car",
+                                    "valor": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "feat",
+                      "nome": "Um talento no lugar do aumento, se o Mestre usar a regra opcional de talentos",
+                      "efeitos": [
+                        {
+                          "tipo": "escolha",
+                          "chave": "feat-choice",
+                          "nome": "Talento",
+                          "quantidade": 1,
+                          "entre": {
+                            "de": "talentos"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "nome": "Ataque Extra",
+            "nivel": 5,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Quando realiza a ação de Ataque no seu turno, você pode atacar duas vezes, em vez de uma."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Indomável",
+            "nivel": 9,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode repetir um teste de resistência em que falhou. Se o fizer, precisa usar o novo resultado, e só pode usar essa característica de novo depois de um descanso longo."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "recurso",
+                "chave": "indomitable",
+                "nome": "Indomável",
+                "usos": 1,
+                "recupera": "longo"
+              }
+            ]
+          },
+          {
+            "nome": "Ataque Extra: três ataques",
+            "nivel": 11,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Quando realiza a ação de Ataque no seu turno, você pode atacar três vezes."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Indomável: dois usos",
+            "nivel": 13,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode usar Indomável duas vezes entre descansos longos."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "recurso",
+                "chave": "indomitable",
+                "nome": "Indomável",
+                "usos": 2,
+                "recupera": "longo"
+              }
+            ]
+          },
+          {
+            "nome": "Surto de Ação: dois usos",
+            "nivel": 17,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode usar Surto de Ação duas vezes antes de um descanso, mas só uma vez no mesmo turno."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "recurso",
+                "chave": "action-surge",
+                "nome": "Surto de Ação",
+                "usos": 2,
+                "recupera": "curto"
+              }
+            ]
+          },
+          {
+            "nome": "Indomável: três usos",
+            "nivel": 17,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode usar Indomável três vezes entre descansos longos."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "recurso",
+                "chave": "indomitable",
+                "nome": "Indomável",
+                "usos": 3,
+                "recupera": "longo"
+              }
+            ]
+          },
+          {
+            "nome": "Ataque Extra: quatro ataques",
+            "nivel": 20,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Quando realiza a ação de Ataque no seu turno, você pode atacar quatro vezes."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "champion",
+      "tipo": "subclasse",
+      "nome": "Campeão",
+      "nomeOriginal": "Champion",
+      "referencia": {
+        "pagina": 25
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "O Campeão típico se dedica a desenvolver a pura força física até uma perfeição mortal. Quem segue esse arquétipo une treinamento rigoroso e excelência física para desferir golpes devastadores."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "classe": "fighter",
+        "caracteristicas": [
+          {
+            "nome": "Crítico Aprimorado",
+            "nivel": 3,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os seus ataques com armas são acertos críticos com 19 ou 20 na rolagem."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Atletismo Extraordinário",
+            "nivel": 7,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode somar metade do bônus de proficiência, arredondada para cima, a qualquer teste de Força, Destreza ou Constituição em que ainda não use esse bônus."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Além disso, em um salto em distância com corrida, o alcance aumenta em 0,3 metro vezes o seu modificador de Força."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Estilo de Luta Adicional",
+            "nivel": 10,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode escolher uma segunda opção da característica Estilo de Luta da classe."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "escolha",
+                "chave": "additional-fighting-style",
+                "nome": "Estilo de Luta",
+                "quantidade": 1,
+                "entre": {
+                  "de": "escolha",
+                  "escolha": "fighting-style"
+                }
+              }
+            ]
+          },
+          {
+            "nome": "Crítico Superior",
+            "nivel": 15,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os seus ataques com armas são acertos críticos com 18, 19 ou 20 na rolagem."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Sobrevivente",
+            "nivel": 18,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você chega ao auge da resistência em batalha. No começo de cada turno seu, recupera pontos de vida iguais a 5 + o seu modificador de Constituição, se não tiver mais da metade dos seus pontos de vida. Com 0 pontos de vida, você não recebe esse benefício."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "wizard",
+      "tipo": "classe",
+      "nome": "Mago",
+      "nomeOriginal": "Wizard",
+      "referencia": {
+        "pagina": 52
+      },
+      "texto": [
+        {
+          "tipo": "titulo",
+          "trechos": [
+            {
+              "texto": "O Seu Grimório"
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "As magias que você acrescenta ao grimório ao subir de nível refletem as suas pesquisas e descobertas sobre a natureza do multiverso. Você também pode achar outras em aventuras: em um pergaminho no baú de um mago maligno, por exemplo, ou em um tomo empoeirado de uma biblioteca antiga."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Copiar uma magia para o grimório.",
+              "negrito": true
+            },
+            {
+              "texto": " Ao achar uma magia de mago de 1º nível ou mais, você pode acrescentá-la ao grimório se ela for de um nível que você consegue preparar e se tiver tempo para decifrá-la e copiá-la. Para isso, você reproduz a forma básica da magia, decifra a notação do mago que a escreveu, pratica até entender os sons e gestos e a transcreve na sua própria notação."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Para cada nível da magia, o processo leva 2 horas e custa 50 po, em componentes materiais gastos nas tentativas e nas tintas finas do registro. Depois disso, você pode preparar a magia como qualquer outra sua."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Substituir o grimório.",
+              "negrito": true
+            },
+            {
+              "texto": " Você pode copiar uma magia do seu grimório para outro livro, para ter uma reserva, por exemplo. É mais rápido e fácil, porque você já entende a notação e sabe conjurar a magia: leva 1 hora e custa 10 po por nível da magia."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Se perder o grimório, você pode transcrever do mesmo modo as magias que tem preparadas para um novo. Para completar o resto, precisa achar outras magias. Por isso, muitos magos guardam um grimório de reserva em lugar seguro."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "A aparência do grimório.",
+              "negrito": true
+            },
+            {
+              "texto": " O seu grimório é uma coleção única, com enfeites e anotações próprias. Pode ser um livro de couro simples, presente do seu mestre, um tomo de bordas douradas achado em uma biblioteca antiga ou um maço de notas soltas, reunidas depois que o anterior se perdeu."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "dadoDeVida": 6,
+        "efeitos": [
+          {
+            "tipo": "proficiencia",
+            "armas": [
+              "dagger",
+              "dart",
+              "sling",
+              "quarterstaff",
+              "crossbow-light"
+            ]
+          },
+          {
+            "tipo": "proficiencia",
+            "salvaguardas": [
+              "int",
+              "sab"
+            ]
+          },
+          {
+            "tipo": "escolha",
+            "chave": "skills",
+            "nome": "Perícias",
+            "quantidade": 2,
+            "entre": {
+              "de": "pericias",
+              "pericias": [
+                "arcanismo",
+                "historia",
+                "intuicao",
+                "investigacao",
+                "medicina",
+                "religiao"
+              ],
+              "efeito": "proficiencia"
+            }
+          }
+        ],
+        "equipamentoInicial": [
+          {
+            "opcoes": [
+              {
+                "texto": "um bordão",
+                "itens": [
+                  {
+                    "equipamento": "quarterstaff"
+                  }
+                ]
+              },
+              {
+                "texto": "uma adaga",
+                "itens": [
+                  {
+                    "equipamento": "dagger"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "uma bolsa de componentes",
+                "itens": [
+                  {
+                    "equipamento": "component-pouch"
+                  }
+                ]
+              },
+              {
+                "texto": "um foco arcano"
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "um pacote de estudioso",
+                "itens": [
+                  {
+                    "equipamento": "scholars-pack"
+                  }
+                ]
+              },
+              {
+                "texto": "um pacote de explorador",
+                "itens": [
+                  {
+                    "equipamento": "explorers-pack"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "um grimório",
+                "itens": [
+                  {
+                    "equipamento": "spellbook"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "subclasse": {
+          "nome": "Tradição Arcana",
+          "niveis": [
+            2,
+            6,
+            10,
+            14
+          ]
+        },
+        "conjuracao": {
+          "atributo": "int",
+          "lista": "wizard",
+          "espacos": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4,
+              2
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              3,
+              2
+            ],
+            [
+              4,
+              3,
+              3
+            ],
+            [
+              4,
+              3,
+              3,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              2
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              2
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              2,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              2,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              2,
+              1,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              2,
+              1,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              2,
+              1,
+              1,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              2,
+              1,
+              1,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              2,
+              1,
+              1,
+              1,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              3,
+              1,
+              1,
+              1,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              3,
+              2,
+              1,
+              1,
+              1
+            ],
+            [
+              4,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              1,
+              1
+            ]
+          ],
+          "recupera": "longo",
+          "truques": [
+            3,
+            3,
+            3,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "conhecidas": {
+            "nome": "Magias no grimório",
+            "quantidades": [
+              6,
+              8,
+              10,
+              12,
+              14,
+              16,
+              18,
+              20,
+              22,
+              24,
+              26,
+              28,
+              30,
+              32,
+              34,
+              36,
+              38,
+              40,
+              42,
+              44
+            ]
+          },
+          "preparadas": "nivel"
+        },
+        "caracteristicas": [
+          {
+            "nome": "Conjuração",
+            "nivel": 1,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Como estudioso da magia arcana, você tem um grimório com magias que mostram os primeiros lampejos do seu verdadeiro poder."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Truques.",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " No 1º nível, você conhece três truques à sua escolha da lista de magias de mago. Aprende outros em níveis mais altos, como mostra a coluna Truques da tabela."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Grimório.",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " No 1º nível, você tem um grimório com seis magias de mago de 1º nível à sua escolha. Ele guarda as magias de mago que você conhece, menos os truques, que estão fixos na sua mente."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Preparar e conjurar magias.",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " A tabela mostra quantos espaços de magia você tem para conjurar magias de 1º nível ou mais. Para conjurar uma delas, você gasta um espaço do nível da magia ou de um nível maior. Todos os espaços gastos voltam quando você termina um descanso longo."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você prepara a lista de magias que pode conjurar: escolha no grimório um número de magias igual ao seu modificador de Inteligência + o seu nível de mago (no mínimo uma), de níveis para os quais tenha espaços. Conjurar uma magia não a tira da lista."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Por exemplo, no 3º nível você tem quatro espaços de 1º nível e dois de 2º. Com Inteligência 16, a sua lista pode ter seis magias de 1º ou 2º nível, em qualquer combinação, tiradas do grimório. Se preparar a magia de 1º nível mísseis mágicos, pode conjurá-la com um espaço de 1º ou de 2º nível."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode mudar a lista quando termina um descanso longo. Para preparar uma nova, precisa estudar o grimório e memorizar as fórmulas e os gestos: pelo menos 1 minuto por nível de cada magia da lista."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Habilidade de conjuração.",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " A sua habilidade de conjuração é Inteligência, porque você aprende as magias por estudo e memorização. Você a usa sempre que uma magia se referir à sua habilidade de conjuração, na CD dos testes de resistência das suas magias de mago e nas jogadas de ataque com elas."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "CD das suas magias = 8 + bônus de proficiência + modificador de Inteligência"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "Modificador de ataque de magia = bônus de proficiência + modificador de Inteligência"
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Conjuração de rituais.",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " Você pode conjurar como ritual uma magia de mago que tenha o descritor ritual e esteja no seu grimório. Ela não precisa estar preparada."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Foco de conjuração.",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " Você pode usar um foco arcano como foco de conjuração das suas magias de mago."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Aprender magias de 1º nível ou mais.",
+                    "negrito": true
+                  },
+                  {
+                    "texto": " A cada nível de mago que ganha, você acrescenta de graça ao grimório duas magias de mago à sua escolha, de níveis para os quais tenha espaços. Em aventuras, pode achar outras para acrescentar."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Recuperação Arcana",
+            "nivel": 1,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você aprendeu a recuperar parte da energia mágica estudando o grimório. Uma vez por dia, quando termina um descanso curto, você pode escolher espaços de magia gastos para recuperar. A soma dos níveis deles pode ser no máximo metade do seu nível de mago, arredondada para cima, e nenhum pode ser de 6º nível ou mais."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Por exemplo, um mago de 4º nível pode recuperar até dois níveis de espaços: um espaço de 2º nível ou dois de 1º."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "recurso",
+                "chave": "arcane-recovery",
+                "nome": "Recuperação Arcana",
+                "usos": 1,
+                "recupera": "longo"
+              }
+            ]
+          },
+          {
+            "nome": "Tradição Arcana",
+            "nivel": 2,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você escolhe uma tradição arcana, que molda a sua prática de magia por uma de oito escolas, como a de Evocação. A escolha lhe dá características no 2º nível e de novo no 6º, 10º e 14º."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Incremento no Valor de Habilidade",
+            "nivel": 4,
+            "tambemEm": [
+              8,
+              12,
+              16,
+              19
+            ],
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você aumenta em 2 um valor de atributo à sua escolha, ou em 1 dois deles, quando chega ao 4º nível e, de novo, no 8º, 12º, 16º e 19º. Essa característica não leva um atributo acima de 20."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Se o Mestre usar a regra opcional de talentos, você pode escolher um talento no lugar do aumento."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "escolha",
+                "chave": "ability-score-improvement",
+                "nome": "Incremento ou talento",
+                "quantidade": 1,
+                "entre": {
+                  "de": "opcoes",
+                  "opcoes": [
+                    {
+                      "chave": "ability-scores",
+                      "nome": "Aumentar atributos",
+                      "efeitos": [
+                        {
+                          "tipo": "escolha",
+                          "chave": "increased-abilities",
+                          "nome": "Atributos (o mesmo duas vezes, para +2, ou dois diferentes)",
+                          "quantidade": 2,
+                          "repetir": true,
+                          "entre": {
+                            "de": "opcoes",
+                            "opcoes": [
+                              {
+                                "chave": "strength",
+                                "nome": "Força",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "for",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "dexterity",
+                                "nome": "Destreza",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "des",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "constitution",
+                                "nome": "Constituição",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "con",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "intelligence",
+                                "nome": "Inteligência",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "int",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "wisdom",
+                                "nome": "Sabedoria",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "sab",
+                                    "valor": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "chave": "charisma",
+                                "nome": "Carisma",
+                                "efeitos": [
+                                  {
+                                    "tipo": "bonus",
+                                    "em": "atributo",
+                                    "atributo": "car",
+                                    "valor": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "chave": "feat",
+                      "nome": "Um talento no lugar do aumento, se o Mestre usar a regra opcional de talentos",
+                      "efeitos": [
+                        {
+                          "tipo": "escolha",
+                          "chave": "feat-choice",
+                          "nome": "Talento",
+                          "quantidade": 1,
+                          "entre": {
+                            "de": "talentos"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "nome": "Dominar Magia",
+            "nivel": 18,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O seu domínio sobre certas magias é tal que você pode conjurá-las à vontade. Escolha no grimório uma magia de mago de 1º nível e uma de 2º. Enquanto as tiver preparadas, você pode conjurá-las no menor nível delas sem gastar um espaço de magia. Para conjurar uma delas em um nível maior, gasta um espaço, como de costume."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Com 8 horas de estudo, você pode trocar uma ou as duas por outras dos mesmos níveis."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "escolha",
+                "chave": "spell-mastery-1",
+                "nome": "Magia dominada de 1º nível",
+                "quantidade": 1,
+                "entre": {
+                  "de": "magias",
+                  "classe": "wizard",
+                  "nivelDaMagia": 1,
+                  "usos": "a-vontade"
+                }
+              },
+              {
+                "tipo": "escolha",
+                "chave": "spell-mastery-2",
+                "nome": "Magia dominada de 2º nível",
+                "quantidade": 1,
+                "entre": {
+                  "de": "magias",
+                  "classe": "wizard",
+                  "nivelDaMagia": 2,
+                  "usos": "a-vontade"
+                }
+              }
+            ]
+          },
+          {
+            "nome": "Assinatura Mágica",
+            "nivel": 20,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você domina duas magias poderosas e as conjura sem esforço. Escolha no grimório duas magias de mago de 3º nível. Elas estão sempre preparadas e não contam no número de magias que você pode preparar, e você pode conjurar cada uma delas uma vez no 3º nível sem gastar um espaço de magia. Depois disso, só pode fazê-lo de novo após um descanso curto ou longo."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Para conjurar uma delas em um nível maior, você gasta um espaço, como de costume."
+                  }
+                ]
+              }
+            ],
+            "efeitos": [
+              {
+                "tipo": "escolha",
+                "chave": "signature-spells",
+                "nome": "Assinatura Mágica",
+                "quantidade": 2,
+                "entre": {
+                  "de": "magias",
+                  "classe": "wizard",
+                  "nivelDaMagia": 3,
+                  "usos": {
+                    "quantidade": 1,
+                    "recupera": "curto"
+                  },
+                  "preparada": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "school-of-evocation",
+      "tipo": "subclasse",
+      "nome": "Escola de Evocação",
+      "nomeOriginal": "School of Evocation",
+      "referencia": {
+        "pagina": 54
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você concentra os estudos na magia que cria efeitos elementais poderosos, como frio cortante, chamas intensas, trovões, relâmpagos e ácido. Alguns evocadores servem em exércitos, como artilharia contra tropas distantes. Outros usam esse poder para proteger os fracos, e há os que buscam o próprio ganho como bandidos, aventureiros ou aspirantes a tirano."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "classe": "wizard",
+        "caracteristicas": [
+          {
+            "nome": "Evocação Instruída",
+            "nivel": 2,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "O ouro e o tempo que você gasta para copiar uma magia de evocação para o grimório caem pela metade."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Esculpir Magias",
+            "nivel": 2,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você cria bolsões de relativa segurança nos efeitos das suas magias de evocação. Quando conjura uma magia de evocação que afeta outras criaturas que você vê, pode escolher um número delas igual a 1 + o nível da magia. As escolhidas passam automaticamente nos testes de resistência contra a magia e não sofrem dano, se normalmente sofreriam metade ao passar."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Truque Potente",
+            "nivel": 6,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os seus truques de dano afetam até quem escapa do pior do efeito. Quando uma criatura passa em um teste de resistência contra um truque seu, sofre metade do dano dele, se houver, mas nenhum outro efeito."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Evocação Potencializada",
+            "nivel": 10,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode somar o seu modificador de Inteligência a uma jogada de dano de qualquer magia de evocação de mago que conjurar."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Sobrecarga",
+            "nivel": 14,
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você pode aumentar o poder das suas magias mais simples. Quando conjura uma magia de mago do 1º ao 5º nível que causa dano, pode causar o dano máximo dela."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Na primeira vez, não há efeito adverso. Se usar essa característica de novo antes de terminar um descanso longo, você sofre 2d12 de dano necrótico por nível da magia, logo depois de conjurá-la. A cada novo uso antes de um descanso longo, o dano por nível da magia aumenta em 1d12. Esse dano ignora resistência e imunidade."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "acolyte",
+      "tipo": "antecedente",
+      "nome": "Acólito",
+      "nomeOriginal": "Acolyte",
+      "referencia": {
+        "pagina": 60
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você passou a vida a serviço do templo de um deus ou de um panteão. Age como intermediário entre o divino e o mundo dos mortais, celebra ritos e oferece sacrifícios para levar os fiéis à presença do divino. Não é necessariamente um clérigo: celebrar ritos sagrados não é o mesmo que canalizar poder divino."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Escolha um deus, um panteão ou outro ser quase divino e defina com o Mestre a natureza do seu serviço religioso. Você era um servo menor do templo, criado desde a infância para ajudar os sacerdotes? Ou um sumo sacerdote que de repente sentiu o chamado para servir ao seu deus de outro modo? Talvez liderasse um pequeno culto fora de qualquer templo, ou até um grupo oculto a serviço de um mestre maligno que hoje você renega."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "efeitos": [
+          {
+            "tipo": "proficiencia",
+            "pericias": [
+              "intuicao",
+              "religiao"
+            ]
+          }
+        ],
+        "idiomas": "dois à sua escolha",
+        "equipamentoInicial": [
+          {
+            "opcoes": [
+              {
+                "texto": "um símbolo sagrado, presente de quando você entrou para o sacerdócio"
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "um livro de preces ou uma roda de orações"
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "5 varetas de incenso"
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "vestes litúrgicas"
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "um conjunto de roupas comuns"
+              }
+            ]
+          },
+          {
+            "opcoes": [
+              {
+                "texto": "uma algibeira com 15 po",
+                "moedas": {
+                  "quantidade": 15,
+                  "moeda": "po"
+                }
+              }
+            ]
+          }
+        ],
+        "caracteristicas": [
+          {
+            "nome": "Abrigo dos Fiéis",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Como acólito, você tem o respeito de quem partilha da sua fé e pode celebrar as cerimônias religiosas da sua divindade. Você e os seus companheiros podem esperar cura e cuidados de graça em um templo, santuário ou outro local da sua fé, mas precisam fornecer os componentes materiais das magias. Os seus correligionários sustentam você, e só você, em um estilo de vida modesto."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Você também pode ter laços com um templo dedicado à sua divindade ou ao seu panteão e morar nele. Pode ser o templo onde servia, se ainda se dá bem com ele, ou um onde achou um novo lar. Perto dele, você pode pedir ajuda aos sacerdotes, desde que ela não os ponha em perigo e que você continue em bons termos com o templo."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "nome": "Características Sugeridas",
+            "texto": [
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Os acólitos são moldados pela vida em templos ou outras comunidades religiosas. O estudo da história e dos preceitos da fé e as relações com templos, santuários ou hierarquias afetam os seus maneirismos e ideais. Os defeitos podem ser uma hipocrisia oculta, uma ideia herética ou um ideal ou vínculo levado ao extremo."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Traço de personalidade (d8)",
+                    "negrito": true
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "1. Idolatro um herói da minha fé e vivo citando os seus feitos e o seu exemplo."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "2. Acho algo em comum entre os piores inimigos, tenho empatia por eles e sempre trabalho pela paz."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "3. Vejo presságios em tudo o que acontece. Os deuses tentam falar conosco; basta escutar."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "4. Nada abala o meu otimismo."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "5. Cito textos sagrados e provérbios, certos ou errados, em quase toda situação."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "6. Sou tolerante (ou intolerante) com outras fés e respeito (ou condeno) o culto a outros deuses."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "7. Conheci boa comida, boa bebida e a alta sociedade entre a elite do meu templo. A vida dura me irrita."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "8. Passei tanto tempo no templo que tenho pouca prática em lidar com as pessoas de fora."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Ideal (d6)",
+                    "negrito": true
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "1. Tradição. As antigas tradições de culto e sacrifício devem ser preservadas e mantidas. (Leal)"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "2. Caridade. Sempre tento ajudar quem precisa, custe o que me custar. (Bom)"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "3. Mudança. Devemos ajudar a realizar as mudanças que os deuses fazem o tempo todo no mundo. (Caótico)"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "4. Poder. Espero um dia chegar ao topo da hierarquia da minha fé. (Leal)"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "5. Fé. Confio que a minha divindade guia as minhas ações. Se eu trabalhar duro, tudo irá bem. (Leal)"
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "6. Aspiração. Quero me mostrar digno do favor do meu deus, comparando as minhas ações com os seus ensinamentos. (Qualquer)"
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Vínculo (d6)",
+                    "negrito": true
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "1. Eu morreria para recuperar uma antiga relíquia da minha fé, perdida há muito tempo."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "2. Um dia vou me vingar da hierarquia corrupta do templo que me acusou de heresia."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "3. Devo a vida ao sacerdote que me acolheu quando os meus pais morreram."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "4. Tudo o que faço é pelo povo."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "5. Farei qualquer coisa para proteger o templo onde servi."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "6. Procuro preservar um texto sagrado que os meus inimigos consideram herético e querem destruir."
+                  }
+                ]
+              },
+              {
+                "tipo": "paragrafo",
+                "trechos": [
+                  {
+                    "texto": "Defeito (d6)",
+                    "negrito": true
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "1. Julgo os outros com dureza, e a mim mesmo com mais dureza ainda."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "2. Confio demais em quem tem poder na hierarquia do meu templo."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "3. A minha devoção às vezes me faz confiar cegamente em quem professa a fé no meu deus."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "4. Sou inflexível no que penso."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "5. Desconfio de estranhos e espero o pior deles."
+                  }
+                ]
+              },
+              {
+                "tipo": "lista",
+                "trechos": [
+                  {
+                    "texto": "6. Quando escolho um objetivo, fico obcecado por ele, em prejuízo de todo o resto da minha vida."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chave": "grappler",
+      "tipo": "talento",
+      "nome": "Imobilizador",
+      "nomeOriginal": "Grappler",
+      "referencia": {
+        "pagina": 75
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você desenvolveu as habilidades necessárias para se virar em uma luta corpo a corpo. Você recebe estes benefícios:"
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Você tem vantagem nas jogadas de ataque contra uma criatura que esteja agarrando."
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Você pode usar a sua ação para tentar imobilizar uma criatura agarrada por você. Para isso, faça outro teste de agarrar. Se passar, você e a criatura ficam impedidos até o agarrão terminar."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "preRequisito": "Força 13 ou maior"
+      }
+    },
+    {
+      "chave": "leather",
+      "tipo": "equipamento",
+      "nome": "Armadura de Couro",
+      "nomeOriginal": "Leather",
+      "referencia": {
+        "pagina": 64
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "O peitoral e as ombreiras são de couro endurecido em óleo fervente. O resto é de materiais mais macios e flexíveis."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "armadura",
+        "armadura": "leve",
+        "ca": 11,
+        "preco": {
+          "quantidade": 10,
+          "moeda": "po"
+        },
+        "peso": 5
+      }
+    },
+    {
+      "chave": "chain-mail",
+      "tipo": "equipamento",
+      "nome": "Cota de Malha",
+      "nomeOriginal": "Chain mail",
+      "referencia": {
+        "pagina": 64
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Feita de anéis de metal entrelaçados, com uma camada de tecido acolchoado por baixo, que evita o atrito e amortece os golpes. O conjunto inclui manoplas."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "armadura",
+        "armadura": "pesada",
+        "ca": 16,
+        "forcaMinima": 13,
+        "desvantagemEmFurtividade": true,
+        "preco": {
+          "quantidade": 75,
+          "moeda": "po"
+        },
+        "peso": 27.5
+      }
+    },
+    {
+      "chave": "shield",
+      "tipo": "equipamento",
+      "nome": "Escudo",
+      "nomeOriginal": "Shield",
+      "referencia": {
+        "pagina": 64
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "De madeira ou metal, é carregado em uma das mãos. Você só se beneficia de um escudo por vez."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "armadura",
+        "armadura": "escudo",
+        "ca": 2,
+        "preco": {
+          "quantidade": 10,
+          "moeda": "po"
+        },
+        "peso": 3
+      }
+    },
+    {
+      "chave": "dagger",
+      "tipo": "equipamento",
+      "nome": "Adaga",
+      "nomeOriginal": "Dagger",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "simples",
+        "alcance": "corpo-a-corpo",
+        "dano": {
+          "formula": "1d4",
+          "tipo": "perfurante"
+        },
+        "propriedades": [
+          "acuidade",
+          "leve",
+          "arremesso"
+        ],
+        "distancia": {
+          "normal": 6,
+          "maxima": 18
+        },
+        "preco": {
+          "quantidade": 2,
+          "moeda": "po"
+        },
+        "peso": 0.5
+      }
+    },
+    {
+      "chave": "handaxe",
+      "tipo": "equipamento",
+      "nome": "Machadinha",
+      "nomeOriginal": "Handaxe",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "simples",
+        "alcance": "corpo-a-corpo",
+        "dano": {
+          "formula": "1d6",
+          "tipo": "cortante"
+        },
+        "propriedades": [
+          "leve",
+          "arremesso"
+        ],
+        "distancia": {
+          "normal": 6,
+          "maxima": 18
+        },
+        "preco": {
+          "quantidade": 5,
+          "moeda": "po"
+        },
+        "peso": 1
+      }
+    },
+    {
+      "chave": "light-hammer",
+      "tipo": "equipamento",
+      "nome": "Martelo Leve",
+      "nomeOriginal": "Light hammer",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "simples",
+        "alcance": "corpo-a-corpo",
+        "dano": {
+          "formula": "1d4",
+          "tipo": "concussao"
+        },
+        "propriedades": [
+          "leve",
+          "arremesso"
+        ],
+        "distancia": {
+          "normal": 6,
+          "maxima": 18
+        },
+        "preco": {
+          "quantidade": 2,
+          "moeda": "po"
+        },
+        "peso": 1
+      }
+    },
+    {
+      "chave": "quarterstaff",
+      "tipo": "equipamento",
+      "nome": "Bordão",
+      "nomeOriginal": "Quarterstaff",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "simples",
+        "alcance": "corpo-a-corpo",
+        "dano": {
+          "formula": "1d6",
+          "tipo": "concussao"
+        },
+        "propriedades": [
+          "versatil"
+        ],
+        "danoComDuasMaos": "1d8",
+        "preco": {
+          "quantidade": 2,
+          "moeda": "pp"
+        },
+        "peso": 2
+      }
+    },
+    {
+      "chave": "crossbow-light",
+      "tipo": "equipamento",
+      "nome": "Besta Leve",
+      "nomeOriginal": "Crossbow, light",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "simples",
+        "alcance": "a-distancia",
+        "dano": {
+          "formula": "1d8",
+          "tipo": "perfurante"
+        },
+        "propriedades": [
+          "municao",
+          "recarga",
+          "duas-maos"
+        ],
+        "distancia": {
+          "normal": 24,
+          "maxima": 96
+        },
+        "preco": {
+          "quantidade": 25,
+          "moeda": "po"
+        },
+        "peso": 2.5
+      }
+    },
+    {
+      "chave": "dart",
+      "tipo": "equipamento",
+      "nome": "Dardo",
+      "nomeOriginal": "Dart",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "simples",
+        "alcance": "a-distancia",
+        "dano": {
+          "formula": "1d4",
+          "tipo": "perfurante"
+        },
+        "propriedades": [
+          "acuidade",
+          "arremesso"
+        ],
+        "distancia": {
+          "normal": 6,
+          "maxima": 18
+        },
+        "preco": {
+          "quantidade": 5,
+          "moeda": "pc"
+        },
+        "peso": 0.125
+      }
+    },
+    {
+      "chave": "shortbow",
+      "tipo": "equipamento",
+      "nome": "Arco Curto",
+      "nomeOriginal": "Shortbow",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "simples",
+        "alcance": "a-distancia",
+        "dano": {
+          "formula": "1d6",
+          "tipo": "perfurante"
+        },
+        "propriedades": [
+          "municao",
+          "duas-maos"
+        ],
+        "distancia": {
+          "normal": 24,
+          "maxima": 96
+        },
+        "preco": {
+          "quantidade": 25,
+          "moeda": "po"
+        },
+        "peso": 1
+      }
+    },
+    {
+      "chave": "sling",
+      "tipo": "equipamento",
+      "nome": "Funda",
+      "nomeOriginal": "Sling",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "simples",
+        "alcance": "a-distancia",
+        "dano": {
+          "formula": "1d4",
+          "tipo": "concussao"
+        },
+        "propriedades": [
+          "municao"
+        ],
+        "distancia": {
+          "normal": 9,
+          "maxima": 36
+        },
+        "preco": {
+          "quantidade": 1,
+          "moeda": "pp"
+        }
+      }
+    },
+    {
+      "chave": "battleaxe",
+      "tipo": "equipamento",
+      "nome": "Machado de Batalha",
+      "nomeOriginal": "Battleaxe",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "marcial",
+        "alcance": "corpo-a-corpo",
+        "dano": {
+          "formula": "1d8",
+          "tipo": "cortante"
+        },
+        "propriedades": [
+          "versatil"
+        ],
+        "danoComDuasMaos": "1d10",
+        "preco": {
+          "quantidade": 10,
+          "moeda": "po"
+        },
+        "peso": 2
+      }
+    },
+    {
+      "chave": "longsword",
+      "tipo": "equipamento",
+      "nome": "Espada Longa",
+      "nomeOriginal": "Longsword",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "marcial",
+        "alcance": "corpo-a-corpo",
+        "dano": {
+          "formula": "1d8",
+          "tipo": "cortante"
+        },
+        "propriedades": [
+          "versatil"
+        ],
+        "danoComDuasMaos": "1d10",
+        "preco": {
+          "quantidade": 15,
+          "moeda": "po"
+        },
+        "peso": 1.5
+      }
+    },
+    {
+      "chave": "shortsword",
+      "tipo": "equipamento",
+      "nome": "Espada Curta",
+      "nomeOriginal": "Shortsword",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "marcial",
+        "alcance": "corpo-a-corpo",
+        "dano": {
+          "formula": "1d6",
+          "tipo": "perfurante"
+        },
+        "propriedades": [
+          "acuidade",
+          "leve"
+        ],
+        "preco": {
+          "quantidade": 10,
+          "moeda": "po"
+        },
+        "peso": 1
+      }
+    },
+    {
+      "chave": "warhammer",
+      "tipo": "equipamento",
+      "nome": "Martelo de Guerra",
+      "nomeOriginal": "Warhammer",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "marcial",
+        "alcance": "corpo-a-corpo",
+        "dano": {
+          "formula": "1d8",
+          "tipo": "concussao"
+        },
+        "propriedades": [
+          "versatil"
+        ],
+        "danoComDuasMaos": "1d10",
+        "preco": {
+          "quantidade": 15,
+          "moeda": "po"
+        },
+        "peso": 1
+      }
+    },
+    {
+      "chave": "longbow",
+      "tipo": "equipamento",
+      "nome": "Arco Longo",
+      "nomeOriginal": "Longbow",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "marcial",
+        "alcance": "a-distancia",
+        "dano": {
+          "formula": "1d8",
+          "tipo": "perfurante"
+        },
+        "propriedades": [
+          "municao",
+          "pesada",
+          "duas-maos"
+        ],
+        "distancia": {
+          "normal": 45,
+          "maxima": 180
+        },
+        "preco": {
+          "quantidade": 50,
+          "moeda": "po"
+        },
+        "peso": 1
+      }
+    },
+    {
+      "chave": "smiths-tools",
+      "tipo": "equipamento",
+      "nome": "Ferramentas de Ferreiro",
+      "nomeOriginal": "Smith’s tools",
+      "referencia": {
+        "pagina": 70
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Com proficiência em um conjunto de ferramentas de artesão, você soma o bônus de proficiência aos testes de atributo que faz usando-as no seu ofício. Cada tipo de ferramenta exige uma proficiência própria."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "ferramenta",
+        "preco": {
+          "quantidade": 20,
+          "moeda": "po"
+        },
+        "peso": 4
+      }
+    },
+    {
+      "chave": "brewers-supplies",
+      "tipo": "equipamento",
+      "nome": "Suprimentos de Cervejeiro",
+      "nomeOriginal": "Brewer’s supplies",
+      "referencia": {
+        "pagina": 70
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Com proficiência em um conjunto de ferramentas de artesão, você soma o bônus de proficiência aos testes de atributo que faz usando-as no seu ofício. Cada tipo de ferramenta exige uma proficiência própria."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "ferramenta",
+        "preco": {
+          "quantidade": 20,
+          "moeda": "po"
+        },
+        "peso": 4.5
+      }
+    },
+    {
+      "chave": "masons-tools",
+      "tipo": "equipamento",
+      "nome": "Ferramentas de Pedreiro",
+      "nomeOriginal": "Mason’s tools",
+      "referencia": {
+        "pagina": 70
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Com proficiência em um conjunto de ferramentas de artesão, você soma o bônus de proficiência aos testes de atributo que faz usando-as no seu ofício. Cada tipo de ferramenta exige uma proficiência própria."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "ferramenta",
+        "preco": {
+          "quantidade": 10,
+          "moeda": "po"
+        },
+        "peso": 4
+      }
+    },
+    {
+      "chave": "arrows",
+      "tipo": "equipamento",
+      "nome": "Flechas (20)",
+      "nomeOriginal": "Arrows (20)",
+      "referencia": {
+        "pagina": 69
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "equipamento",
+        "preco": {
+          "quantidade": 1,
+          "moeda": "po"
+        },
+        "peso": 0.5
+      }
+    },
+    {
+      "chave": "crossbow-bolts",
+      "tipo": "equipamento",
+      "nome": "Virotes de Besta (20)",
+      "nomeOriginal": "Crossbow bolts (20)",
+      "referencia": {
+        "pagina": 69
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "equipamento",
+        "preco": {
+          "quantidade": 1,
+          "moeda": "po"
+        },
+        "peso": 0.75
+      }
+    },
+    {
+      "chave": "component-pouch",
+      "tipo": "equipamento",
+      "nome": "Bolsa de Componentes",
+      "nomeOriginal": "Component pouch",
+      "referencia": {
+        "pagina": 67
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Uma pequena bolsa de couro impermeável, presa ao cinto, com compartimentos para todos os componentes materiais e outros itens especiais das suas magias, menos os que têm um custo indicado na descrição da magia."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "equipamento",
+        "preco": {
+          "quantidade": 25,
+          "moeda": "po"
+        },
+        "peso": 1
+      }
+    },
+    {
+      "chave": "spellbook",
+      "tipo": "equipamento",
+      "nome": "Grimório",
+      "nomeOriginal": "Spellbook",
+      "referencia": {
+        "pagina": 68
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Essencial para os magos, é um tomo encadernado em couro, com 100 páginas de velino em branco próprias para registrar magias."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "equipamento",
+        "preco": {
+          "quantidade": 50,
+          "moeda": "po"
+        },
+        "peso": 1.5
+      }
+    },
+    {
+      "chave": "dungeoneers-pack",
+      "tipo": "equipamento",
+      "nome": "Pacote de Aventureiro",
+      "nomeOriginal": "Dungeoneer’s Pack",
+      "referencia": {
+        "pagina": 70
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Inclui uma mochila, um pé de cabra, um martelo, 10 pítons, 10 tochas, uma caixa de fogo, 10 dias de rações e um cantil. Traz também 15 metros de corda de cânhamo amarrados ao lado."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "pacote",
+        "preco": {
+          "quantidade": 12,
+          "moeda": "po"
+        }
+      }
+    },
+    {
+      "chave": "explorers-pack",
+      "tipo": "equipamento",
+      "nome": "Pacote de Explorador",
+      "nomeOriginal": "Explorer’s Pack",
+      "referencia": {
+        "pagina": 70
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Inclui uma mochila, um saco de dormir, um kit de refeição, uma caixa de fogo, 10 tochas, 10 dias de rações e um cantil. Traz também 15 metros de corda de cânhamo amarrados ao lado."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "pacote",
+        "preco": {
+          "quantidade": 10,
+          "moeda": "po"
+        }
+      }
+    },
+    {
+      "chave": "scholars-pack",
+      "tipo": "equipamento",
+      "nome": "Pacote de Estudioso",
+      "nomeOriginal": "Scholar’s Pack",
+      "referencia": {
+        "pagina": 70
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Inclui uma mochila, um livro de estudo, um vidro de tinta, uma caneta tinteiro, 10 folhas de pergaminho, um saquinho de areia e uma pequena faca."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "pacote",
+        "preco": {
+          "quantidade": 40,
+          "moeda": "po"
+        }
+      }
+    },
+    {
+      "chave": "weapon-1-2-or-3",
+      "tipo": "item-magico",
+      "nome": "Arma +1, +2 ou +3",
+      "nomeOriginal": "Weapon, +1, +2, or +3",
+      "referencia": {
+        "pagina": 250
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você tem um bônus nas jogadas de ataque e de dano feitas com esta arma mágica. A raridade da arma determina o bônus: +1 se for incomum, +2 se for rara e +3 se for muito rara."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tipoDeItem": "arma",
+        "detalhe": "qualquer",
+        "raridade": "variavel",
+        "efeitos": [
+          {
+            "tipo": "escolha",
+            "chave": "bonus",
+            "nome": "Bônus da arma",
+            "quantidade": 1,
+            "entre": {
+              "de": "opcoes",
+              "opcoes": [
+                {
+                  "chave": "plus-1",
+                  "nome": "+1 (incomum)",
+                  "efeitos": [
+                    {
+                      "tipo": "bonus",
+                      "em": "ataque",
+                      "com": "esta-arma",
+                      "valor": 1
+                    },
+                    {
+                      "tipo": "bonus",
+                      "em": "dano",
+                      "com": "esta-arma",
+                      "valor": 1
+                    }
+                  ]
+                },
+                {
+                  "chave": "plus-2",
+                  "nome": "+2 (rara)",
+                  "efeitos": [
+                    {
+                      "tipo": "bonus",
+                      "em": "ataque",
+                      "com": "esta-arma",
+                      "valor": 2
+                    },
+                    {
+                      "tipo": "bonus",
+                      "em": "dano",
+                      "com": "esta-arma",
+                      "valor": 2
+                    }
+                  ]
+                },
+                {
+                  "chave": "plus-3",
+                  "nome": "+3 (muito rara)",
+                  "efeitos": [
+                    {
+                      "tipo": "bonus",
+                      "em": "ataque",
+                      "com": "esta-arma",
+                      "valor": 3
+                    },
+                    {
+                      "tipo": "bonus",
+                      "em": "dano",
+                      "com": "esta-arma",
+                      "valor": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "chave": "bag-of-holding",
+      "tipo": "item-magico",
+      "nome": "Mochila de Carga",
+      "nomeOriginal": "Bag of Holding",
+      "referencia": {
+        "pagina": 210
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Por dentro, esta bolsa é bem maior do que por fora, onde tem cerca de 60 centímetros de diâmetro na boca e 1,20 metro de profundidade. Ela comporta até 250 kg, em um volume de até 1,8 metro cúbico, e pesa 7,5 kg, seja qual for o conteúdo. Tirar um item dela exige uma ação."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Se for sobrecarregada, furada ou rasgada, a bolsa se rompe e é destruída, e o conteúdo se espalha pelo Plano Astral. Se for virada do avesso, o conteúdo cai para fora, intacto, mas é preciso desvirá-la para usá-la de novo. Criaturas que respiram sobrevivem dentro dela por 10 minutos divididos pelo número de criaturas (no mínimo 1 minuto); depois, começam a sufocar."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Pôr esta bolsa dentro de um espaço extradimensional criado por uma sacola prestativa, um buraco portátil ou item parecido destrói na hora os dois itens e abre um portal para o Plano Astral, no ponto em que um foi posto no outro. Qualquer criatura a até 3 metros do portal é sugada para um lugar aleatório do Plano Astral. O portal então se fecha. Ele só tem ida e não pode ser reaberto."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tipoDeItem": "maravilhoso",
+        "raridade": "incomum",
+        "peso": 7.5
+      }
+    },
+    {
+      "chave": "belt-of-dwarvenkind",
+      "tipo": "item-magico",
+      "nome": "Cinto dos Anões",
+      "nomeOriginal": "Belt of Dwarvenkind",
+      "referencia": {
+        "pagina": 211
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Enquanto usa este cinto, você recebe estes benefícios:"
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "O seu valor de Constituição aumenta em 2, até o máximo de 20."
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Você tem vantagem em testes de Carisma (Persuasão) para interagir com anões."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Além disso, enquanto está sintonizado com o cinto, há 50% de chance, a cada amanhecer, de crescer em você uma barba cheia, se puder ter barba, ou de a sua ficar visivelmente mais espessa."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Se você não for um anão, recebe também estes benefícios enquanto usa o cinto:"
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Você tem vantagem em testes de resistência contra veneno e resistência a dano de veneno."
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Você tem visão no escuro com alcance de 18 metros."
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Você sabe falar, ler e escrever Anão."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tipoDeItem": "maravilhoso",
+        "raridade": "raro",
+        "sintonizacao": {},
+        "efeitos": [
+          {
+            "tipo": "bonus",
+            "em": "atributo",
+            "atributo": "con",
+            "maximo": 20,
+            "valor": 2
+          }
+        ]
+      }
+    },
+    {
+      "chave": "bracers-of-defense",
+      "tipo": "item-magico",
+      "nome": "Braceletes de Defesa",
+      "nomeOriginal": "Bracers of Defense",
+      "referencia": {
+        "pagina": 212
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Enquanto usa estes braceletes, você tem +2 de bônus na CA, se não estiver usando armadura nem escudo."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tipoDeItem": "maravilhoso",
+        "raridade": "raro",
+        "sintonizacao": {},
+        "efeitos": [
+          {
+            "tipo": "bonus",
+            "em": "ca",
+            "quando": "sem-armadura-nem-escudo",
+            "valor": 2
+          }
+        ]
+      }
+    },
+    {
+      "chave": "cloak-of-protection",
+      "tipo": "item-magico",
+      "nome": "Manto de Proteção",
+      "nomeOriginal": "Cloak of Protection",
+      "referencia": {
+        "pagina": 214
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Enquanto usa este manto, você tem +1 de bônus na CA e nos testes de resistência."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tipoDeItem": "maravilhoso",
+        "raridade": "incomum",
+        "sintonizacao": {},
+        "efeitos": [
+          {
+            "tipo": "bonus",
+            "em": "ca",
+            "valor": 1
+          },
+          {
+            "tipo": "bonus",
+            "em": "salvaguarda",
+            "atributo": "todas",
+            "valor": 1
+          }
+        ]
+      }
+    },
+    {
+      "chave": "gauntlets-of-ogre-power",
+      "tipo": "item-magico",
+      "nome": "Manoplas de Força do Ogro",
+      "nomeOriginal": "Gauntlets of Ogre Power",
+      "referencia": {
+        "pagina": 223
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Enquanto usa estas manoplas, o seu valor de Força é 19. Elas não têm efeito se a sua Força já for 19 ou maior."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tipoDeItem": "maravilhoso",
+        "raridade": "incomum",
+        "sintonizacao": {}
+      }
+    },
+    {
+      "chave": "potion-of-healing",
+      "tipo": "item-magico",
+      "nome": "Poção de Cura",
+      "nomeOriginal": "Potion of Healing",
+      "referencia": {
+        "pagina": 234
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você recupera pontos de vida quando bebe esta poção. O número depende da raridade dela. Seja qual for a potência, o líquido vermelho cintila quando agitado."
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Cura (comum):",
+              "negrito": true
+            },
+            {
+              "texto": " 2d4 + 2"
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Cura maior (incomum):",
+              "negrito": true
+            },
+            {
+              "texto": " 4d4 + 4"
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Cura superior (rara):",
+              "negrito": true
+            },
+            {
+              "texto": " 8d4 + 8"
+            }
+          ]
+        },
+        {
+          "tipo": "lista",
+          "trechos": [
+            {
+              "texto": "Cura suprema (muito rara):",
+              "negrito": true
+            },
+            {
+              "texto": " 10d4 + 20"
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tipoDeItem": "pocao",
+        "raridade": "variavel"
+      }
+    },
+    {
+      "chave": "ring-of-resistance",
+      "tipo": "item-magico",
+      "nome": "Anel de Resistência",
+      "nomeOriginal": "Ring of Resistance",
+      "referencia": {
+        "pagina": 237
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Você tem resistência a um tipo de dano enquanto usa este anel. A gema indica o tipo, que o Mestre escolhe ou define ao acaso."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tipoDeItem": "anel",
+        "raridade": "raro",
+        "sintonizacao": {},
+        "efeitos": [
+          {
+            "tipo": "escolha",
+            "chave": "damage-type",
+            "nome": "Tipo de dano e gema",
+            "quantidade": 1,
+            "entre": {
+              "de": "opcoes",
+              "opcoes": [
+                {
+                  "chave": "acid",
+                  "nome": "Ácido (pérola)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "acido"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "chave": "cold",
+                  "nome": "Frio (turmalina)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "frio"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "chave": "fire",
+                  "nome": "Fogo (granada)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "fogo"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "chave": "force",
+                  "nome": "Energia (safira)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "energia"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "chave": "lightning",
+                  "nome": "Elétrico (citrino)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "eletrico"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "chave": "necrotic",
+                  "nome": "Necrótico (azeviche)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "necrotico"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "chave": "poison",
+                  "nome": "Veneno (ametista)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "veneno"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "chave": "psychic",
+                  "nome": "Psíquico (jade)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "psiquico"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "chave": "radiant",
+                  "nome": "Radiante (topázio)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "radiante"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "chave": "thunder",
+                  "nome": "Trovejante (espinela)",
+                  "efeitos": [
+                    {
+                      "tipo": "resistencia",
+                      "danos": [
+                        "trovejante"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "chave": "wand-of-fireballs",
+      "tipo": "item-magico",
+      "nome": "Varinha de Bolas de Fogo",
+      "nomeOriginal": "Wand of Fireballs",
+      "referencia": {
+        "pagina": 248
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Esta varinha tem 7 cargas. Enquanto a empunha, você pode usar uma ação e gastar 1 ou mais cargas para conjurar bola de fogo por ela (CD 15). Com 1 carga, você conjura a versão de 3º nível da magia. Cada carga adicional aumenta em um o nível do espaço de magia."
+            }
+          ]
+        },
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "A varinha recupera 1d6 + 1 cargas gastas por dia, ao amanhecer. Se gastar a última carga, role um d20: com 1, a varinha vira cinzas e é destruída."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "tipoDeItem": "varinha",
+        "raridade": "raro",
+        "sintonizacao": {
+          "requisito": "por um conjurador"
+        }
       }
     }
   ]

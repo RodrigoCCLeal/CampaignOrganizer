@@ -56,11 +56,13 @@ export type {
   ItemDaBiblioteca,
   Opcao,
   OpcoesDeFiltro,
+  TipoNoFiltro,
 } from "./biblioteca";
 export type { Campanha, Evolucao } from "./campanha";
 export type { AvisoDasCopias, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
+export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export {
   Enquadramento,
   vistaAjustada,
@@ -104,7 +106,14 @@ export {
   type TipoDeBloco,
   type Trecho,
 } from "./texto-formatado";
-export type { AtributoDoItem, SecaoDoItem, TipoDaBiblioteca } from "./tipos-da-biblioteca";
+export type {
+  AtributoDoItem,
+  CaracteristicaDescrita,
+  SecaoDoItem,
+  TabelaDoItem,
+  TipoDaBiblioteca,
+  ValorDeFiltro,
+} from "./tipos-da-biblioteca";
 
 export interface Aplicativo {
   readonly nome: string;

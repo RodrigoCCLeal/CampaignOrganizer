@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { TextoFormatado } from "../regras";
+  import EfeitosDoItem from "./EfeitosDoItem.svelte";
   import { obterRegras } from "./regras";
   import TextoParaLer from "./TextoParaLer.svelte";
 
@@ -45,14 +46,39 @@
 
     {#if item.texto.length > 0}{@render textoDoItem(item.texto)}{/if}
 
-    {#each item.secoes as { titulo, texto, itens } (titulo)}
+    {#if item.tabela}
+      <div class="tabela">
+        <table>
+          <caption>{item.tabela.titulo}</caption>
+          <thead>
+            <tr>
+              {#each item.tabela.colunas as coluna (coluna)}<th scope="col">{coluna}</th>{/each}
+            </tr>
+          </thead>
+          <tbody>
+            {#each item.tabela.linhas as [primeira, ...outras], indice (indice)}
+              <tr>
+                <th scope="row">{primeira}</th>
+                {#each outras as valor, coluna (coluna)}<td>{valor}</td>{/each}
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+
+    {#each item.secoes as { titulo, texto, efeitos, itens } (titulo)}
       <section aria-label={titulo}>
         <h2>{titulo}</h2>
         {#if texto.length > 0}{@render textoDoItem(texto)}{/if}
+        {#if efeitos?.length}<EfeitosDoItem {efeitos} />{/if}
         {#each itens as caracteristica, indice (indice)}
           <div>
             <h3>{caracteristica.nome}</h3>
             {@render textoDoItem(caracteristica.texto)}
+            {#if caracteristica.efeitos?.length}
+              <EfeitosDoItem efeitos={caracteristica.efeitos} />
+            {/if}
           </div>
         {/each}
       </section>
@@ -114,6 +140,38 @@
     padding: 0.75rem 0;
     border-block: 1px solid var(--divisoria);
     text-align: center;
+  }
+
+  /* Uma classe conjuradora tem mais de dez colunas: se não couberem, só a tabela rola. */
+  .tabela {
+    overflow-x: auto;
+    overflow-wrap: normal;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+
+  caption {
+    padding-bottom: 0.25rem;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding: 0.25rem 0.375rem;
+    border-bottom: 1px solid var(--divisoria);
+    text-align: center;
+    vertical-align: top;
+  }
+
+  /* As características do nível. */
+  th:nth-child(3),
+  td:nth-child(3) {
+    text-align: left;
   }
 
   section {
