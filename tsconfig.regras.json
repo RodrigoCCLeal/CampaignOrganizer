@@ -1,0 +1,6 @@
+{
+  // Sem a lib DOM e sem tipos do Node: usar um deles nas regras é erro de tipos.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/regras/**/*.ts"]
+}

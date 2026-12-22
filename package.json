@@ -1,0 +1,26 @@
+{
+  "name": "campaign-organizer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "dev:interface": "vite",
+    "build": "tauri build",
+    "build:interface": "vite build",
+    "test": "vitest run",
+    "check": "npm run check:regras && npm run check:testes && npm run check:interface",
+    "check:regras": "node scripts/verificar-isolamento-das-regras.mjs && tsc -p tsconfig.regras.json",
+    "check:testes": "tsc -p tsconfig.testes.json",
+    "check:interface": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

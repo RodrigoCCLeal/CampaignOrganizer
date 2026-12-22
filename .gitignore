@@ -1,14 +1,17 @@
-# Dados do app (arquivo JSON local, criado na primeira gravação)
-app/dados.json
+# Node, Vite e testes
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
 
-# Caches do Python e do pytest
-__pycache__/
-*.py[cod]
-.pytest_cache/
+# Rust e Tauri
+target/
+src-tauri/gen/schemas/
 
-# Ambientes virtuais
-.venv/
-venv/
+# Variáveis de ambiente locais
+.env
+.env.*
 
 # Livros do Mestre (PDFs) e o que for extraído deles
 livros/

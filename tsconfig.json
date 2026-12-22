@@ -1,0 +1,9 @@
+{
+  // Interface em Svelte. As regras e os testes têm tsconfig próprio.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["svelte", "vite/client"]
+  },
+  "include": ["src/interface/**/*.ts", "src/interface/**/*.svelte", "vite.config.ts"]
+}
