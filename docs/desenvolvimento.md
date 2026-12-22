@@ -88,7 +88,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - Um link guarda só o identificador do item. O que ele mostra vem de `consultas.nomeDoLink(id)`, que é "item excluído" se o item está na Lixeira ou foi apagado de vez; `consultas.item(id)` diz qual abrir. Sem o item, o link continua no texto e volta a funcionar se o item voltar.
 - `consultas.citacoes(id)` é derivada dos links e não inclui o próprio item. Cada Marcador com um link é uma citação, uma só mesmo que o link esteja nas anotações e na lista dele: o item é o Mapa, e `marcador` diz qual. Um Marcador não é um item, por isso não aparece nas sugestões do `@`.
 - Para um tipo novo de item entrar nas sugestões e nas citações: acrescente-o a `TipoDeItem`, dê `tipo`, `linksDe` (os links, separados pelo lugar em que estão) e `resumir` ao `Formato` dele, acrescente a coleção a `fontes`, em `src/regras/index.ts`, que serve também à Lixeira, e preencha `src/interface/tipos-de-item.ts`. Com isso, ele também pode ser ligado a um Marcador, sem mudar nada nele.
-- `resumir` é o único lugar que diz o que a barra mostra de um tipo: `dados` (rótulo e valor, como "CA" e "15"), `imagem` e `texto`. `ResumoDoItem.svelte` só apresenta e serve a todos; o que vem de fora de uma `Colecao` dá o mesmo em `FonteDeItens.resumo`.
+- `resumir` é o único lugar que diz o que a barra mostra de um tipo: `dados` (rótulo e valor, como "CA" e "15"), `imagem`, `secoes` (opcional) e `texto`. `ResumoDoItem.svelte` só apresenta e serve a todos; o que vem de fora de uma `Colecao` dá o mesmo em `FonteDeItens.resumo`.
 - `EditorDeTexto` é o único editor: recebe `rotulo`, `texto`, `aoMudar` e, se um link não deve abrir a tela do item, `aoAbrirLink`; e se ajusta à largura de onde estiver; `--altura-minima-do-texto` reduz a altura, e `semLinks` serve aos textos da Biblioteca, que não podem citar itens de uma Campanha. Guarde o texto recebido como está; um objeto diferente conta como mudança de fora e recomeça a edição. `TextoParaLer` mostra o mesmo texto sem edição. `CitadoEm` mostra as citações de qualquer item.
 - O editor não deixa o navegador alterar o texto: cada tecla vira uma chamada a `EdicaoDeTexto`, que também cuida do desfazer e do `@`, e `TextoNoDom` redesenha os blocos que mudaram. Só a composição de caracteres (acentos no Ubuntu, por exemplo) passa pelo navegador, e é refeita ao terminar.
 - Colar de fora aproveita só o texto puro. Entre textos da mesma Campanha, a cópia leva formatação e links.
@@ -115,6 +115,15 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - Na tela, um rascunho é trocado inteiro a cada mudança e fica em `$state.raw` (`RascunhoNaTela`): em um `$state` comum, o `EditorDeTexto` recomeçaria a cada tecla. O de um item novo só vai para o disco em Cadastrar; a edição de um já cadastrado é salva a cada mudança válida.
 - O formulário mostra os Efeitos de uma cópia (campo `efeitos`) e os guarda sem alterar; ainda não há como editá-los.
 - `pacotes/srd-5.1.json` é o recorte do SRD 5.1, com tradução própria. A `atribuicao` é exigida pela CC-BY-4.0 e aparece na Biblioteca e em cada item: não a retire. `testes/regras/srd.test.ts` confere os números com os publicados.
+
+## Fichas
+
+- Um `Personagem` guarda `tipoDeFicha`, a que ele usa enquanto é NPC, e `fichaSimples`. A Ficha de um PC é sempre a completa, que ainda não tem conteúdo. `consultas.ficha(id)` devolve a que está em uso, pronta para a tela.
+- A Ficha simples (`src/regras/ficha-simples.ts`) nunca se perde: se o NPC vira PC ou passa à completa, ela fica guardada (`simplesGuardada`) e volta como estava. Por isso, `escolherFicha` recusa trocá-la pela cópia de um Inimigo.
+- Ela tem os `dados` e o `texto` de um Inimigo, com a mesma regra, o mesmo formulário e o mesmo cálculo (`src/regras/inimigo.ts`). A que nasce de um Inimigo é uma cópia, sem guardar de qual; leva só a `atribuicao` que a licença exige. A do zero começa com os números do Plebeu do SRD, sem o ataque.
+- Uma mudança na regra do Inimigo que recuse o que antes valia impediria abrir Campanhas antigas: suba também a versão de `personagens.json` e migre as Fichas.
+- O que muda em jogo é o `EstadoAtual` (`src/regras/estado-atual.ts`): PV atuais, PV temporários e condições, à parte dos dados e sem conhecer o tipo de Ficha. Só `alterarEstado` o muda; editar a Ficha, não. `pvAtuais` é `null` com todos os PV, para acompanhar o máximo, e um número anotado não se perde se o máximo diminuir: vale o menor dos dois.
+- No resumo da barra, `secoes` traz grupos de características, como as ações.
 
 ## Lixeira
 

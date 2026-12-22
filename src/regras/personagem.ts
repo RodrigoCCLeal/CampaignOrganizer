@@ -1,4 +1,5 @@
 import type { Formato, Item } from "./colecao";
+import { ehFichaSimples, resumirFichaSimples, type FichaSimples } from "./ficha-simples";
 import { falha } from "./resultado";
 import {
   ehTextoFormatado,
@@ -10,10 +11,23 @@ import {
 /** PC é do jogador; NPC, do Mestre. */
 export type TipoDePersonagem = "pc" | "npc";
 
+/** A completa tem raça, classe e nível; a simples tem o formato de um Inimigo. */
+export type TipoDeFicha = "completa" | "simples";
+
 export interface Personagem extends Item {
   readonly tipo: TipoDePersonagem;
   readonly nome: string;
   readonly anotacoes: TextoFormatado;
+  /** A que usa enquanto é NPC. Um PC usa sempre a completa: veja `fichaSimplesEmUso`. */
+  readonly tipoDeFicha: TipoDeFicha;
+  /** `null` se nunca teve uma. Continua aqui quando ele passa a usar a completa. */
+  readonly fichaSimples: FichaSimples | null;
+}
+
+/** `null` se a Ficha em uso é a completa. */
+export function fichaSimplesEmUso(personagem: Personagem): FichaSimples | null {
+  const { tipo, tipoDeFicha, fichaSimples } = personagem;
+  return tipo === "npc" && tipoDeFicha === "simples" ? fichaSimples : null;
 }
 
 export function ehTipoDePersonagem(valor: unknown): valor is TipoDePersonagem {
@@ -23,25 +37,36 @@ export function ehTipoDePersonagem(valor: unknown): valor is TipoDePersonagem {
 export const formatoDosPersonagens: Formato<Personagem> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 3,
+  versao: 4,
   campo: "personagens",
-  ehValido: ({ tipo, nome, anotacoes }) =>
+  ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples }) =>
     ehTipoDePersonagem(tipo) &&
     typeof nome === "string" &&
     nome.trim() !== "" &&
-    ehTextoFormatado(anotacoes),
-  // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira.
-  migrar: (personagem, versao) =>
-    versao === 1
-      ? { ...personagem, anotacoes: migrarTexto(personagem.anotacoes) }
-      : personagem,
+    ehTextoFormatado(anotacoes) &&
+    (tipoDeFicha === "completa" || (tipoDeFicha === "simples" && fichaSimples !== null)) &&
+    (fichaSimples === null || ehFichaSimples(fichaSimples)),
+  // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira; até a
+  // 3, não havia Fichas.
+  migrar: (personagem, versao) => ({
+    ...personagem,
+    ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
+    tipoDeFicha: "completa",
+    fichaSimples: null,
+  }),
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,
   linksDe: ({ anotacoes }) => [{ links: linksDoTexto(anotacoes) }],
-  resumir: ({ tipo, imagem, anotacoes }) => ({
-    dados: [{ rotulo: "Tipo", valor: tipo === "pc" ? "PC" : "NPC" }],
-    imagem,
-    texto: anotacoes,
-  }),
+  resumir: (personagem) => {
+    const { tipo, imagem, anotacoes } = personagem;
+    const simples = fichaSimplesEmUso(personagem);
+    const { dados, secoes } = simples ? resumirFichaSimples(simples) : { dados: [] };
+    return {
+      dados: [{ rotulo: "Tipo", valor: tipo === "pc" ? "PC" : "NPC" }, ...dados],
+      imagem,
+      ...(secoes && { secoes }),
+      texto: anotacoes,
+    };
+  },
   naoEncontrado: falha("item-nao-encontrado", "Este Personagem não existe mais."),
 };

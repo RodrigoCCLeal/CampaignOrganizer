@@ -28,11 +28,11 @@ import {
   logico,
   objeto,
   texto,
+  problemasDe,
   textoFormatadoComConteudo,
   umaChaveDe,
   umDe,
   variante,
-  type Problema,
   type Regra,
 } from "./esquema";
 import { ehObjeto } from "./formato";
@@ -372,9 +372,7 @@ const regraDoEfeito = variante("tipo", {
 export const regraDosEfeitos: Regra = lista(regraDoEfeito);
 
 export function ehListaDeEfeitos(valor: unknown): valor is readonly Efeito[] {
-  const problemas: Problema[] = [];
-  regraDosEfeitos(valor, [], problemas);
-  return problemas.length === 0;
+  return problemasDe(regraDosEfeitos, valor).length === 0;
 }
 
 /** O que só se vê com todos os Efeitos do item: as chaves são o que a Ficha guarda. */

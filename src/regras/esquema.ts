@@ -16,6 +16,12 @@ export interface Problema {
 /** Anota os problemas do valor em `problemas`. */
 export type Regra = (valor: unknown, lugar: Lugar, problemas: Problema[]) => void;
 
+export function problemasDe(regra: Regra, valor: unknown): readonly Problema[] {
+  const problemas: Problema[] = [];
+  regra(valor, [], problemas);
+  return problemas;
+}
+
 export const FALTA = "falta";
 
 export type Campos = Readonly<Record<string, Regra>>;

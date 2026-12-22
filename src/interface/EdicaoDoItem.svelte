@@ -1,29 +1,32 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { Rascunho, TipoDaBiblioteca } from "../regras";
+  import type { Campo, Rascunho, Resultado } from "../regras";
   import CamposDoFormulario from "./CamposDoFormulario.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { RascunhoNaTela } from "./rascunho.svelte";
-  import { obterRegras } from "./regras";
   import RodapeDoFormulario from "./RodapeDoFormulario.svelte";
 
-  /** Altera Conteúdo próprio. Cada mudança que serve é salva na hora, como no resto do aplicativo. */
+  /**
+   * Altera Conteúdo próprio ou uma Ficha simples. Cada mudança que serve é salva na hora, como
+   * no resto do aplicativo.
+   */
   interface Props {
-    id: string;
-    tipo: TipoDaBiblioteca;
+    campos: readonly Campo[];
+    /** Os valores de agora. Só contam ao abrir o formulário. */
+    salvo: Rascunho | null;
+    aoSalvar: (rascunho: Rascunho) => Resultado;
     aoConcluir: () => void;
   }
 
-  let { id, tipo, aoConcluir }: Props = $props();
+  let { campos, salvo, aoSalvar, aoConcluir }: Props = $props();
 
-  const { acoes, ler } = obterRegras();
   /** Só tem valor enquanto o formulário está aberto ou o que está nele não serve. */
   const rascunho = obterNavegacao().lembrar("rascunho", new RascunhoNaTela());
 
-  const campos = $derived(ler((consultas) => consultas.formularioDaBiblioteca(tipo)));
   // Depois de aberto, quem manda é o formulário: o que foi salvo volta sem espaços sobrando.
   const retomado = rascunho.valor !== null;
-  rascunho.valor ??= ler((consultas) => consultas.rascunhoDoItem(id));
+  // svelte-ignore state_referenced_locally
+  rascunho.valor ??= salvo;
   let erro = $state("");
 
   // O Mestre saiu com algo que não servia: ele precisa ver de novo o que falta.
@@ -38,7 +41,7 @@
 
   function salvar(): boolean {
     if (!rascunho.valor) return true;
-    const resultado = acoes.alterarNaBiblioteca(id, rascunho.valor);
+    const resultado = aoSalvar(rascunho.valor);
     erro = resultado.ok ? "" : resultado.erro.mensagem;
     return resultado.ok;
   }
@@ -72,5 +75,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
+    /* O rodapé avança sobre o que vem depois, pensado para o fim da tela. Aqui há mais. */
+    padding-bottom: 2rem;
   }
 </style>

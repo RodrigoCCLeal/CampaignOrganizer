@@ -61,6 +61,19 @@
       </dl>
     {/if}
     {#if resumo.imagem}<Imagem imagem={resumo.imagem} alt={`Imagem de ${resumo.nome}`} />{/if}
+    {#each resumo.secoes ?? [] as { titulo, texto, itens } (titulo)}
+      <section aria-label={titulo}>
+        <h4>{titulo}</h4>
+        <TextoParaLer {texto} aoAbrirLink={(link) => consultarItem(barra, link)} />
+        {#each itens as item, indice (indice)}
+          <div>
+            <h5>{item.nome}</h5>
+            <TextoParaLer texto={item.texto} aoAbrirLink={(link) => consultarItem(barra, link)} />
+          </div>
+        {/each}
+      </section>
+    {/each}
+    {#if resumo.secoes?.length && resumo.texto.length > 0}<h4>Anotações</h4>{/if}
     <TextoParaLer texto={resumo.texto} aoAbrirLink={(link) => consultarItem(barra, link)} />
   </article>
 {:else}
@@ -106,6 +119,8 @@
 
   article > :global(.aviso),
   h3,
+  h4,
+  h5,
   p,
   dl,
   dd {
@@ -121,6 +136,21 @@
 
   p {
     color: var(--texto-discreto);
+  }
+
+  section {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  h4 {
+    padding-bottom: 0.125rem;
+    border-bottom: 1px solid var(--divisoria);
+    font-size: 1.125rem;
+  }
+
+  h5 {
+    font-size: 1rem;
   }
 
   dl {

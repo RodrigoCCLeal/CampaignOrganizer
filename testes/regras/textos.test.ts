@@ -82,7 +82,12 @@ describe("guardar o texto formatado", () => {
     regras = await reabrir();
     expect(regras.consultas.nota("n")).toEqual({ ...nota, texto: esperado });
     expect(regras.consultas.nota("v")?.texto).toEqual([]);
-    expect(regras.consultas.personagem("p")).toEqual({ ...personagem, anotacoes: esperado });
+    expect(regras.consultas.personagem("p")).toEqual({
+      ...personagem,
+      anotacoes: esperado,
+      tipoDeFicha: "completa",
+      fichaSimples: null,
+    });
 
     // Depois de uma mudança, o arquivo passa ao formato novo e continua abrindo igual.
     regras.acoes.alterarNota("n", { titulo: "Barovia" });

@@ -4,6 +4,7 @@
   import CitadoEm from "./CitadoEm.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
   import ExcluirItem from "./ExcluirItem.svelte";
+  import FichaDoPersonagem from "./FichaDoPersonagem.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import TipoDoPersonagem from "./TipoDoPersonagem.svelte";
@@ -47,6 +48,7 @@
       texto={personagem.anotacoes}
       aoMudar={(anotacoes) => acoes.alterarPersonagem(id, { anotacoes })}
     />
+    <FichaDoPersonagem {id} />
     <CitadoEm {id} />
   </div>
 {:else}
@@ -56,6 +58,9 @@
 
 <style>
   .tela {
+    /* A Ficha vem logo depois das anotações. */
+    --altura-minima-do-texto: 10rem;
+
     display: grid;
     gap: 1.25rem;
     max-width: 60rem;

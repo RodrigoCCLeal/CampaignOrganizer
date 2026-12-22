@@ -1,6 +1,7 @@
 import { ordemAlfabetica } from "./colecao";
 import { proximidade } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
+import type { SecaoDoItem } from "./tipos-da-biblioteca";
 
 /** Os tipos de item que podem ser citados em um texto e citar outros. */
 export type TipoDeItem = "nota" | "personagem" | "mapa";
@@ -24,6 +25,8 @@ export interface ConteudoDoResumo {
   readonly dados: readonly DadoDoResumo[];
   /** Referência relativa à pasta da Campanha. O arquivo pode ter sumido de lá. */
   readonly imagem: string | null;
+  /** Grupos de características, como as ações. Ausente se o item não as tem. */
+  readonly secoes?: readonly SecaoDoItem[];
   readonly texto: TextoFormatado;
 }
 

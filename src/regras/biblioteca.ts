@@ -14,6 +14,8 @@ import {
   montarItem,
   type ItemProprio,
 } from "./conteudo-proprio";
+import { estadoInicial } from "./estado-atual";
+import type { FichaSimples } from "./ficha-simples";
 import { emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
 import type { Portas } from "./portas";
@@ -323,6 +325,18 @@ export class Biblioteca {
       texto: conteudo.texto,
       // A licença do SRD pede que se diga que houve mudança.
       atribuicao: atribuicao && proprio ? `${atribuicao} ${AVISO_DE_COPIA}` : atribuicao,
+    };
+  }
+
+  /** Para o NPC que nasce de um Inimigo. Os dados não mudam mais: a Ficha pode usar os mesmos. */
+  copiarInimigo(id: string): { readonly ok: true; readonly ficha: FichaSimples } | Falha {
+    const entrada = this.#entradas.find(({ item }) => item.id === id);
+    if (entrada?.conteudo.tipo !== "inimigo") return foraDaBiblioteca;
+    const { conteudo, atribuicao } = entrada;
+    const { dados, texto } = conteudo;
+    return {
+      ok: true,
+      ficha: { dados, texto, ...(atribuicao !== null && { atribuicao }), estado: estadoInicial },
     };
   }
 

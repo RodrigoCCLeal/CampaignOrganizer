@@ -430,7 +430,7 @@ export function descreverInimigo(inimigo: DadosDeInimigo): ConteudoDoItem {
   return {
     descricao: identificar(inimigo),
     dados: [
-      { rotulo: "CA", valor: comObservacao(String(ca.valor), ca.descricao) },
+      { rotulo: "CA", valor: escreverCa(ca) },
       { rotulo: "PV", valor: comObservacao(String(pv.media), pv.formula) },
       { rotulo: "Deslocamento", valor: escreverDeslocamento(inimigo.deslocamento) },
       ...opcionais
@@ -450,6 +450,10 @@ export function descreverInimigo(inimigo: DadosDeInimigo): ConteudoDoItem {
     })),
     secoes: listarSecoes(inimigo),
   };
+}
+
+export function escreverCa({ valor, descricao }: DadosDeInimigo["ca"]): string {
+  return comObservacao(String(valor), descricao);
 }
 
 /** Como no livro: "Besta Média, imparcial". */
@@ -498,6 +502,11 @@ function escreverDefesas(defesas: readonly DefesaContraDano[] = []): string {
       return condicao === undefined ? nomes : `${nomes} ${condicao}`;
     })
     .join("; ");
+}
+
+/** O que ele pode fazer em combate, para consultar de relance. */
+export function secoesDasAcoes({ tracos: _, ...inimigo }: DadosDeInimigo): SecaoDoItem[] {
+  return listarSecoes(inimigo);
 }
 
 function listarSecoes(inimigo: DadosDeInimigo): SecaoDoItem[] {

@@ -6,6 +6,7 @@ import {
   inteiro,
   juntarProblemas,
   objeto,
+  problemasDe,
   texto,
   textoFormatadoSemLinks,
   umDe,
@@ -15,6 +16,7 @@ import {
   type Regra,
 } from "./esquema";
 import { ehObjeto, interpretar } from "./formato";
+import { congelar } from "./imutavel";
 import { falha, type Falha } from "./resultado";
 import { sistemas } from "./sistemas";
 import {
@@ -68,8 +70,7 @@ export function lerPacote(conteudo: string): PacoteLido {
   }
 
   const { versaoDoFormato: _, ...dados } = lido.conteudo;
-  const problemas: Problema[] = [];
-  regraDoPacote(dados, [], problemas);
+  const problemas = problemasDe(regraDoPacote, dados);
   if (problemas.length > 0) return recusar(dados, problemas);
   return { ok: true, pacote: congelar(dados) as unknown as Pacote };
 }
@@ -160,13 +161,6 @@ const conferirItem = regraDoItem({
   chave: chaveDeConteudoBase,
   referencia: objeto({ pagina: inteiro(1) }),
 });
-
-export function congelar<T extends object>(dados: T): T {
-  for (const valor of Object.values(dados)) {
-    if (typeof valor === "object" && valor !== null) congelar(valor);
-  }
-  return Object.freeze(dados);
-}
 
 type Dados = Readonly<Record<string, unknown>>;
 

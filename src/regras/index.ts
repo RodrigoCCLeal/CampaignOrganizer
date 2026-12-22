@@ -25,7 +25,10 @@ import {
 } from "./copias-de-seguranca";
 import { Gravador, type Gravacao } from "./gravador";
 import type { Campo, Opcao, Rascunho } from "./formulario";
+import type { Condicao } from "./dnd5e";
 import type { EfeitoDescrito } from "./efeitos";
+import { opcoesDeCondicao, type MudancaDoEstado } from "./estado-atual";
+import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Links, type Citacao, type ItemDaCampanha, type Resumo } from "./links";
 import { Lixeira, type ItemNaLixeira, type ResultadoDeApagar } from "./lixeira";
@@ -39,8 +42,10 @@ import { Notas, type FiltroDeNotas, type MudancaDeNota, type NovaNota } from "./
 import type { Personagem } from "./personagem";
 import {
   Personagens,
+  type FichaDescrita,
   type FiltroDePersonagens,
   type MudancaDePersonagem,
+  type NovaFicha,
   type NovoPersonagem,
 } from "./personagens";
 import { pastaDeCampanha, type Portas } from "./portas";
@@ -69,6 +74,7 @@ export type { Campanha, Evolucao } from "./campanha";
 export type { AvisoDasCopias, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
+export type { Condicao } from "./dnd5e";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export {
   Enquadramento,
@@ -96,8 +102,16 @@ export type { CorDeMarcador, IconeDeMarcador, Marcador, TipoDeMarcador } from ".
 export type { FiltroDeMarcadores, MarcadorNoMapa, MudancaDeMarcador } from "./marcadores";
 export type { Nota } from "./nota";
 export type { FiltroDeNotas, MudancaDeNota, NovaNota } from "./notas";
-export type { Personagem, TipoDePersonagem } from "./personagem";
-export type { FiltroDePersonagens, MudancaDePersonagem, NovoPersonagem } from "./personagens";
+export type { Personagem, TipoDeFicha, TipoDePersonagem } from "./personagem";
+export type {
+  FichaDescrita,
+  FiltroDePersonagens,
+  MudancaDePersonagem,
+  NovaFicha,
+  NovoPersonagem,
+} from "./personagens";
+export type { EstadoDescrito, MudancaDoEstado } from "./estado-atual";
+export type { FichaSimplesDescrita } from "./ficha-simples";
 export {
   ErroDeArmazenamento,
   type Armazenamento,
@@ -182,6 +196,18 @@ export interface Acoes {
   escolherImagemDaNota(id: string, origem: string): Promise<Resultado>;
   criarPersonagem(novo: NovoPersonagem): ResultadoDaCriacao;
   alterarPersonagem(id: string, mudanca: MudancaDePersonagem): Resultado;
+  /**
+   * Troca a Ficha de um NPC. A simples nunca se perde: fica guardada enquanto ele usa a
+   * completa, ou enquanto é PC, e volta como estava.
+   */
+  escolherFicha(id: string, ficha: NovaFicha): Resultado;
+  /**
+   * Os dados da Ficha simples em uso; o estado não muda. O `rascunho` parte de
+   * `consultas.rascunhoDaFicha`.
+   */
+  alterarFichaSimples(id: string, rascunho: Rascunho): Resultado;
+  /** PV atuais, PV temporários e condições da Ficha em uso. Só o que for dado muda. */
+  alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado;
   /** Cria outro, independente do original. */
   duplicarPersonagem(id: string): ResultadoDaCriacao;
   /** Como `escolherImagemDaNota`. */
@@ -270,6 +296,14 @@ export interface Consultas {
   /** Os da Campanha aberta, em ordem alfabética. */
   personagens(filtro?: FiltroDePersonagens): readonly Personagem[];
   personagem(id: string): Personagem | null;
+  /** A Ficha em uso, pronta para a tela; `null` se o Personagem não existir. */
+  ficha(id: string): FichaDescrita | null;
+  /** O que pedir em uma Ficha simples, como `formularioDaBiblioteca`. */
+  formularioDaFicha(): readonly Campo[];
+  /** Os valores do formulário; `null` se o Personagem não usa uma Ficha simples. */
+  rascunhoDaFicha(id: string): Rascunho | null;
+  /** Todas as que podem ser marcadas em uma Ficha. */
+  condicoes(): readonly Opcao<Condicao>[];
   /** Os da Campanha aberta, em ordem alfabética. */
   mapas(): readonly Mapa[];
   mapa(id: string): Mapa | null;
@@ -357,7 +391,13 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   };
   const gravador = new Gravador(portas.armazenamento, avisar);
   const notas = new Notas(portas, gravador, avisar);
-  const personagens = new Personagens(portas, gravador, avisar);
+  const biblioteca = new Biblioteca(portas, gravador, avisar);
+  const personagens = new Personagens(
+    portas,
+    gravador,
+    (inimigo) => biblioteca.copiarInimigo(inimigo),
+    avisar,
+  );
   const mapas = new Mapas(portas, gravador, avisar);
   const fontes = { nota: notas.fonte, personagem: personagens.fonte, mapa: mapas.fonte };
   const links = new Links(fontes);
@@ -371,7 +411,6 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   );
   const recentes = new Recentes(portas, gravador, avisar);
   const preferencias = new Preferencias(portas, gravador, avisar);
-  const biblioteca = new Biblioteca(portas, gravador, avisar);
 
   // As ações demoradas acontecem uma de cada vez, na ordem em que foram pedidas.
   let ultimaDaFila: Promise<unknown> = Promise.resolve();
@@ -417,6 +456,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       escolherImagemDaNota: (id, origem) => naFila(() => notas.escolherImagem(id, origem)),
       criarPersonagem: (novo) => personagens.criar(novo),
       alterarPersonagem: (id, mudanca) => personagens.alterar(id, mudanca),
+      escolherFicha: (id, ficha) => personagens.escolherFicha(id, ficha),
+      alterarFichaSimples: (id, rascunho) => personagens.alterarFichaSimples(id, rascunho),
+      alterarEstado: (id, mudanca) => personagens.alterarEstado(id, mudanca),
       duplicarPersonagem: (id) => personagens.duplicar(id),
       escolherImagemDoPersonagem: (id, origem) =>
         naFila(() => personagens.escolherImagem(id, origem)),
@@ -451,6 +493,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       etiquetasDasNotas: () => notas.etiquetas(),
       personagens: (filtro) => personagens.listar(filtro),
       personagem: (id) => personagens.achar(id),
+      ficha: (id) => personagens.ficha(id),
+      formularioDaFicha: () => camposDaFichaSimples,
+      rascunhoDaFicha: (id) => personagens.rascunhoDaFicha(id),
+      condicoes: () => opcoesDeCondicao,
       mapas: () => mapas.lista,
       mapa: (id) => mapas.achar(id),
       marcadores: (mapa, filtro) => mapas.marcadores.listar(mapa, filtro),

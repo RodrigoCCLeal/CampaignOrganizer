@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { TipoDePersonagem } from "../regras";
+  import { lerEscolha, type FichaEscolhida } from "./escolha-da-ficha";
+  import EscolhaDaFicha from "./EscolhaDaFicha.svelte";
   import ListaDeItens from "./ListaDeItens.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
@@ -11,6 +13,11 @@
   const novo = navegacao.lembrar<{ tipo: TipoDePersonagem; nome: string }>("novo", {
     tipo: "npc",
     nome: "",
+  });
+  const ficha = navegacao.lembrar<FichaEscolhida>("ficha", {
+    origem: "completa",
+    inimigo: "",
+    busca: "",
   });
   const filtro = navegacao.lembrar<{ tipo: TipoDePersonagem | ""; nome: string }>("filtro", {
     tipo: "",
@@ -34,10 +41,14 @@
 
   function criar(evento: SubmitEvent): void {
     evento.preventDefault();
-    const criacao = acoes.criarPersonagem(novo);
+    const criacao = acoes.criarPersonagem({
+      ...novo,
+      ...(novo.tipo === "npc" && { ficha: lerEscolha(ficha) }),
+    });
     erro = criacao.ok ? "" : criacao.erro.mensagem;
     if (!criacao.ok) return;
     novo.nome = "";
+    ficha.busca = ficha.inimigo = "";
     navegacao.abrir("personagens", criacao.id);
   }
 </script>
@@ -46,11 +57,14 @@
   <h1>Personagens</h1>
 
   <form onsubmit={criar}>
-    <label>
-      Nome do novo Personagem
-      <input type="text" bind:value={novo.nome} />
-    </label>
-    <TipoDoPersonagem tipo={novo.tipo} aoMudar={(tipo) => (novo.tipo = tipo)} />
+    <div class="linha">
+      <label>
+        Nome do novo Personagem
+        <input type="text" bind:value={novo.nome} />
+      </label>
+      <TipoDoPersonagem tipo={novo.tipo} aoMudar={(tipo) => (novo.tipo = tipo)} />
+    </div>
+    {#if novo.tipo === "npc"}<EscolhaDaFicha escolha={ficha} />{/if}
     <button type="submit" class="principal">Criar Personagem</button>
   </form>
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
@@ -99,6 +113,16 @@
   }
 
   form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  form button {
+    justify-self: start;
+  }
+
+  .linha {
     display: flex;
     align-items: end;
     gap: 1.25rem;

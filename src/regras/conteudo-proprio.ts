@@ -1,17 +1,12 @@
 import { ArquivoDeDados } from "./arquivo-de-dados";
-import { escreverProblema, inteiro, juntarProblemas, objeto, texto, type Problema } from "./esquema";
+import { escreverProblema, inteiro, juntarProblemas, objeto, problemasDe, texto } from "./esquema";
 import { ehObjeto } from "./formato";
-import {
-  arrumar,
-  camposQueFaltam,
-  escreverNoFormulario,
-  preencher,
-  type Campo,
-  type Rascunho,
-} from "./formulario";
+import { preencher, type Campo, type Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
-import { congelar, regraDoItem } from "./pacote";
+import { congelar } from "./imutavel";
+import { regraDoItem } from "./pacote";
 import type { Portas } from "./portas";
+import { montarDoRascunho } from "./preenchimento";
 import { falha, type Falha, type Resultado } from "./resultado";
 import {
   camposDosDados,
@@ -78,7 +73,7 @@ export class ConteudoProprio {
     const leitura = await this.#arquivo.carregar((lido) => {
       const chaves = new Set<string>();
       for (const item of lido.itens) {
-        const problemas = conferir(item);
+        const problemas = problemasDe(regraDoItemProprio, item);
         const identidade = ehObjeto(item) ? `${String(item.tipo)}:${String(item.chave)}` : "";
         if (problemas.length === 0 && !chaves.has(identidade)) {
           chaves.add(identidade);
@@ -181,24 +176,11 @@ export function montarItem(
   rascunho: Rascunho,
   { tipo, chave, atribuicao }: Pick<ItemProprio, "tipo" | "chave" | "atribuicao">,
 ): { readonly ok: true; readonly item: ItemProprio } | Falha {
-  const arrumado = arrumar(campos, rascunho);
-  let problemas = camposQueFaltam(campos, arrumado);
-  const item = { nomeOriginal: arrumado.nome, ...arrumado, tipo, chave, atribuicao };
-  if (problemas.length === 0) problemas = conferir(item);
-  if (problemas.length > 0) {
-    const escritos = problemas.map((problema) => escreverNoFormulario(campos, problema));
-    return falha("dados-invalidos", `${juntarProblemas(escritos)}.`);
-  }
-  return { ok: true, item: congelar(copiar(item)) as unknown as ItemProprio };
-}
-
-function conferir(item: unknown): readonly Problema[] {
-  const problemas: Problema[] = [];
-  regraDoItemProprio(item, [], problemas);
-  return problemas;
-}
-
-/** Os dados são JSON: assim, nada do que a tela ainda tem na mão é congelado ou muda o item. */
-function copiar<T>(dados: T): T {
-  return JSON.parse(JSON.stringify(dados)) as T;
+  const montado = montarDoRascunho<ItemProprio>(
+    campos,
+    rascunho,
+    regraDoItemProprio,
+    (arrumado) => ({ nomeOriginal: arrumado.nome, ...arrumado, tipo, chave, atribuicao }),
+  );
+  return montado.ok ? { ok: true, item: montado.dados } : montado;
 }
