@@ -121,11 +121,16 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 
 ## Fichas
 
-- Um `Personagem` guarda `tipoDeFicha`, a que ele usa enquanto é NPC, e `fichaSimples`. A Ficha de um PC é sempre a completa, que ainda não tem conteúdo. `consultas.ficha(id)` devolve a que está em uso, pronta para a tela.
+- Um `Personagem` guarda `tipoDeFicha`, a que ele usa enquanto é NPC, `fichaSimples` e `fichaCompleta`. A Ficha de um PC é sempre a completa. `consultas.ficha(id)` devolve a que está em uso, pronta para a tela.
 - A Ficha simples (`src/regras/ficha-simples.ts`) nunca se perde: se o NPC vira PC ou passa à completa, ela fica guardada (`simplesGuardada`) e volta como estava. Por isso, `escolherFicha` recusa trocá-la pela cópia de um Inimigo.
 - Ela tem os `dados` e o `texto` de um Inimigo, com a mesma regra, o mesmo formulário e o mesmo cálculo (`src/regras/inimigo.ts`). A que nasce de um Inimigo é uma cópia, sem guardar de qual; leva só a `atribuicao` que a licença exige. A do zero começa com os números do Plebeu do SRD, sem o ataque.
 - Uma mudança na regra do Inimigo que recuse o que antes valia impediria abrir Campanhas antigas: suba também a versão de `personagens.json` e migre as Fichas.
 - O que muda em jogo é o `EstadoAtual` (`src/regras/estado-atual.ts`): PV atuais, PV temporários e condições, à parte dos dados e sem conhecer o tipo de Ficha. Só `alterarEstado` o muda; editar a Ficha, não. `pvAtuais` é `null` com todos os PV, para acompanhar o máximo, e um número anotado não se perde se o máximo diminuir: vale o menor dos dois.
+- Da Ficha completa (`src/regras/ficha-completa.ts`), o arquivo guarda só as escolhas (raça, sub-raça, classe, nível e atributos como foram digitados, antes de qualquer aumento) e o `EstadoAtual`. Nenhum valor calculado é gravado: `calcularFicha` (`src/regras/calculo-da-ficha.ts`) refaz tudo a cada consulta. Uma escolha nova sobe a versão de `personagens.json`.
+- Cada `ValorDaFicha` tem uma `chave` única (como `pericia:atletismo`), as `parcelas`, que somam o valor, o que falta para calculá-lo (`faltam`; então `valor` é `null`, nunca zero) e as `ressalvas`: o que pode mudá-lo e ainda não entrou na conta. Com alguma ressalva, a tela o mostra como "parcial".
+- O cálculo base aplica só os Efeitos sem escolha da raça, da sub-raça e da classe que são aumento de atributo com número fixo ou proficiência em perícias e salvaguardas. Os outros ficam em `foraDoCalculo`, e `valoresQueMuda` diz quais valores cada um deixa parciais. Quem passar a aplicar um Efeito deve tirá-lo de `foraDaConta`.
+- Os PV são o dado inteiro no 1º nível e a média nos seguintes, com o modificador de Constituição em todos e o mínimo de 1 PV por nível depois do 1º. Sem os PV máximos, `EstadoDescrito.pvMaximos` é `null`, e os PV atuais aceitam qualquer número a partir de 0.
+- Raça, sub-raça e classe entram em `citados`. Uma ausente da Biblioteca continua escolhida, e a Ficha diz em `ausentes` qual Pacote falta.
 - No resumo da barra, `secoes` traz grupos de características, como as ações.
 
 ## Lixeira

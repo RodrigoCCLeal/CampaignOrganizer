@@ -1,5 +1,5 @@
 import { condicoes, type Condicao } from "./dnd5e";
-import { maiuscula } from "./escrita";
+import { comObservacao, maiuscula } from "./escrita";
 import { comCondicao, inteiro, lista, objeto, umaChaveDe, problemasDe, type Regra } from "./esquema";
 import { opcoesDe, type Opcao } from "./formulario";
 import type { DadoDoResumo } from "./links";
@@ -23,8 +23,10 @@ export interface MudancaDoEstado {
 }
 
 export interface EstadoDescrito {
-  readonly pvAtuais: number;
-  readonly pvMaximos: number;
+  /** `null` se, sem o máximo, o Mestre não anotou nenhum. */
+  readonly pvAtuais: number | null;
+  /** `null` se ainda não dá para calculá-lo, em uma Ficha completa com escolhas faltando. */
+  readonly pvMaximos: number | null;
   readonly pvTemporarios: number;
   /** Os nomes estão em `consultas.condicoes`. */
   readonly condicoes: readonly Condicao[];
@@ -52,11 +54,12 @@ export const opcoesDeCondicao: readonly Opcao<Condicao>[] = opcoesDe(
 
 export function mudarEstado(
   estado: EstadoAtual,
-  pvMaximos: number,
+  pvMaximos: number | null,
   { pvAtuais, pvTemporarios, condicoes }: MudancaDoEstado,
 ): { readonly ok: true; readonly estado: EstadoAtual } | Falha {
-  if (pvAtuais !== undefined && !serve(inteiro(0, pvMaximos), pvAtuais)) {
-    return falha("dados-invalidos", `Os PV atuais devem ser um número inteiro de 0 a ${pvMaximos}.`);
+  if (pvAtuais !== undefined && !serve(inteiro(0, pvMaximos ?? undefined), pvAtuais)) {
+    const limite = pvMaximos === null ? "a partir de 0" : `de 0 a ${pvMaximos}`;
+    return falha("dados-invalidos", `Os PV atuais devem ser um número inteiro ${limite}.`);
   }
   if (pvTemporarios !== undefined && !serve(pv, pvTemporarios)) {
     return falha("dados-invalidos", "Os PV temporários devem ser um número inteiro a partir de 0.");
@@ -79,12 +82,17 @@ function serve(regra: Regra, valor: unknown): boolean {
   return problemasDe(regra, valor).length === 0;
 }
 
-/** Para o resumo: o que não está acontecendo não aparece. */
-export function escreverEstado(estado: EstadoAtual, pvMaximos: number): readonly DadoDoResumo[] {
+/** Para o resumo: o que não está acontecendo não aparece. `observacao` é sobre os PV máximos. */
+export function escreverEstado(
+  estado: EstadoAtual,
+  pvMaximos: number | null,
+  observacao?: string,
+): readonly DadoDoResumo[] {
   const { pvAtuais, pvTemporarios, condicoes: marcadas } = descreverEstado(estado, pvMaximos);
   const nomes = marcadas.map((condicao) => condicoes[condicao]).join(", ");
+  const pv = pvMaximos === null ? pvAtuais : `${pvAtuais} de ${pvMaximos}`;
   return [
-    { rotulo: "PV", valor: `${pvAtuais} de ${pvMaximos}` },
+    ...(pv === null ? [] : [{ rotulo: "PV", valor: comObservacao(String(pv), observacao) }]),
     ...(pvTemporarios > 0 ? [{ rotulo: "PV temporários", valor: String(pvTemporarios) }] : []),
     ...(nomes ? [{ rotulo: "Condições", valor: nomes }] : []),
   ];
@@ -92,7 +100,8 @@ export function escreverEstado(estado: EstadoAtual, pvMaximos: number): readonly
 
 export function descreverEstado(
   { pvAtuais, pvTemporarios, condicoes }: EstadoAtual,
-  pvMaximos: number,
+  pvMaximos: number | null,
 ): EstadoDescrito {
-  return { pvAtuais: Math.min(pvAtuais ?? pvMaximos, pvMaximos), pvMaximos, pvTemporarios, condicoes };
+  const atuais = pvMaximos === null ? pvAtuais : Math.min(pvAtuais ?? pvMaximos, pvMaximos);
+  return { pvAtuais: atuais, pvMaximos, pvTemporarios, condicoes };
 }

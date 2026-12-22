@@ -87,6 +87,7 @@ describe("guardar o texto formatado", () => {
       anotacoes: esperado,
       tipoDeFicha: "completa",
       fichaSimples: null,
+      fichaCompleta: null,
     });
 
     // Depois de uma mudança, o arquivo passa ao formato novo e continua abrindo igual.

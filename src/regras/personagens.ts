@@ -1,17 +1,32 @@
-import { Colecao, type ItensGuardados } from "./colecao";
+import { Colecao, type Formato, type ItensGuardados } from "./colecao";
+import {
+  descreverFichaCompleta,
+  opcoesDaFicha,
+  resumirFichaCompleta,
+  type FichaCompletaDescrita,
+  type OpcoesDaFicha,
+} from "./descricao-da-ficha";
 import { mudarEstado, type MudancaDoEstado } from "./estado-atual";
+import {
+  fichaEmBranco,
+  mudarFichaCompleta,
+  type BibliotecaDaFicha,
+  type FichaCompleta,
+  type MudancaDaFichaCompleta,
+} from "./ficha-completa";
 import {
   descreverFichaSimples,
   desmontarFichaSimples,
   editarFichaSimples,
   fichaDoZero,
+  resumirFichaSimples,
   type FichaSimples,
   type FichaSimplesDescrita,
 } from "./ficha-simples";
 import type { Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
 import type { ItensCitados } from "./itens-citados";
-import type { FonteDeItens } from "./links";
+import type { ConteudoDoResumo, FonteDeItens } from "./links";
 import type { FonteDaLixeira } from "./lixeira";
 import { nomeDaCopia } from "./nome-da-copia";
 import {
@@ -39,12 +54,6 @@ export type NovaFicha =
   /** `inimigo` é o identificador, na Biblioteca, daquele de que ela é cópia. Ausente, do zero. */
   | { readonly tipo: "simples"; readonly inimigo?: string };
 
-export interface FichaCompletaDescrita {
-  readonly tipo: "completa";
-  /** Há também uma Ficha simples, fora de uso, que um NPC pode voltar a usar. */
-  readonly simplesGuardada: boolean;
-}
-
 /** O que a tela mostra da Ficha em uso. */
 export type FichaDescrita = FichaCompletaDescrita | FichaSimplesDescrita;
 
@@ -52,6 +61,11 @@ export type FichaDescrita = FichaCompletaDescrita | FichaSimplesDescrita;
 export type CopiarInimigo = (
   id: string,
 ) => { readonly ok: true; readonly ficha: FichaSimples } | Falha;
+
+/** O que as Fichas usam da Biblioteca. */
+export interface BibliotecaDasFichas extends BibliotecaDaFicha {
+  copiarInimigo: CopiarInimigo;
+}
 
 export interface MudancaDePersonagem extends Partial<Omit<NovoPersonagem, "ficha">> {
   /** Só para retirar. Escolher uma imagem é outra ação, porque a copia. */
@@ -68,17 +82,21 @@ export interface FiltroDePersonagens {
 export class Personagens {
   readonly #colecao: Colecao<Personagem>;
 
-  readonly #copiarInimigo: CopiarInimigo;
+  readonly #biblioteca: BibliotecaDasFichas;
 
   constructor(
     portas: Portas,
     gravador: Gravador,
     citados: ItensCitados,
-    copiarInimigo: CopiarInimigo,
+    biblioteca: BibliotecaDasFichas,
     aoMudar: () => void,
   ) {
-    this.#copiarInimigo = copiarInimigo;
-    this.#colecao = new Colecao(formatoDosPersonagens, portas, gravador, citados, aoMudar);
+    this.#biblioteca = biblioteca;
+    const formato: Formato<Personagem> = {
+      ...formatoDosPersonagens,
+      resumir: (personagem) => this.#resumir(personagem),
+    };
+    this.#colecao = new Colecao(formato, portas, gravador, citados, aoMudar);
   }
 
   /** Para os links, as citações e a Lixeira. */
@@ -107,7 +125,32 @@ export class Personagens {
     const simples = fichaSimplesEmUso(personagem);
     return simples
       ? descreverFichaSimples(simples)
-      : { tipo: "completa", simplesGuardada: personagem.fichaSimples !== null };
+      : descreverFichaCompleta(
+          personagem.fichaCompleta ?? fichaEmBranco,
+          this.#biblioteca,
+          personagem.fichaSimples !== null,
+        );
+  }
+
+  #resumir(personagem: Personagem): ConteudoDoResumo {
+    const { tipo, imagem, anotacoes, fichaCompleta } = personagem;
+    const simples = fichaSimplesEmUso(personagem);
+    const { dados, secoes, ...daFicha }: Partial<ConteudoDoResumo> = simples
+      ? resumirFichaSimples(simples)
+      : resumirFichaCompleta(fichaCompleta ?? fichaEmBranco, this.#biblioteca);
+    return {
+      ...daFicha,
+      dados: [{ rotulo: "Tipo", valor: tipo === "pc" ? "PC" : "NPC" }, ...(dados ?? [])],
+      imagem,
+      ...(secoes && { secoes, tituloDoTexto: "Anotações" }),
+      texto: anotacoes,
+    };
+  }
+
+  /** `null` se o Personagem não usa a Ficha completa. */
+  opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null {
+    const achado = this.#comFichaCompleta(id);
+    return achado.ok ? opcoesDaFicha(achado.ficha, this.#biblioteca) : null;
   }
 
   criar({ tipo, nome, anotacoes = [], ficha }: NovoPersonagem): ResultadoDaCriacao {
@@ -127,13 +170,14 @@ export class Personagens {
       anotacoes,
       tipoDeFicha: ficha?.tipo ?? "completa",
       fichaSimples,
+      fichaCompleta: null,
       imagem: null,
     }));
   }
 
   #fichaNova(inimigo: string | undefined): ReturnType<CopiarInimigo> {
     if (inimigo === undefined) return { ok: true, ficha: fichaDoZero };
-    return inimigo === "" ? inimigoObrigatorio : this.#copiarInimigo(inimigo);
+    return inimigo === "" ? inimigoObrigatorio : this.#biblioteca.copiarInimigo(inimigo);
   }
 
   alterar(id: string, mudanca: MudancaDePersonagem): Resultado {
@@ -189,13 +233,40 @@ export class Personagens {
     return this.#colecao.trocar({ ...achado.item, fichaSimples: editada.ficha });
   }
 
-  alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado {
-    const achado = this.#comFichaSimples(id);
+  alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado {
+    const achado = this.#comFichaCompleta(id);
     if (!achado.ok) return achado;
-    const { item, ficha } = achado;
-    const mudado = mudarEstado(ficha.estado, ficha.dados.pv.media, mudanca);
+    const mudada = mudarFichaCompleta(achado.ficha, mudanca, this.#biblioteca);
+    if (!mudada.ok) return mudada;
+    return this.#colecao.trocar({ ...achado.item, fichaCompleta: mudada.ficha });
+  }
+
+  alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado {
+    const achado = this.#colecao.localizar(id);
+    if (!achado.ok) return achado;
+    const { item } = achado;
+    const simples = fichaSimplesEmUso(item);
+    if (simples) {
+      const mudado = mudarEstado(simples.estado, simples.dados.pv.media, mudanca);
+      if (!mudado.ok) return mudado;
+      return this.#colecao.trocar({ ...item, fichaSimples: { ...simples, estado: mudado.estado } });
+    }
+    const completa = item.fichaCompleta ?? fichaEmBranco;
+    const { pv } = descreverFichaCompleta(completa, this.#biblioteca, false);
+    const mudado = mudarEstado(completa.estado, pv.valor, mudanca);
     if (!mudado.ok) return mudado;
-    return this.#colecao.trocar({ ...item, fichaSimples: { ...ficha, estado: mudado.estado } });
+    return this.#colecao.trocar({ ...item, fichaCompleta: { ...completa, estado: mudado.estado } });
+  }
+
+  /** Para as ações que mudam a Ficha completa, que precisa ser a que está em uso. */
+  #comFichaCompleta(
+    id: string,
+  ): { readonly ok: true; readonly item: Personagem; readonly ficha: FichaCompleta } | Falha {
+    const achado = this.#colecao.localizar(id);
+    if (!achado.ok) return achado;
+    const { item } = achado;
+    if (fichaSimplesEmUso(item)) return semFichaCompleta;
+    return { ok: true, item, ficha: item.fichaCompleta ?? fichaEmBranco };
   }
 
   /** Para as ações que mudam a Ficha simples, que precisa ser a que está em uso. */
@@ -238,5 +309,6 @@ const jaTemFichaSimples = falha(
   "dados-invalidos",
   "Este NPC já tem uma Ficha simples. Para partir de um Inimigo, crie outro NPC.",
 );
+const semFichaCompleta = falha("dados-invalidos", "Este Personagem não usa uma Ficha completa.");
 const semFichaSimples = falha("dados-invalidos", "Este Personagem não usa uma Ficha simples.");
 const tipoObrigatorio = falha("dados-invalidos", "Escolha se o Personagem é PC ou NPC.");

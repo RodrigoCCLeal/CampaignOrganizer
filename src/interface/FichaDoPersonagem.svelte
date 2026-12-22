@@ -5,6 +5,7 @@
   import { lerEscolha, type FichaEscolhida } from "./escolha-da-ficha";
   import EscolhaDaFicha from "./EscolhaDaFicha.svelte";
   import EstadoAtual from "./EstadoAtual.svelte";
+  import FichaCompleta from "./FichaCompleta.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
 
@@ -55,7 +56,7 @@
       {/if}
       {#if ficha.atribuicao}<p class="discreto">{ficha.atribuicao}</p>{/if}
     {:else}
-      <p class="discreto">A Ficha completa ainda não tem conteúdo.</p>
+      <FichaCompleta {id} {ficha} />
       {#if ficha.simplesGuardada}
         <p>
           A Ficha simples dele está guardada, como estava.

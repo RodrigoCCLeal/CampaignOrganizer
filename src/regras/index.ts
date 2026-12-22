@@ -28,6 +28,8 @@ import type { Campo, Opcao, Rascunho } from "./formulario";
 import type { Condicao } from "./dnd5e";
 import type { EfeitoDescrito } from "./efeitos";
 import { opcoesDeCondicao, type MudancaDoEstado } from "./estado-atual";
+import type { OpcoesDaFicha } from "./descricao-da-ficha";
+import type { MudancaDaFichaCompleta } from "./ficha-completa";
 import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { ItensCitados } from "./itens-citados";
@@ -119,6 +121,14 @@ export type {
   NovoPersonagem,
 } from "./personagens";
 export type { EstadoDescrito, MudancaDoEstado } from "./estado-atual";
+export type {
+  AtributoDaFicha,
+  EfeitoForaDoCalculo,
+  Parcela,
+  ValorDaFicha,
+} from "./calculo-da-ficha";
+export type { FichaCompletaDescrita, OpcoesDaFicha } from "./descricao-da-ficha";
+export type { MudancaDaFichaCompleta } from "./ficha-completa";
 export type { FichaSimplesDescrita } from "./ficha-simples";
 export {
   ErroDeArmazenamento,
@@ -214,6 +224,11 @@ export interface Acoes {
    * `consultas.rascunhoDaFicha`.
    */
   alterarFichaSimples(id: string, rascunho: Rascunho): Resultado;
+  /**
+   * As escolhas da Ficha completa em uso: raça, sub-raça, classe, nível e atributos. Só o que
+   * for dado muda, e `null` volta a ser algo por escolher.
+   */
+  alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado;
   /** PV atuais, PV temporários e condições da Ficha em uso. Só o que for dado muda. */
   alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado;
   /** Cria outro, independente do original. */
@@ -306,6 +321,8 @@ export interface Consultas {
   personagem(id: string): Personagem | null;
   /** A Ficha em uso, pronta para a tela; `null` se o Personagem não existir. */
   ficha(id: string): FichaDescrita | null;
+  /** O que oferecer em cada escolha; `null` se o Personagem não usa uma Ficha completa. */
+  opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null;
   /** O que pedir em uma Ficha simples, como `formularioDaBiblioteca`. */
   formularioDaFicha(): readonly Campo[];
   /** Os valores do formulário; `null` se o Personagem não usa uma Ficha simples. */
@@ -413,7 +430,13 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     portas,
     gravador,
     citados,
-    (inimigo) => biblioteca.copiarInimigo(inimigo),
+    {
+      copiarInimigo: (id) => biblioteca.copiarInimigo(id),
+      conteudo: (id) => biblioteca.conteudo(id),
+      doTipo: (tipo) => biblioteca.doTipo(tipo),
+      nomear: biblioteca.nomear,
+      nomeDoLink: (id): string => links.nomeDoLink(id),
+    },
     avisar,
   );
   const mapas = new Mapas(portas, gravador, citados, avisar);
@@ -476,6 +499,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarPersonagem: (id, mudanca) => personagens.alterar(id, mudanca),
       escolherFicha: (id, ficha) => personagens.escolherFicha(id, ficha),
       alterarFichaSimples: (id, rascunho) => personagens.alterarFichaSimples(id, rascunho),
+      alterarFichaCompleta: (id, mudanca) => personagens.alterarFichaCompleta(id, mudanca),
       alterarEstado: (id, mudanca) => personagens.alterarEstado(id, mudanca),
       duplicarPersonagem: (id) => personagens.duplicar(id),
       escolherImagemDoPersonagem: (id, origem) =>
@@ -512,6 +536,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagens: (filtro) => personagens.listar(filtro),
       personagem: (id) => personagens.achar(id),
       ficha: (id) => personagens.ficha(id),
+      opcoesDaFichaCompleta: (id) => personagens.opcoesDaFichaCompleta(id),
       formularioDaFicha: () => camposDaFichaSimples,
       rascunhoDaFicha: (id) => personagens.rascunhoDaFicha(id),
       condicoes: () => opcoesDeCondicao,

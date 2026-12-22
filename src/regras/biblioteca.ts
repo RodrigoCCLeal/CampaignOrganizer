@@ -217,13 +217,14 @@ export class Biblioteca {
       nomeOriginal: conteudo.nomeOriginal,
       livro: referencia.livro ?? null,
       proprio: proprio !== null,
-      detalhe: resumir(conteudo, this.#nomeDe),
+      detalhe: resumir(conteudo, this.nomear),
     });
     const nomes = new Set([simplificar(conteudo.nome), simplificar(conteudo.nomeOriginal)]);
     return { ...origem, item, nomesParaBusca: [...nomes] };
   }
 
-  readonly #nomeDe: Nomear = (tipo, chave) =>
+  /** O nome de um item pela chave; a própria chave, se ele não estiver aqui. */
+  readonly nomear: Nomear = (tipo, chave) =>
     this.#nomes.get(idNaBiblioteca({ tipo, chave })) ??
     (tipo === "classe" && Object.hasOwn(classesConjuradoras, chave)
       ? classesConjuradoras[chave]
@@ -232,7 +233,7 @@ export class Biblioteca {
 
   /** O valor de um campo `efeitos` de um rascunho, pronto para a tela. */
   descreverEfeitos(efeitos: unknown): readonly EfeitoDescrito[] {
-    return ehListaDeEfeitos(efeitos) ? descreverEfeitos(efeitos, this.#nomeDe) : [];
+    return ehListaDeEfeitos(efeitos) ? descreverEfeitos(efeitos, this.nomear) : [];
   }
 
   rascunhoNovo(tipo: TipoDaBiblioteca): Rascunho {
@@ -369,7 +370,7 @@ export class Biblioteca {
     const detalhes = this.achar(id);
     if (!entrada || !detalhes) return null;
     const { descricao, texto, referencia, atribuicao } = detalhes;
-    const { dados, secoes } = destacar(entrada.conteudo, this.#nomeDe);
+    const { dados, secoes } = destacar(entrada.conteudo, this.nomear);
     const rodape = [referencia && `Referência: ${referencia}`, atribuicao].filter(
       (linha) => linha !== null,
     );
@@ -391,12 +392,25 @@ export class Biblioteca {
     const { item, conteudo, referencia, atribuicao, proprio } = entrada;
     return {
       ...item,
-      ...descrever(conteudo, this.#nomeDe),
+      ...descrever(conteudo, this.nomear),
       referencia: escreverReferencia(referencia),
       texto: conteudo.texto,
       // A licença do SRD pede que se diga que houve mudança.
       atribuicao: atribuicao && proprio ? `${atribuicao} ${AVISO_DE_COPIA}` : atribuicao,
     };
+  }
+
+  /** Os dados de jogo de um item, para o cálculo das Fichas. */
+  conteudo(id: string): ItemGuardado | null {
+    return this.#porId.get(id)?.conteudo ?? null;
+  }
+
+  doTipo<Tipo extends TipoDaBiblioteca>(
+    tipo: Tipo,
+  ): readonly Extract<ItemGuardado, { tipo: Tipo }>[] {
+    return this.#entradas
+      .map(({ conteudo }) => conteudo)
+      .filter((conteudo): conteudo is Extract<ItemGuardado, { tipo: Tipo }> => conteudo.tipo === tipo);
   }
 
   /** Para o NPC que nasce de um Inimigo. Os dados não mudam mais: a Ficha pode usar os mesmos. */
@@ -429,7 +443,7 @@ export class Biblioteca {
           const valores = conteudos.flatMap((conteudo) => valoresNoFiltro(conteudo, chave));
           const opcoes = [...new Set(valores)].map((valor) => ({
             valor,
-            rotulo: escrever(valor, this.#nomeDe),
+            rotulo: escrever(valor, this.nomear),
           }));
           return { chave, rotulo, opcoes: opcoes.sort(comparador(ordem)) };
         });

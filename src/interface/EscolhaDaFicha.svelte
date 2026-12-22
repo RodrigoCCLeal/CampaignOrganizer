@@ -15,7 +15,7 @@
   const grupo = $props.id();
 
   const origens: readonly { valor: FichaEscolhida["origem"]; rotulo: string; ajuda: string }[] = [
-    { valor: "completa", rotulo: "Completa", ajuda: "Com raça, classe e nível. Ainda sem conteúdo." },
+    { valor: "completa", rotulo: "Completa", ajuda: "Com raça, classe e nível." },
     { valor: "do-zero", rotulo: "Simples, do zero", ajuda: "Começa como uma pessoa comum." },
     {
       valor: "de-inimigo",

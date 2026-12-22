@@ -4,9 +4,11 @@
   /** Salva a cada mudança que serve. Ao sair, um valor recusado volta ao que está salvo. */
   interface Props {
     rotulo: string;
-    valor: number;
-    maximo?: number;
-    aoMudar: (valor: number) => Resultado;
+    /** `null` se ainda não há nenhum. */
+    valor: number | null;
+    maximo?: number | undefined;
+    /** Recebe `null` com o campo em branco, que não é zero. */
+    aoMudar: (valor: number | null) => Resultado;
   }
 
   let { rotulo, valor, maximo, aoMudar }: Props = $props();
@@ -17,8 +19,7 @@
 
   function mudar(novo: number | null | undefined): void {
     digitado = novo ?? null;
-    // Em branco não é zero.
-    const resultado = aoMudar(novo ?? Number.NaN);
+    const resultado = aoMudar(digitado);
     erro = resultado.ok ? "" : resultado.erro.mensagem;
   }
 

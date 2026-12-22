@@ -77,7 +77,7 @@ export interface Formato<T extends Item> {
 }
 
 export function interpretarItens<T extends Item>(
-  { versao, campo, ehValido, migrar }: Formato<T>,
+  { versao, campo, ehValido, migrar }: Pick<Formato<T>, "versao" | "campo" | "ehValido" | "migrar">,
   texto: string,
 ): Lido<ItensGuardados<T>> {
   const lido = interpretar(texto, versao);

@@ -22,15 +22,16 @@
 <section aria-label="Estado atual">
   <div class="pv">
     <CampoDeNumero
-      rotulo={`PV atuais, de ${estado.pvMaximos}`}
+      rotulo={estado.pvMaximos === null ? "PV atuais" : `PV atuais, de ${estado.pvMaximos}`}
       valor={estado.pvAtuais}
-      maximo={estado.pvMaximos}
-      aoMudar={(pvAtuais) => acoes.alterarEstado(id, { pvAtuais })}
+      maximo={estado.pvMaximos ?? undefined}
+      aoMudar={(pvAtuais) => acoes.alterarEstado(id, { pvAtuais: pvAtuais ?? Number.NaN })}
     />
     <CampoDeNumero
       rotulo="PV temporários"
       valor={estado.pvTemporarios}
-      aoMudar={(pvTemporarios) => acoes.alterarEstado(id, { pvTemporarios })}
+      aoMudar={(pvTemporarios) =>
+        acoes.alterarEstado(id, { pvTemporarios: pvTemporarios ?? Number.NaN })}
     />
   </div>
   <fieldset>

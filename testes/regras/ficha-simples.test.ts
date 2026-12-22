@@ -95,7 +95,7 @@ describe("criar um NPC com Ficha simples", () => {
     expect(simples(id)).toMatchObject(pessoa);
   });
 
-  test("sem escolher, ou escolhendo a completa, o NPC tem a Ficha completa, ainda sem conteúdo", () => {
+  test("sem escolher, ou escolhendo a completa, o NPC tem a Ficha completa", () => {
     const sem = criar({ tipo: "npc", nome: "Ireena" });
     const com = criar({ tipo: "npc", nome: "Ismark", ficha: { tipo: "completa" } });
     const pc = criar({ tipo: "pc", nome: "Ezmo" });
@@ -202,15 +202,7 @@ describe("valores recusados no estado", () => {
     expect(simples(id).estado).toEqual(antes);
   });
 
-  test("só a Ficha simples de um Personagem que existe tem estado a mudar", () => {
-    const pc = criar({ tipo: "pc", nome: "Ezmo" });
-    const npc = criar({ tipo: "npc", nome: "Ireena" });
-    for (const id of [pc, npc]) {
-      expect(regras.acoes.alterarEstado(id, { pvAtuais: 1 })).toMatchObject({
-        ok: false,
-        erro: { codigo: "dados-invalidos" },
-      });
-    }
+  test("só um Personagem que existe tem estado a mudar", () => {
     expect(regras.acoes.alterarEstado("nenhum", {})).toMatchObject({
       ok: false,
       erro: { codigo: "item-nao-encontrado" },
@@ -326,9 +318,9 @@ describe("trocar entre PC e NPC", () => {
     const id = criarGrakFerido();
     const antes = regras.consultas.ficha(id);
     expect(regras.acoes.alterarPersonagem(id, { tipo: "pc" })).toEqual({ ok: true });
-    expect(regras.consultas.ficha(id)).toEqual({ tipo: "completa", simplesGuardada: true });
+    expect(regras.consultas.ficha(id)).toMatchObject({ tipo: "completa", simplesGuardada: true });
     await reabrir();
-    expect(regras.consultas.ficha(id)).toEqual({ tipo: "completa", simplesGuardada: true });
+    expect(regras.consultas.ficha(id)).toMatchObject({ tipo: "completa", simplesGuardada: true });
     regras.acoes.alterarPersonagem(id, { tipo: "npc" });
     expect(regras.consultas.ficha(id)).toEqual(antes);
   });
@@ -336,7 +328,7 @@ describe("trocar entre PC e NPC", () => {
   test("um PC que vira NPC continua com a Ficha completa", () => {
     const id = criar({ tipo: "pc", nome: "Ezmo" });
     regras.acoes.alterarPersonagem(id, { tipo: "npc" });
-    expect(regras.consultas.ficha(id)).toEqual({ tipo: "completa", simplesGuardada: false });
+    expect(regras.consultas.ficha(id)).toMatchObject({ tipo: "completa", simplesGuardada: false });
   });
 });
 
@@ -354,7 +346,7 @@ describe("escolher a Ficha de um NPC que já existe", () => {
     const id = criarGrakFerido();
     const antes = regras.consultas.ficha(id);
     expect(regras.acoes.escolherFicha(id, { tipo: "completa" })).toEqual({ ok: true });
-    expect(regras.consultas.ficha(id)).toEqual({ tipo: "completa", simplesGuardada: true });
+    expect(regras.consultas.ficha(id)).toMatchObject({ tipo: "completa", simplesGuardada: true });
     // Ir a PC e voltar não troca a que ele usava.
     regras.acoes.alterarPersonagem(id, { tipo: "pc" });
     regras.acoes.alterarPersonagem(id, { tipo: "npc" });
@@ -382,7 +374,7 @@ describe("escolher a Ficha de um NPC que já existe", () => {
       ok: false,
       erro: { codigo: "dados-invalidos", mensagem: expect.stringContaining("PC") },
     });
-    expect(regras.consultas.ficha(id)).toEqual({ tipo: "completa", simplesGuardada: false });
+    expect(regras.consultas.ficha(id)).toMatchObject({ tipo: "completa", simplesGuardada: false });
   });
 });
 
@@ -420,7 +412,7 @@ describe("resumo na barra lateral", () => {
     expect(titulosDe("inimigo:adult-red-dragon")).toEqual(["Ações", "Ações lendárias"]);
   });
 
-  test("com a Ficha completa, ainda sem conteúdo, mostra só o que já mostrava", () => {
+  test("com a Ficha completa ainda em branco, mostra só o que já mostrava", () => {
     const id = criarGrak();
     regras.acoes.alterarPersonagem(id, { tipo: "pc" });
     expect(regras.consultas.resumo(id)).toEqual({
@@ -568,10 +560,10 @@ describe("abrir o que está no disco", () => {
       expect(regras.consultas.lixeira()).toEqual([
         { tipo: "personagem", id: "x", nome: "Izek", excluidoEm },
       ]);
-      expect(regras.consultas.ficha("p")).toEqual({ tipo: "completa", simplesGuardada: false });
+      expect(regras.consultas.ficha("p")).toMatchObject({ tipo: "completa", simplesGuardada: false });
     };
     conferir();
-    expect(regras.consultas.ficha("n")).toEqual({ tipo: "completa", simplesGuardada: false });
+    expect(regras.consultas.ficha("n")).toMatchObject({ tipo: "completa", simplesGuardada: false });
 
     // A primeira mudança regrava o arquivo no formato novo.
     expect(regras.acoes.escolherFicha("n", { tipo: "simples" })).toEqual({ ok: true });

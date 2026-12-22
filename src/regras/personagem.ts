@@ -1,5 +1,6 @@
 import type { Formato, Item } from "./colecao";
-import { ehFichaSimples, resumirFichaSimples, type FichaSimples } from "./ficha-simples";
+import { ehFichaCompleta, linksDaFicha, type FichaCompleta } from "./ficha-completa";
+import { ehFichaSimples, type FichaSimples } from "./ficha-simples";
 import { falha } from "./resultado";
 import {
   ehTextoFormatado,
@@ -22,6 +23,8 @@ export interface Personagem extends Item {
   readonly tipoDeFicha: TipoDeFicha;
   /** `null` se nunca teve uma. Continua aqui quando ele passa a usar a completa. */
   readonly fichaSimples: FichaSimples | null;
+  /** `null` se nada foi preenchido. Continua aqui quando um NPC passa a usar a simples. */
+  readonly fichaCompleta: FichaCompleta | null;
 }
 
 /** `null` se a Ficha em uso é a completa. */
@@ -34,38 +37,33 @@ export function ehTipoDePersonagem(valor: unknown): valor is TipoDePersonagem {
   return valor === "pc" || valor === "npc";
 }
 
-export const formatoDosPersonagens: Formato<Personagem> = {
+/** Sem `resumir`, que depende da Biblioteca: veja `Personagens`. */
+export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 5,
+  versao: 6,
   campo: "personagens",
-  ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples }) =>
+  ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta }) =>
     ehTipoDePersonagem(tipo) &&
     typeof nome === "string" &&
     nome.trim() !== "" &&
     ehTextoFormatado(anotacoes) &&
     (tipoDeFicha === "completa" || (tipoDeFicha === "simples" && fichaSimples !== null)) &&
-    (fichaSimples === null || ehFichaSimples(fichaSimples)),
+    (fichaSimples === null || ehFichaSimples(fichaSimples)) &&
+    (fichaCompleta === null || ehFichaCompleta(fichaCompleta)),
   // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira; até a
-  // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca.
+  // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca; até a 5, a
+  // Ficha completa não tinha conteúdo.
   migrar: (personagem, versao) => ({
     ...personagem,
     ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
     ...(versao <= 3 && { tipoDeFicha: "completa", fichaSimples: null }),
+    ...(versao <= 5 && { fichaCompleta: null }),
   }),
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,
-  linksDe: ({ anotacoes }) => [{ links: linksDoTexto(anotacoes) }],
-  resumir: (personagem) => {
-    const { tipo, imagem, anotacoes } = personagem;
-    const simples = fichaSimplesEmUso(personagem);
-    const { dados, secoes } = simples ? resumirFichaSimples(simples) : { dados: [] };
-    return {
-      dados: [{ rotulo: "Tipo", valor: tipo === "pc" ? "PC" : "NPC" }, ...dados],
-      imagem,
-      ...(secoes && { secoes, tituloDoTexto: "Anotações" }),
-      texto: anotacoes,
-    };
-  },
+  linksDe: ({ anotacoes, fichaCompleta }) => [
+    { links: [...linksDoTexto(anotacoes), ...(fichaCompleta ? linksDaFicha(fichaCompleta) : [])] },
+  ],
   naoEncontrado: falha("item-nao-encontrado", "Este Personagem não existe mais."),
 };

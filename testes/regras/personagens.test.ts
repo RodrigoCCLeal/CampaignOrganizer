@@ -51,7 +51,12 @@ describe("criar, editar e reabrir", () => {
     const ireena = criar({ tipo: "npc", nome: " Ireena Kolyana ", anotacoes });
     const ezmo = criar({ tipo: "pc", nome: "Ezmo" });
 
-    const iguais = { tipoDeFicha: "completa", fichaSimples: null, imagem: null };
+    const iguais = {
+      tipoDeFicha: "completa",
+      fichaSimples: null,
+      fichaCompleta: null,
+      imagem: null,
+    };
     const esperados = [
       { id: ezmo, tipo: "pc", nome: "Ezmo", anotacoes: [], ...iguais },
       { id: ireena, tipo: "npc", nome: "Ireena Kolyana", anotacoes, ...iguais },
