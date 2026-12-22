@@ -1,0 +1,107 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import type { Campanha } from "../regras";
+  import AreaCentral from "./AreaCentral.svelte";
+  import { Barra, fornecerBarra, ID_DA_BARRA } from "./barra.svelte";
+  import BarraLateral from "./BarraLateral.svelte";
+  import Icone from "./Icone.svelte";
+  import Menu from "./Menu.svelte";
+  import { fornecerNavegacao, Navegacao } from "./navegacao.svelte";
+  import TelaDaCampanha from "./TelaDaCampanha.svelte";
+  import TelaInicial from "./TelaInicial.svelte";
+  import TelaVazia from "./TelaVazia.svelte";
+
+  // App.svelte recria a estrutura a cada Campanha; a navegação e a barra recomeçam com ela.
+  let { campanha }: { campanha: Campanha | null } = $props();
+
+  const navegacao = fornecerNavegacao(new Navegacao());
+  const barra = fornecerBarra(new Barra());
+
+  let alternador: HTMLButtonElement;
+
+  /** Fecha a partir da própria barra: o foco não pode sumir com ela. */
+  async function sairDaBarra(): Promise<void> {
+    const origem = barra.fechar();
+    await tick();
+    (origem ?? alternador).focus();
+  }
+</script>
+
+<div class="estrutura">
+  <Menu />
+  <div class="centro">
+    <div class="topo">
+      <!-- aria-disabled, e não disabled, para o foco não se perder ao chegar à primeira tela. -->
+      <button
+        type="button"
+        aria-disabled={!navegacao.podeVoltar}
+        onclick={() => navegacao.voltar()}
+      >
+        <Icone nome="voltar" />
+        Voltar
+      </button>
+      <button
+        type="button"
+        bind:this={alternador}
+        aria-expanded={barra.aberta}
+        aria-controls={barra.aberta ? ID_DA_BARRA : undefined}
+        onclick={() => (barra.aberta ? barra.fechar() : barra.abrir())}
+      >
+        <Icone nome="barra" />
+        Resumo
+      </button>
+    </div>
+    {#key navegacao.chave}
+      <AreaCentral>
+        {#if navegacao.atual.tela === "inicio"}
+          {#if campanha}<TelaDaCampanha {campanha} />{:else}<TelaInicial />{/if}
+        {:else if navegacao.atual.tela === "personagens"}
+          <TelaVazia titulo="Personagens" mensagem="Esta Campanha ainda não tem Personagens." />
+        {:else if navegacao.atual.tela === "mapas"}
+          <TelaVazia titulo="Mapas" mensagem="Esta Campanha ainda não tem Mapas." />
+        {:else if navegacao.atual.tela === "notas"}
+          <TelaVazia titulo="Notas" mensagem="Esta Campanha ainda não tem Notas." />
+        {:else if navegacao.atual.tela === "encontros"}
+          <TelaVazia titulo="Encontros" mensagem="Esta Campanha ainda não tem Encontros." />
+        {:else}
+          <TelaVazia titulo="Biblioteca" mensagem="A Biblioteca ainda está vazia." />
+        {/if}
+      </AreaCentral>
+    {/key}
+  </div>
+  {#if barra.aberta}
+    <BarraLateral aoFechar={sairDaBarra} />
+  {/if}
+</div>
+
+<style>
+  .estrutura {
+    display: grid;
+    flex: 1;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .centro {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .topo {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.75rem 1rem 0.5rem;
+  }
+
+  .topo button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  [aria-expanded="true"] {
+    background: var(--selecionado);
+  }
+</style>

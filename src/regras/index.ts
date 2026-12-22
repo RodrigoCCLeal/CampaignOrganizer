@@ -6,8 +6,9 @@ import type { Campanha } from "./campanha";
 import { CampanhaAberta, type MudancaDeCampanha, type NovaCampanha } from "./campanha-aberta";
 import { Gravador, type Gravacao } from "./gravador";
 import type { Portas } from "./portas";
+import { Preferencias, type Tema } from "./preferencias";
 import { Recentes, type CampanhaRecente } from "./recentes";
-import type { Resultado } from "./resultado";
+import { sucesso, type Resultado } from "./resultado";
 import { sistemas, type Sistema } from "./sistemas";
 
 export type { Campanha, Evolucao } from "./campanha";
@@ -22,6 +23,7 @@ export {
   type Portas,
   type Relogio,
 } from "./portas";
+export type { Tema } from "./preferencias";
 export type { CampanhaRecente } from "./recentes";
 export type { CodigoDeErro, Erro, Resultado } from "./resultado";
 export type { Sistema } from "./sistemas";
@@ -36,7 +38,10 @@ export interface Aplicativo {
  * está em `consultas.gravacao()`.
  */
 export interface Acoes {
-  /** Carrega o que fica na pasta de dados. É a primeira ação ao abrir o app. */
+  /**
+   * Carrega o que fica na pasta de dados. É a primeira ação ao abrir o app. Uma
+   * falha é só um aviso: o app funciona com o que pôde ser lido.
+   */
   iniciar(): Promise<Resultado>;
   /** Não substitui uma Campanha que já exista na pasta. */
   criarCampanha(nova: NovaCampanha): Promise<Resultado>;
@@ -44,6 +49,8 @@ export interface Acoes {
   alterarCampanha(mudanca: MudancaDeCampanha): Resultado;
   /** Se algo não puder ser salvo, só fecha com `descartarNaoSalvo`. */
   fecharCampanha(opcoes?: { readonly descartarNaoSalvo?: boolean }): Promise<Resultado>;
+  /** Vale na hora e é lembrado neste computador. */
+  escolherTema(tema: Tema): void;
   /** Espera o que está em andamento e tenta de novo as gravações que falharam. */
   salvarPendencias(): Promise<Resultado>;
 }
@@ -55,6 +62,8 @@ export interface Consultas {
   campanhaAberta(): Campanha | null;
   /** Da mais recente para a mais antiga. A pasta pode não existir mais. */
   campanhasRecentes(): readonly CampanhaRecente[];
+  /** Escuro até o Mestre escolher outro. */
+  tema(): Tema;
   gravacao(): Gravacao;
 }
 
@@ -73,6 +82,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const gravador = new Gravador(portas.armazenamento, avisar);
   const campanha = new CampanhaAberta(portas, gravador, avisar);
   const recentes = new Recentes(portas, gravador, avisar);
+  const preferencias = new Preferencias(portas, gravador, avisar);
 
   // As ações demoradas acontecem uma de cada vez, na ordem em que foram pedidas.
   let ultimaDaFila: Promise<unknown> = Promise.resolve();
@@ -90,7 +100,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
 
   return {
     acoes: {
-      iniciar: () => naFila(() => recentes.carregar()),
+      iniciar: () => naFila(async () =>
+          juntar(await recentes.carregar(), await preferencias.carregar()),
+        ),
       criarCampanha: (nova) => naFila(() => registrar(() => campanha.criar(nova))),
       abrirCampanha: (pasta) => naFila(() => registrar(() => campanha.abrir(pasta))),
       alterarCampanha: (mudanca) => {
@@ -99,6 +111,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
         return resultado;
       },
       fecharCampanha: (opcoes) => naFila(() => campanha.fechar(opcoes)),
+      escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },
     consultas: {
@@ -106,6 +119,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       sistemas: () => sistemas,
       campanhaAberta: () => campanha.atual,
       campanhasRecentes: () => recentes.lista,
+      tema: () => preferencias.tema,
       gravacao: () => gravador.situacao(),
     },
     observar(aoMudar) {
@@ -113,4 +127,13 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       return () => observadores.delete(aoMudar);
     },
   };
+}
+
+/** Uma falha só, com as mensagens de todas. */
+function juntar(...resultados: Resultado[]): Resultado {
+  const erros = resultados.flatMap((resultado) => (resultado.ok ? [] : [resultado.erro]));
+  const [primeiro] = erros;
+  if (!primeiro) return sucesso;
+  const mensagem = erros.map((erro) => erro.mensagem).join(" ");
+  return { ok: false, erro: { codigo: primeiro.codigo, mensagem } };
 }

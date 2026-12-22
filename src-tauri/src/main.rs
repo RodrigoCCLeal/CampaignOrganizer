@@ -6,8 +6,9 @@ mod erro;
 mod pastas;
 
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
-use tauri::{Manager, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 use erro::Erro;
@@ -64,6 +65,19 @@ fn gravar_texto(
     arquivos::substituir(&destino, conteudo.as_bytes())
 }
 
+/// A interface mostra a janela quando fica pronta. Se ela falhar antes disso, o app
+/// não pode continuar rodando sem janela.
+fn mostrar_de_todo_jeito(app: AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(5));
+        if let Some(janela) = app.get_webview_window("main") {
+            if !janela.is_visible().unwrap_or(false) {
+                let _ = janela.show();
+            }
+        }
+    });
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -71,6 +85,7 @@ fn main() {
         .setup(|app| {
             let raiz = app.path().app_data_dir()?;
             app.manage(Pastas::carregar(&raiz));
+            mostrar_de_todo_jeito(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

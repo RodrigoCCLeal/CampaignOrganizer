@@ -39,7 +39,7 @@
   ];
 </script>
 
-<main>
+<div class="tela">
   <header>
     <h1>{campanha.nome}</h1>
     <span role="status">{textoDaGravacao[gravacao.situacao]}</span>
@@ -85,13 +85,11 @@
       <dd>{campanha.pasta}</dd>
     </dl>
   </section>
-</main>
+</div>
 
 <style>
-  main {
+  .tela {
     max-width: 60rem;
-    margin: 0 auto;
-    padding: 2rem;
   }
 
   header {

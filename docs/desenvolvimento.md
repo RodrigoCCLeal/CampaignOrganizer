@@ -35,6 +35,16 @@ Todos na raiz do repositório.
 
 Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.campanhaAberta())` dentro de `$derived` se refaz sozinho.
 
+### Telas
+
+`Estrutura.svelte` monta o menu, a área central e a barra lateral, e escolhe a tela pelo lugar atual. Ela recomeça a cada Campanha aberta ou fechada. Em qualquer tela ou resumo:
+
+- `obterNavegacao()`: `abrir("mapas", id)` abre um item, `abrir("mapas")` abre a tela e `voltar()` volta à anterior.
+- `navegacao.lembrar("vista", { x: 0, y: 0, zoom: 1 })`, chamado ao criar o componente, devolve um estado reativo próprio daquele lugar (tela e item), que continua lá quando o Mestre volta. A rolagem já é lembrada.
+- `obterBarra().mostrar(Componente, { id })` abre um resumo na barra lateral, que continua aberta ao trocar de tela. Passe ids, não dados, e consulte o item dentro do componente.
+
+As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aberta, só Início e Biblioteca ficam disponíveis no menu.
+
 `npm run check` falha se `src/regras/` importar algo de fora da própria pasta ou usar o DOM ou o Node.
 
 ## Dados em disco
@@ -43,14 +53,17 @@ Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.
 | --- | --- | --- |
 | Pasta da Campanha | `campanha.json` | Dados da Campanha |
 | `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
+| `%APPDATA%\local.campaign-organizer\dados` | `preferencias.json` | Tema escolhido |
 | `%APPDATA%\local.campaign-organizer` | `pastas-autorizadas.json` | Pastas que o Mestre escolheu; só a camada nativa lê e grava |
 
 - Todo JSON tem `versaoDoFormato`. Um campo que a versão atual não conhece se perde na próxima gravação; por isso, ao acrescentar campos a um arquivo, aumente a versão dele e trate a anterior.
+- Arquivos da pasta de dados usam `ArquivoDeDados` (`src/regras/arquivo-de-dados.ts`): um arquivo danificado vira `<nome>-danificado.json` antes de ser substituído, e um que não pôde ser lido nunca é substituído.
 - Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa.
 - `gravar_texto` escreve em `<arquivo>.<processo>.tmp`, na mesma pasta, e depois substitui o original. Uma sobra de `.tmp` após queda de energia pode ser ignorada.
 - A tela só alcança a pasta de dados e as pastas escolhidas no diálogo do sistema. Ela não tem permissão para os plugins de diálogo ou de arquivos, só para os comandos de `src-tauri/src/main.rs`.
+- A janela nasce escondida e a interface a mostra com o tema já aplicado; se ela não o fizer em 5 segundos, a camada nativa mostra.
 - Fechar a janela espera as gravações; se algo falhar, o app pergunta antes de sair.
 
 ## Sem rede
 
-A CSP em `src-tauri/tauri.conf.json` bloqueia qualquer recurso remoto. Fontes, ícones e imagens precisam acompanhar o app. Em `npm run dev`, o Vite envia a `devCsp` do mesmo arquivo, que só acrescenta o necessário para a recarga automática.
+A CSP em `src-tauri/tauri.conf.json` bloqueia qualquer recurso remoto. Fontes, ícones e imagens precisam acompanhar o app: as fontes vêm dos pacotes `@fontsource-variable`, e os ícones são desenhos próprios em `Icone.svelte`. Em `npm run dev`, o Vite envia a `devCsp` do mesmo arquivo, que só acrescenta o necessário para a recarga automática.

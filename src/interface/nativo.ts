@@ -1,5 +1,6 @@
 /** Liga o módulo de regras à camada nativa (`src-tauri/src/main.rs`). */
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ErroDeArmazenamento,
   type Armazenamento,
@@ -24,6 +25,11 @@ export const portas: Portas = {
  */
 export function escolherPasta(titulo: string): Promise<string | null> {
   return chamar("escolher_pasta", { titulo });
+}
+
+/** A janela é criada escondida (`tauri.conf.json`), para não piscar no tema errado. */
+export function mostrarJanela(): Promise<void> {
+  return getCurrentWindow().show();
 }
 
 async function chamar<T>(comando: string, argumentos: Record<string, unknown>): Promise<T> {

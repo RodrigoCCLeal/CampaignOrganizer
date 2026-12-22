@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "principal",
-  "description": "Só o necessário para salvar o que falta antes de fechar a janela. Disco e diálogos são acessados apenas pelos comandos do próprio app.",
+  "description": "Só o necessário para mostrar a janela com o tema já aplicado e para salvar o que falta antes de fechá-la. Disco e diálogos são acessados apenas pelos comandos do próprio app.",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "core:window:allow-destroy"
+    "core:window:allow-destroy",
+    "core:window:allow-show"
   ]
 }

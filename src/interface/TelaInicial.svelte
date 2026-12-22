@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Evolucao, Resultado } from "../regras";
   import { escolherPasta } from "./nativo";
+  import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
 
   const { acoes, ler } = obterRegras();
@@ -8,11 +9,14 @@
   const sistemas = $derived(ler((consultas) => consultas.sistemas()));
   const recentes = $derived(ler((consultas) => consultas.campanhasRecentes()));
 
-  let nome = $state("");
-  let sistemaEscolhido = $state<string>();
-  const sistema = $derived(sistemaEscolhido ?? sistemas[0]?.id ?? "");
-  let evolucao = $state<Evolucao>("xp");
-  let pasta = $state("");
+  /** O que já foi preenchido não se perde ao consultar outra tela. */
+  const nova = obterNavegacao().lembrar<{
+    nome: string;
+    sistema: string | null;
+    evolucao: Evolucao;
+    pasta: string;
+  }>("nova Campanha", { nome: "", sistema: null, evolucao: "xp", pasta: "" });
+  const sistema = $derived(nova.sistema ?? sistemas[0]?.id ?? "");
 
   let ocupado = $state(false);
   let erroAoCriar = $state("");
@@ -36,14 +40,14 @@
 
   async function escolherPastaDaNova(): Promise<void> {
     erroAoCriar = await executar(async () => {
-      pasta = (await escolherPasta("Escolha a pasta da nova Campanha")) ?? pasta;
+      nova.pasta = (await escolherPasta("Escolha a pasta da nova Campanha")) ?? nova.pasta;
       return null;
     });
   }
 
   async function criar(evento: SubmitEvent): Promise<void> {
     evento.preventDefault();
-    erroAoCriar = await executar(() => acoes.criarCampanha({ nome, sistema, evolucao, pasta }));
+    erroAoCriar = await executar(() => acoes.criarCampanha({ ...nova, sistema }));
   }
 
   async function abrirPasta(): Promise<void> {
@@ -58,7 +62,7 @@
   }
 </script>
 
-<main>
+<div class="tela">
   <h1>{aplicativo.nome}</h1>
 
   <div class="colunas">
@@ -93,11 +97,11 @@
       <form onsubmit={criar}>
         <label>
           Nome
-          <input type="text" bind:value={nome} />
+          <input type="text" bind:value={nova.nome} />
         </label>
         <label>
           Sistema
-          <select bind:value={() => sistema, (id) => (sistemaEscolhido = id)}>
+          <select bind:value={() => sistema, (id) => (nova.sistema = id)}>
             {#each sistemas as opcao (opcao.id)}
               <option value={opcao.id}>{opcao.nome}</option>
             {/each}
@@ -105,12 +109,12 @@
         </label>
         <fieldset>
           <legend>Evolução dos PCs</legend>
-          <label><input type="radio" bind:group={evolucao} value="xp" /> Por XP</label>
-          <label><input type="radio" bind:group={evolucao} value="marco" /> Por marco</label>
+          <label><input type="radio" bind:group={nova.evolucao} value="xp" /> Por XP</label>
+          <label><input type="radio" bind:group={nova.evolucao} value="marco" /> Por marco</label>
         </fieldset>
         <div class="pasta">
           <span id="rotulo-pasta">Pasta</span>
-          <output aria-labelledby="rotulo-pasta">{pasta || "Nenhuma pasta escolhida"}</output>
+          <output aria-labelledby="rotulo-pasta">{nova.pasta || "Nenhuma pasta escolhida"}</output>
           <button type="button" disabled={ocupado} onclick={escolherPastaDaNova}>Escolher pasta…</button>
         </div>
         {#if erroAoCriar}<p class="aviso" role="alert">{erroAoCriar}</p>{/if}
@@ -118,19 +122,18 @@
       </form>
     </section>
   </div>
-</main>
+</div>
 
 <style>
-  main {
+  .tela {
     max-width: 60rem;
-    margin: 0 auto;
-    padding: 2rem;
   }
 
   .colunas {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3rem;
+    /* Uma coluna só quando a barra lateral deixa pouco espaço. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 2rem 3rem;
   }
 
   section {
