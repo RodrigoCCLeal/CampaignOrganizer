@@ -4,8 +4,10 @@
  */
 import type { Campanha } from "./campanha";
 import { CampanhaAberta, type MudancaDeCampanha, type NovaCampanha } from "./campanha-aberta";
+import { interpretarCopia, serializarCopia } from "./copia";
 import { Gravador, type Gravacao } from "./gravador";
 import { extensoesDeImagem } from "./imagens";
+import { Links, type ItemDaCampanha } from "./links";
 import type { Nota } from "./nota";
 import { Notas, type FiltroDeNotas, type MudancaDeNota, type NovaNota } from "./notas";
 import type { Personagem } from "./personagem";
@@ -20,10 +22,13 @@ import { Preferencias, type Tema } from "./preferencias";
 import { Recentes, type CampanhaRecente } from "./recentes";
 import { sucesso, type Resultado, type ResultadoDaCriacao } from "./resultado";
 import { sistemas, type Sistema } from "./sistemas";
+import type { TextoFormatado } from "./texto-formatado";
 
 export type { Campanha, Evolucao } from "./campanha";
 export type { MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
+export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
 export type { Gravacao } from "./gravador";
+export type { ItemDaCampanha, TipoDeItem } from "./links";
 export type { Nota } from "./nota";
 export type { FiltroDeNotas, MudancaDeNota, NovaNota } from "./notas";
 export type { Personagem, TipoDePersonagem } from "./personagem";
@@ -41,6 +46,13 @@ export type { Tema } from "./preferencias";
 export type { CampanhaRecente } from "./recentes";
 export type { CodigoDeErro, Erro, Resultado, ResultadoDaCriacao } from "./resultado";
 export type { Sistema } from "./sistemas";
+export {
+  textoSimples,
+  type Bloco,
+  type TextoFormatado,
+  type TipoDeBloco,
+  type Trecho,
+} from "./texto-formatado";
 
 export interface Aplicativo {
   readonly nome: string;
@@ -97,6 +109,20 @@ export interface Consultas {
   /** Os da Campanha aberta, em ordem alfabética. */
   personagens(filtro?: FiltroDePersonagens): readonly Personagem[];
   personagem(id: string): Personagem | null;
+  /** Qualquer item, para abrir um link; `null` se ele não existir. */
+  item(id: string): ItemDaCampanha | null;
+  /** O que um link mostra: o nome atual do item ou um aviso de que ele não existe. */
+  nomeDoLink(id: string): string;
+  /** Poucos itens com a busca no nome, do mais provável para o menos. */
+  sugestoesDeLink(busca: string): readonly ItemDaCampanha[];
+  /** Os itens com um link para este, em ordem alfabética. */
+  citacoes(id: string): readonly ItemDaCampanha[];
+  /** O texto sem formatação, com o nome atual no lugar de cada link. */
+  textoPuro(texto: TextoFormatado): string;
+  /** Para a área de transferência: o texto com a formatação e os links. */
+  copia(texto: TextoFormatado): string;
+  /** `null` se o conteúdo não for uma `copia` feita nesta Campanha. */
+  textoDaCopia(conteudo: string): TextoFormatado | null;
   /** Extensões aceitas, sem ponto, para o diálogo de escolha. */
   extensoesDeImagem(): readonly string[];
   /** Escuro até o Mestre escolher outro. */
@@ -119,6 +145,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const gravador = new Gravador(portas.armazenamento, avisar);
   const notas = new Notas(portas, gravador, avisar);
   const personagens = new Personagens(portas, gravador, avisar);
+  const links = new Links([notas.fonte, personagens.fonte]);
   const campanha = new CampanhaAberta(portas, gravador, { notas, personagens }, avisar);
   const recentes = new Recentes(portas, gravador, avisar);
   const preferencias = new Preferencias(portas, gravador, avisar);
@@ -171,6 +198,13 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       etiquetasDasNotas: () => notas.etiquetas(),
       personagens: (filtro) => personagens.listar(filtro),
       personagem: (id) => personagens.achar(id),
+      item: (id) => links.item(id),
+      nomeDoLink: (id) => links.nomeDoLink(id),
+      sugestoesDeLink: (busca) => links.sugestoes(busca),
+      citacoes: (id) => links.citacoes(id),
+      textoPuro: (texto) => links.textoPuro(texto),
+      copia: (texto) => serializarCopia(texto, campanha.atual?.id ?? null),
+      textoDaCopia: (conteudo) => interpretarCopia(conteudo, campanha.atual?.id ?? null),
       extensoesDeImagem: () => extensoesDeImagem,
       tema: () => preferencias.tema,
       gravacao: () => gravador.situacao(),

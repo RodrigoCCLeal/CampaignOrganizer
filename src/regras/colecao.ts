@@ -1,6 +1,7 @@
 import { ehObjeto, interpretar, serializar, type Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { copiarParaCampanha } from "./imagens";
+import type { FonteDeItens, ItemDaCampanha, TipoDeItem } from "./links";
 import type { Pasta, Portas } from "./portas";
 import {
   nenhumaCampanhaAberta,
@@ -19,21 +20,29 @@ export interface Item {
 
 /** Como um tipo de item é guardado: um arquivo por tipo, na pasta da Campanha. */
 export interface Formato<T extends Item> {
+  readonly tipo: TipoDeItem;
   readonly arquivo: string;
   readonly versao: number;
   /** Nome da lista dentro do JSON. */
   readonly campo: string;
   /** Confere só o que é próprio do tipo; `id` e `imagem` são conferidos aqui. */
   readonly ehValido: (item: Readonly<Record<string, unknown>>) => boolean;
+  /** Passa um item, ainda não conferido, de uma versão anterior para a atual. */
+  readonly migrar?: (
+    item: Readonly<Record<string, unknown>>,
+    versao: number,
+  ) => Readonly<Record<string, unknown>>;
   /** Para o aviso de gravação, como "as Notas". */
   readonly descricao: string;
   /** O nome pelo qual a lista é ordenada. */
   readonly nomeDe: (item: T) => string;
+  /** Os identificadores dos itens citados neste, em qualquer texto dele. */
+  readonly linksDe: (item: T) => readonly string[];
   readonly naoEncontrado: Falha;
 }
 
 export function interpretarItens<T extends Item>(
-  { versao, campo, ehValido }: Formato<T>,
+  { versao, campo, ehValido, migrar }: Formato<T>,
   texto: string,
 ): Lido<readonly T[]> {
   const lido = interpretar(texto, versao);
@@ -45,15 +54,20 @@ export function interpretarItens<T extends Item>(
     valor.id !== "" &&
     (valor.imagem === null || typeof valor.imagem === "string") &&
     ehValido(valor);
-  const itens = lido.conteudo[campo];
-  if (!Array.isArray(itens) || !itens.every(ehItem)) return { situacao: "danificado" };
+  const gravados = lido.conteudo[campo];
+  if (!Array.isArray(gravados)) return { situacao: "danificado" };
+  const itens =
+    migrar && lido.versao < versao
+      ? gravados.map((item) => (ehObjeto(item) ? migrar(item, lido.versao) : item))
+      : gravados;
+  if (!itens.every(ehItem)) return { situacao: "danificado" };
   const ids = new Set(itens.map(({ id }) => id));
   if (ids.size !== itens.length) return { situacao: "danificado" };
   return { situacao: "valido", conteudo: itens };
 }
 
 /** Os itens de um tipo na Campanha aberta. Toda mudança vale na hora e é gravada em segundo plano. */
-export class Colecao<T extends Item> {
+export class Colecao<T extends Item> implements FonteDeItens {
   readonly #formato: Formato<T>;
   readonly #portas: Portas;
   readonly #gravador: Gravador;
@@ -81,6 +95,22 @@ export class Colecao<T extends Item> {
 
   achar(id: string): T | null {
     return this.#lista.find((item) => item.id === id) ?? null;
+  }
+
+  resumos(): readonly ItemDaCampanha[] {
+    return this.#lista.map((item) => this.#resumir(item));
+  }
+
+  resumo(id: string): ItemDaCampanha | null {
+    const item = this.achar(id);
+    return item && this.#resumir(item);
+  }
+
+  queCitam(id: string): readonly ItemDaCampanha[] {
+    const { linksDe } = this.#formato;
+    return this.#lista
+      .filter((item) => linksDe(item).includes(id))
+      .map((item) => this.#resumir(item));
   }
 
   /** Como `achar`, para as ações: a falha já explica por que não dá para mudar o item. */
@@ -115,6 +145,11 @@ export class Colecao<T extends Item> {
     const atual = this.localizar(id);
     if (!atual.ok) return atual;
     return this.trocar({ ...atual.item, imagem: copia.imagem });
+  }
+
+  #resumir(item: T): ItemDaCampanha {
+    const { tipo, nomeDe } = this.#formato;
+    return { tipo, id: item.id, nome: nomeDe(item) };
   }
 
   #gravar(pasta: Pasta, lista: readonly T[]): void {

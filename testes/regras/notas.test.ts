@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type { ModuloDeRegras, Nota, NovaNota } from "../../src/regras";
+import { textoSimples, type ModuloDeRegras, type Nota, type NovaNota } from "../../src/regras";
 import { abrirApp, ArmazenamentoEmMemoria } from "./apoio";
 
 const PASTA = "D:\\Mesas\\Barovia";
@@ -41,7 +41,7 @@ async function notasReabertas(): Promise<readonly Nota[]> {
 
 describe("criar, editar e reabrir", () => {
   test("uma Nota criada é a mesma ao reabrir a Campanha", async () => {
-    const texto = "Fica a oeste.\n\n  Ismark pede ajuda. ";
+    const texto = textoSimples("Fica a oeste.\n\n  Ismark pede ajuda. ");
     const id = criarNota({ titulo: " Vila de Barovia ", texto, etiquetas: ["local"] });
 
     const esperada = { id, titulo: "Vila de Barovia", texto, etiquetas: ["local"], imagem: null };
@@ -52,10 +52,10 @@ describe("criar, editar e reabrir", () => {
   test("editar muda só o que foi pedido, na hora e no disco", async () => {
     const id = criarNota({ titulo: "Vallaki", etiquetas: ["local"] });
     const outra = criarNota({ titulo: "Krezk" });
-    expect(regras.acoes.alterarNota(id, { texto: "Festival" })).toEqual({ ok: true });
+    expect(regras.acoes.alterarNota(id, { texto: textoSimples("Festival") })).toEqual({ ok: true });
     expect(regras.acoes.alterarNota(id, { titulo: "Vila de Vallaki" })).toEqual({ ok: true });
 
-    const editada = { titulo: "Vila de Vallaki", texto: "Festival", etiquetas: ["local"] };
+    const editada = { titulo: "Vila de Vallaki", texto: textoSimples("Festival"), etiquetas: ["local"] };
     expect(regras.consultas.nota(id)).toMatchObject(editada);
     expect(await notasReabertas()).toMatchObject([{ id: outra, titulo: "Krezk" }, { id, ...editada }]);
   });
@@ -220,12 +220,12 @@ describe("imagem", () => {
     disco.segurarGravacoes();
     const copia = regras.acoes.escolherImagemDaNota(id, ORIGEM);
     await expect.poll(() => disco.seguradas).toBe(1);
-    regras.acoes.alterarNota(id, { texto: "Escrito durante a cópia" });
+    regras.acoes.alterarNota(id, { texto: textoSimples("Escrito durante a cópia") });
     disco.soltarGravacoes();
 
     expect(await copia).toEqual({ ok: true });
     expect(await notasReabertas()).toMatchObject([
-      { texto: "Escrito durante a cópia", imagem: expect.stringMatching(/^imagens\//) },
+      { texto: textoSimples("Escrito durante a cópia"), imagem: expect.stringMatching(/^imagens\//) },
     ]);
   });
 

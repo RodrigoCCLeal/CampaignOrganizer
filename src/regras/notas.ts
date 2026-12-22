@@ -1,13 +1,15 @@
 import { Colecao, ordemAlfabetica } from "./colecao";
 import { arrumarEtiquetas, mesmaEtiqueta } from "./etiquetas";
 import type { Gravador } from "./gravador";
+import type { FonteDeItens } from "./links";
 import { formatoDasNotas, type Nota } from "./nota";
 import type { Pasta, Portas } from "./portas";
 import { falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
+import type { TextoFormatado } from "./texto-formatado";
 
 export interface NovaNota {
   readonly titulo: string;
-  readonly texto?: string;
+  readonly texto?: TextoFormatado;
   readonly etiquetas?: readonly string[];
 }
 
@@ -26,6 +28,11 @@ export class Notas {
 
   constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
     this.#colecao = new Colecao(formatoDasNotas, portas, gravador, aoMudar);
+  }
+
+  /** Para os links e as citações. */
+  get fonte(): FonteDeItens {
+    return this.#colecao;
   }
 
   trocarCampanha(pasta: Pasta | null, lista: readonly Nota[]): void {
@@ -48,7 +55,7 @@ export class Notas {
     return arrumarEtiquetas(todas).sort(ordemAlfabetica.compare);
   }
 
-  criar({ titulo, texto = "", etiquetas = [] }: NovaNota): ResultadoDaCriacao {
+  criar({ titulo, texto = [], etiquetas = [] }: NovaNota): ResultadoDaCriacao {
     if (!titulo.trim()) return tituloObrigatorio;
     return this.#colecao.acrescentar((id) => ({
       id,

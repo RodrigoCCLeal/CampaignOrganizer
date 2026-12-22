@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type {
-  FiltroDePersonagens,
-  ModuloDeRegras,
-  NovoPersonagem,
-  Personagem,
+import {
+  textoSimples,
+  type FiltroDePersonagens,
+  type ModuloDeRegras,
+  type NovoPersonagem,
+  type Personagem,
 } from "../../src/regras";
 import { abrirApp, ArmazenamentoEmMemoria } from "./apoio";
 
@@ -46,12 +47,12 @@ async function reabertos(): Promise<readonly Personagem[]> {
 
 describe("criar, editar e reabrir", () => {
   test("PC e NPC criados são os mesmos ao reabrir a Campanha", async () => {
-    const anotacoes = "Irmã de Ismark.\n\n  Strahd a persegue. ";
+    const anotacoes = textoSimples("Irmã de Ismark.\n\n  Strahd a persegue. ");
     const ireena = criar({ tipo: "npc", nome: " Ireena Kolyana ", anotacoes });
     const ezmo = criar({ tipo: "pc", nome: "Ezmo" });
 
     const esperados = [
-      { id: ezmo, tipo: "pc", nome: "Ezmo", anotacoes: "", imagem: null },
+      { id: ezmo, tipo: "pc", nome: "Ezmo", anotacoes: [], imagem: null },
       { id: ireena, tipo: "npc", nome: "Ireena Kolyana", anotacoes, imagem: null },
     ];
     expect(regras.consultas.personagens()).toEqual(esperados);
@@ -60,20 +61,20 @@ describe("criar, editar e reabrir", () => {
   });
 
   test("editar muda só o que foi pedido, na hora e no disco", async () => {
-    const id = criar({ tipo: "npc", nome: "Ismark", anotacoes: "Filho do burgomestre" });
+    const id = criar({ tipo: "npc", nome: "Ismark", anotacoes: textoSimples("Filho do burgomestre") });
     const outro = criar({ tipo: "npc", nome: "Arabelle" });
     expect(regras.acoes.alterarPersonagem(id, { nome: "Ismark, o Menor" })).toEqual({ ok: true });
     expect(regras.acoes.alterarPersonagem(id, { tipo: "pc" })).toEqual({ ok: true });
 
-    const editado = { tipo: "pc", nome: "Ismark, o Menor", anotacoes: "Filho do burgomestre" };
+    const editado = { tipo: "pc", nome: "Ismark, o Menor", anotacoes: textoSimples("Filho do burgomestre") };
     expect(regras.consultas.personagem(id)).toMatchObject(editado);
     expect(await reabertos()).toMatchObject([
       { id: outro, tipo: "npc", nome: "Arabelle" },
       { id, ...editado },
     ]);
 
-    regras.acoes.alterarPersonagem(id, { anotacoes: "" });
-    expect(regras.consultas.personagem(id)).toMatchObject({ ...editado, anotacoes: "" });
+    regras.acoes.alterarPersonagem(id, { anotacoes: [] });
+    expect(regras.consultas.personagem(id)).toMatchObject({ ...editado, anotacoes: [] });
   });
 
   test("um nome vazio é recusado e o anterior permanece", () => {
@@ -196,12 +197,12 @@ describe("imagem", () => {
     disco.segurarGravacoes();
     const copia = regras.acoes.escolherImagemDoPersonagem(id, ORIGEM);
     await expect.poll(() => disco.seguradas).toBe(1);
-    regras.acoes.alterarPersonagem(id, { anotacoes: "Escrito durante a cópia" });
+    regras.acoes.alterarPersonagem(id, { anotacoes: textoSimples("Escrito durante a cópia") });
     disco.soltarGravacoes();
 
     expect(await copia).toEqual({ ok: true });
     expect(await reabertos()).toMatchObject([
-      { anotacoes: "Escrito durante a cópia", imagem: expect.stringMatching(/^imagens\//) },
+      { anotacoes: textoSimples("Escrito durante a cópia"), imagem: expect.stringMatching(/^imagens\//) },
     ]);
   });
 
@@ -221,7 +222,7 @@ describe("duplicar", () => {
   beforeEach(async () => {
     disco.colocarImagemNoComputador(ORIGEM, "bytes do guarda");
     disco.colocarImagemNoComputador(OUTRA, "bytes do capitão");
-    original = criar({ tipo: "npc", nome: "Guarda", anotacoes: "Vigia o portão" });
+    original = criar({ tipo: "npc", nome: "Guarda", anotacoes: textoSimples("Vigia o portão") });
     await regras.acoes.escolherImagemDoPersonagem(original, ORIGEM);
   });
 
@@ -255,7 +256,7 @@ describe("duplicar", () => {
   test("mudar a cópia não muda o original", async () => {
     const antes = ver(original);
     const copia = duplicar();
-    const mudanca = { tipo: "pc", nome: "Capitão", anotacoes: "Comanda" } as const;
+    const mudanca = { tipo: "pc", nome: "Capitão", anotacoes: textoSimples("Comanda") } as const;
     regras.acoes.alterarPersonagem(copia, mudanca);
     await regras.acoes.escolherImagemDoPersonagem(copia, OUTRA);
 

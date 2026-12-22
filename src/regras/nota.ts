@@ -1,23 +1,33 @@
 import type { Formato, Item } from "./colecao";
 import { falha } from "./resultado";
+import {
+  ehTextoFormatado,
+  linksDoTexto,
+  migrarTexto,
+  type TextoFormatado,
+} from "./texto-formatado";
 
 export interface Nota extends Item {
   readonly titulo: string;
-  readonly texto: string;
+  readonly texto: TextoFormatado;
   readonly etiquetas: readonly string[];
 }
 
 export const formatoDasNotas: Formato<Nota> = {
+  tipo: "nota",
   arquivo: "notas.json",
-  versao: 1,
+  versao: 2,
   campo: "notas",
   ehValido: ({ titulo, texto, etiquetas }) =>
     typeof titulo === "string" &&
     titulo.trim() !== "" &&
-    typeof texto === "string" &&
+    ehTextoFormatado(texto) &&
     Array.isArray(etiquetas) &&
     etiquetas.every((etiqueta) => typeof etiqueta === "string"),
+  // Na versão 1, o texto era uma string sem formatação.
+  migrar: (nota) => ({ ...nota, texto: migrarTexto(nota.texto) }),
   descricao: "as Notas",
   nomeDe: ({ titulo }) => titulo,
+  linksDe: ({ texto }) => linksDoTexto(texto),
   naoEncontrado: falha("item-nao-encontrado", "Esta Nota não existe mais."),
 };

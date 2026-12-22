@@ -1,5 +1,6 @@
 import { Colecao } from "./colecao";
 import type { Gravador } from "./gravador";
+import type { FonteDeItens } from "./links";
 import {
   ehTipoDePersonagem,
   formatoDosPersonagens,
@@ -9,11 +10,12 @@ import {
 import type { Pasta, Portas } from "./portas";
 import { falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
 import { contem } from "./texto";
+import type { TextoFormatado } from "./texto-formatado";
 
 export interface NovoPersonagem {
   readonly tipo: TipoDePersonagem;
   readonly nome: string;
-  readonly anotacoes?: string;
+  readonly anotacoes?: TextoFormatado;
 }
 
 export interface MudancaDePersonagem extends Partial<NovoPersonagem> {
@@ -35,6 +37,11 @@ export class Personagens {
     this.#colecao = new Colecao(formatoDosPersonagens, portas, gravador, aoMudar);
   }
 
+  /** Para os links e as citações. */
+  get fonte(): FonteDeItens {
+    return this.#colecao;
+  }
+
   trocarCampanha(pasta: Pasta | null, lista: readonly Personagem[]): void {
     this.#colecao.trocarCampanha(pasta, lista);
   }
@@ -50,7 +57,7 @@ export class Personagens {
     );
   }
 
-  criar({ tipo, nome, anotacoes = "" }: NovoPersonagem): ResultadoDaCriacao {
+  criar({ tipo, nome, anotacoes = [] }: NovoPersonagem): ResultadoDaCriacao {
     if (!nome.trim()) return nomeObrigatorio;
     if (!ehTipoDePersonagem(tipo)) return tipoObrigatorio;
     return this.#colecao.acrescentar((id) => ({

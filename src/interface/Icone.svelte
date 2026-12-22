@@ -12,6 +12,9 @@
     voltar: "M10 6l-6 6 6 6M4 12h16",
     barra: "M3.5 5h17v14h-17ZM14.5 5v14",
     fechar: "M6 6l12 12M18 6 6 18",
+    negrito: "M7.5 4.5h5.5a3.6 3.6 0 0 1 0 7.2H7.5ZM7.5 11.7h6.5a3.9 3.9 0 0 1 0 7.8H7.5ZM9 4.5v15",
+    titulo: "M6 5v14M18 5v14M6 12h12",
+    lista: "M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01",
   };
 
   export type NomeDeIcone = keyof typeof desenhos;

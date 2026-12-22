@@ -1,6 +1,8 @@
 <script lang="ts">
   import CampoDeImagem from "./CampoDeImagem.svelte";
   import CampoDeNome from "./CampoDeNome.svelte";
+  import CitadoEm from "./CitadoEm.svelte";
+  import EditorDeTexto from "./EditorDeTexto.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import TipoDoPersonagem from "./TipoDoPersonagem.svelte";
@@ -38,15 +40,12 @@
       aoEscolher={(origem) => acoes.escolherImagemDoPersonagem(id, origem)}
       aoRetirar={() => acoes.alterarPersonagem(id, { imagem: null })}
     />
-    <label>
-      Anotações
-      <textarea
-        rows="16"
-        value={personagem.anotacoes}
-        oninput={(evento) =>
-          acoes.alterarPersonagem(id, { anotacoes: evento.currentTarget.value })}
-      ></textarea>
-    </label>
+    <EditorDeTexto
+      rotulo="Anotações"
+      texto={personagem.anotacoes}
+      aoMudar={(anotacoes) => acoes.alterarPersonagem(id, { anotacoes })}
+    />
+    <CitadoEm {id} />
   </div>
 {:else}
   <h1>Personagem</h1>

@@ -33,6 +33,8 @@ Todos na raiz do repositório.
 - `consultas`: o que a tela mostra, sempre a partir da memória e com valores imutáveis.
 - `observar`: avisa quando alguma consulta pode ter mudado.
 
+`index.ts` exporta também `EdicaoDeTexto`, a edição em andamento de um texto formatado (veja [Texto formatado e links](#texto-formatado-e-links)).
+
 Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.campanhaAberta())` dentro de `$derived` se refaz sozinho.
 
 ### Telas
@@ -61,6 +63,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 
 - Todo JSON tem `versaoDoFormato`. Um campo que a versão atual não conhece se perde na próxima gravação; por isso, ao acrescentar campos a um arquivo, aumente a versão dele e trate a anterior.
 - Um arquivo por tipo de item da Campanha: um `Formato` (como `src/regras/nota.ts`) diz como ele é guardado, e `Colecao` (`src/regras/colecao.ts`) cuida da lista, da gravação e da imagem. Um tipo novo entra também em `src/regras/campanha-aberta.ts`, ao criar, abrir e trocar de Campanha.
+- Ao subir a versão de um `Formato`, `migrar` passa cada item da versão anterior para a atual. O arquivo só é regravado na próxima mudança.
 - Arquivos da pasta de dados usam `ArquivoDeDados` (`src/regras/arquivo-de-dados.ts`): um arquivo danificado vira `<nome>-danificado.json` antes de ser substituído, e um que não pôde ser lido nunca é substituído.
 - Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa.
 - `gravar_texto` escreve em `<arquivo>.<processo>.tmp`, na mesma pasta, e depois substitui o original. Uma sobra de `.tmp` após queda de energia pode ser ignorada.
@@ -68,6 +71,16 @@ As cores são variáveis em `estilos.css`, uma lista por tema. Sem Campanha aber
 - A tela só alcança a pasta de dados e as pastas escolhidas no diálogo do sistema. Ela não tem permissão para os plugins de diálogo ou de arquivos, só para os comandos de `src-tauri/src/main.rs`.
 - A janela nasce escondida e a interface a mostra com o tema já aplicado; se ela não o fizer em 5 segundos, a camada nativa mostra.
 - Fechar a janela espera as gravações; se algo falhar, o app pergunta antes de sair.
+
+## Texto formatado e links
+
+- Um `TextoFormatado` (`src/regras/texto-formatado.ts`) é uma lista de blocos (parágrafo, título ou linha de lista), cada um com trechos de texto ou links. Não há marcação dentro do texto: nenhum caractere precisa de escape.
+- Um link guarda só o identificador do item. O que ele mostra vem de `consultas.nomeDoLink(id)`, com um aviso se o item não existe; `consultas.item(id)` diz qual abrir. Sem o item, o link continua no texto e volta a funcionar se o item voltar.
+- `consultas.citacoes(id)` é derivada dos links e não inclui o próprio item.
+- Para um tipo novo de item entrar nas sugestões e nas citações: acrescente-o a `TipoDeItem`, dê `tipo` e `linksDe` ao `Formato` dele, passe a coleção a `new Links([...])` em `src/regras/index.ts` e preencha `src/interface/tipos-de-item.ts`.
+- `EditorDeTexto` é o único editor: recebe `rotulo`, `texto` e `aoMudar`, e se ajusta à largura de onde estiver. Guarde o texto recebido como está; um objeto diferente conta como mudança de fora e recomeça a edição. `CitadoEm` mostra as citações de qualquer item.
+- O editor não deixa o navegador alterar o texto: cada tecla vira uma chamada a `EdicaoDeTexto`, que também cuida do desfazer e do `@`, e `TextoNoDom` redesenha os blocos que mudaram. Só a composição de caracteres (acentos no Ubuntu, por exemplo) passa pelo navegador, e é refeita ao terminar.
+- Colar de fora aproveita só o texto puro. Entre textos da mesma Campanha, a cópia leva formatação e links.
 
 ## Imagens
 

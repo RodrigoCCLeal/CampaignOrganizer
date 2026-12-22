@@ -2,6 +2,8 @@
   import CampoDeEtiquetas from "./CampoDeEtiquetas.svelte";
   import CampoDeImagem from "./CampoDeImagem.svelte";
   import CampoDeNome from "./CampoDeNome.svelte";
+  import CitadoEm from "./CitadoEm.svelte";
+  import EditorDeTexto from "./EditorDeTexto.svelte";
   import { obterRegras } from "./regras";
 
   let { id }: { id: string } = $props();
@@ -30,14 +32,12 @@
       aoEscolher={(origem) => acoes.escolherImagemDaNota(id, origem)}
       aoRetirar={() => acoes.alterarNota(id, { imagem: null })}
     />
-    <label>
-      Texto
-      <textarea
-        rows="16"
-        value={nota.texto}
-        oninput={(evento) => acoes.alterarNota(id, { texto: evento.currentTarget.value })}
-      ></textarea>
-    </label>
+    <EditorDeTexto
+      rotulo="Texto"
+      texto={nota.texto}
+      aoMudar={(texto) => acoes.alterarNota(id, { texto })}
+    />
+    <CitadoEm {id} />
   </div>
 {:else}
   <h1>Nota</h1>
