@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { AvisoDasCopias } from "../regras";
+  import type { AvisoDaAbertura } from "../regras";
   import { obterRegras } from "./regras";
 
   const { ler } = obterRegras();
-  const aviso = $derived(ler((consultas) => consultas.avisoDasCopias()));
+  const aviso = $derived(ler((consultas) => consultas.avisoDaAbertura()));
 
-  let lido = $state.raw<AvisoDasCopias | null>(null);
+  let lido = $state.raw<AvisoDaAbertura | null>(null);
 
   function dispensar(): void {
     lido = aviso;

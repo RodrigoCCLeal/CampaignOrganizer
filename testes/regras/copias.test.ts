@@ -206,12 +206,12 @@ describe("cópia com problemas", () => {
     disco.falharAoGravar(PASTA, "disco-cheio");
     const regras = await abrirNoDia(11);
     expect(regras.consultas.campanhaAberta()?.nome).toBe("Barovia");
-    expect(regras.consultas.avisoDasCopias()).toMatchObject({
+    expect(regras.consultas.avisoDaAbertura()).toMatchObject({
       tipo: "problema",
       mensagem: expect.stringContaining("cheio"),
     });
     await regras.acoes.fecharCampanha();
-    expect(regras.consultas.avisoDasCopias()).toBeNull();
+    expect(regras.consultas.avisoDaAbertura()).toBeNull();
   });
 
   test("a mais antiga só sai depois que a nova está completa", async () => {
@@ -227,7 +227,7 @@ describe("cópia com problemas", () => {
     const ultima = `copias/${await copiaDoDia(await abrirApp(disco), 13)}.json`;
     disco.impedirLeitura(ultima);
     const regras = await abrirNoDia(14);
-    expect(regras.consultas.avisoDasCopias()).toMatchObject({ tipo: "problema" });
+    expect(regras.consultas.avisoDaAbertura()).toMatchObject({ tipo: "problema" });
     expect((await listar(regras)).map(({ problema }) => problema !== null)).toContain(true);
     disco.liberarLeitura(ultima);
     expect(dias(await listar(regras))).toEqual([13, 12, 11]);
@@ -283,7 +283,7 @@ describe("restaurar", () => {
     expect(regras.consultas.campanhaAberta()?.nome).toBe("Barovia");
     expect(regras.consultas.campanhasRecentes()[0]?.nome).toBe("Barovia");
     expect(emDisco()).toEqual(antes);
-    expect(regras.consultas.avisoDasCopias()).toMatchObject({ tipo: "informacao" });
+    expect(regras.consultas.avisoDaAbertura()).toMatchObject({ tipo: "informacao" });
 
     const guardada = (await listar(regras)).find(
       (copia) => copia.problema === null && copia.nome === "Strahd",
@@ -477,7 +477,7 @@ describe("restaurar uma Campanha que não abre", () => {
 
     expect(titulos(regras)).toEqual(["Sessão 11", "Sessão 12"]);
     expect(dias(await listar(regras))).toEqual([13, 12, 11]);
-    expect(regras.consultas.avisoDasCopias()?.mensagem).toContain("copias/anterior-1");
+    expect(regras.consultas.avisoDaAbertura()?.mensagem).toContain("copias/anterior-1");
     expect(disco.conteudo(PASTA, "copias/anterior-1/notas.json")).toBe(notas);
     expect(disco.conteudo(PASTA, "copias/anterior-1/campanha.json")).toBeDefined();
   });
@@ -573,7 +573,7 @@ describe("restauração interrompida", () => {
     if (resultado.ok) expect(titulos(regras)).toEqual([]);
     else if (regras.consultas.campanhaAberta()) expect(titulos(regras)).toHaveLength(3);
     // Fechada porque ficou pela metade: o motivo continua na tela.
-    else expect(regras.consultas.avisoDasCopias()).toMatchObject({ tipo: "problema" });
+    else expect(regras.consultas.avisoDaAbertura()).toMatchObject({ tipo: "problema" });
 
     await regras.acoes.abrirCampanha(PASTA);
     const naTela = titulos(regras);
@@ -614,7 +614,7 @@ describe("restauração interrompida", () => {
 
     disco.falharAoGravar(PASTA, "disco-cheio");
     const depois = await abrirNoDia(14);
-    expect(depois.consultas.avisoDasCopias()).toMatchObject({
+    expect(depois.consultas.avisoDaAbertura()).toMatchObject({
       tipo: "problema",
       mensagem: expect.stringContaining("continua como estava"),
     });
@@ -652,7 +652,7 @@ describe("restauração interrompida", () => {
     disco.destrancar("notas.json");
     expect(await regras.acoes.abrirCampanha(PASTA)).toEqual({ ok: true });
     expect(titulos(regras)).toEqual([]);
-    expect(regras.consultas.avisoDasCopias()).toMatchObject({ tipo: "informacao" });
+    expect(regras.consultas.avisoDaAbertura()).toMatchObject({ tipo: "informacao" });
   });
 
   test("com o registro da restauração danificado, a Campanha não abre, mas dá para restaurar", async () => {

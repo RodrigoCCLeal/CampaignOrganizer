@@ -29,6 +29,8 @@ export function explicarFalha(erro: unknown, pasta: Pasta): string {
       return "falta o arquivo original. Se ele foi movido ou apagado, coloque-o de volta na pasta da Campanha.";
     case "memoria-insuficiente":
       return "não há memória livre suficiente para uma imagem deste tamanho. Feche outros programas ou use uma imagem menor.";
+    case "exportado-invalido":
+      return "o arquivo escolhido está danificado ou não é uma Campanha exportada.";
     case "outro": {
       const detalhe = erro instanceof Error && erro.message ? ` (${erro.message})` : "";
       return `houve um erro inesperado ao acessar ${lugar}${detalhe}.`;

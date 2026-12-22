@@ -45,6 +45,16 @@ export function ehImagemCopiada(imagem: string): boolean {
   return nome !== null && extensoesDeImagem.includes(nome[1]!.toLowerCase());
 }
 
+/** O Windows não aceita um arquivo com um destes nomes, seja qual for a extensão. */
+export function ehNomeReservado(arquivo: string): boolean {
+  return /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])\s*(\.|$)/i.test(arquivo);
+}
+
+/** Se um arquivo que veio de fora pode ser gravado com esta referência. */
+export function ehImagemSegura(imagem: string): boolean {
+  return ehImagemCopiada(imagem) && !ehNomeReservado(imagem.slice("imagens/".length));
+}
+
 /** No Windows, maiúsculas e minúsculas indicam o mesmo arquivo. */
 export function mesmaImagem(uma: string, outra: string): boolean {
   return uma.toLowerCase() === outra.toLowerCase();

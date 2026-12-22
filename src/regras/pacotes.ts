@@ -8,7 +8,7 @@ import {
   type Erro,
   type Falha,
   type Resultado,
-  type ResultadoDaImportacao,
+  type ResultadoComMensagem,
 } from "./resultado";
 import { simplificar } from "./texto";
 
@@ -104,7 +104,7 @@ export class Pacotes {
   }
 
   /** Em caso de falha, nada muda, nem em disco. */
-  async importar(origem: string): Promise<ResultadoDaImportacao> {
+  async importar(origem: string): Promise<ResultadoComMensagem> {
     const { armazenamento } = this.#portas;
     let texto = "";
     try {

@@ -70,7 +70,8 @@ pub fn copiar(origem: &mut File, arquivo: &Path) -> Result<(), Erro> {
     substituir_com(arquivo, |destino| io::copy(origem, destino).map(|_| ()))
 }
 
-fn substituir_com(
+/// `escrever` recebe o temporário, vazio.
+pub fn substituir_com(
     arquivo: &Path,
     escrever: impl FnOnce(&mut File) -> io::Result<()>,
 ) -> Result<(), Erro> {

@@ -13,7 +13,7 @@ import {
 import type { Campanha } from "./campanha";
 import {
   CampanhaAberta,
-  type AvisoDasCopias,
+  type AvisoDaAbertura,
   type MudancaDeCampanha,
   type NovaCampanha,
 } from "./campanha-aberta";
@@ -40,6 +40,12 @@ import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { MudancaDaFichaCompleta } from "./ficha-completa";
 import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
+import { Exportador, nomeParaExportar } from "./exportador";
+import {
+  Importador,
+  type EscolhasDaImportacao,
+  type ResultadoDoExame,
+} from "./importador";
 import { ItensCitados } from "./itens-citados";
 import { Links, type AvisoDoLink, type Citacao, type ItemParaLigar, type Resumo } from "./links";
 import { Lixeira, type ItemNaLixeira, type ResultadoDeApagar } from "./lixeira";
@@ -67,7 +73,7 @@ import {
   juntar,
   type Resultado,
   type ResultadoDaCriacao,
-  type ResultadoDaImportacao,
+  type ResultadoComMensagem,
 } from "./resultado";
 import { sistemas, type Sistema } from "./sistemas";
 import type { TextoFormatado } from "./texto-formatado";
@@ -82,7 +88,7 @@ export type {
   TipoNoFiltro,
 } from "./biblioteca";
 export type { Campanha, Evolucao } from "./campanha";
-export type { AvisoDasCopias, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
+export type { AvisoDaAbertura, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
 export type { Condicao } from "./dnd5e";
@@ -164,14 +170,24 @@ export {
   ErroDeArmazenamento,
   type Armazenamento,
   type CodigoDeErroDeArmazenamento,
+  type EntradaDoExportado,
   type GeradorDeIds,
   type ImagemDeMapa,
+  type ImagemExtraida,
+  type ImagemParaExtrair,
   type Pasta,
   type Portas,
   type Preparacao,
   type Relogio,
   type Tamanho,
 } from "./portas";
+export type { ConteudoDiferente, EscolhaDoConteudo } from "./conteudo-recebido";
+export type {
+  CampanhaExistente,
+  EscolhasDaImportacao,
+  ExameDoExportado,
+  ResultadoDoExame,
+} from "./importador";
 export type { PreparoDoMapa } from "./preparo";
 export type { Tema } from "./preferencias";
 export type { CampanhaRecente } from "./recentes";
@@ -180,7 +196,7 @@ export type {
   Erro,
   Resultado,
   ResultadoDaCriacao,
-  ResultadoDaImportacao,
+  ResultadoComMensagem,
 } from "./resultado";
 export type { Sistema } from "./sistemas";
 export {
@@ -218,7 +234,7 @@ export interface Acoes {
   criarCampanha(nova: NovaCampanha): Promise<Resultado>;
   /**
    * Faz uma cópia de segurança, se houve mudança desde a última. Se não der, abre
-   * assim mesmo, com o motivo em `consultas.avisoDasCopias`.
+   * assim mesmo, com o motivo em `consultas.avisoDaAbertura`.
    */
   abrirCampanha(pasta: string): Promise<Resultado>;
   alterarCampanha(mudanca: MudancaDeCampanha): Resultado;
@@ -328,7 +344,24 @@ export interface Acoes {
    * um Pacote com a mesma identificação, só os itens dele são substituídos. Em caso de falha,
    * nada muda. O Conteúdo próprio nunca muda.
    */
-  importarPacote(origem: string): Promise<ResultadoDaImportacao>;
+  importarPacote(origem: string): Promise<ResultadoComMensagem>;
+  /**
+   * Junta em um `.zip` a Campanha aberta, já salva, as imagens dela, o Conteúdo próprio que ela
+   * usa e a lista dos Pacotes necessários. `destino` é o caminho que o Mestre escolheu no
+   * diálogo do sistema; em caso de falha, o que houver nele não muda.
+   */
+  exportarCampanha(destino: string): Promise<ResultadoComMensagem>;
+  /**
+   * Confere um arquivo exportado e diz o que o Mestre precisa saber e responder antes de
+   * `importarCampanha`, sem mudar nada. `origem` é o caminho escolhido no diálogo do sistema;
+   * `pasta`, a de destino, se ele já a escolheu.
+   */
+  examinarExportado(origem: string, pasta?: string): Promise<ResultadoDoExame>;
+  /**
+   * Traz a Campanha e o Conteúdo próprio dela e a deixa aberta. Recusa se faltar responder algo
+   * que `examinarExportado` pergunta. Em caso de falha, o que existia continua como estava.
+   */
+  importarCampanha(origem: string, escolhas: EscolhasDaImportacao): Promise<Resultado>;
   /** Vale na hora e é lembrado neste computador. */
   escolherTema(tema: Tema): void;
   /** Espera o que está em andamento e tenta de novo as gravações que falharam. */
@@ -346,7 +379,7 @@ export interface Consultas {
    */
   abertura(): number;
   /** Vale até a próxima mudança de `abertura`. */
-  avisoDasCopias(): AvisoDasCopias | null;
+  avisoDaAbertura(): AvisoDaAbertura | null;
   /** Quantas cópias de segurança cada Campanha mantém. */
   limiteDeCopias(): number;
   /** Da mais recente para a mais antiga. A pasta pode não existir mais. */
@@ -449,6 +482,8 @@ export interface Consultas {
   atribuicoesDaBiblioteca(): readonly AtribuicaoDePacote[];
   /** O que oferecer em cada filtro da Biblioteca. */
   filtrosDaBiblioteca(): OpcoesDeFiltro;
+  /** O nome de arquivo a sugerir em `exportarCampanha`. */
+  nomeParaExportar(): string;
   /** Escuro até o Mestre escolher outro. */
   tema(): Tema;
   gravacao(): Gravacao;
@@ -515,7 +550,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     portas.armazenamento,
     () => campanha.atual && pastaDeCampanha(campanha.atual.pasta),
   );
+  const exportador = new Exportador(portas, gravador, biblioteca);
   const recentes = new Recentes(portas, gravador, avisar);
+  const importador = new Importador(portas, gravador, biblioteca, campanha, recentes);
   const preferencias = new Preferencias(portas, gravador, avisar);
 
   // As ações demoradas acontecem uma de cada vez, na ordem em que foram pedidas.
@@ -590,6 +627,12 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarNaBiblioteca: (id, rascunho) => biblioteca.alterar(id, rascunho),
       duplicarNaBiblioteca: (id) => biblioteca.duplicar(id),
       importarPacote: (origem) => naFila(() => biblioteca.importar(origem)),
+      exportarCampanha: (destino) =>
+        naFila(() => exportador.exportar(campanha.atual, destino)),
+      examinarExportado: (origem, pasta) =>
+        naFila(() => importador.examinar(origem, pasta ?? null)),
+      importarCampanha: (origem, escolhas) =>
+        naFila(() => registrar(() => importador.importar(origem, escolhas))),
       escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },
@@ -599,7 +642,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       campanhaAberta: () => campanha.atual,
       abertura: () => campanha.abertura,
       limiteDeCopias: () => LIMITE_DE_COPIAS,
-      avisoDasCopias: () => campanha.avisoDasCopias,
+      avisoDaAbertura: () => campanha.avisoDaAbertura,
       campanhasRecentes: () => recentes.lista,
       notas: (filtro) => notas.listar(filtro),
       nota: (id) => notas.achar(id),
@@ -653,6 +696,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       impedimentoDaBiblioteca: () => biblioteca.impedimento,
       atribuicoesDaBiblioteca: () => biblioteca.atribuicoes(),
       filtrosDaBiblioteca: () => biblioteca.opcoes(),
+      nomeParaExportar: () => nomeParaExportar(campanha.atual?.nome ?? ""),
       tema: () => preferencias.tema,
       gravacao: () => gravador.situacao(),
     },

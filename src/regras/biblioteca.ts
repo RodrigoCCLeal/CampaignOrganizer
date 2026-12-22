@@ -19,6 +19,7 @@ import type { FichaSimples } from "./ficha-simples";
 import { emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
 import type { ItemCitado, PacoteDoItem } from "./itens-citados";
+import { textosEm } from "./json";
 import type { CondicoesDasSugestoes, Resumo } from "./links";
 import type { Portas } from "./portas";
 import { nomeDaCopia } from "./nome-da-copia";
@@ -31,7 +32,7 @@ import {
   type Falha,
   type Resultado,
   type ResultadoDaCriacao,
-  type ResultadoDaImportacao,
+  type ResultadoComMensagem,
 } from "./resultado";
 import { sistemas } from "./sistemas";
 import { contem, proximidadeSimples, simplificar, type Proximidade } from "./texto";
@@ -41,6 +42,7 @@ import {
   destacar,
   filtrosDe,
   idNaBiblioteca,
+  itensCitadosNosDados,
   pluralDe,
   resumir,
   tiposDaBiblioteca,
@@ -159,7 +161,7 @@ export class Biblioteca {
     return juntar(proprio, pacotes);
   }
 
-  async importar(origem: string): Promise<ResultadoDaImportacao> {
+  async importar(origem: string): Promise<ResultadoComMensagem> {
     const importado = await this.#pacotes.importar(origem);
     if (importado.ok) this.#juntarPacotes();
     return importado;
@@ -241,7 +243,7 @@ export class Biblioteca {
   }
 
   cadastrar(tipo: TipoDaBiblioteca, rascunho: Rascunho): ResultadoDaCriacao {
-    const montado = montarItem(this.formulario(tipo), rascunho, { tipo, chave: this.#chaveNova() });
+    const montado = montarItem(this.formulario(tipo), rascunho, { tipo, chave: this.chaveNova() });
     return montado.ok ? this.#acrescentar(montado.item) : montado;
   }
 
@@ -271,12 +273,43 @@ export class Biblioteca {
     const original = this.#porId.get(id);
     if (!original) return foraDaBiblioteca;
     const { conteudo } = original;
-    const doMesmoTipo = this.#entradas.filter(({ item }) => item.tipo === conteudo.tipo);
-    const nome = nomeDaCopia(
-      conteudo.nome,
-      doMesmoTipo.map(({ item }) => item.nome),
-    );
-    return this.#acrescentar(copiarItem(original, this.#chaveNova(), nome));
+    const nome = nomeDaCopia(conteudo.nome, this.nomesDoTipo(conteudo.tipo));
+    return this.#acrescentar(copiarItem(original, this.chaveNova(), nome));
+  }
+
+  /** Um item de Conteúdo próprio; `null` se não há ou se é de um Pacote. */
+  proprio(id: string): ItemProprio | null {
+    return this.#porId.get(id)?.proprio ?? null;
+  }
+
+  nomesDoTipo(tipo: TipoDaBiblioteca): readonly string[] {
+    return this.#entradas.filter(({ item }) => item.tipo === tipo).map(({ item }) => item.nome);
+  }
+
+  /** Os identificadores do que um item de Conteúdo próprio cita e que está na Biblioteca. */
+  citadosPor({ dados }: ItemProprio): readonly string[] {
+    // As chaves de Conteúdo próprio não se repetem nem entre tipos: servem em qualquer campo.
+    const proprios = new Set(textosEm(dados));
+    return [
+      ...this.#proprio.itens.filter(({ chave }) => proprios.has(chave)).map(idNaBiblioteca),
+      ...itensCitadosNosDados(dados).filter((id) => this.#porId.has(id)),
+    ];
+  }
+
+  /** O mesmo que `ConteudoProprio.receber`, já valendo na Biblioteca. */
+  receberProprios(itens: readonly ItemProprio[]): (() => void) | Falha {
+    if (this.#proprio.impedimento) return this.#proprio.impedimento;
+    const desfazer = this.#proprio.receber(itens);
+    this.#juntarProprio();
+    return () => {
+      desfazer();
+      this.#juntarProprio();
+    };
+  }
+
+  /** Diferente da chave de qualquer item de Pacote, para um nunca tomar o lugar do outro. */
+  chaveNova(): string {
+    return `${PREFIXO_DO_PROPRIO}${this.#portas.ids.novo()}`;
   }
 
   #acrescentar(item: ItemProprio): ResultadoDaCriacao {
@@ -284,11 +317,6 @@ export class Biblioteca {
     this.#proprio.acrescentar(item);
     this.#juntarProprio();
     return { ok: true, id: idNaBiblioteca(item) };
-  }
-
-  /** Diferente da chave de qualquer item de Pacote, para um nunca tomar o lugar do outro. */
-  #chaveNova(): string {
-    return `${PREFIXO_DO_PROPRIO}${this.#portas.ids.novo()}`;
   }
 
   #acharProprio(id: string): { readonly ok: true; readonly item: ItemProprio } | Falha {

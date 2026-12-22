@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type { ModuloDeRegras, Resultado, ResultadoDaImportacao } from "../../src/regras";
+import type { ModuloDeRegras, Resultado, ResultadoComMensagem } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
 
@@ -21,7 +21,7 @@ async function abrir(): Promise<{ regras: ModuloDeRegras; inicio: Resultado }> {
   return { regras: app, inicio: await app.acoes.iniciar() };
 }
 
-function importar(dados: unknown, em = regras): Promise<ResultadoDaImportacao> {
+function importar(dados: unknown, em = regras): Promise<ResultadoComMensagem> {
   const texto = typeof dados === "string" ? dados : JSON.stringify(dados);
   disco.colocarPacoteNoComputador("C:/livro.json", texto);
   return em.acoes.importarPacote("C:/livro.json");

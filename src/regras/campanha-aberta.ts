@@ -6,6 +6,7 @@ import {
   type ArquivosLidos,
   type ConteudoDaCampanha,
   type Itens,
+  type Textos,
 } from "./arquivos-da-campanha";
 import {
   ARQUIVO_DA_CAMPANHA,
@@ -14,7 +15,13 @@ import {
   type Campanha,
   type Evolucao,
 } from "./campanha";
-import type { Copias } from "./copias-de-seguranca";
+import {
+  restauracaoDeCopia,
+  substituicao,
+  type Copias,
+  type EstadoLido,
+  type Operacao,
+} from "./copias-de-seguranca";
 import type { Encontros } from "./encontros";
 import type { Gravador } from "./gravador";
 import type { Mapas } from "./mapas";
@@ -39,11 +46,17 @@ export interface MudancaDeCampanha {
   readonly evolucao?: Evolucao;
 }
 
-/** O que o Mestre precisa saber das cópias de segurança e não coube em uma ação dele. */
-export interface AvisoDasCopias {
+/** O que o Mestre precisa saber de como a Campanha foi aberta e não coube em uma ação dele. */
+export interface AvisoDaAbertura {
   readonly tipo: "problema" | "informacao";
   readonly mensagem: string;
 }
+
+export type Substituida =
+  /** `guardadosEm` é a subpasta dos arquivos de antes, se eles não abriam. */
+  | { readonly ok: true; readonly guardadosEm: string | null }
+  /** Com `pelaMetade`, abrir a Campanha de novo termina a troca. */
+  | (Falha & { readonly pelaMetade?: true });
 
 /** Cria, abre, altera e fecha a Campanha. Há no máximo uma aberta por vez. */
 export class CampanhaAberta {
@@ -57,7 +70,7 @@ export class CampanhaAberta {
   readonly #aoMudar: () => void;
   #atual: Campanha | null = null;
   #abertura = 0;
-  #avisoDasCopias: AvisoDasCopias | null = null;
+  #avisoDaAbertura: AvisoDaAbertura | null = null;
 
   constructor(
     portas: Portas,
@@ -91,8 +104,8 @@ export class CampanhaAberta {
   }
 
   /** Vale até a próxima abertura, restauração ou fechamento. */
-  get avisoDasCopias(): AvisoDasCopias | null {
-    return this.#avisoDasCopias;
+  get avisoDaAbertura(): AvisoDaAbertura | null {
+    return this.#avisoDaAbertura;
   }
 
   async criar(nova: NovaCampanha): Promise<Resultado> {
@@ -104,32 +117,10 @@ export class CampanhaAberta {
     if (!nova.pasta) return falha("dados-invalidos", "Escolha a pasta da Campanha.");
 
     const pasta = pastaDeCampanha(nova.pasta);
-    try {
-      if (await this.#existe(pasta, ARQUIVO_DA_CAMPANHA)) {
-        return falha(
-          "campanha-ja-existe",
-          `A pasta "${nova.pasta}" já tem uma Campanha, que não foi alterada. Abra-a ou escolha outra pasta.`,
-        );
-      }
-      // Sobrou de uma Campanha sem o arquivo principal: o primeiro item novo o substituiria.
-      for (const arquivo of arquivosDeItens) {
-        if (!(await this.#existe(pasta, arquivo))) continue;
-        return falha(
-          "campanha-ja-existe",
-          `A pasta "${nova.pasta}" tem dados de outra Campanha (${arquivo}), que não foram alterados. Escolha outra pasta.`,
-        );
-      }
-      if (await this.#copias.existem(pasta)) {
-        return falha(
-          "campanha-ja-existe",
-          `A pasta "${nova.pasta}" tem cópias de segurança de outra Campanha, que não foram alteradas. Para recuperar aquela Campanha, use "Abrir pasta"; para criar uma nova, escolha outra pasta.`,
-        );
-      }
-    } catch (erro) {
-      return naoFoiPossivel("falha-de-leitura", "criar", erro, pasta);
-    }
+    const livre = await this.conferirPastaLivre(nova.pasta);
+    if (!livre.ok) return livre;
 
-    const pendencias = await this.#salvarAtual();
+    const pendencias = await this.salvar();
     if (!pendencias.ok) return pendencias;
 
     const { evolucao } = nova;
@@ -148,6 +139,39 @@ export class CampanhaAberta {
     return sucesso;
   }
 
+  /** Se a pasta não tem nada de outra Campanha, nem inteira nem em parte. */
+  async conferirPastaLivre(caminho: string): Promise<Resultado> {
+    const pasta = pastaDeCampanha(caminho);
+    try {
+      if (await this.#existe(pasta, ARQUIVO_DA_CAMPANHA)) {
+        return falha(
+          "campanha-ja-existe",
+          `A pasta "${caminho}" já tem uma Campanha, que não foi alterada. Abra-a ou escolha outra pasta.`,
+        );
+      }
+      // Sobrou de uma Campanha sem o arquivo principal: o primeiro item novo o substituiria.
+      for (const arquivo of arquivosDeItens) {
+        if (!(await this.#existe(pasta, arquivo))) continue;
+        return falha(
+          "campanha-ja-existe",
+          `A pasta "${caminho}" tem dados de outra Campanha (${arquivo}), que não foram alterados. Escolha outra pasta.`,
+        );
+      }
+      if (await this.#copias.existem(pasta)) {
+        return falha(
+          "campanha-ja-existe",
+          `A pasta "${caminho}" tem cópias de segurança de outra Campanha, que não foram alteradas. Para recuperar aquela Campanha, use "Abrir pasta"; se não for isso, escolha outra pasta.`,
+        );
+      }
+    } catch (erro) {
+      return falha(
+        "falha-de-leitura",
+        `Não foi possível conferir se a pasta está livre: ${explicarFalha(erro, pasta)}`,
+      );
+    }
+    return sucesso;
+  }
+
   async abrir(caminho: string): Promise<Resultado> {
     if (this.#atual?.pasta === caminho) return sucesso;
 
@@ -158,7 +182,7 @@ export class CampanhaAberta {
     const lida = await this.#ler(caminho);
     if (!lida.ok) return lida;
 
-    const pendencias = await this.#salvarAtual();
+    const pendencias = await this.salvar();
     if (!pendencias.ok) return pendencias;
     // Antes de qualquer mudança desta sessão, e com os textos do disco, não os migrados.
     const copia = await this.#copias.guardarSeMudou(caminho, lida.lidos.textos);
@@ -168,7 +192,7 @@ export class CampanhaAberta {
     else if (retomada.situacao === "concluida") {
       this.#avisar(
         "informacao",
-        "A restauração de uma cópia de segurança tinha sido interrompida e foi concluída agora.",
+        "A restauração de uma cópia de segurança, ou a substituição da Campanha por uma importada, tinha sido interrompida e foi concluída agora.",
       );
     }
     return sucesso;
@@ -181,17 +205,46 @@ export class CampanhaAberta {
   async restaurarCopia(caminho: string, id: string): Promise<Resultado> {
     const escolhida = await this.#copias.escolher(caminho, id);
     if (!escolhida.ok) return escolhida;
-    const pendencias = await this.#salvarAtual();
+    const pendencias = await this.salvar();
     if (!pendencias.ok) {
       const { codigo, mensagem } = pendencias.erro;
       return falha(codigo, `A cópia de segurança não foi restaurada. ${mensagem}`);
     }
 
+    const fim = await this.#porNoLugar(caminho, escolhida, restauracaoDeCopia);
+    if (!fim.ok) return fim;
+    this.#avisar(
+      "informacao",
+      fim.guardadosEm === null
+        ? "A cópia de segurança foi restaurada. O estado de antes está entre as cópias: para voltar a ele, restaure-o."
+        : `A cópia de segurança foi restaurada. Os arquivos de antes, que não abriam, foram guardados na pasta da Campanha, em "${fim.guardadosEm}".`,
+    );
+    return sucesso;
+  }
+
+  /**
+   * Troca a Campanha da pasta por outro estado dela, que fica aberto. O de antes vai para as
+   * cópias de segurança. Antes, `salvar` precisa ter dado certo.
+   */
+  async substituir(caminho: string, textos: Textos): Promise<Substituida> {
+    const interpretados = interpretarArquivos({ textos, ilegiveis: [] }, caminho);
+    if (interpretados.situacao !== "valido") {
+      return falha("arquivo-danificado", "A Campanha não foi substituída: a nova não abre.");
+    }
+    const estado = { feitaEm: this.#portas.relogio.agora().toISOString(), arquivos: textos };
+    return this.#porNoLugar(caminho, { estado, conteudo: interpretados.conteudo }, substituicao);
+  }
+
+  async #porNoLugar(
+    caminho: string,
+    { estado, conteudo }: Pick<EstadoLido, "estado" | "conteudo">,
+    operacao: Operacao,
+  ): Promise<Substituida> {
     const pasta = pastaDeCampanha(caminho);
     // O que o Mestre ainda mudar pertence ao estado que está saindo.
     this.#gravador.segurar(pasta);
     try {
-      const fim = await this.#copias.restaurar(caminho, escolhida.estado);
+      const fim = await this.#copias.restaurar(caminho, estado, operacao);
       if (fim.situacao === "intacta") return fim.falha;
       this.#gravador.descartar(pasta);
       if (fim.situacao === "pela-metade") {
@@ -199,17 +252,10 @@ export class CampanhaAberta {
           this.#trocar(null, semItens);
           this.#avisar("problema", fim.falha.erro.mensagem);
         }
-        return fim.falha;
+        return { ...fim.falha, pelaMetade: true };
       }
-      const { campanha, itens } = escolhida.conteudo;
-      this.#trocar(campanha, itens);
-      this.#avisar(
-        "informacao",
-        fim.guardadosEm === null
-          ? "A cópia de segurança foi restaurada. O estado de antes está entre as cópias: para voltar a ele, restaure-o."
-          : `A cópia de segurança foi restaurada. Os arquivos de antes, que não abriam, foram guardados na pasta da Campanha, em "${fim.guardadosEm}".`,
-      );
-      return sucesso;
+      this.#trocar(conteudo.campanha, conteudo.itens);
+      return { ok: true, guardadosEm: fim.guardadosEm };
     } finally {
       this.#gravador.soltar();
     }
@@ -235,7 +281,7 @@ export class CampanhaAberta {
   }
 
   async fechar({ descartarNaoSalvo = false } = {}): Promise<Resultado> {
-    const pendencias = await this.#salvarAtual();
+    const pendencias = await this.salvar();
     if (!pendencias.ok) {
       if (!descartarNaoSalvo || !this.#atual) return pendencias;
       this.#gravador.descartar(pastaDeCampanha(this.#atual.pasta));
@@ -244,7 +290,14 @@ export class CampanhaAberta {
     return sucesso;
   }
 
-  async #salvarAtual(): Promise<Resultado> {
+  /** Acrescenta ao que já houver para dizer. */
+  informar(mensagem: string): void {
+    const antes = this.#avisoDaAbertura;
+    this.#avisar(antes?.tipo ?? "informacao", antes ? `${mensagem} ${antes.mensagem}` : mensagem);
+  }
+
+  /** Só termina quando tudo o que mudou na Campanha aberta, se houver uma, está em disco. */
+  async salvar(): Promise<Resultado> {
     if (!this.#atual) return sucesso;
     return this.#gravador.concluir(pastaDeCampanha(this.#atual.pasta));
   }
@@ -284,8 +337,8 @@ export class CampanhaAberta {
     }
   }
 
-  #avisar(tipo: AvisoDasCopias["tipo"], mensagem: string): void {
-    this.#avisoDasCopias = { tipo, mensagem };
+  #avisar(tipo: AvisoDaAbertura["tipo"], mensagem: string): void {
+    this.#avisoDaAbertura = { tipo, mensagem };
     this.#aoMudar();
   }
 
@@ -293,7 +346,7 @@ export class CampanhaAberta {
     const pasta = campanha && pastaDeCampanha(campanha.pasta);
     this.#atual = campanha;
     this.#abertura += 1;
-    this.#avisoDasCopias = null;
+    this.#avisoDaAbertura = null;
     this.#notas.trocarCampanha(pasta, itens.notas);
     this.#personagens.trocarCampanha(pasta, itens.personagens);
     this.#mapas.trocarCampanha(pasta, itens.mapas);

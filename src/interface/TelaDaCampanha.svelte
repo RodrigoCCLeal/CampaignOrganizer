@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Campanha, Evolucao, MudancaDeCampanha } from "../regras";
   import CopiasDeSeguranca from "./CopiasDeSeguranca.svelte";
+  import { escolherDestinoDaExportacao } from "./nativo";
   import { obterRegras } from "./regras";
 
   let { campanha }: { campanha: Campanha } = $props();
@@ -34,6 +35,29 @@
     naoSalvo = !resultado.ok;
   }
 
+  let exportando = $state(false);
+  let exportada = $state("");
+  let erroAoExportar = $state("");
+
+  async function exportar(): Promise<void> {
+    ocupado = true;
+    exportada = erroAoExportar = "";
+    try {
+      const destino = await escolherDestinoDaExportacao(
+        ler((consultas) => consultas.nomeParaExportar()),
+      );
+      if (destino === null) return;
+      exportando = true;
+      const resultado = await acoes.exportarCampanha(destino);
+      if (resultado.ok) exportada = resultado.mensagem;
+      else erroAoExportar = resultado.erro.mensagem;
+    } catch (motivo) {
+      erroAoExportar = `Houve um erro inesperado: ${motivo instanceof Error ? motivo.message : String(motivo)}`;
+    } finally {
+      ocupado = exportando = false;
+    }
+  }
+
   const evolucoes: { valor: Evolucao; rotulo: string }[] = [
     { valor: "xp", rotulo: "Por XP" },
     { valor: "marco", rotulo: "Por marco" },
@@ -44,6 +68,9 @@
   <header>
     <h1>{campanha.nome}</h1>
     <span role="status">{textoDaGravacao[gravacao.situacao]}</span>
+    <button type="button" disabled={ocupado} onclick={exportar}>
+      {exportando ? "Exportando…" : "Exportar Campanha…"}
+    </button>
     <button type="button" disabled={ocupado} onclick={() => fechar(false)}>Fechar Campanha</button>
   </header>
 
@@ -53,6 +80,9 @@
       <button type="button" disabled={ocupado} onclick={() => fechar(true)}>Fechar sem salvar</button>
     </p>
   {/if}
+
+  {#if exportada}<p class="aviso informacao" role="status">{exportada}</p>{/if}
+  {#if erroAoExportar}<p class="aviso" role="alert">{erroAoExportar}</p>{/if}
 
   <section aria-label="Dados da Campanha">
     <label>

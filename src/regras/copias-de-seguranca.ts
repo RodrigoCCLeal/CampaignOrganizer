@@ -54,11 +54,33 @@ interface Restauracao {
   readonly anterior: Estado | null;
 }
 
-interface EstadoLido {
+export interface EstadoLido {
   readonly ok: true;
   readonly estado: Estado;
   readonly conteudo: ConteudoDaCampanha;
 }
+
+/** O que está sendo feito com a Campanha, para as mensagens. */
+export interface Operacao {
+  readonly naoFeita: string;
+  readonly inacabada: string;
+}
+
+export const restauracaoDeCopia: Operacao = {
+  naoFeita: "A cópia de segurança não foi restaurada",
+  inacabada: "A restauração da cópia de segurança",
+};
+
+export const substituicao: Operacao = {
+  naoFeita: "A Campanha não foi substituída",
+  inacabada: "A substituição da Campanha",
+};
+
+/** O registro não diz qual das duas parou no meio. */
+const operacaoInterrompida: Operacao = {
+  naoFeita: "A restauração de uma cópia, ou a substituição da Campanha, foi desfeita",
+  inacabada: "A restauração de uma cópia, ou a substituição da Campanha,",
+};
 
 export type Restaurada =
   /** `guardadosEm` é a subpasta dos arquivos que não abriam; `null` se não foi preciso. */
@@ -151,7 +173,7 @@ export class Copias {
    * ou falha é resolvida por `retomar`. Nenhuma outra gravação pode acontecer na
    * pasta enquanto isso.
    */
-  async restaurar(caminho: string, alvo: Estado): Promise<Restaurada> {
+  async restaurar(caminho: string, alvo: Estado, operacao: Operacao): Promise<Restaurada> {
     const pasta = pastaDeCampanha(caminho);
     const pendente = await this.retomar(caminho);
     if (pendente.situacao === "falhou" || pendente.situacao === "desfeita") {
@@ -164,7 +186,7 @@ export class Copias {
     try {
       lidos = await lerArquivos(this.#portas.armazenamento, pasta);
     } catch (erro) {
-      const { codigo, mensagem } = nadaMudou(erro, pasta).erro;
+      const { codigo, mensagem } = nadaMudou(erro, pasta, operacao).erro;
       return {
         situacao: "intacta",
         falha: falha(
@@ -186,9 +208,9 @@ export class Copias {
         serializar(VERSAO_DO_FORMATO, restauracao),
       );
     } catch (erro) {
-      return { situacao: "intacta", falha: nadaMudou(erro, pasta) };
+      return { situacao: "intacta", falha: nadaMudou(erro, pasta, operacao) };
     }
-    const fim = await this.#concluir(caminho, restauracao);
+    const fim = await this.#concluir(caminho, restauracao, operacao);
     return fim ?? { situacao: "restaurada", guardadosEm };
   }
 
@@ -222,7 +244,7 @@ export class Copias {
       if (conferido.situacao !== "valido") return registroDanificado;
     }
 
-    const fim = await this.#concluir(caminho, { alvo, anterior });
+    const fim = await this.#concluir(caminho, { alvo, anterior }, operacaoInterrompida);
     if (!fim) return { situacao: "concluida" };
     return { situacao: fim.situacao === "intacta" ? "desfeita" : "falhou", falha: fim.falha };
   }
@@ -234,6 +256,7 @@ export class Copias {
   async #concluir(
     caminho: string,
     { alvo, anterior }: Restauracao,
+    operacao: Operacao,
   ): Promise<Exclude<Restaurada, { situacao: "restaurada" }> | null> {
     const { armazenamento } = this.#portas;
     const pasta = pastaDeCampanha(caminho);
@@ -243,7 +266,7 @@ export class Copias {
       if (anterior) guardada = await this.#guardarAnterior(pasta, anterior);
       await this.#promover(pasta, alvo);
     } catch (erro) {
-      return this.#desistir(caminho, anterior, guardada, erro);
+      return this.#desistir(caminho, anterior, guardada, erro, operacao);
     }
 
     try {
@@ -255,7 +278,7 @@ export class Copias {
       // Se ficasse, a próxima abertura repetiria a restauração por cima do trabalho novo.
       await armazenamento.apagarCopia(pasta, RESTAURACAO);
     } catch (erro) {
-      return pelaMetade(erro, pasta);
+      return pelaMetade(erro, pasta, operacao);
     }
     await this.eliminarExcedentes(caminho, alvo);
     return null;
@@ -295,6 +318,7 @@ export class Copias {
     anterior: Estado | null,
     guardada: number | null,
     motivo: unknown,
+    operacao: Operacao,
   ): Promise<Exclude<Restaurada, { situacao: "restaurada" }>> {
     const { armazenamento } = this.#portas;
     const pasta = pastaDeCampanha(caminho);
@@ -305,12 +329,12 @@ export class Copias {
         if (guardada !== null) {
           await armazenamento.apagarCopia(pasta, arquivoDa(guardada)).catch(() => undefined);
         }
-        return { situacao: "intacta", falha: nadaMudou(motivo, pasta) };
+        return { situacao: "intacta", falha: nadaMudou(motivo, pasta, operacao) };
       }
     } catch {
       // Continua pendente, e a próxima abertura resolve.
     }
-    return pelaMetade(motivo, pasta);
+    return pelaMetade(motivo, pasta, operacao);
   }
 
   /**
@@ -512,19 +536,19 @@ const restauracaoMaisNova = {
   ),
 } as const;
 
-function nadaMudou(erro: unknown, pasta: Pasta): Falha {
+function nadaMudou(erro: unknown, pasta: Pasta, { naoFeita }: Operacao): Falha {
   return falha(
     "falha-de-gravacao",
-    `A cópia de segurança não foi restaurada, e a Campanha continua como estava: ${explicarFalha(erro, pasta)}`,
+    `${naoFeita}, e a Campanha continua como estava: ${explicarFalha(erro, pasta)}`,
   );
 }
 
-function pelaMetade(erro: unknown, pasta: Pasta) {
+function pelaMetade(erro: unknown, pasta: Pasta, { inacabada }: Operacao) {
   return {
     situacao: "pela-metade",
     falha: falha(
       "falha-de-gravacao",
-      `A restauração da cópia de segurança ainda não terminou: ${explicarFalha(erro, pasta)} Nada se perdeu. Resolva isso e abra a Campanha de novo: a restauração continua de onde parou.`,
+      `${inacabada} ainda não terminou: ${explicarFalha(erro, pasta)} Nada se perdeu. Resolva isso e abra a Campanha de novo: ela continua de onde parou.`,
     ),
   } as const;
 }

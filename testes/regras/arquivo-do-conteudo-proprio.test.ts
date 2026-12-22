@@ -120,3 +120,13 @@ test("uma falha ao gravar é avisada, e tentar de novo salva", async () => {
   expect(await regras.acoes.salvarPendencias()).toEqual({ ok: true });
   expect(nomes((await abrir()).regras)).toEqual(["Novo"]);
 });
+
+test("um item cujos campos nem texto podem virar não impede o app de abrir", async () => {
+  const estranho = { tipo: { toString: null }, chave: { toString: null } };
+  disco.colocar("dados", ARQUIVO, JSON.stringify({ versaoDoFormato: 1, itens: [estranho] }));
+  const { regras, inicio } = await abrir();
+  expect(inicio).toMatchObject({ ok: false, erro: { codigo: "arquivo-danificado" } });
+  expect(cadastrar(regras, "Novo")).toMatchObject({ ok: true });
+  await regras.acoes.salvarPendencias();
+  expect(JSON.parse(disco.conteudo("dados", ARQUIVO)!).itens).toContainEqual(estranho);
+});

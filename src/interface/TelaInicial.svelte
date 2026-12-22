@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Evolucao, Resultado } from "../regras";
   import CopiasDeSeguranca from "./CopiasDeSeguranca.svelte";
+  import ImportarCampanha from "./ImportarCampanha.svelte";
   import { escolherPasta } from "./nativo";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
@@ -99,7 +100,10 @@
       {:else}
         <p class="discreto">As Campanhas abertas neste computador aparecem aqui.</p>
       {/if}
-      <button type="button" disabled={ocupado} onclick={abrirPasta}>Abrir pasta…</button>
+      <div class="outras">
+        <button type="button" disabled={ocupado} onclick={abrirPasta}>Abrir pasta…</button>
+        <ImportarCampanha bind:ocupado />
+      </div>
     </section>
 
     <section aria-labelledby="titulo-criar">
@@ -156,6 +160,12 @@
     margin: 0 0 1rem;
     padding: 0;
     list-style: none;
+  }
+
+  .outras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
   }
 
   .recente {

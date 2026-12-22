@@ -22,14 +22,7 @@ impl ImagensEscolhidas {
     /// Abre para copiar, depois de conferir que o conteúdo é de uma imagem.
     pub fn abrir(&self, caminho: &str) -> Result<File, Erro> {
         let mut arquivo = self.abrir_sem_conferir(caminho)?;
-        let mut inicio = Vec::new();
-        arquivo
-            .by_ref()
-            .take(TAMANHO_DA_ASSINATURA)
-            .read_to_end(&mut inicio)
-            .and_then(|_| arquivo.rewind())
-            .map_err(ilegivel)?;
-        if tipo_da_imagem(&inicio).is_none() {
+        if !e_imagem(&mut arquivo).map_err(ilegivel)? {
             return Err(Erro::novo("imagem-invalida", caminho));
         }
         Ok(arquivo)
@@ -127,9 +120,20 @@ const EXTENSOES: [&str; 5] = ["png", "jpg", "jpeg", "webp", "gif"];
 
 const TAMANHO_DA_ASSINATURA: u64 = 12;
 
+/// Se o conteúdo é de uma imagem. O arquivo volta ao começo.
+pub fn e_imagem(arquivo: &mut File) -> std::io::Result<bool> {
+    let mut inicio = Vec::new();
+    arquivo
+        .by_ref()
+        .take(TAMANHO_DA_ASSINATURA)
+        .read_to_end(&mut inicio)?;
+    arquivo.rewind()?;
+    Ok(tipo_da_imagem(&inicio).is_some())
+}
+
 /// Reconhece pelo conteúdo, e não pelo nome, os formatos de `extensoesDeImagem`
 /// (`src/regras/imagens.ts`).
-fn tipo_da_imagem(bytes: &[u8]) -> Option<&'static str> {
+pub fn tipo_da_imagem(bytes: &[u8]) -> Option<&'static str> {
     match bytes {
         [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => Some("image/png"),
         [0xFF, 0xD8, 0xFF, ..] => Some("image/jpeg"),

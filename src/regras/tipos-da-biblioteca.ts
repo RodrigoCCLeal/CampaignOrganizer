@@ -388,6 +388,31 @@ export function chaveNaBiblioteca(id: string): string | null {
   return ehTipoDaBiblioteca(tipo) && chave ? chave : null;
 }
 
+/** Os campos em que os dados de um item citam outros, só pela chave, e o tipo do citado. */
+const camposQueCitam: Readonly<Record<string, TipoDaBiblioteca>> = {
+  raca: "raca",
+  classe: "classe",
+  classes: "classe",
+  lista: "classe",
+  magia: "magia",
+  equipamento: "equipamento",
+  armas: "equipamento",
+  ferramentas: "equipamento",
+};
+
+/** Os identificadores do que os dados de um item citam. Podem não estar na Biblioteca. */
+export function itensCitadosNosDados(dados: unknown): readonly string[] {
+  if (typeof dados !== "object" || dados === null) return [];
+  return Object.entries(dados).flatMap(([campo, valor]: [string, unknown]) => {
+    const tipo = Object.hasOwn(camposQueCitam, campo) ? camposQueCitam[campo] : undefined;
+    if (!tipo) return itensCitadosNosDados(valor);
+    const chaves: readonly unknown[] = Array.isArray(valor) ? valor : [valor];
+    return chaves.flatMap((chave) =>
+      typeof chave === "string" ? [idNaBiblioteca({ tipo, chave })] : itensCitadosNosDados(chave),
+    );
+  });
+}
+
 export function singularDe(tipo: TipoDaBiblioteca): string {
   return tipos[tipo].singular;
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ModuloDeRegras } from "../regras";
-  import AvisoDasCopias from "./AvisoDasCopias.svelte";
+  import AvisoDaAbertura from "./AvisoDaAbertura.svelte";
   import AvisoDeGravacao from "./AvisoDeGravacao.svelte";
   import Estrutura from "./Estrutura.svelte";
   import FecharComPendencias from "./FecharComPendencias.svelte";
@@ -29,7 +29,7 @@
 
 <div class="app">
   <AvisoDeGravacao />
-  <AvisoDasCopias />
+  <AvisoDaAbertura />
   {#if avisoInicial && !avisoLido}
     <p class="aviso" role="alert">
       {avisoInicial}

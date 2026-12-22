@@ -4,12 +4,13 @@ import { ehObjeto } from "./formato";
 import { preencher, type Campo, type Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
 import { congelar } from "./imutavel";
-import { regraDoItem } from "./pacote";
+import { PREFIXO_DO_PROPRIO, regraDoItem } from "./pacote";
 import type { Portas } from "./portas";
 import { montarDoRascunho } from "./preenchimento";
 import { falha, type Falha, type Resultado } from "./resultado";
 import {
   camposDosDados,
+  idNaBiblioteca,
   type ItemGuardado,
   type ItensParaCitar,
   type TipoDaBiblioteca,
@@ -30,6 +31,13 @@ const regraDoItemProprio = regraDoItem(
   { referencia: objeto({}, { livro: texto, pagina: inteiro(1) }) },
   { atribuicao: texto },
 );
+
+/** Confere um item que veio de fora. O que é aceito não muda mais; `null` se não serve. */
+export function lerItemProprio(valor: unknown): ItemProprio | null {
+  if (problemasDe(regraDoItemProprio, valor).length > 0) return null;
+  const item = valor as ItemProprio;
+  return item.chave.startsWith(PREFIXO_DO_PROPRIO) ? congelar(item) : null;
+}
 
 /** O Conteúdo próprio de um Sistema, na pasta de dados: serve a todas as Campanhas dele. */
 export class ConteudoProprio {
@@ -74,8 +82,9 @@ export class ConteudoProprio {
       const chaves = new Set<string>();
       for (const item of lido.itens) {
         const problemas = problemasDe(regraDoItemProprio, item);
-        const identidade = ehObjeto(item) ? `${String(item.tipo)}:${String(item.chave)}` : "";
-        if (problemas.length === 0 && !chaves.has(identidade)) {
+        // Só depois de conferido: antes, os campos podem ser qualquer coisa.
+        const identidade = problemas.length === 0 ? idNaBiblioteca(item as ItemProprio) : null;
+        if (identidade !== null && !chaves.has(identidade)) {
           chaves.add(identidade);
           itens.push(congelar(item as ItemProprio));
           continue;
@@ -101,6 +110,26 @@ export class ConteudoProprio {
 
   trocar(antigo: ItemProprio, novo: ItemProprio): void {
     this.#gravar(this.#itens.map((item) => (item === antigo ? novo : item)));
+  }
+
+  /**
+   * Põe todos de uma vez, no lugar dos que tiverem o mesmo identificador. Devolve como
+   * desfazer, sem mexer no que tiver mudado depois.
+   */
+  receber(novos: readonly ItemProprio[]): () => void {
+    const antes = new Map(this.#itens.map((item) => [idNaBiblioteca(item), item]));
+    const recebidos = new Map(novos.map((item) => [idNaBiblioteca(item), item]));
+    this.#gravar([
+      ...this.#itens.map((item) => recebidos.get(idNaBiblioteca(item)) ?? item),
+      ...novos.filter((item) => !antes.has(idNaBiblioteca(item))),
+    ]);
+    return () =>
+      this.#gravar(
+        this.#itens.flatMap((item) => {
+          const id = idNaBiblioteca(item);
+          return recebidos.get(id) === item ? (antes.get(id) ?? []) : item;
+        }),
+      );
   }
 
   #gravar(itens: readonly ItemProprio[]): void {

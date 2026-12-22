@@ -23,6 +23,31 @@ export interface ImagemDeMapa extends Tamanho {
   readonly imagem: string;
 }
 
+/** O que o índice de um arquivo exportado diz de cada entrada, ainda sem conferir. */
+export interface EntradaDoExportado {
+  /** Pode ser qualquer coisa: o arquivo vem de fora. */
+  readonly nome: string;
+  /** "outro" é um atalho ou uma entrada cifrada. */
+  readonly tipo: "arquivo" | "pasta" | "outro";
+  /** Em bytes, depois de descomprimida. */
+  readonly tamanho: number;
+  readonly comprimido: number;
+}
+
+export interface ImagemParaExtrair {
+  /** Dentro do arquivo exportado e, se der, também na pasta da Campanha. */
+  readonly imagem: string;
+  /** O nome a usar se a pasta já tiver outra imagem com aquele. */
+  readonly reserva: string;
+}
+
+export interface ImagemExtraida {
+  /** O nome com que ela ficou. */
+  readonly arquivo: string;
+  /** Falso se a pasta já tinha a mesma imagem. */
+  readonly nova: boolean;
+}
+
 /** Um trabalho demorado em andamento. */
 export interface Preparacao {
   readonly fim: Promise<void>;
@@ -99,6 +124,35 @@ export interface Armazenamento {
     refazer: boolean,
     aoAndar: (fracao: number) => void,
   ): Preparacao;
+  /**
+   * Junta estes textos e imagens da pasta em um `.zip`, que só passa a existir inteiro,
+   * no lugar do que houver. `destino` é o caminho devolvido pelo diálogo do sistema.
+   * Devolve as que ficaram de fora: não estavam na pasta ou não são imagens de verdade,
+   * que impediriam a importação.
+   */
+  exportar(
+    pasta: Pasta,
+    destino: string,
+    textos: Readonly<Record<string, string>>,
+    imagens: readonly string[],
+  ): Promise<readonly string[]>;
+  /**
+   * O que há em um `.zip` que o Mestre escolheu, sem extrair nada. Falha com
+   * `exportado-invalido` se ele estiver danificado ou tiver nomes repetidos.
+   */
+  listarExportado(origem: string): Promise<readonly EntradaDoExportado[]>;
+  /** O texto de uma entrada. Nunca lê mais do que o tamanho que o índice declara. */
+  lerExportado(origem: string, nome: string): Promise<string>;
+  /**
+   * Extrai todas para `imagens/`, na mesma ordem, ou nenhuma, e nunca substitui um arquivo.
+   * A que tem, sem contar a extensão, o nome de outra diferente vai para `reserva`.
+   * Falha com `imagem-invalida` se o conteúdo de alguma não for uma imagem.
+   */
+  extrairImagens(
+    origem: string,
+    pasta: Pasta,
+    imagens: readonly ImagemParaExtrair[],
+  ): Promise<readonly ImagemExtraida[]>;
 }
 
 export type CodigoDeErroDeArmazenamento =
@@ -118,6 +172,8 @@ export type CodigoDeErroDeArmazenamento =
   /** O original de um Mapa sumiu da pasta da Campanha. */
   | "original-ausente"
   | "memoria-insuficiente"
+  /** O `.zip` escolhido está danificado ou não é um. */
+  | "exportado-invalido"
   | "outro";
 
 export class ErroDeArmazenamento extends Error {

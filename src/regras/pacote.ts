@@ -17,6 +17,7 @@ import {
 } from "./esquema";
 import { ehObjeto, interpretar } from "./formato";
 import { congelar } from "./imutavel";
+import { temNiveisDemais } from "./json";
 import { falha, type Falha } from "./resultado";
 import { sistemas } from "./sistemas";
 import {
@@ -63,7 +64,7 @@ export function lerPacote(conteudo: string): PacoteLido {
     );
   }
 
-  if (passaDe(PROFUNDIDADE_MAXIMA, lido.conteudo)) {
+  if (temNiveisDemais(lido.conteudo)) {
     return falha(
       "pacote-invalido",
       "Um Pacote não foi carregado: ele tem níveis demais, uns dentro dos outros.",
@@ -74,14 +75,6 @@ export function lerPacote(conteudo: string): PacoteLido {
   const problemas = problemasDe(regraDoPacote, dados);
   if (problemas.length > 0) return recusar(dados, problemas);
   return { ok: true, pacote: congelar(dados) as unknown as Pacote };
-}
-
-/** Muito mais do que um livro precisa. Sem limite, conferir ou mostrar o item esgotaria a pilha. */
-const PROFUNDIDADE_MAXIMA = 60;
-
-function passaDe(niveis: number, valor: unknown): boolean {
-  if (typeof valor !== "object" || valor === null) return false;
-  return niveis === 0 || Object.values(valor).some((dentro) => passaDe(niveis - 1, dentro));
 }
 
 /** O identificador nomeia o arquivo do Pacote importado. */

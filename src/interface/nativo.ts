@@ -22,6 +22,12 @@ const armazenamento: Armazenamento = {
   guardarArquivos: (pasta, arquivos, destino) =>
     chamar("guardar_arquivos", { pasta, arquivos, destino }),
   copiarImagem: (origem, pasta, arquivo) => chamar("copiar_imagem", { origem, pasta, arquivo }),
+  exportar: (pasta, destino, textos, imagens) =>
+    chamar("exportar", { pasta, destino, textos: Object.entries(textos), imagens }),
+  listarExportado: (origem) => chamar("listar_exportado", { origem }),
+  lerExportado: (origem, nome) => chamar("ler_exportado", { origem, nome }),
+  extrairImagens: (origem, pasta, imagens) =>
+    chamar("extrair_imagens", { origem, pasta, imagens }),
   apagarImagem: (pasta, imagem) => chamar("apagar_imagem", { pasta, imagem }),
   apagarPedacos: (pasta, imagem) => chamar("apagar_pedacos", { pasta, imagem }),
   medirImagemDeMapa: (origem) => chamar("medir_imagem_de_mapa", { origem }),
@@ -64,6 +70,22 @@ export function escolherImagem(extensoes: readonly string[]): Promise<string | n
  */
 export function escolherPacote(): Promise<string | null> {
   return chamar("escolher_pacote", { titulo: "Escolha o Pacote a importar" });
+}
+
+/**
+ * Abre o diálogo do sistema. Devolve `null` se o Mestre cancelar. Só os arquivos
+ * escolhidos aqui podem ser importados.
+ */
+export function escolherExportado(): Promise<string | null> {
+  return chamar("escolher_exportado", { titulo: "Escolha a Campanha exportada" });
+}
+
+/**
+ * Abre o diálogo do sistema, que pergunta antes de substituir um arquivo. Devolve `null` se o
+ * Mestre cancelar. Só dá para exportar para um caminho escolhido aqui.
+ */
+export function escolherDestinoDaExportacao(nome: string): Promise<string | null> {
+  return chamar("escolher_destino_da_exportacao", { titulo: "Exportar Campanha", nome });
 }
 
 /** Endereço, para um `<img>` ou `fetch`, de uma imagem na pasta de uma Campanha (`src-tauri/src/imagens.rs`). */

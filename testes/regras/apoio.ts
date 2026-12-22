@@ -3,6 +3,9 @@ import {
   ErroDeArmazenamento,
   type Armazenamento,
   type CodigoDeErroDeArmazenamento,
+  type EntradaDoExportado,
+  type ImagemExtraida,
+  type ImagemParaExtrair,
   type ModuloDeRegras,
   type ImagemDeMapa,
   type Pasta,
@@ -22,6 +25,12 @@ export function pedacosDe(imagem: string): string {
   return `pedaços de ${imagem}`;
 }
 
+/** Uma entrada de um `.zip` em memória. Sem dizer mais nada, é um arquivo sem compressão. */
+export interface EntradaDeTeste extends Partial<EntradaDoExportado> {
+  readonly nome: string;
+  readonly conteudo: string;
+}
+
 /** Disco em memória. Sobrevive ao módulo de regras, como o disco sobrevive ao app. */
 export class ArmazenamentoEmMemoria implements Armazenamento {
   readonly #pastas = new Map<string, Map<string, string>>([["dados", new Map()]]);
@@ -29,6 +38,7 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
   readonly #imagensDoComputador = new Map<string, { conteudo: string; tamanho: Tamanho | null }>();
   readonly #pacotesDoComputador = new Map<string, string>();
   readonly #falhasDosPacotes = new Map<string, CodigoDeErroDeArmazenamento>();
+  readonly #exportados = new Map<string, readonly EntradaDeTeste[]>();
   readonly #trancados = new Set<string>();
   readonly #estragados = new Set<string>();
   readonly #inacessiveis = new Set<string>();
@@ -82,6 +92,16 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
   /** Ler o arquivo escolhido falha assim. */
   estragarPacoteNoComputador(caminho: string, codigo: CodigoDeErroDeArmazenamento): void {
     this.#falhasDosPacotes.set(caminho, codigo);
+  }
+
+  /** Um `.zip` fora do aplicativo. As entradas podem ser as de qualquer programa. */
+  colocarExportado(caminho: string, entradas: readonly EntradaDeTeste[]): void {
+    this.#exportados.set(caminho, entradas);
+  }
+
+  /** `undefined` se não existir. */
+  exportado(caminho: string): readonly EntradaDeTeste[] | undefined {
+    return this.#exportados.get(caminho);
   }
 
   /** Toda gravação na pasta falha até `normalizarGravacao`. */
@@ -292,6 +312,71 @@ export class ArmazenamentoEmMemoria implements Armazenamento {
 
   async apagarPedacos(pasta: Pasta, imagem: string): Promise<void> {
     this.#acessar("apagar", pasta).delete(pedacosDe(imagem));
+  }
+
+  async exportar(
+    pasta: Pasta,
+    destino: string,
+    textos: Readonly<Record<string, string>>,
+    imagens: readonly string[],
+  ): Promise<readonly string[]> {
+    const falha = this.#falhas.get(`gravar ${destino}`);
+    if (falha) throw new ErroDeArmazenamento(falha);
+    const emDisco = this.#acessar("ler", pasta);
+    const presentes = imagens.filter(
+      (imagem) => emDisco.has(imagem) && !emDisco.get(imagem)!.startsWith("não é imagem"),
+    );
+    this.#exportados.set(destino, [
+      ...Object.entries(textos).map(([nome, conteudo]) => ({ nome, conteudo })),
+      ...presentes.map((nome) => ({ nome, conteudo: emDisco.get(nome)! })),
+    ]);
+    return imagens.filter((imagem) => !presentes.includes(imagem));
+  }
+
+  async listarExportado(origem: string): Promise<readonly EntradaDoExportado[]> {
+    return this.#entradas(origem).map(({ conteudo, ...entrada }) => ({
+      tipo: "arquivo",
+      tamanho: conteudo.length,
+      comprimido: entrada.tamanho ?? conteudo.length,
+      ...entrada,
+    }));
+  }
+
+  async lerExportado(origem: string, nome: string): Promise<string> {
+    return this.#entrada(origem, nome).conteudo;
+  }
+
+  async extrairImagens(
+    origem: string,
+    pasta: Pasta,
+    imagens: readonly ImagemParaExtrair[],
+  ): Promise<readonly ImagemExtraida[]> {
+    const emDisco = this.#acessar("gravar", pasta);
+    const conteudos = imagens.map(({ imagem }) => this.#entrada(origem, imagem).conteudo);
+    if (conteudos.some((conteudo) => conteudo.startsWith("não é imagem"))) {
+      throw new ErroDeArmazenamento("imagem-invalida");
+    }
+    if (imagens.length > 0) this.#contarMudanca();
+    return imagens.map(({ imagem, reserva }, indice) => {
+      const conteudo = conteudos[indice]!;
+      const atual = emDisco.get(imagem);
+      if (atual === conteudo) return { arquivo: imagem, nova: false };
+      const arquivo = atual === undefined ? imagem : reserva;
+      emDisco.set(arquivo, conteudo);
+      return { arquivo, nova: true };
+    });
+  }
+
+  #entradas(origem: string): readonly EntradaDeTeste[] {
+    const entradas = this.#exportados.get(origem);
+    if (!entradas) throw new ErroDeArmazenamento("exportado-invalido");
+    return entradas;
+  }
+
+  #entrada(origem: string, nome: string): EntradaDeTeste {
+    const entrada = this.#entradas(origem).find((outra) => outra.nome === nome);
+    if (!entrada) throw new ErroDeArmazenamento("exportado-invalido");
+    return entrada;
   }
 
   async #esperarSoltar(): Promise<void> {
