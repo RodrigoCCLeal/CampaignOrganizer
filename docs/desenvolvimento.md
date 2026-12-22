@@ -27,9 +27,29 @@ Todos na raiz do repositório.
 | `testes/regras/` | Testes, que usam só a interface pública do módulo de regras |
 | `scripts/` | Verificações usadas por `npm run check` |
 
-`criarModuloDeRegras()` devolve o módulo com as suas `consultas`. As ações e o que vem de fora (armazenamento, aleatoriedade, relógio e identificadores) entram ali com a primeira funcionalidade que precisar deles.
+`criarModuloDeRegras(portas)` recebe o que vem de fora (`src/regras/portas.ts`: armazenamento, relógio e gerador de ids) e devolve:
+
+- `acoes`: o que o Mestre faz. Uma falha prevista volta no `Resultado`, com código e mensagem pronta para a tela; nunca é lançada.
+- `consultas`: o que a tela mostra, sempre a partir da memória e com valores imutáveis.
+- `observar`: avisa quando alguma consulta pode ter mudado.
+
+Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.campanhaAberta())` dentro de `$derived` se refaz sozinho.
 
 `npm run check` falha se `src/regras/` importar algo de fora da própria pasta ou usar o DOM ou o Node.
+
+## Dados em disco
+
+| Onde | Arquivo | Conteúdo |
+| --- | --- | --- |
+| Pasta da Campanha | `campanha.json` | Dados da Campanha |
+| `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
+| `%APPDATA%\local.campaign-organizer` | `pastas-autorizadas.json` | Pastas que o Mestre escolheu; só a camada nativa lê e grava |
+
+- Todo JSON tem `versaoDoFormato`. Um campo que a versão atual não conhece se perde na próxima gravação; por isso, ao acrescentar campos a um arquivo, aumente a versão dele e trate a anterior.
+- Toda mudança passa pelo `Gravador` (`src/regras/gravador.ts`): um arquivo por vez, só o conteúdo mais recente de cada um, e o que falha fica pendente para nova tentativa.
+- `gravar_texto` escreve em `<arquivo>.<processo>.tmp`, na mesma pasta, e depois substitui o original. Uma sobra de `.tmp` após queda de energia pode ser ignorada.
+- A tela só alcança a pasta de dados e as pastas escolhidas no diálogo do sistema. Ela não tem permissão para os plugins de diálogo ou de arquivos, só para os comandos de `src-tauri/src/main.rs`.
+- Fechar a janela espera as gravações; se algo falhar, o app pergunta antes de sair.
 
 ## Sem rede
 

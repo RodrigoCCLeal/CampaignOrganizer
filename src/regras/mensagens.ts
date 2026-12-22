@@ -1,0 +1,23 @@
+import { ErroDeArmazenamento, type Pasta } from "./portas";
+
+/** Explica ao Mestre por que uma leitura ou gravação falhou e o que ele pode fazer. */
+export function explicarFalha(erro: unknown, pasta: Pasta): string {
+  const lugar = pasta.tipo === "dados" ? "a pasta de dados do aplicativo" : `a pasta "${pasta.caminho}"`;
+  const codigo = erro instanceof ErroDeArmazenamento ? erro.codigo : "outro";
+  switch (codigo) {
+    case "pasta-inexistente":
+      return `${lugar} não foi encontrada. Ela pode ter sido movida, renomeada ou estar em um disco desconectado.`;
+    case "pasta-nao-autorizada":
+      return `o aplicativo não está autorizado a usar ${lugar}. Escolha-a de novo em "Abrir pasta".`;
+    case "sem-permissao":
+      return `o sistema não permitiu usar ${lugar}. Verifique as permissões e se outro programa está usando os arquivos.`;
+    case "disco-cheio":
+      return `o disco está cheio. Libere espaço no disco onde fica ${lugar}.`;
+    case "texto-invalido":
+      return `um arquivo em ${lugar} não contém texto legível.`;
+    case "outro": {
+      const detalhe = erro instanceof Error && erro.message ? ` (${erro.message})` : "";
+      return `houve um erro inesperado ao acessar ${lugar}${detalhe}.`;
+    }
+  }
+}

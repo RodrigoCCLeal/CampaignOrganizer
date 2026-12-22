@@ -1,0 +1,176 @@
+<script lang="ts">
+  import type { Evolucao, Resultado } from "../regras";
+  import { escolherPasta } from "./nativo";
+  import { obterRegras } from "./regras";
+
+  const { acoes, ler } = obterRegras();
+  const aplicativo = $derived(ler((consultas) => consultas.aplicativo()));
+  const sistemas = $derived(ler((consultas) => consultas.sistemas()));
+  const recentes = $derived(ler((consultas) => consultas.campanhasRecentes()));
+
+  let nome = $state("");
+  let sistemaEscolhido = $state<string>();
+  const sistema = $derived(sistemaEscolhido ?? sistemas[0]?.id ?? "");
+  let evolucao = $state<Evolucao>("xp");
+  let pasta = $state("");
+
+  let ocupado = $state(false);
+  let erroAoCriar = $state("");
+  let erroAoAbrir = $state("");
+
+  const formatoDaData = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short" });
+
+  /** Uma ação por vez; devolve a mensagem de erro ou texto vazio. */
+  async function executar(acao: () => Promise<Resultado | null>): Promise<string> {
+    ocupado = true;
+    erroAoCriar = erroAoAbrir = "";
+    try {
+      const resultado = await acao();
+      return resultado && !resultado.ok ? resultado.erro.mensagem : "";
+    } catch (erro) {
+      return `Houve um erro inesperado: ${erro instanceof Error ? erro.message : String(erro)}`;
+    } finally {
+      ocupado = false;
+    }
+  }
+
+  async function escolherPastaDaNova(): Promise<void> {
+    erroAoCriar = await executar(async () => {
+      pasta = (await escolherPasta("Escolha a pasta da nova Campanha")) ?? pasta;
+      return null;
+    });
+  }
+
+  async function criar(evento: SubmitEvent): Promise<void> {
+    evento.preventDefault();
+    erroAoCriar = await executar(() => acoes.criarCampanha({ nome, sistema, evolucao, pasta }));
+  }
+
+  async function abrirPasta(): Promise<void> {
+    erroAoAbrir = await executar(async () => {
+      const escolhida = await escolherPasta("Escolha a pasta da Campanha");
+      return escolhida === null ? null : acoes.abrirCampanha(escolhida);
+    });
+  }
+
+  async function abrirRecente(caminho: string): Promise<void> {
+    erroAoAbrir = await executar(() => acoes.abrirCampanha(caminho));
+  }
+</script>
+
+<main>
+  <h1>{aplicativo.nome}</h1>
+
+  <div class="colunas">
+    <section aria-labelledby="titulo-abrir">
+      <h2 id="titulo-abrir">Abrir Campanha</h2>
+      {#if erroAoAbrir}<p class="aviso" role="alert">{erroAoAbrir}</p>{/if}
+      {#if recentes.length > 0}
+        <ul>
+          {#each recentes as recente (recente.pasta)}
+            <li>
+              <button
+                type="button"
+                class="recente"
+                disabled={ocupado}
+                onclick={() => abrirRecente(recente.pasta)}
+              >
+                <strong>{recente.nome}</strong>
+                <span>{recente.pasta}</span>
+                <span>Aberta em {formatoDaData.format(new Date(recente.abertaEm))}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="discreto">As Campanhas abertas neste computador aparecem aqui.</p>
+      {/if}
+      <button type="button" disabled={ocupado} onclick={abrirPasta}>Abrir pasta…</button>
+    </section>
+
+    <section aria-labelledby="titulo-criar">
+      <h2 id="titulo-criar">Nova Campanha</h2>
+      <form onsubmit={criar}>
+        <label>
+          Nome
+          <input type="text" bind:value={nome} />
+        </label>
+        <label>
+          Sistema
+          <select bind:value={() => sistema, (id) => (sistemaEscolhido = id)}>
+            {#each sistemas as opcao (opcao.id)}
+              <option value={opcao.id}>{opcao.nome}</option>
+            {/each}
+          </select>
+        </label>
+        <fieldset>
+          <legend>Evolução dos PCs</legend>
+          <label><input type="radio" bind:group={evolucao} value="xp" /> Por XP</label>
+          <label><input type="radio" bind:group={evolucao} value="marco" /> Por marco</label>
+        </fieldset>
+        <div class="pasta">
+          <span id="rotulo-pasta">Pasta</span>
+          <output aria-labelledby="rotulo-pasta">{pasta || "Nenhuma pasta escolhida"}</output>
+          <button type="button" disabled={ocupado} onclick={escolherPastaDaNova}>Escolher pasta…</button>
+        </div>
+        {#if erroAoCriar}<p class="aviso" role="alert">{erroAoCriar}</p>{/if}
+        <button type="submit" class="principal" disabled={ocupado}>Criar Campanha</button>
+      </form>
+    </section>
+  </div>
+</main>
+
+<style>
+  main {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+
+  .colunas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+  }
+
+  section {
+    min-width: 0;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .recente {
+    display: grid;
+    gap: 0.25rem;
+    width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .recente span,
+  .discreto {
+    color: var(--texto-discreto);
+    font-size: 0.875rem;
+  }
+
+  form,
+  .pasta {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+  }
+
+  .pasta {
+    gap: 0.375rem;
+  }
+
+  output {
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { criarModuloDeRegras } from "../../src/regras";
+import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 
 test("a tela inicial recebe o nome do aplicativo", () => {
-  const regras = criarModuloDeRegras();
+  const regras = montarApp(new ArmazenamentoEmMemoria());
 
   expect(regras.consultas.aplicativo().nome).toBe("Campaign Organizer");
 });
