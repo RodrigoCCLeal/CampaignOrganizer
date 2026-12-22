@@ -1,8 +1,26 @@
 import { ordemAlfabetica } from "./colecao";
 import { classesConjuradoras } from "./dnd5e";
-import type { Nomear } from "./efeitos";
+import {
+  descreverEfeitos,
+  ehListaDeEfeitos,
+  type EfeitoDescrito,
+  type Nomear,
+} from "./efeitos";
+import {
+  camposDoItem,
+  ConteudoProprio,
+  copiarItem,
+  desmontarItem,
+  montarItem,
+  type ItemProprio,
+} from "./conteudo-proprio";
+import { emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
+import type { Gravador } from "./gravador";
+import type { Portas } from "./portas";
+import { nomeDaCopia } from "./nome-da-copia";
 import { lerPacote, type Pacote } from "./pacote";
-import { juntar, type Resultado } from "./resultado";
+import { falha, juntar, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
+import { sistemas } from "./sistemas";
 import { contem } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import {
@@ -13,7 +31,7 @@ import {
   tiposDaBiblioteca,
   valoresNoFiltro,
   type ConteudoDoItem,
-  type ItemDoPacote,
+  type ItemGuardado,
   type TipoDaBiblioteca,
   type ValorDeFiltro,
 } from "./tipos-da-biblioteca";
@@ -26,15 +44,18 @@ export interface ItemDaBiblioteca {
   readonly nome: string;
   /** Em inglês. */
   readonly nomeOriginal: string;
-  readonly livro: string;
+  /** De onde veio. No Conteúdo próprio, só se o Mestre o disse. */
+  readonly livro: string | null;
+  /** Se é Conteúdo próprio, em oposição ao Conteúdo base. */
+  readonly proprio: boolean;
   /** O tipo e o que mais o distingue, como "Inimigo, ND 1/4". */
   readonly detalhe: string;
 }
 
 /** Tudo o que a tela mostra de um item. */
 export interface DetalhesDoItem extends ItemDaBiblioteca, ConteudoDoItem {
-  /** O livro e a página, como "Livro do Jogador, página 23". */
-  readonly referencia: string;
+  /** O livro e a página, como "Livro do Jogador, página 23"; `null` se não há. */
+  readonly referencia: string | null;
   readonly texto: TextoFormatado;
   /** O que a licença do conteúdo exige mostrar; `null` se nada. */
   readonly atribuicao: string | null;
@@ -49,17 +70,13 @@ export interface FiltroDaBiblioteca {
   /** Qualquer parte do nome, em português ou em inglês. */
   readonly busca?: string;
   readonly tipo?: TipoDaBiblioteca;
+  readonly origem?: "base" | "proprio";
   readonly livro?: string;
   /**
    * Os filtros próprios de um tipo, pela chave que está em `OpcoesDeFiltro`, como
    * `{ nivel: 3 }`. Deixa só itens que têm todos eles.
    */
   readonly proprios?: Readonly<Record<string, ValorDeFiltro>>;
-}
-
-export interface Opcao<T> {
-  readonly valor: T;
-  readonly rotulo: string;
 }
 
 /** Só o que leva a algum item. */
@@ -77,68 +94,194 @@ export interface TipoNoFiltro extends Opcao<TipoDaBiblioteca> {
   }[];
 }
 
-interface Entrada {
-  readonly item: ItemDaBiblioteca;
-  readonly conteudo: ItemDoPacote;
-  readonly pacote: Pacote;
+/** Um item ainda sem o que depende dos nomes dos outros. */
+interface Origem {
+  readonly conteudo: ItemGuardado;
+  readonly referencia: ItemProprio["referencia"];
+  readonly atribuicao: string | null;
+  readonly proprio: ItemProprio | null;
 }
 
-/** O conteúdo do Sistema, comum a todas as Campanhas. O Conteúdo base não muda depois de lido. */
+interface Entrada extends Origem {
+  readonly item: ItemDaBiblioteca;
+}
+
+/** O único Sistema que o aplicativo conhece. */
+const SISTEMA = sistemas[0]!.id;
+
+/**
+ * O conteúdo do Sistema, comum a todas as Campanhas. O Conteúdo base não muda depois
+ * de lido; o próprio, só pelo que o Mestre fizer.
+ */
 export class Biblioteca {
-  readonly #textos: readonly string[];
+  readonly #portas: Portas;
   readonly #aoMudar: () => void;
+  readonly #proprio: ConteudoProprio;
   #pacotes: readonly Pacote[] = [];
+  /** Em ordem alfabética, como `#entradas`. */
+  #base: readonly Entrada[] = [];
   #entradas: readonly Entrada[] = [];
   /** Pelo identificador. */
   #nomes: ReadonlyMap<string, string> = new Map();
 
-  constructor(pacotes: readonly string[], aoMudar: () => void) {
-    this.#textos = pacotes;
+  constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
+    this.#portas = portas;
     this.#aoMudar = aoMudar;
+    this.#proprio = new ConteudoProprio(portas, gravador, SISTEMA);
   }
 
-  /** Um Pacote recusado não impede os outros. */
-  carregar(): Resultado {
-    const lidos = this.#textos.map(lerPacote);
+  /** Um Pacote recusado não impede os outros, nem o Conteúdo próprio. */
+  async carregar(): Promise<Resultado> {
+    const proprio = await this.#proprio.carregar();
+    const lidos = this.#portas.pacotesDoAplicativo.map(lerPacote);
     this.#pacotes = lidos.flatMap((lido) => (lido.ok ? [lido.pacote] : []));
-    const porId = new Map<string, Omit<Entrada, "item">>();
-    for (const pacote of this.#pacotes) {
-      for (const conteudo of pacote.itens) {
-        const id = idDe(conteudo.tipo, conteudo.chave);
-        if (!porId.has(id)) porId.set(id, { conteudo, pacote });
+    const porId = new Map<string, Origem>();
+    for (const { livro, atribuicao = null, itens } of this.#pacotes) {
+      for (const conteudo of itens) {
+        const id = idDe(conteudo);
+        const referencia = { livro, ...conteudo.referencia };
+        if (!porId.has(id)) porId.set(id, { conteudo, referencia, atribuicao, proprio: null });
       }
     }
-    this.#nomes = new Map([...porId].map(([id, { conteudo }]) => [id, conteudo.nome]));
-    // Só depois dos nomes: o resumo de um item pode citar outro.
-    this.#entradas = [...porId]
-      .map(([id, { conteudo, pacote }]) => ({
-        item: Object.freeze({
-          id,
-          tipo: conteudo.tipo,
-          nome: conteudo.nome,
-          nomeOriginal: conteudo.nomeOriginal,
-          livro: pacote.livro,
-          detalhe: resumir(conteudo, this.#nomear),
-        }),
-        conteudo,
-        pacote,
-      }))
-      .sort((a, b) => ordemAlfabetica.compare(a.item.nome, b.item.nome));
-    this.#aoMudar();
-    return juntar(...lidos);
+    const base = [...porId.values()];
+    this.#nomear(base);
+    this.#base = base.map((origem) => this.#entrar(origem)).sort(porNome);
+    this.#juntarProprio();
+    return juntar(proprio, ...lidos);
   }
 
-  readonly #nomear: Nomear = (tipo, chave) =>
-    this.#nomes.get(idDe(tipo, chave)) ??
+  #nomear(origens: readonly Origem[]): void {
+    this.#nomes = new Map(origens.map(({ conteudo }) => [idDe(conteudo), conteudo.nome]));
+  }
+
+  /** Refaz o que depende do Conteúdo próprio. */
+  #juntarProprio(): void {
+    const proprias = this.#proprio.itens.map(
+      (proprio): Origem => ({
+        conteudo: proprio,
+        referencia: proprio.referencia,
+        atribuicao: proprio.atribuicao ?? null,
+        proprio,
+      }),
+    );
+    this.#nomear([...this.#base, ...proprias]);
+    // Só depois dos nomes: o resumo de um item pode citar outro.
+    this.#entradas = [
+      ...this.#base,
+      ...proprias.map((origem) => this.#entrar(origem)).sort(porNome),
+    ].sort(porNome);
+    this.#aoMudar();
+  }
+
+  #entrar(origem: Origem): Entrada {
+    const { conteudo, referencia, proprio } = origem;
+    const item = Object.freeze({
+      id: idDe(conteudo),
+      tipo: conteudo.tipo,
+      nome: conteudo.nome,
+      nomeOriginal: conteudo.nomeOriginal,
+      livro: referencia.livro ?? null,
+      proprio: proprio !== null,
+      detalhe: resumir(conteudo, this.#nomeDe),
+    });
+    return { ...origem, item };
+  }
+
+  readonly #nomeDe: Nomear = (tipo, chave) =>
+    this.#nomes.get(idDe({ tipo, chave })) ??
     (tipo === "classe" ? classesConjuradoras[chave] : undefined) ??
     chave;
 
-  listar({ busca = "", tipo, livro, proprios = {} }: FiltroDaBiblioteca = {}): readonly ItemDaBiblioteca[] {
+  /** O valor de um campo `efeitos` de um rascunho, pronto para a tela. */
+  descreverEfeitos(efeitos: unknown): readonly EfeitoDescrito[] {
+    return ehListaDeEfeitos(efeitos) ? descreverEfeitos(efeitos, this.#nomeDe) : [];
+  }
+
+  rascunhoNovo(tipo: TipoDaBiblioteca): Rascunho {
+    return emBranco(this.formulario(tipo));
+  }
+
+  cadastrar(tipo: TipoDaBiblioteca, rascunho: Rascunho): ResultadoDaCriacao {
+    const montado = montarItem(this.formulario(tipo), rascunho, { tipo, chave: this.#chaveNova() });
+    return montado.ok ? this.#acrescentar(montado.item) : montado;
+  }
+
+  /** Por que nada pode ser cadastrado nem alterado; `null` se pode. */
+  get impedimento(): string | null {
+    return this.#proprio.impedimento?.erro.mensagem ?? null;
+  }
+
+  /** `null` se o item não é Conteúdo próprio. */
+  rascunhoDe(id: string): Rascunho | null {
+    const achado = this.#acharProprio(id);
+    return achado.ok ? desmontarItem(this.formulario(achado.item.tipo), achado.item) : null;
+  }
+
+  alterar(id: string, rascunho: Rascunho): Resultado {
+    const achado = this.#acharProprio(id);
+    if (!achado.ok) return achado;
+    const { tipo } = achado.item;
+    const montado = montarItem(this.formulario(tipo), rascunho, achado.item);
+    if (!montado.ok) return montado;
+    this.#proprio.trocar(achado.item, montado.item);
+    this.#juntarProprio();
+    return sucesso;
+  }
+
+  duplicar(id: string): ResultadoDaCriacao {
+    const original = this.#entradas.find(({ item }) => item.id === id);
+    if (!original) return foraDaBiblioteca;
+    const { conteudo } = original;
+    const doMesmoTipo = this.#entradas.filter(({ item }) => item.tipo === conteudo.tipo);
+    const nome = nomeDaCopia(
+      conteudo.nome,
+      doMesmoTipo.map(({ item }) => item.nome),
+    );
+    return this.#acrescentar(copiarItem(original, this.#chaveNova(), nome));
+  }
+
+  #acrescentar(item: ItemProprio): ResultadoDaCriacao {
+    if (this.#proprio.impedimento) return this.#proprio.impedimento;
+    this.#proprio.acrescentar(item);
+    this.#juntarProprio();
+    return { ok: true, id: idDe(item) };
+  }
+
+  /** Diferente da chave de qualquer item de Pacote, para um nunca tomar o lugar do outro. */
+  #chaveNova(): string {
+    return `proprio-${this.#portas.ids.novo()}`;
+  }
+
+  #acharProprio(id: string): { readonly ok: true; readonly item: ItemProprio } | Falha {
+    const entrada = this.#entradas.find(({ item }) => item.id === id);
+    if (!entrada) return foraDaBiblioteca;
+    return entrada.proprio ? { ok: true, item: entrada.proprio } : conteudoBase;
+  }
+
+  formulario(tipo: TipoDaBiblioteca): readonly Campo[] {
+    return camposDoItem(tipo, (citado) => this.#opcoesPara(citado));
+  }
+
+  /** Os itens que outro pode citar, pela chave. */
+  #opcoesPara(tipo: TipoDaBiblioteca): readonly Opcao<string>[] {
+    const itens = this.#entradas
+      .filter(({ item }) => item.tipo === tipo)
+      .map(({ conteudo }) => ({ valor: conteudo.chave, rotulo: conteudo.nome }));
+    if (tipo !== "classe") return itens;
+    // As magias citam também classes que a Biblioteca não tem.
+    const ausentes = opcoesDe(classesConjuradoras).filter(
+      ({ valor }) => !itens.some((item) => item.valor === valor),
+    );
+    return [...itens, ...ausentes].sort((a, b) => ordemAlfabetica.compare(a.rotulo, b.rotulo));
+  }
+
+  listar({ busca = "", tipo, origem, livro, proprios = {} }: FiltroDaBiblioteca = {}): readonly ItemDaBiblioteca[] {
     return this.#entradas
       .filter(
         ({ item, conteudo }) =>
           (contem(item.nome, busca) || contem(item.nomeOriginal, busca)) &&
           (tipo === undefined || item.tipo === tipo) &&
+          (origem === undefined || item.proprio === (origem === "proprio")) &&
           (livro === undefined || item.livro === livro) &&
           Object.entries(proprios).every(([chave, valor]) =>
             valoresNoFiltro(conteudo, chave).includes(valor),
@@ -150,13 +293,14 @@ export class Biblioteca {
   achar(id: string): DetalhesDoItem | null {
     const entrada = this.#entradas.find(({ item }) => item.id === id);
     if (!entrada) return null;
-    const { item, conteudo, pacote } = entrada;
+    const { item, conteudo, referencia, atribuicao, proprio } = entrada;
     return {
       ...item,
-      ...descrever(conteudo, this.#nomear),
-      referencia: `${pacote.livro}, página ${conteudo.referencia.pagina}`,
+      ...descrever(conteudo, this.#nomeDe),
+      referencia: escreverReferencia(referencia),
       texto: conteudo.texto,
-      atribuicao: pacote.atribuicao ?? null,
+      // A licença do SRD pede que se diga que houve mudança.
+      atribuicao: atribuicao && proprio ? `${atribuicao} ${AVISO_DE_COPIA}` : atribuicao,
     };
   }
 
@@ -178,18 +322,26 @@ export class Biblioteca {
           const valores = conteudos.flatMap((conteudo) => valoresNoFiltro(conteudo, chave));
           const opcoes = [...new Set(valores)].map((valor) => ({
             valor,
-            rotulo: escrever(valor, this.#nomear),
+            rotulo: escrever(valor, this.#nomeDe),
           }));
           return { chave, rotulo, opcoes: opcoes.sort(comparador(ordem)) };
         });
         return [{ valor: tipo, rotulo: pluralDe(tipo), filtros }];
       }),
-      livros: [...new Set(this.#entradas.map(({ item }) => item.livro))].sort(
+      livros: [...new Set(this.#entradas.flatMap(({ item }) => item.livro ?? []))].sort(
         ordemAlfabetica.compare,
       ),
     };
   }
 }
+
+const AVISO_DE_COPIA = "Este item é uma cópia e pode ter sido alterado.";
+
+const foraDaBiblioteca = falha("item-nao-encontrado", "Este item não está mais na Biblioteca.");
+const conteudoBase = falha(
+  "conteudo-base",
+  "Este item é Conteúdo base e não pode ser alterado. Duplique-o e altere a cópia.",
+);
 
 function comparador(ordem: readonly ValorDeFiltro[] | undefined) {
   return (a: Opcao<ValorDeFiltro>, b: Opcao<ValorDeFiltro>): number => {
@@ -199,6 +351,15 @@ function comparador(ordem: readonly ValorDeFiltro[] | undefined) {
   };
 }
 
-function idDe(tipo: TipoDaBiblioteca, chave: string): string {
+function idDe({ tipo, chave }: { readonly tipo: TipoDaBiblioteca; readonly chave: string }): string {
   return `${tipo}:${chave}`;
+}
+
+function porNome(a: Entrada, b: Entrada): number {
+  return ordemAlfabetica.compare(a.item.nome, b.item.nome);
+}
+
+function escreverReferencia({ livro, pagina }: ItemProprio["referencia"]): string | null {
+  const partes = [livro, pagina === undefined ? undefined : `página ${pagina}`];
+  return partes.filter((parte) => parte !== undefined).join(", ") || null;
 }

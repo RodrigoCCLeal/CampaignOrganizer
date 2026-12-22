@@ -19,8 +19,13 @@ import {
   type TipoDeCriatura,
   type TipoDeDano,
 } from "./dnd5e";
-import { escreverDeslocamento, regraDoDeslocamento, type Deslocamento } from "./deslocamento";
-import { chavesDe, comObservacao, numero } from "./escrita";
+import {
+  campoDoDeslocamento,
+  escreverDeslocamento,
+  regraDoDeslocamento,
+  type Deslocamento,
+} from "./deslocamento";
+import { chavesDe, comObservacao, maiuscula, numero } from "./escrita";
 import {
   formula,
   inteiro,
@@ -33,6 +38,7 @@ import {
   umaChaveDe,
   umDe,
 } from "./esquema";
+import { campoDaObservacao, opcoesDe, type Campo } from "./formulario";
 import type { TextoFormatado } from "./texto-formatado";
 import type { ConteudoDoItem, SecaoDoItem } from "./tipos-da-biblioteca";
 
@@ -170,6 +176,239 @@ export const regraDoInimigo = objeto(
     }),
   },
 );
+
+const opcoesDeAtributo = opcoesDe(atributos);
+const opcoesDeDano = opcoesDe(tiposDeDano, maiuscula);
+
+/** Só quando o livro traz um valor diferente do calculado. */
+const campoDoBonus: Campo = {
+  tipo: "numero",
+  chave: "bonus",
+  rotulo: "Bônus",
+  ajuda: "Só se for diferente do calculado.",
+  opcional: true,
+};
+
+const camposDeCadaCaracteristica: readonly Campo[] = [
+  { tipo: "texto", chave: "nome", rotulo: "Nome" },
+  {
+    tipo: "texto",
+    chave: "uso",
+    rotulo: "Uso",
+    ajuda: "Como “3/dia” ou “recarga 5–6”.",
+    opcional: true,
+  },
+  { tipo: "texto-formatado", chave: "texto", rotulo: "Texto" },
+  { tipo: "numero", chave: "ataque", rotulo: "Bônus de ataque", opcional: true },
+  {
+    tipo: "grupo",
+    chave: "salvaguarda",
+    rotulo: "Teste de resistência",
+    opcional: true,
+    campos: [
+      { tipo: "opcao", chave: "atributo", rotulo: "Atributo", opcoes: opcoesDeAtributo },
+      { tipo: "numero", chave: "cd", rotulo: "CD" },
+    ],
+  },
+  {
+    tipo: "lista",
+    chave: "danos",
+    rotulo: "Danos",
+    item: "Dano",
+    opcional: true,
+    campos: [
+      { tipo: "texto", chave: "formula", rotulo: "Fórmula", ajuda: "Como 2d6+3." },
+      { tipo: "opcao", chave: "tipo", rotulo: "Tipo", opcoes: opcoesDeDano },
+    ],
+  },
+];
+
+function campoDeCaracteristicas(chave: string, rotulo: string, item: string): Campo {
+  return { tipo: "lista", chave, rotulo, item, opcional: true, campos: camposDeCadaCaracteristica };
+}
+
+function campoDeDefesas(chave: string, rotulo: string): Campo {
+  return {
+    tipo: "lista",
+    chave,
+    rotulo,
+    item: rotulo,
+    opcional: true,
+    campos: [
+      { tipo: "opcoes", chave: "tipos", rotulo: "Tipos de dano", opcoes: opcoesDeDano },
+      {
+        tipo: "texto",
+        chave: "condicao",
+        rotulo: "Quando",
+        ajuda: "Se não vale sempre, como “de ataques não mágicos”.",
+        opcional: true,
+      },
+    ],
+  };
+}
+
+const formulario: readonly Campo[] = [
+  {
+    tipo: "opcao",
+    chave: "tipoDeCriatura",
+    rotulo: "Tipo de criatura",
+    opcoes: opcoesDe(tiposDeCriatura, ({ nome }) => nome),
+  },
+  {
+    tipo: "texto",
+    chave: "subtipo",
+    rotulo: "Subtipo",
+    ajuda: "Como “goblinoide”.",
+    opcional: true,
+  },
+  {
+    tipo: "opcao",
+    chave: "tamanho",
+    rotulo: "Tamanho",
+    opcoes: opcoesDe(tamanhos, ([nome]) => nome),
+  },
+  { tipo: "texto", chave: "tendencia", rotulo: "Tendência", ajuda: "Como “neutro e mau”." },
+  {
+    tipo: "opcao",
+    chave: "nd",
+    rotulo: "Nível de desafio",
+    opcoes: niveisDeDesafio.map((nd) => ({ valor: nd, rotulo: escreverNivelDeDesafio(nd) })),
+  },
+  { tipo: "numero", chave: "xp", rotulo: "XP" },
+  {
+    tipo: "grupo",
+    chave: "ca",
+    rotulo: "Classe de Armadura",
+    campos: [
+      { tipo: "numero", chave: "valor", rotulo: "CA" },
+      {
+        tipo: "texto",
+        chave: "descricao",
+        rotulo: "De onde vem",
+        ajuda: "Como “armadura natural”.",
+        opcional: true,
+      },
+    ],
+  },
+  {
+    tipo: "grupo",
+    chave: "pv",
+    rotulo: "Pontos de vida",
+    campos: [
+      { tipo: "numero", chave: "media", rotulo: "PV" },
+      {
+        tipo: "texto",
+        chave: "formula",
+        rotulo: "Dados de vida",
+        ajuda: "Como 2d8+4.",
+        opcional: true,
+      },
+    ],
+  },
+  {
+    tipo: "grupo",
+    chave: "atributos",
+    rotulo: "Atributos",
+    campos: opcoesDeAtributo.map(({ valor, rotulo }) => ({
+      tipo: "numero",
+      chave: valor,
+      rotulo,
+      inicial: 10,
+    })),
+  },
+  campoDoDeslocamento,
+  {
+    tipo: "lista",
+    chave: "salvaguardas",
+    rotulo: "Testes de resistência",
+    item: "Teste de resistência",
+    opcional: true,
+    campos: [
+      { tipo: "opcao", chave: "atributo", rotulo: "Atributo", opcoes: opcoesDeAtributo },
+      campoDoBonus,
+    ],
+  },
+  {
+    tipo: "lista",
+    chave: "pericias",
+    rotulo: "Perícias",
+    item: "Perícia",
+    opcional: true,
+    campos: [
+      {
+        tipo: "opcao",
+        chave: "pericia",
+        rotulo: "Perícia",
+        opcoes: opcoesDe(pericias, ({ nome }) => nome),
+      },
+      {
+        tipo: "opcao",
+        chave: "grau",
+        rotulo: "Grau",
+        inicial: "proficiente",
+        opcoes: [
+          { valor: "proficiente", rotulo: "Proficiente" },
+          { valor: "especialista", rotulo: "Especialista (dobro da proficiência)" },
+        ],
+      },
+      campoDoBonus,
+    ],
+  },
+  campoDeDefesas("vulnerabilidades", "Vulnerabilidade a dano"),
+  campoDeDefesas("resistencias", "Resistência a dano"),
+  campoDeDefesas("imunidades", "Imunidade a dano"),
+  {
+    tipo: "opcoes",
+    chave: "imunidadesACondicoes",
+    rotulo: "Imunidade a condições",
+    opcional: true,
+    opcoes: opcoesDe(condicoes, maiuscula),
+  },
+  {
+    tipo: "lista",
+    chave: "sentidos",
+    rotulo: "Sentidos",
+    item: "Sentido",
+    opcional: true,
+    campos: [
+      {
+        tipo: "opcao",
+        chave: "sentido",
+        rotulo: "Sentido",
+        opcoes: opcoesDe(sentidos, maiuscula),
+      },
+      { tipo: "numero", chave: "metros", rotulo: "Metros", decimal: true },
+      campoDaObservacao("Como “cego além deste alcance”."),
+    ],
+  },
+  { tipo: "texto", chave: "idiomas", rotulo: "Idiomas", opcional: true },
+  campoDeCaracteristicas("tracos", "Traços", "Traço"),
+  campoDeCaracteristicas("acoes", "Ações", "Ação"),
+  campoDeCaracteristicas("acoesBonus", "Ações bônus", "Ação bônus"),
+  campoDeCaracteristicas("reacoes", "Reações", "Reação"),
+  {
+    tipo: "grupo",
+    chave: "acoesLendarias",
+    rotulo: "Ações lendárias",
+    opcional: true,
+    campos: [
+      { tipo: "numero", chave: "quantidade", rotulo: "Quantas por rodada", inicial: 3 },
+      { tipo: "texto-formatado", chave: "texto", rotulo: "Texto que vale para todas" },
+      {
+        tipo: "lista",
+        chave: "opcoes",
+        rotulo: "Opções",
+        item: "Opção",
+        campos: [
+          ...camposDeCadaCaracteristica,
+          { tipo: "numero", chave: "custo", rotulo: "Custo em ações", inicial: 1 },
+        ],
+      },
+    ],
+  },
+];
+
+export const camposDoInimigo = (): readonly Campo[] => formulario;
 
 export function resumirInimigo({ nd }: DadosDeInimigo): string {
   return `Inimigo, ND ${escreverNivelDeDesafio(nd)}`;

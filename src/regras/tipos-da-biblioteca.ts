@@ -1,11 +1,14 @@
 import {
+  camposDoAntecedente,
   descreverAntecedente,
   periciasDoAntecedente,
   regraDoAntecedente,
   type DadosDeAntecedente,
 } from "./antecedente";
 import {
+  camposDaClasse,
   descreverClasse,
+  camposDaSubclasse,
   descreverSubclasse,
   regraDaClasse,
   regraDaSubclasse,
@@ -24,14 +27,16 @@ import {
 import type { EfeitoDescrito, Nomear } from "./efeitos";
 import {
   categoriasDeEquipamento,
+  camposDoEquipamento,
   descreverEquipamento,
   identificarEquipamento,
   regraDoEquipamento,
   type DadosDeEquipamento,
 } from "./equipamento";
 import type { Regra } from "./esquema";
-import { descreverInimigo, regraDoInimigo, resumirInimigo, type DadosDeInimigo } from "./inimigo";
+import { camposDoInimigo, descreverInimigo, regraDoInimigo, resumirInimigo, type DadosDeInimigo } from "./inimigo";
 import {
+  camposDoItemMagico,
   descreverItemMagico,
   regraDoItemMagico,
   resumirItemMagico,
@@ -39,6 +44,7 @@ import {
 } from "./item-magico";
 import type { DadoDoResumo } from "./links";
 import {
+  camposDaMagia,
   descreverMagia,
   escreverNivelDaMagia,
   regraDaMagia,
@@ -46,14 +52,18 @@ import {
   type DadosDeMagia,
 } from "./magia";
 import {
+  camposDaRaca,
   descreverRaca,
+  camposDaSubRaca,
   descreverSubRaca,
   regraDaRaca,
   regraDaSubRaca,
   type DadosDeRaca,
   type DadosDeSubRaca,
 } from "./raca";
-import { descreverTalento, regraDoTalento, type DadosDeTalento } from "./talento";
+import { maiuscula } from "./escrita";
+import type { Campo, Opcao } from "./formulario";
+import { camposDoTalento, descreverTalento, regraDoTalento, type DadosDeTalento } from "./talento";
 import { temConteudo, type TextoFormatado } from "./texto-formatado";
 
 interface DadosPorTipo {
@@ -128,13 +138,19 @@ interface FiltroProprio<Dados> {
   readonly ordem?: readonly ValorDeFiltro[];
 }
 
+/** Os itens de um tipo que outro pode citar, pela chave. */
+export type ItensParaCitar = (tipo: TipoDaBiblioteca) => readonly Opcao<string>[];
+
 /** O que muda de um tipo de item para outro. Um tipo novo entra aqui e em `DadosPorTipo`. */
 interface Tipo<Dados> {
+  readonly singular: string;
   readonly plural: string;
   /** Confere `dados`. */
   readonly regra: Regra;
   readonly resumir: (dados: Dados, nomear: Nomear) => string;
   readonly descrever: (dados: Dados, nomear: Nomear) => ConteudoDoItem;
+  /** Para preencher `dados`. */
+  readonly campos: (citar: ItensParaCitar) => readonly Campo[];
   /** Se há texto do item também em `dados`, e o campo `texto` pode ficar vazio. */
   readonly temTexto: (dados: Dados) => boolean;
   readonly filtros: readonly FiltroProprio<Dados>[];
@@ -166,20 +182,18 @@ function filtroSimOuNao<Dados>(
   return filtroPorTermo(chave, rotulo, { sim, nao }, (dados) => (tem(dados) ? "sim" : "nao"));
 }
 
-function maiuscula(texto: string): string {
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
 const temCaracteristicas = ({ caracteristicas }: { readonly caracteristicas: readonly unknown[] }) =>
   caracteristicas.length > 0;
 
 /** Na ordem em que aparecem no filtro. */
 const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } = {
   inimigo: {
+    singular: "Inimigo",
     plural: "Inimigos",
     regra: regraDoInimigo,
     resumir: resumirInimigo,
     descrever: descreverInimigo,
+    campos: camposDoInimigo,
     temTexto: ({ tracos, acoes }) => Boolean(tracos?.length || acoes?.length),
     filtros: [
       {
@@ -191,10 +205,12 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     ],
   },
   raca: {
+    singular: "Raça",
     plural: "Raças",
     regra: regraDaRaca,
     resumir: () => "Raça",
     descrever: descreverRaca,
+    campos: camposDaRaca,
     temTexto: temCaracteristicas,
     filtros: [
       filtroPorTermo(
@@ -206,10 +222,12 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     ],
   },
   "sub-raca": {
+    singular: "Sub-raça",
     plural: "Sub-raças",
     regra: regraDaSubRaca,
     resumir: ({ raca }, nomear) => `Sub-raça de ${nomear("raca", raca)}`,
     descrever: descreverSubRaca,
+    campos: camposDaSubRaca,
     temTexto: temCaracteristicas,
     filtros: [
       {
@@ -221,10 +239,12 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     ],
   },
   classe: {
+    singular: "Classe",
     plural: "Classes",
     regra: regraDaClasse,
     resumir: resumirClasse,
     descrever: descreverClasse,
+    campos: camposDaClasse,
     temTexto: temCaracteristicas,
     filtros: [
       filtroSimOuNao("conjuracao", "Conjuração", "Conjura magias", "Não conjura magias", (classe) =>
@@ -233,10 +253,12 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     ],
   },
   subclasse: {
+    singular: "Subclasse",
     plural: "Subclasses",
     regra: regraDaSubclasse,
     resumir: ({ classe }, nomear) => `Subclasse de ${nomear("classe", classe)}`,
     descrever: descreverSubclasse,
+    campos: camposDaSubclasse,
     temTexto: temCaracteristicas,
     filtros: [
       {
@@ -248,10 +270,12 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     ],
   },
   antecedente: {
+    singular: "Antecedente",
     plural: "Antecedentes",
     regra: regraDoAntecedente,
     resumir: () => "Antecedente",
     descrever: descreverAntecedente,
+    campos: camposDoAntecedente,
     temTexto: temCaracteristicas,
     filtros: [
       {
@@ -263,10 +287,12 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     ],
   },
   talento: {
+    singular: "Talento",
     plural: "Talentos",
     regra: regraDoTalento,
     resumir: () => "Talento",
     descrever: descreverTalento,
+    campos: camposDoTalento,
     temTexto: () => false,
     filtros: [
       filtroSimOuNao("preRequisito", "Pré-requisito", "Tem", "Não tem", (talento) =>
@@ -275,10 +301,12 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     ],
   },
   magia: {
+    singular: "Magia",
     plural: "Magias",
     regra: regraDaMagia,
     resumir: resumirMagia,
     descrever: descreverMagia,
+    campos: camposDaMagia,
     temTexto: () => false,
     filtros: [
       {
@@ -290,10 +318,12 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     ],
   },
   equipamento: {
+    singular: "Equipamento",
     plural: "Equipamentos",
     regra: regraDoEquipamento,
     resumir: identificarEquipamento,
     descrever: descreverEquipamento,
+    campos: camposDoEquipamento,
     // De muitas armas e ferramentas, o livro só traz a linha da tabela.
     temTexto: () => true,
     filtros: [
@@ -301,10 +331,12 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
     ],
   },
   "item-magico": {
+    singular: "Item mágico",
     plural: "Itens mágicos",
     regra: regraDoItemMagico,
     resumir: resumirItemMagico,
     descrever: descreverItemMagico,
+    campos: camposDoItemMagico,
     temTexto: () => false,
     filtros: [
       filtroPorTermo("tipoDeItem", "Tipo de item", tiposDeItemMagico, ({ tipoDeItem }) => tipoDeItem),
@@ -322,8 +354,16 @@ export function ehTipoDaBiblioteca(valor: unknown): valor is TipoDaBiblioteca {
   return tiposDaBiblioteca.some((tipo) => tipo === valor);
 }
 
+export function singularDe(tipo: TipoDaBiblioteca): string {
+  return tipos[tipo].singular;
+}
+
 export function pluralDe(tipo: TipoDaBiblioteca): string {
   return tipos[tipo].plural;
+}
+
+export function camposDosDados(tipo: TipoDaBiblioteca, citar: ItensParaCitar): readonly Campo[] {
+  return tipos[tipo].campos(citar);
 }
 
 export function regraDosDados(tipo: TipoDaBiblioteca): Regra {
@@ -340,14 +380,18 @@ interface Item<Nome extends TipoDaBiblioteca> {
   readonly nome: string;
   /** Em inglês. */
   readonly nomeOriginal: string;
-  /** Com o livro do Pacote, forma a Referência. */
-  readonly referencia: { readonly pagina: number };
   readonly texto: TextoFormatado;
   readonly dados: DadosPorTipo[Nome];
 }
 
-/** Um item da Biblioteca como vai no arquivo. */
-export type ItemDoPacote = { [Nome in TipoDaBiblioteca]: Item<Nome> }[TipoDaBiblioteca];
+/** O que um item da Biblioteca tem, venha de onde vier. */
+export type ItemGuardado = { [Nome in TipoDaBiblioteca]: Item<Nome> }[TipoDaBiblioteca];
+
+/** Um item do Conteúdo base como vai no arquivo. */
+export type ItemDoPacote = ItemGuardado & {
+  /** Com o livro do Pacote, forma a Referência. */
+  readonly referencia: { readonly pagina: number };
+};
 
 export function resumir<Nome extends TipoDaBiblioteca>(
   { tipo, dados }: Item<Nome>,

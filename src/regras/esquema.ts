@@ -5,25 +5,35 @@
 import { ehObjeto } from "./formato";
 import { ehTextoFormatado, linksDoTexto, temConteudo, type TextoFormatado } from "./texto-formatado";
 
-/** Anota os problemas do valor em `problemas`. `lugar` é vazio no começo do arquivo. */
-export type Regra = (valor: unknown, lugar: string, problemas: string[]) => void;
+/** Os campos e as posições, a partir de 0, que levam a um valor. Vazio no começo do arquivo. */
+export type Lugar = readonly (string | number)[];
 
-type Campos = Readonly<Record<string, Regra>>;
+export interface Problema {
+  readonly lugar: Lugar;
+  readonly texto: string;
+}
+
+/** Anota os problemas do valor em `problemas`. */
+export type Regra = (valor: unknown, lugar: Lugar, problemas: Problema[]) => void;
+
+export const FALTA = "falta";
+
+export type Campos = Readonly<Record<string, Regra>>;
 
 /** Um campo desconhecido também é problema: pode ser um opcional com o nome errado. */
 export function objeto(obrigatorios: Campos, opcionais: Campos = {}): Regra {
   return (valor, lugar, problemas) => {
     if (!ehObjeto(valor)) return anotar(problemas, lugar, "deve ser um objeto");
     for (const [campo, regra] of Object.entries(obrigatorios)) {
-      if (valor[campo] === undefined) anotar(problemas, dentro(lugar, campo), "falta");
-      else regra(valor[campo], dentro(lugar, campo), problemas);
+      if (valor[campo] === undefined) anotar(problemas, [...lugar, campo], FALTA);
+      else regra(valor[campo], [...lugar, campo], problemas);
     }
     for (const [campo, regra] of Object.entries(opcionais)) {
-      if (valor[campo] !== undefined) regra(valor[campo], dentro(lugar, campo), problemas);
+      if (valor[campo] !== undefined) regra(valor[campo], [...lugar, campo], problemas);
     }
     for (const campo of Object.keys(valor)) {
       if (Object.hasOwn(obrigatorios, campo) || Object.hasOwn(opcionais, campo)) continue;
-      anotar(problemas, dentro(lugar, campo), "este campo não existe");
+      anotar(problemas, [...lugar, campo], "este campo não existe");
     }
   };
 }
@@ -33,7 +43,7 @@ export function lista(regra: Regra, { minimo = 0, maximo = Infinity } = {}): Reg
     if (!Array.isArray(valor)) return anotar(problemas, lugar, "deve ser uma lista");
     if (valor.length < minimo) anotar(problemas, lugar, "não pode ser uma lista vazia");
     if (valor.length > maximo) anotar(problemas, lugar, `não pode ter mais de ${maximo} itens`);
-    valor.forEach((item, indice) => regra(item, `${lugar}, ${indice + 1}º: `, problemas));
+    valor.forEach((item, indice) => regra(item, [...lugar, indice], problemas));
   };
 }
 
@@ -78,11 +88,11 @@ export function variante(campo: string, formas: Readonly<Record<string, Regra>>)
   return (valor, lugar, problemas) => {
     if (!ehObjeto(valor)) return anotar(problemas, lugar, "deve ser um objeto");
     const qual = valor[campo];
-    if (qual === undefined) return anotar(problemas, dentro(lugar, campo), "falta");
+    if (qual === undefined) return anotar(problemas, [...lugar, campo], FALTA);
     if (typeof qual === "string" && Object.hasOwn(formas, qual)) {
       return formas[qual]!(valor, lugar, problemas);
     }
-    umaChaveDe(formas)(qual, dentro(lugar, campo), problemas);
+    umaChaveDe(formas)(qual, [...lugar, campo], problemas);
   };
 }
 
@@ -135,10 +145,27 @@ function conferir(ehValido: (valor: unknown) => boolean, problema: string): Regr
   };
 }
 
-export function anotar(problemas: string[], lugar: string, problema: string): void {
-  problemas.push(lugar === "" || lugar.endsWith(": ") ? lugar + problema : `${lugar}: ${problema}`);
+const MAXIMO_DE_PROBLEMAS_NA_MENSAGEM = 3;
+
+/** Só os primeiros, para a mensagem caber na tela, e quantos são os outros. */
+export function juntarProblemas(escritos: readonly string[]): string {
+  const mostrados = escritos.slice(0, MAXIMO_DE_PROBLEMAS_NA_MENSAGEM).join("; ");
+  const resto = escritos.length - MAXIMO_DE_PROBLEMAS_NA_MENSAGEM;
+  return resto > 0
+    ? `${mostrados}; e mais ${resto} ${resto === 1 ? "problema" : "problemas"}`
+    : mostrados;
 }
 
-export function dentro(lugar: string, campo: string): string {
-  return lugar === "" || lugar.endsWith(": ") ? lugar + campo : `${lugar}.${campo}`;
+export function anotar(problemas: Problema[], lugar: Lugar, texto: string): void {
+  problemas.push({ lugar, texto });
+}
+
+/** Como "dados.acoes, 2º: nome: falta", para quem fez o arquivo. */
+export function escreverProblema({ lugar, texto }: Problema): string {
+  let escrito = "";
+  for (const parte of lugar) {
+    if (typeof parte === "number") escrito += `, ${parte + 1}º: `;
+    else escrito += escrito === "" || escrito.endsWith(": ") ? parte : `.${parte}`;
+  }
+  return escrito === "" || escrito.endsWith(": ") ? escrito + texto : `${escrito}: ${texto}`;
 }

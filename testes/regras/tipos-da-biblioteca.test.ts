@@ -377,7 +377,7 @@ describe("validar cada tipo", () => {
     [
       "característica repetida antes do primeiro nível dela",
       com(guerreiro, { caracteristicas: [{ ...traco, nivel: 5, tambemEm: [4] }] }),
-      "tambemEm só pode ter níveis depois",
+      "(tambemEm) devem vir depois do primeiro",
     ],
     [
       "níveis de subclasse fora de ordem",

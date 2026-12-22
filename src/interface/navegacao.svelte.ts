@@ -7,6 +7,8 @@ export type Tela =
   | "notas"
   | "encontros"
   | "biblioteca"
+  /** Um item novo da Biblioteca. O `item` é o tipo dele. */
+  | "cadastro"
   | "lixeira";
 
 /** Uma tela e, quando couber, o identificador do item aberto nela. */

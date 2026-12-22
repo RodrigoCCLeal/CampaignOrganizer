@@ -1,6 +1,8 @@
 import { moedas, type Moeda } from "./dnd5e";
 import { chave, inteiro, lista, objeto, texto, umaChaveDe } from "./esquema";
-import type { SecaoDoItem } from "./tipos-da-biblioteca";
+import { camposDasMoedas } from "./equipamento";
+import type { Campo } from "./formulario";
+import type { ItensParaCitar, SecaoDoItem } from "./tipos-da-biblioteca";
 
 /** O que a classe ou o antecedente dá ao Personagem novo: de cada linha, uma das opções. */
 export type EquipamentoInicial = readonly { readonly opcoes: readonly OpcaoDeEquipamento[] }[];
@@ -30,6 +32,56 @@ export const regraDoEquipamentoInicial = lista(
     ),
   }),
 );
+
+export function campoDoEquipamentoInicial(citar: ItensParaCitar): Campo {
+  return {
+    tipo: "lista",
+    chave: "equipamentoInicial",
+    rotulo: "Equipamento inicial",
+    item: "Escolha",
+    ajuda: "De cada escolha, o Personagem recebe uma das opções.",
+    opcional: true,
+    campos: [
+      {
+        tipo: "lista",
+        chave: "opcoes",
+        rotulo: "Opções",
+        item: "Opção",
+        campos: [
+          {
+            tipo: "texto",
+            chave: "texto",
+            rotulo: "O que recebe",
+            ajuda: "Tudo, como “uma arma marcial e um escudo”.",
+          },
+          {
+            tipo: "lista",
+            chave: "itens",
+            rotulo: "O que vai para o inventário",
+            item: "Equipamento",
+            opcional: true,
+            campos: [
+              {
+                tipo: "opcao",
+                chave: "equipamento",
+                rotulo: "Equipamento",
+                opcoes: citar("equipamento"),
+              },
+              { tipo: "numero", chave: "quantidade", rotulo: "Quantidade", opcional: true },
+            ],
+          },
+          {
+            tipo: "grupo",
+            chave: "moedas",
+            rotulo: "Moedas",
+            opcional: true,
+            campos: camposDasMoedas,
+          },
+        ],
+      },
+    ],
+  };
+}
 
 /** Uma linha de lista por escolha: "(a) cota de malha ou (b) armadura de couro". */
 export function secaoDoEquipamento(equipamento: EquipamentoInicial = []): SecaoDoItem[] {

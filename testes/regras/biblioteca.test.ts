@@ -92,6 +92,7 @@ describe("consultar", () => {
         nome: "Bola de Fogo",
         nomeOriginal: "Fireball",
         livro: "Livro de Teste",
+        proprio: false,
         detalhe: "Magia de 3º nível",
       },
       {
@@ -100,6 +101,7 @@ describe("consultar", () => {
         nome: "Goblin",
         nomeOriginal: "Goblin",
         livro: "Livro de Teste",
+        proprio: false,
         detalhe: "Inimigo, ND 1/4",
       },
     ]);
@@ -226,6 +228,7 @@ describe("consultar um item", () => {
       nome: "Goblin",
       nomeOriginal: "Goblin",
       livro: "Livro de Teste",
+      proprio: false,
       detalhe: "Inimigo, ND 1/4",
       referencia: "Livro de Teste, página 7",
       descricao: "Humanoide Pequeno (goblinoide), neutro e mau",
@@ -390,6 +393,7 @@ describe("consultar um item", () => {
       nome: "Bola de Fogo",
       nomeOriginal: "Fireball",
       livro: "Livro de Teste",
+      proprio: false,
       detalhe: "Magia de 3º nível",
       referencia: "Livro de Teste, página 12",
       descricao: "3º nível de evocação",

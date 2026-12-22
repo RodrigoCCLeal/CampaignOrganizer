@@ -1,15 +1,23 @@
 import {
+  campoDasCaracteristicas,
+  campoDosEfeitos,
   camposDasCaracteristicas,
   objetoComEfeitos,
   secaoDasCaracteristicas,
   secaoDosEfeitos,
   type ComCaracteristicas,
 } from "./caracteristicas";
-import { escreverDeslocamento, regraDoDeslocamento, type Deslocamento } from "./deslocamento";
+import {
+  campoDoDeslocamento,
+  escreverDeslocamento,
+  regraDoDeslocamento,
+  type Deslocamento,
+} from "./deslocamento";
 import { tamanhos, type TamanhoDeCriatura } from "./dnd5e";
 import type { Nomear } from "./efeitos";
 import { chave, umaChaveDe } from "./esquema";
-import type { ConteudoDoItem } from "./tipos-da-biblioteca";
+import { opcoesDe, type Campo } from "./formulario";
+import type { ConteudoDoItem, ItensParaCitar } from "./tipos-da-biblioteca";
 
 export interface DadosDeRaca extends ComCaracteristicas {
   readonly tamanho: TamanhoDeCriatura;
@@ -29,6 +37,26 @@ export const regraDaRaca = objetoComEfeitos({
 });
 
 export const regraDaSubRaca = objetoComEfeitos({ raca: chave, ...camposDasCaracteristicas });
+
+const tracosRaciais = campoDasCaracteristicas("Traços raciais", "Traço");
+
+export const camposDaRaca = (): readonly Campo[] => [
+  {
+    tipo: "opcao",
+    chave: "tamanho",
+    rotulo: "Tamanho",
+    opcoes: opcoesDe(tamanhos, ([nome]) => nome),
+  },
+  campoDoDeslocamento,
+  tracosRaciais,
+  campoDosEfeitos,
+];
+
+export const camposDaSubRaca = (citar: ItensParaCitar): readonly Campo[] => [
+  { tipo: "opcao", chave: "raca", rotulo: "Raça", opcoes: citar("raca") },
+  tracosRaciais,
+  campoDosEfeitos,
+];
 
 export function descreverRaca(raca: DadosDeRaca, nomear: Nomear): ConteudoDoItem {
   return {

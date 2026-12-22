@@ -7,6 +7,10 @@ export function comObservacao(texto: string, observacao: string | undefined): st
   return observacao === undefined ? texto : `${texto} (${observacao})`;
 }
 
+export function maiuscula(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
 export function chavesDe<T extends object>(objeto: T): (keyof T)[] {
   return Object.keys(objeto) as (keyof T)[];
 }

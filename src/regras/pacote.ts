@@ -2,12 +2,16 @@ import {
   anotar,
   chave,
   data,
-  dentro,
+  escreverProblema,
   inteiro,
+  juntarProblemas,
   objeto,
   texto,
   textoFormatadoSemLinks,
   umDe,
+  type Campos,
+  type Lugar,
+  type Problema,
   type Regra,
 } from "./esquema";
 import { ehObjeto, interpretar } from "./formato";
@@ -19,6 +23,7 @@ import {
   temTexto,
   tiposDaBiblioteca,
   type ItemDoPacote,
+  type ItemGuardado,
 } from "./tipos-da-biblioteca";
 
 /** Conteúdo base de uma mesma origem, em um arquivo só. */
@@ -39,7 +44,6 @@ export interface Pacote {
 }
 
 const VERSAO_DO_PACOTE = 1;
-const MAXIMO_DE_PROBLEMAS_NA_MENSAGEM = 3;
 
 /** Um Pacote com qualquer problema é recusado inteiro. O que é aceito não muda mais. */
 export function lerPacote(
@@ -57,9 +61,9 @@ export function lerPacote(
   }
 
   const { versaoDoFormato: _, ...dados } = lido.conteudo;
-  const problemas: string[] = [];
-  regraDoPacote(dados, "", problemas);
-  if (problemas.length > 0) return recusar(dados.nome, problemas);
+  const problemas: Problema[] = [];
+  regraDoPacote(dados, [], problemas);
+  if (problemas.length > 0) return recusar(dados, problemas);
   return { ok: true, pacote: congelar(dados) as unknown as Pacote };
 }
 
@@ -76,51 +80,67 @@ const regraDoPacote = objeto(
   { atribuicao: texto },
 );
 
-function conferirItens(valor: unknown, lugar: string, problemas: string[]): void {
+function conferirItens(valor: unknown, lugar: Lugar, problemas: Problema[]): void {
   if (!Array.isArray(valor)) return anotar(problemas, lugar, "deve ser uma lista");
   const vistos = new Set<string>();
   valor.forEach((item: unknown, indice) => {
-    const nome = ehObjeto(item) && typeof item.nome === "string" ? ` (${item.nome})` : "";
-    const lugarDoItem = `item ${indice + 1}${nome}: `;
+    const lugarDoItem = [...lugar, indice];
     conferirItem(item, lugarDoItem, problemas);
     if (!ehObjeto(item)) return;
     const identidade = `${String(item.tipo)}:${String(item.chave)}`;
     if (vistos.has(identidade)) {
-      anotar(problemas, dentro(lugarDoItem, "chave"), "outro item do mesmo tipo já tem esta chave");
+      anotar(problemas, [...lugarDoItem, "chave"], "outro item do mesmo tipo já tem esta chave");
     }
     vistos.add(identidade);
   });
 }
 
-const conferirItem: Regra = (item, lugar, problemas) => {
-  const antes = problemas.length;
-  const tipo = ehObjeto(item) ? item.tipo : undefined;
-  objeto({
-    chave,
-    tipo: umDe(tiposDaBiblioteca),
-    nome: texto,
-    nomeOriginal: texto,
-    referencia: objeto({ pagina: inteiro(1) }),
-    texto: textoFormatadoSemLinks,
-    // Sem o tipo, não há como conferir os dados, e o problema a mostrar é o do tipo.
-    dados: ehTipoDaBiblioteca(tipo) ? regraDosDados(tipo) : () => undefined,
-  })(item, lugar, problemas);
-  if (problemas.length === antes && !temTexto(item as ItemDoPacote)) {
-    anotar(problemas, dentro(lugar, "texto"), "o item não tem nenhum texto");
-  }
-};
+/** Os campos de cada item. `origem` são os que dizem de onde ele veio. */
+export function regraDoItem(origem: Campos, opcionais: Campos = {}): Regra {
+  return (item, lugar, problemas) => {
+    const antes = problemas.length;
+    const tipo = ehObjeto(item) ? item.tipo : undefined;
+    objeto(
+      {
+        chave,
+        tipo: umDe(tiposDaBiblioteca),
+        nome: texto,
+        nomeOriginal: texto,
+        ...origem,
+        texto: textoFormatadoSemLinks,
+        // Sem o tipo, não há como conferir os dados, e o problema a mostrar é o do tipo.
+        dados: ehTipoDaBiblioteca(tipo) ? regraDosDados(tipo) : () => undefined,
+      },
+      opcionais,
+    )(item, lugar, problemas);
+    if (problemas.length === antes && !temTexto(item as ItemGuardado)) {
+      anotar(problemas, [...lugar, "texto"], "o item não tem nenhum texto");
+    }
+  };
+}
 
-function congelar<T extends object>(dados: T): T {
+const conferirItem = regraDoItem({ referencia: objeto({ pagina: inteiro(1) }) });
+
+export function congelar<T extends object>(dados: T): T {
   for (const valor of Object.values(dados)) {
     if (typeof valor === "object" && valor !== null) congelar(valor);
   }
   return Object.freeze(dados);
 }
 
-function recusar(nome: unknown, problemas: readonly string[]): Falha {
+type Dados = Readonly<Record<string, unknown>>;
+
+function recusar({ nome, itens }: Dados, problemas: readonly Problema[]): Falha {
   const qual = typeof nome === "string" && nome.trim() ? `O Pacote "${nome}"` : "Um Pacote";
-  const mostrados = problemas.slice(0, MAXIMO_DE_PROBLEMAS_NA_MENSAGEM).join("; ");
-  const resto = problemas.length - MAXIMO_DE_PROBLEMAS_NA_MENSAGEM;
-  const mais = resto > 0 ? `; e mais ${resto} ${resto === 1 ? "problema" : "problemas"}` : "";
-  return falha("pacote-invalido", `${qual} não foi carregado. ${mostrados}${mais}.`);
+  const escritos = problemas.map((problema) => escreverNoPacote(problema, itens));
+  return falha("pacote-invalido", `${qual} não foi carregado. ${juntarProblemas(escritos)}.`);
+}
+
+/** Diz também qual é o item, pela posição e pelo nome. */
+function escreverNoPacote({ lugar, texto }: Problema, itens: unknown): string {
+  const [campo, indice, ...resto] = lugar;
+  if (campo !== "itens" || typeof indice !== "number") return escreverProblema({ lugar, texto });
+  const item: unknown = Array.isArray(itens) ? itens[indice] : undefined;
+  const nome = ehObjeto(item) && typeof item.nome === "string" ? ` (${item.nome})` : "";
+  return `item ${indice + 1}${nome}: ${escreverProblema({ lugar: resto, texto })}`;
 }

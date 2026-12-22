@@ -16,6 +16,7 @@ import {
   textoFormatadoComConteudo,
   type Regra,
 } from "./esquema";
+import type { Campo, Opcao } from "./formulario";
 import type { TextoFormatado } from "./texto-formatado";
 import type { SecaoDoItem } from "./tipos-da-biblioteca";
 
@@ -58,7 +59,7 @@ const caracteristicaPorNivel = comCondicao<CaracteristicaPorNivel>(
   (dados) => [
     ...problemasDosNiveis(dados),
     ...(dados.tambemEm?.some((outro) => outro <= dados.nivel)
-      ? ["tambemEm só pode ter níveis depois do primeiro"]
+      ? ["os níveis em que é recebida de novo (tambemEm) devem vir depois do primeiro"]
       : []),
   ],
 );
@@ -94,6 +95,65 @@ export function objetoComEfeitos(
       ]),
   );
 }
+
+export const campoDosEfeitos: Campo = {
+  tipo: "efeitos",
+  chave: "efeitos",
+  rotulo: "Efeitos",
+  opcional: true,
+};
+
+const camposDaCaracteristica: readonly Campo[] = [
+  { tipo: "texto-formatado", chave: "texto", rotulo: "Texto" },
+  campoDosEfeitos,
+];
+const nomeDaCaracteristica: Campo = { tipo: "texto", chave: "nome", rotulo: "Nome" };
+
+export const opcoesDeNivel: readonly Opcao<number>[] = Array.from(
+  { length: NIVEL_MAXIMO },
+  (_, indice) => ({ valor: indice + 1, rotulo: `${indice + 1}º` }),
+);
+
+export function campoDasCaracteristicas(rotulo: string, item: string): Campo {
+  return {
+    tipo: "lista",
+    chave: "caracteristicas",
+    rotulo,
+    item,
+    campos: [
+      nomeDaCaracteristica,
+      {
+        tipo: "opcao",
+        chave: "nivel",
+        rotulo: "Nível do Personagem",
+        ajuda: "Em branco se vale desde o começo.",
+        opcional: true,
+        opcoes: opcoesDeNivel,
+      },
+      ...camposDaCaracteristica,
+    ],
+  };
+}
+
+/** De uma classe ou subclasse. */
+export const campoDasCaracteristicasPorNivel: Campo = {
+  tipo: "lista",
+  chave: "caracteristicas",
+  rotulo: "Características",
+  item: "Característica",
+  campos: [
+    nomeDaCaracteristica,
+    { tipo: "opcao", chave: "nivel", rotulo: "Nível da classe", opcoes: opcoesDeNivel },
+    {
+      tipo: "opcoes",
+      chave: "tambemEm",
+      rotulo: "Recebida de novo nos níveis",
+      opcional: true,
+      opcoes: opcoesDeNivel,
+    },
+    ...camposDaCaracteristica,
+  ],
+};
 
 export function secaoDosEfeitos(
   efeitos: readonly Efeito[] | undefined,

@@ -8,7 +8,12 @@
   const temCampanha = $derived(ler((consultas) => consultas.campanhaAberta()) !== null);
   const outroTema = $derived(ler((consultas) => consultas.tema()) === "escuro" ? "claro" : "escuro");
 
-  const telas: { tela: Tela; rotulo: string; semCampanha?: boolean }[] = [
+  /** O cadastro é parte da Biblioteca. */
+  const telaDoMenu = $derived(
+    navegacao.atual.tela === "cadastro" ? "biblioteca" : navegacao.atual.tela,
+  );
+
+  const telas: { tela: Exclude<Tela, "cadastro">; rotulo: string; semCampanha?: boolean }[] = [
     { tela: "inicio", rotulo: "Início", semCampanha: true },
     { tela: "personagens", rotulo: "Personagens" },
     { tela: "mapas", rotulo: "Mapas" },
@@ -25,7 +30,7 @@
         <button
           type="button"
           disabled={!semCampanha && !temCampanha}
-          aria-current={navegacao.atual.tela === tela ? "page" : undefined}
+          aria-current={telaDoMenu === tela ? "page" : undefined}
           onclick={() => navegacao.abrir(tela)}
         >
           <Icone nome={tela} />

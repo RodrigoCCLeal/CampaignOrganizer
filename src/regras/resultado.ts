@@ -19,6 +19,7 @@ export type CodigoDeErro =
   | "dados-invalidos"
   | "nenhuma-campanha-aberta"
   | "item-nao-encontrado"
+  | "conteudo-base"
   | "campanha-ja-existe"
   | "campanha-nao-encontrada"
   | "arquivo-danificado"

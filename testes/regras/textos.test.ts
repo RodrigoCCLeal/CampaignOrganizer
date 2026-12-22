@@ -270,3 +270,13 @@ test("o texto puro tem uma linha por bloco e o nome atual dos itens", () => {
   ];
   expect(regras.consultas.textoPuro(texto)).toBe("Castelo\nDono: Strahd\nitem excluídofim");
 });
+
+test("sem os links, para um texto da Biblioteca, fica o nome de cada item e a formatação", () => {
+  const strahd = criarPersonagem("Strahd");
+  const texto: TextoFormatado = [
+    { tipo: "lista", trechos: [{ texto: "Dono: " }, { link: strahd, negrito: true }] },
+  ];
+  expect(regras.consultas.textoSemLinks(texto)).toEqual([
+    { tipo: "lista", trechos: [{ texto: "Dono: " }, { texto: "Strahd", negrito: true }] },
+  ]);
+});

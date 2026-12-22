@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { Campanha } from "../regras";
+  import type { Campanha, TipoDaBiblioteca } from "../regras";
   import AreaCentral from "./AreaCentral.svelte";
   import { Barra, fornecerBarra, ID_DA_BARRA } from "./barra.svelte";
   import BarraLateral from "./BarraLateral.svelte";
@@ -11,6 +11,7 @@
   import TelaDaCampanha from "./TelaDaCampanha.svelte";
   import TelaDaLixeira from "./TelaDaLixeira.svelte";
   import TelaDaNota from "./TelaDaNota.svelte";
+  import TelaDeCadastro from "./TelaDeCadastro.svelte";
   import TelaDeMapas from "./TelaDeMapas.svelte";
   import TelaDeNotas from "./TelaDeNotas.svelte";
   import TelaDePersonagens from "./TelaDePersonagens.svelte";
@@ -88,6 +89,8 @@
           <TelaVazia titulo="Encontros" mensagem="Esta Campanha ainda não tem Encontros." />
         {:else if navegacao.atual.tela === "lixeira"}
           <TelaDaLixeira />
+        {:else if navegacao.atual.tela === "cadastro"}
+          <TelaDeCadastro tipo={navegacao.atual.item as TipoDaBiblioteca} />
         {:else if navegacao.atual.item}
           <TelaDoItemDaBiblioteca id={navegacao.atual.item} />
         {:else}

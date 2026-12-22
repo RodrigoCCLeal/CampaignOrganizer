@@ -11,7 +11,7 @@ import {
   type TipoDeArmadura,
   type TipoDeDano,
 } from "./dnd5e";
-import { comObservacao, numero } from "./escrita";
+import { comObservacao, maiuscula, numero } from "./escrita";
 import {
   comCondicao,
   formula,
@@ -25,6 +25,7 @@ import {
   variante,
   type Regra,
 } from "./esquema";
+import { opcoesDe, type Campo } from "./formulario";
 import type { DadoDoResumo } from "./links";
 import type { ConteudoDoItem } from "./tipos-da-biblioteca";
 
@@ -111,6 +112,115 @@ export const regraDoEquipamento = variante("categoria", {
   equipamento: semMais,
   pacote: semMais,
 });
+
+export const camposDasMoedas: readonly Campo[] = [
+  { tipo: "numero", chave: "quantidade", rotulo: "Quantidade" },
+  {
+    tipo: "opcao",
+    chave: "moeda",
+    rotulo: "Moeda",
+    inicial: "po",
+    opcoes: opcoesDe(moedas, maiuscula),
+  },
+];
+
+export const campoDoPeso: Campo = {
+  tipo: "numero",
+  chave: "peso",
+  rotulo: "Peso em quilogramas",
+  decimal: true,
+  opcional: true,
+};
+
+const naArma = { quando: { campo: "categoria", valores: ["arma"] } };
+const naArmadura = { quando: { campo: "categoria", valores: ["armadura"] } };
+
+const formulario: readonly Campo[] = [
+  {
+    tipo: "opcao",
+    chave: "categoria",
+    rotulo: "Categoria",
+    opcoes: opcoesDe(categoriasDeEquipamento),
+  },
+  {
+    tipo: "opcao",
+    chave: "grupo",
+    rotulo: "Grupo",
+    opcoes: opcoesDe(gruposDeArmas, ([nome]) => nome),
+    ...naArma,
+  },
+  {
+    tipo: "opcao",
+    chave: "alcance",
+    rotulo: "Alcance",
+    opcoes: [
+      { valor: "corpo-a-corpo", rotulo: "Corpo a corpo" },
+      { valor: "a-distancia", rotulo: "À distância" },
+    ],
+    ...naArma,
+  },
+  {
+    tipo: "opcoes",
+    chave: "propriedades",
+    rotulo: "Propriedades",
+    opcoes: opcoesDe(propriedadesDeArma, maiuscula),
+    ...naArma,
+  },
+  {
+    tipo: "grupo",
+    chave: "dano",
+    rotulo: "Dano",
+    opcional: true,
+    campos: [
+      { tipo: "texto", chave: "formula", rotulo: "Fórmula", ajuda: "Como 1d8." },
+      { tipo: "opcao", chave: "tipo", rotulo: "Tipo", opcoes: opcoesDe(tiposDeDano, maiuscula) },
+    ],
+    ...naArma,
+  },
+  {
+    tipo: "texto",
+    chave: "danoComDuasMaos",
+    rotulo: "Dano com duas mãos",
+    ajuda: "Só o dado, como 1d10.",
+    quando: { campo: "propriedades", valores: ["versatil"] },
+  },
+  {
+    tipo: "grupo",
+    chave: "distancia",
+    rotulo: "Distância",
+    campos: [
+      { tipo: "numero", chave: "normal", rotulo: "Normal, em metros", decimal: true },
+      { tipo: "numero", chave: "maxima", rotulo: "Máxima, em metros", decimal: true },
+    ],
+    quando: { campo: "propriedades", valores: ["municao", "arremesso"] },
+  },
+  {
+    tipo: "opcao",
+    chave: "armadura",
+    rotulo: "Tipo de armadura",
+    opcoes: opcoesDe(armaduras, ([nome]) => nome),
+    ...naArmadura,
+  },
+  {
+    tipo: "numero",
+    chave: "ca",
+    rotulo: "CA",
+    ajuda: "Em um escudo, o que ele soma.",
+    ...naArmadura,
+  },
+  { tipo: "numero", chave: "forcaMinima", rotulo: "Força mínima", opcional: true, ...naArmadura },
+  {
+    tipo: "logico",
+    chave: "desvantagemEmFurtividade",
+    rotulo: "Desvantagem em Furtividade",
+    opcional: true,
+    ...naArmadura,
+  },
+  { tipo: "grupo", chave: "preco", rotulo: "Preço", opcional: true, campos: camposDasMoedas },
+  campoDoPeso,
+];
+
+export const camposDoEquipamento = (): readonly Campo[] => formulario;
 
 export function identificarEquipamento(equipamento: DadosDeEquipamento): string {
   switch (equipamento.categoria) {

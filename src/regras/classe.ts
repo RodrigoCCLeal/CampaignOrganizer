@@ -1,8 +1,11 @@
 import {
+  campoDasCaracteristicasPorNivel,
+  campoDosEfeitos,
   camposDasCaracteristicasPorNivel,
   escreverNiveis,
   niveisEmOrdem,
   objetoComEfeitos,
+  opcoesDeNivel,
   secaoDasCaracteristicas,
   secaoDosEfeitos,
   type CaracteristicaPorNivel,
@@ -19,13 +22,16 @@ import {
 } from "./dnd5e";
 import type { Nomear } from "./efeitos";
 import {
+  campoDoEquipamentoInicial,
   regraDoEquipamentoInicial,
   secaoDoEquipamento,
   type EquipamentoInicial,
 } from "./equipamento-inicial";
 import { chave, inteiro, lista, objeto, texto, umaChaveDe, umDe, type Regra } from "./esquema";
+import { maiuscula } from "./escrita";
+import { opcoesDe, type Campo } from "./formulario";
 import type { DadoDoResumo } from "./links";
-import type { ConteudoDoItem, TabelaDoItem } from "./tipos-da-biblioteca";
+import type { ConteudoDoItem, ItensParaCitar, TabelaDoItem } from "./tipos-da-biblioteca";
 
 export interface DadosDeClasse extends ComCaracteristicas<CaracteristicaPorNivel> {
   /** Os lados do dado de vida. Os PV de cada nível saem dele. */
@@ -85,8 +91,10 @@ const conjuracao = objeto(
   },
 );
 
+const dadosDeVida = [6, 8, 10, 12] as const;
+
 export const regraDaClasse = objetoComEfeitos(
-  { dadoDeVida: umDe([6, 8, 10, 12]), ...camposDasCaracteristicasPorNivel },
+  { dadoDeVida: umDe(dadosDeVida), ...camposDasCaracteristicasPorNivel },
   {
     equipamentoInicial: regraDoEquipamentoInicial,
     subclasse: objeto({ nome: texto, niveis: niveisEmOrdem() }),
@@ -98,6 +106,123 @@ export const regraDaSubclasse = objetoComEfeitos(
   { classe: chave, ...camposDasCaracteristicasPorNivel },
   { conjuracao },
 );
+
+function campoDaConjuracao(citar: ItensParaCitar): Campo {
+  return {
+    tipo: "grupo",
+    chave: "conjuracao",
+    rotulo: "Conjura magias",
+    opcional: true,
+    campos: [
+      {
+        tipo: "opcao",
+        chave: "atributo",
+        rotulo: "Habilidade de conjuração",
+        opcoes: opcoesDe(atributos),
+      },
+      {
+        tipo: "opcao",
+        chave: "lista",
+        rotulo: "Lista de magias",
+        ajuda: "A classe que tem as magias na lista.",
+        opcoes: citar("classe"),
+      },
+      {
+        tipo: "opcao",
+        chave: "recupera",
+        rotulo: "Recupera os espaços no",
+        inicial: "longo",
+        opcoes: opcoesDe(descansos, maiuscula),
+      },
+      {
+        tipo: "opcao",
+        chave: "preparadas",
+        rotulo: "Magias que pode preparar",
+        ajuda: "Em branco se não prepara.",
+        opcional: true,
+        opcoes: [
+          { valor: "nivel", rotulo: "Modificador + nível da classe" },
+          { valor: "metade-do-nivel", rotulo: "Modificador + metade do nível da classe" },
+        ],
+      },
+      {
+        tipo: "por-nivel",
+        chave: "espacos",
+        rotulo: "Espaços de magia de cada círculo",
+        niveis: NIVEL_MAXIMO,
+        colunas: Array.from({ length: 9 }, (_, circulo) => `${circulo + 1}º`),
+      },
+      {
+        tipo: "por-nivel",
+        chave: "truques",
+        rotulo: "Truques conhecidos",
+        opcional: true,
+        niveis: NIVEL_MAXIMO,
+      },
+      {
+        tipo: "grupo",
+        chave: "conhecidas",
+        rotulo: "Número de magias por nível",
+        opcional: true,
+        campos: [
+          {
+            tipo: "texto",
+            chave: "nome",
+            rotulo: "Nome da coluna",
+            inicial: "Magias conhecidas",
+          },
+          {
+            tipo: "por-nivel",
+            chave: "quantidades",
+            rotulo: "Quantidades",
+            niveis: NIVEL_MAXIMO,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export const camposDaClasse = (citar: ItensParaCitar): readonly Campo[] => [
+  {
+    tipo: "opcao",
+    chave: "dadoDeVida",
+    rotulo: "Dado de vida",
+    opcoes: dadosDeVida.map((lados) => ({ valor: lados, rotulo: `d${lados}` })),
+  },
+  {
+    tipo: "grupo",
+    chave: "subclasse",
+    rotulo: "Tem subclasses",
+    opcional: true,
+    campos: [
+      {
+        tipo: "texto",
+        chave: "nome",
+        rotulo: "Como a classe as chama",
+        ajuda: "Como “Arquétipo Marcial”.",
+      },
+      {
+        tipo: "opcoes",
+        chave: "niveis",
+        rotulo: "Níveis em que dão características",
+        ajuda: "No primeiro, a subclasse é escolhida.",
+        opcoes: opcoesDeNivel,
+      },
+    ],
+  },
+  campoDasCaracteristicasPorNivel,
+  campoDaConjuracao(citar),
+  campoDoEquipamentoInicial(citar),
+  campoDosEfeitos,
+];
+
+export const camposDaSubclasse = (citar: ItensParaCitar): readonly Campo[] => [
+  { tipo: "opcao", chave: "classe", rotulo: "Classe", opcoes: citar("classe") },
+  campoDasCaracteristicasPorNivel,
+  campoDaConjuracao(citar),
+  campoDosEfeitos,
+];
 
 export function resumirClasse({ dadoDeVida }: DadosDeClasse): string {
   return `Classe, d${dadoDeVida}`;

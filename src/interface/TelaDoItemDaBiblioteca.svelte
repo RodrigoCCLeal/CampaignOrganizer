@@ -1,91 +1,116 @@
 <script lang="ts">
   import type { TextoFormatado } from "../regras";
+  import EdicaoDoItem from "./EdicaoDoItem.svelte";
   import EfeitosDoItem from "./EfeitosDoItem.svelte";
+  import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import TextoParaLer from "./TextoParaLer.svelte";
 
   /** De qualquer tipo. O que mostrar de cada um vem pronto das regras. */
   let { id }: { id: string } = $props();
 
-  const { ler } = obterRegras();
+  const { acoes, ler } = obterRegras();
+  const navegacao = obterNavegacao();
+  const edicao = navegacao.lembrar("edicao", { aberta: false });
   const item = $derived(ler((consultas) => consultas.itemDaBiblioteca(id)));
+  let erro = $state("");
+
+  function duplicar(): void {
+    const copia = acoes.duplicarNaBiblioteca(id);
+    erro = copia.ok ? "" : copia.erro.mensagem;
+    if (copia.ok) navegacao.abrir("biblioteca", copia.id);
+  }
 </script>
 
 {#snippet textoDoItem(texto: TextoFormatado)}
-  <!-- O texto de um Pacote não tem links. -->
+  <!-- O texto da Biblioteca não tem links. -->
   <TextoParaLer {texto} aoAbrirLink={() => undefined} />
 {/snippet}
 
 {#if item}
   <article>
     <header>
-      <h1>{item.nome}</h1>
-      <p class="discreto" lang="en">{item.nomeOriginal}</p>
+      <div class="titulo">
+        <h1>{item.nome}</h1>
+        {#if item.proprio && !edicao.aberta}
+          <button type="button" onclick={() => (edicao.aberta = true)}>Editar</button>
+        {/if}
+        <button type="button" onclick={duplicar}>Duplicar</button>
+      </div>
+      {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
+      {#if item.proprio}<p class="discreto">Conteúdo próprio</p>{/if}
+      {#if item.nomeOriginal !== item.nome}
+        <p class="discreto" lang="en">{item.nomeOriginal}</p>
+      {/if}
       <p><em>{item.descricao}</em></p>
     </header>
 
-    <dl class="dados">
-      {#each item.dados as { rotulo, valor } (rotulo)}
-        <div>
-          <dt>{rotulo}:</dt>
-          <dd>{valor}</dd>
-        </div>
-      {/each}
-    </dl>
-
-    {#if item.atributos.length > 0}
-      <dl class="atributos" aria-label="Atributos">
-        {#each item.atributos as { nome, valor, modificador } (nome)}
+    {#if edicao.aberta}
+      <EdicaoDoItem {id} tipo={item.tipo} aoConcluir={() => (edicao.aberta = false)} />
+    {:else}
+      <dl class="dados">
+        {#each item.dados as { rotulo, valor } (rotulo)}
           <div>
-            <dt>{nome}</dt>
-            <dd>{valor} ({modificador})</dd>
+            <dt>{rotulo}:</dt>
+            <dd>{valor}</dd>
           </div>
         {/each}
       </dl>
-    {/if}
 
-    {#if item.texto.length > 0}{@render textoDoItem(item.texto)}{/if}
+      {#if item.atributos.length > 0}
+        <dl class="atributos" aria-label="Atributos">
+          {#each item.atributos as { nome, valor, modificador } (nome)}
+            <div>
+              <dt>{nome}</dt>
+              <dd>{valor} ({modificador})</dd>
+            </div>
+          {/each}
+        </dl>
+      {/if}
 
-    {#if item.tabela}
-      <div class="tabela">
-        <table>
-          <caption>{item.tabela.titulo}</caption>
-          <thead>
-            <tr>
-              {#each item.tabela.colunas as coluna (coluna)}<th scope="col">{coluna}</th>{/each}
-            </tr>
-          </thead>
-          <tbody>
-            {#each item.tabela.linhas as [primeira, ...outras], indice (indice)}
+      {#if item.texto.length > 0}{@render textoDoItem(item.texto)}{/if}
+
+      {#if item.tabela}
+        <div class="tabela">
+          <table>
+            <caption>{item.tabela.titulo}</caption>
+            <thead>
               <tr>
-                <th scope="row">{primeira}</th>
-                {#each outras as valor, coluna (coluna)}<td>{valor}</td>{/each}
+                {#each item.tabela.colunas as coluna, indice (indice)}<th scope="col">{coluna}</th>{/each}
               </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {/if}
+            </thead>
+            <tbody>
+              {#each item.tabela.linhas as [primeira, ...outras], indice (indice)}
+                <tr>
+                  <th scope="row">{primeira}</th>
+                  {#each outras as valor, coluna (coluna)}<td>{valor}</td>{/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
 
-    {#each item.secoes as { titulo, texto, efeitos, itens } (titulo)}
-      <section aria-label={titulo}>
-        <h2>{titulo}</h2>
-        {#if texto.length > 0}{@render textoDoItem(texto)}{/if}
-        {#if efeitos?.length}<EfeitosDoItem {efeitos} />{/if}
-        {#each itens as caracteristica, indice (indice)}
-          <div>
-            <h3>{caracteristica.nome}</h3>
-            {@render textoDoItem(caracteristica.texto)}
-            {#if caracteristica.efeitos?.length}
-              <EfeitosDoItem efeitos={caracteristica.efeitos} />
-            {/if}
-          </div>
-        {/each}
-      </section>
-    {/each}
+      {#each item.secoes as { titulo, texto, efeitos, itens } (titulo)}
+        <section aria-label={titulo}>
+          <h2>{titulo}</h2>
+          {#if texto.length > 0}{@render textoDoItem(texto)}{/if}
+          {#if efeitos?.length}<EfeitosDoItem {efeitos} />{/if}
+          {#each itens as caracteristica, indice (indice)}
+            <div>
+              <h3>{caracteristica.nome}</h3>
+              {@render textoDoItem(caracteristica.texto)}
+              {#if caracteristica.efeitos?.length}
+                <EfeitosDoItem efeitos={caracteristica.efeitos} />
+              {/if}
+            </div>
+          {/each}
+        </section>
+      {/each}
+    {/if}
 
     <footer>
-      <p>Referência: {item.referencia}</p>
+      {#if item.referencia}<p>Referência: {item.referencia}</p>{/if}
       {#if item.atribuicao}<p class="discreto">{item.atribuicao}</p>{/if}
     </footer>
   </article>
@@ -97,6 +122,7 @@
 <style>
   article {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
     max-width: 45rem;
     overflow-wrap: anywhere;
@@ -111,8 +137,17 @@
     margin: 0;
   }
 
-  h1 {
+  .titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
     margin-top: 1.25rem;
+  }
+
+  h1 {
+    flex: 1 0 12rem;
+    min-width: 0;
   }
 
   h3 {

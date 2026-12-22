@@ -1,4 +1,4 @@
-import { objetoComEfeitos, secaoDosEfeitos } from "./caracteristicas";
+import { campoDosEfeitos, objetoComEfeitos, secaoDosEfeitos } from "./caracteristicas";
 import {
   raridades,
   tiposDeItemMagico,
@@ -6,10 +6,11 @@ import {
   type TipoDeItemMagico,
 } from "./dnd5e";
 import type { Efeito, Nomear } from "./efeitos";
-import { escreverPeso } from "./equipamento";
-import { comObservacao } from "./escrita";
+import { campoDoPeso, escreverPeso } from "./equipamento";
+import { comObservacao, maiuscula } from "./escrita";
 import { chave, medida, objeto, texto, umaChaveDe } from "./esquema";
-import type { ConteudoDoItem } from "./tipos-da-biblioteca";
+import { opcoesDe, type Campo } from "./formulario";
+import type { ConteudoDoItem, ItensParaCitar } from "./tipos-da-biblioteca";
 
 export interface DadosDeItemMagico {
   readonly tipoDeItem: TipoDeItemMagico;
@@ -39,6 +40,43 @@ export const regraDoItemMagico = objetoComEfeitos(
     peso: medida,
   },
 );
+
+export const camposDoItemMagico = (citar: ItensParaCitar): readonly Campo[] => [
+  { tipo: "opcao", chave: "tipoDeItem", rotulo: "Tipo", opcoes: opcoesDe(tiposDeItemMagico) },
+  {
+    tipo: "texto",
+    chave: "detalhe",
+    rotulo: "Detalhe do tipo",
+    ajuda: "Como “qualquer espada”.",
+    opcional: true,
+  },
+  { tipo: "opcao", chave: "raridade", rotulo: "Raridade", opcoes: opcoesDe(raridades, maiuscula) },
+  {
+    tipo: "opcao",
+    chave: "equipamento",
+    rotulo: "Equipamento que ele é",
+    ajuda: "De onde vêm a CA e o dano.",
+    opcional: true,
+    opcoes: citar("equipamento"),
+  },
+  campoDoPeso,
+  {
+    tipo: "grupo",
+    chave: "sintonizacao",
+    rotulo: "Precisa de sintonização",
+    opcional: true,
+    campos: [
+      {
+        tipo: "texto",
+        chave: "requisito",
+        rotulo: "Quem pode",
+        ajuda: "Como “por um conjurador”. Em branco, qualquer um.",
+        opcional: true,
+      },
+    ],
+  },
+  campoDosEfeitos,
+];
 
 export function resumirItemMagico({ tipoDeItem, raridade }: DadosDeItemMagico): string {
   return `${tiposDeItemMagico[tipoDeItem]}, ${raridades[raridade]}`;

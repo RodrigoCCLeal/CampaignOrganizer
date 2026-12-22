@@ -8,6 +8,7 @@
   interface Escolhas {
     busca: string;
     tipo: TipoDaBiblioteca | "";
+    origem: "base" | "proprio" | "";
     livro: string;
     /** Os filtros próprios dos tipos, pela chave. */
     proprios: Record<string, ValorDeFiltro>;
@@ -18,9 +19,19 @@
   const escolhas = navegacao.lembrar<Escolhas>("filtro", {
     busca: "",
     tipo: "",
+    origem: "",
     livro: "",
     proprios: {},
   });
+
+  const novo = navegacao.lembrar<{ tipo: TipoDaBiblioteca }>("novo", { tipo: "inimigo" });
+  const tipos = $derived(ler((consultas) => consultas.tiposDaBiblioteca()));
+  const impedimento = $derived(ler((consultas) => consultas.impedimentoDaBiblioteca()));
+
+  function cadastrar(evento: SubmitEvent): void {
+    evento.preventDefault();
+    navegacao.abrir("cadastro", novo.tipo);
+  }
 
   const opcoes = $derived(ler((consultas) => consultas.filtrosDaBiblioteca()));
   const total = $derived(ler((consultas) => consultas.biblioteca()).length);
@@ -31,6 +42,7 @@
   const filtro = $derived<FiltroDaBiblioteca>({
     busca: escolhas.busca,
     ...(escolhas.tipo !== "" && { tipo: escolhas.tipo }),
+    ...(escolhas.origem !== "" && { origem: escolhas.origem }),
     ...(escolhas.livro !== "" && { livro: escolhas.livro }),
     proprios: Object.fromEntries(
       filtrosDoTipo.flatMap(({ chave }) => {
@@ -40,16 +52,38 @@
     ),
   });
   const itens = $derived(
-    ler((consultas) => consultas.biblioteca(filtro)).map(({ id, nome, nomeOriginal, detalhe }) => ({
-      id,
-      nome,
-      detalhe: `${detalhe} · ${nomeOriginal}`,
+    ler((consultas) => consultas.biblioteca(filtro)).map((item) => ({
+      id: item.id,
+      nome: item.nome,
+      detalhe: [
+        item.proprio && "Conteúdo próprio",
+        item.detalhe,
+        item.nomeOriginal !== item.nome && item.nomeOriginal,
+      ]
+        .filter(Boolean)
+        .join(" · "),
     })),
   );
 </script>
 
 <div class="tela">
   <h1>Biblioteca</h1>
+
+  {#if impedimento}
+    <p class="aviso">{impedimento}</p>
+  {:else}
+    <form onsubmit={cadastrar}>
+      <label>
+        Cadastrar Conteúdo próprio
+        <select bind:value={novo.tipo}>
+          {#each tipos as { valor, rotulo } (valor)}
+            <option value={valor}>{rotulo}</option>
+          {/each}
+        </select>
+      </label>
+      <button type="submit" class="principal">Cadastrar</button>
+    </form>
+  {/if}
 
   {#if total > 0}
     <div class="filtros" role="group" aria-label="Filtros">
@@ -64,6 +98,14 @@
           {#each opcoes.tipos as { valor, rotulo } (valor)}
             <option value={valor}>{rotulo}</option>
           {/each}
+        </select>
+      </label>
+      <label>
+        Origem
+        <select bind:value={escolhas.origem}>
+          <option value="">Todas</option>
+          <option value="base">Conteúdo base</option>
+          <option value="proprio">Conteúdo próprio</option>
         </select>
       </label>
       <label>
@@ -116,6 +158,14 @@
   h1,
   p {
     margin-bottom: 0;
+  }
+
+  form {
+    display: grid;
+    grid-template-columns: 16rem auto;
+    justify-content: start;
+    align-items: end;
+    gap: 0.75rem;
   }
 
   .filtros {

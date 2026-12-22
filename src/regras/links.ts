@@ -98,6 +98,18 @@ export class Links {
       .sort((a, b) => ordemAlfabetica.compare(tituloDe(a), tituloDe(b)));
   }
 
+  /** Cada link vira o nome atual do item. */
+  semLinks(texto: TextoFormatado): TextoFormatado {
+    return texto.map((bloco) => ({
+      ...bloco,
+      trechos: bloco.trechos.map((trecho) => {
+        if (!("link" in trecho)) return trecho;
+        const { link, ...formatacao } = trecho;
+        return { ...formatacao, texto: this.nomeDoLink(link) };
+      }),
+    }));
+  }
+
   textoPuro(texto: TextoFormatado): string {
     return texto
       .map(({ trechos }) =>

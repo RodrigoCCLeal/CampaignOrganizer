@@ -1,6 +1,7 @@
 import { deslocamentos, type ModoDeDeslocamento } from "./dnd5e";
-import { comObservacao, numero } from "./escrita";
+import { comObservacao, maiuscula, numero } from "./escrita";
 import { lista, metros, objeto, texto, umaChaveDe } from "./esquema";
+import { campoDaObservacao, opcoesDe, type Campo } from "./formulario";
 
 /** De uma criatura ou de uma raça, em metros. O primeiro é o principal. */
 export type Deslocamento = readonly {
@@ -14,6 +15,19 @@ export const regraDoDeslocamento = lista(
   objeto({ modo: umaChaveDe(deslocamentos), metros }, { observacao: texto }),
   { minimo: 1 },
 );
+
+export const campoDoDeslocamento: Campo = {
+  tipo: "lista",
+  chave: "deslocamento",
+  rotulo: "Deslocamento",
+  item: "Deslocamento",
+  inicial: [{ modo: "caminhada", metros: null, observacao: "" }],
+  campos: [
+    { tipo: "opcao", chave: "modo", rotulo: "Modo", inicial: "caminhada", opcoes: opcoesDe(deslocamentos, maiuscula) },
+    { tipo: "numero", chave: "metros", rotulo: "Metros", decimal: true },
+    campoDaObservacao("Como “planar”."),
+  ],
+};
 
 export function escreverDeslocamento(deslocamento: Deslocamento): string {
   return deslocamento

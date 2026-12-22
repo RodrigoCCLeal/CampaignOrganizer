@@ -2,6 +2,7 @@ import { Colecao, type ItensGuardados } from "./colecao";
 import type { Gravador } from "./gravador";
 import type { FonteDeItens } from "./links";
 import type { FonteDaLixeira } from "./lixeira";
+import { nomeDaCopia } from "./nome-da-copia";
 import {
   ehTipoDePersonagem,
   formatoDosPersonagens,
@@ -96,17 +97,11 @@ export class Personagens {
     return this.#colecao.acrescentar((novoId) => ({
       ...original,
       id: novoId,
-      nome: this.#nomeDaCopia(original.nome),
+      nome: nomeDaCopia(
+        original.nome,
+        this.#colecao.lista.map((personagem) => personagem.nome),
+      ),
     }));
-  }
-
-  /** "Guarda (cópia)", "Guarda (cópia 2)"…, o primeiro livre. */
-  #nomeDaCopia(nome: string): string {
-    const base = nome.replace(/ \(cópia(?: \d+)?\)$/, "");
-    const usados = new Set(this.#colecao.lista.map((personagem) => personagem.nome));
-    let copia = `${base} (cópia)`;
-    for (let numero = 2; usados.has(copia); numero++) copia = `${base} (cópia ${numero})`;
-    return copia;
   }
 
   escolherImagem(id: string, origem: string): Promise<Resultado> {

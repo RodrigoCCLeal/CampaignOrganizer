@@ -24,6 +24,8 @@ import {
   type ResultadoDeListarCopias,
 } from "./copias-de-seguranca";
 import { Gravador, type Gravacao } from "./gravador";
+import type { Campo, Opcao, Rascunho } from "./formulario";
+import type { EfeitoDescrito } from "./efeitos";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Links, type Citacao, type ItemDaCampanha, type Resumo } from "./links";
 import { Lixeira, type ItemNaLixeira, type ResultadoDeApagar } from "./lixeira";
@@ -48,13 +50,13 @@ import { Recentes, type CampanhaRecente } from "./recentes";
 import { juntar, type Resultado, type ResultadoDaCriacao } from "./resultado";
 import { sistemas, type Sistema } from "./sistemas";
 import type { TextoFormatado } from "./texto-formatado";
+import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
 
 export type {
   AtribuicaoDePacote,
   DetalhesDoItem,
   FiltroDaBiblioteca,
   ItemDaBiblioteca,
-  Opcao,
   OpcoesDeFiltro,
   TipoNoFiltro,
 } from "./biblioteca";
@@ -71,6 +73,15 @@ export {
   type Posicao as PosicaoNoMapa,
   type Vista,
 } from "./enquadramento";
+export {
+  camposVisiveis,
+  emBranco,
+  valorInicial,
+  type Campo,
+  type Opcao,
+  type Rascunho,
+  type ValorDeOpcao,
+} from "./formulario";
 export type { Gravacao } from "./gravador";
 export type { Citacao, ItemDaCampanha, Resumo, TipoDeItem } from "./links";
 export type { ItemNaLixeira, ResultadoDeApagar } from "./lixeira";
@@ -201,6 +212,16 @@ export interface Acoes {
    * também a imagem, se nenhum outro item a usar. O item só some depois de gravado.
    */
   apagarDeVez(id: string): Promise<ResultadoDeApagar>;
+  /**
+   * Cadastra Conteúdo próprio, que passa a valer em todas as Campanhas do mesmo Sistema.
+   * O `rascunho` parte de `consultas.rascunhoDaBiblioteca`; o que falta ou está errado
+   * vem na mensagem, com os rótulos do formulário.
+   */
+  cadastrarNaBiblioteca(tipo: TipoDaBiblioteca, rascunho: Rascunho): ResultadoDaCriacao;
+  /** Só Conteúdo próprio. O `rascunho` parte de `consultas.rascunhoDoItem`. */
+  alterarNaBiblioteca(id: string, rascunho: Rascunho): Resultado;
+  /** De Conteúdo base ou próprio. Cria Conteúdo próprio, independente do original. */
+  duplicarNaBiblioteca(id: string): ResultadoDaCriacao;
   /** Vale na hora e é lembrado neste computador. */
   escolherTema(tema: Tema): void;
   /** Espera o que está em andamento e tenta de novo as gravações que falharam. */
@@ -258,6 +279,11 @@ export interface Consultas {
   citacoes(id: string): readonly Citacao[];
   /** O texto sem formatação, com o nome atual no lugar de cada link. */
   textoPuro(texto: TextoFormatado): string;
+  /**
+   * O texto formatado, com o nome atual no lugar de cada link: os da Biblioteca valem em
+   * todas as Campanhas e por isso não aceitam links para os itens de uma.
+   */
+  textoSemLinks(texto: TextoFormatado): TextoFormatado;
   /** Para a área de transferência: o texto com a formatação e os links. */
   copia(texto: TextoFormatado): string;
   /** `null` se o conteúdo não for uma `copia` feita nesta Campanha. */
@@ -272,6 +298,24 @@ export interface Consultas {
    */
   biblioteca(filtro?: FiltroDaBiblioteca): readonly ItemDaBiblioteca[];
   itemDaBiblioteca(id: string): DetalhesDoItem | null;
+  /** Todos, também os que ainda não têm nenhum item. */
+  tiposDaBiblioteca(): readonly Opcao<TipoDaBiblioteca>[];
+  /**
+   * O que pedir em cada tipo de item. Os valores ficam em um `Rascunho`, pela chave de
+   * cada campo; `camposVisiveis` diz quais mostrar com os valores de agora.
+   */
+  formularioDaBiblioteca(tipo: TipoDaBiblioteca): readonly Campo[];
+  /** Os valores do formulário de um item novo, em branco. */
+  rascunhoDaBiblioteca(tipo: TipoDaBiblioteca): Rascunho;
+  /** Os valores do formulário para editar um item; `null` se não for Conteúdo próprio. */
+  rascunhoDoItem(id: string): Rascunho | null;
+  /** O que há em um campo `efeitos` de um rascunho; vazio se não há nenhum. */
+  efeitosDescritos(efeitos: unknown): readonly EfeitoDescrito[];
+  /**
+   * Por que nada pode ser cadastrado na Biblioteca, porque o arquivo do Conteúdo próprio
+   * não pôde ser lido; `null` se pode.
+   */
+  impedimentoDaBiblioteca(): string | null;
   /** O que a licença de cada Pacote exige que o aplicativo mostre. */
   atribuicoesDaBiblioteca(): readonly AtribuicaoDePacote[];
   /** O que oferecer em cada filtro da Biblioteca. */
@@ -309,7 +353,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   );
   const recentes = new Recentes(portas, gravador, avisar);
   const preferencias = new Preferencias(portas, gravador, avisar);
-  const biblioteca = new Biblioteca(portas.pacotesDoAplicativo, avisar);
+  const biblioteca = new Biblioteca(portas, gravador, avisar);
 
   // As ações demoradas acontecem uma de cada vez, na ordem em que foram pedidas.
   let ultimaDaFila: Promise<unknown> = Promise.resolve();
@@ -337,7 +381,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   return {
     acoes: {
       iniciar: () => naFila(async () =>
-          juntar(await recentes.carregar(), await preferencias.carregar(), biblioteca.carregar()),
+          juntar(await recentes.carregar(), await preferencias.carregar(), await biblioteca.carregar()),
         ),
       criarCampanha: (nova) => naFila(() => registrar(() => campanha.criar(nova))),
       abrirCampanha,
@@ -369,6 +413,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       excluir: (id) => lixeira.excluir(id),
       restaurar: (id) => lixeira.restaurar(id),
       apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
+      cadastrarNaBiblioteca: (tipo, rascunho) => biblioteca.cadastrar(tipo, rascunho),
+      alterarNaBiblioteca: (id, rascunho) => biblioteca.alterar(id, rascunho),
+      duplicarNaBiblioteca: (id) => biblioteca.duplicar(id),
       escolherTema: (tema) => preferencias.escolherTema(tema),
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },
@@ -402,12 +449,20 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       },
       citacoes: (id) => links.citacoes(id),
       textoPuro: (texto) => links.textoPuro(texto),
+      textoSemLinks: (texto) => links.semLinks(texto),
       copia: (texto) => serializarCopia(texto, campanha.atual?.id ?? null),
       textoDaCopia: (conteudo) => interpretarCopia(conteudo, campanha.atual?.id ?? null),
       extensoesDeImagem: () => extensoesDeImagem,
       extensoesDeMapa: () => extensoesDeMapa,
       biblioteca: (filtro) => biblioteca.listar(filtro),
       itemDaBiblioteca: (id) => biblioteca.achar(id),
+      tiposDaBiblioteca: () =>
+        tiposDaBiblioteca.map((tipo) => ({ valor: tipo, rotulo: singularDe(tipo) })),
+      formularioDaBiblioteca: (tipo) => biblioteca.formulario(tipo),
+      rascunhoDaBiblioteca: (tipo) => biblioteca.rascunhoNovo(tipo),
+      rascunhoDoItem: (id) => biblioteca.rascunhoDe(id),
+      efeitosDescritos: (efeitos) => biblioteca.descreverEfeitos(efeitos),
+      impedimentoDaBiblioteca: () => biblioteca.impedimento,
       atribuicoesDaBiblioteca: () => biblioteca.atribuicoes(),
       filtrosDaBiblioteca: () => biblioteca.opcoes(),
       tema: () => preferencias.tema,

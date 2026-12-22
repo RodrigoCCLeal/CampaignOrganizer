@@ -86,7 +86,7 @@ select {
 
 button,
 select,
-input[type="text"] {
+input:is([type="text"], [type="number"]) {
   box-sizing: border-box;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--borda);
@@ -129,7 +129,7 @@ aside:focus-visible {
   outline: none;
 }
 
-label:has(input[type="text"], select) {
+label:has(input:is([type="text"], [type="number"]), select) {
   display: grid;
   gap: 0.375rem;
   width: 100%;

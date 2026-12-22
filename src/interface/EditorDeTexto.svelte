@@ -13,11 +13,13 @@
     texto: TextoFormatado;
     /** Chamado a cada mudança. Guarde o texto recebido como está. */
     aoMudar: (texto: TextoFormatado) => void;
+    /** Para um texto da Biblioteca, que não cita itens da Campanha. */
+    semLinks?: boolean;
     /** O identificador do item está em `data-link`. Sem isto, um link abre a tela do item. */
     aoAbrirLink?: (link: HTMLElement) => void;
   }
 
-  let { rotulo, texto, aoMudar, aoAbrirLink = abrirTela }: Props = $props();
+  let { rotulo, texto, aoMudar, semLinks = false, aoAbrirLink = abrirTela }: Props = $props();
 
   /** Só para copiar e colar dentro do app; os outros programas recebem texto puro. */
   const TIPO_DA_COPIA = "application/x-campaign-organizer";
@@ -44,7 +46,7 @@
   let busca = $state<string | null>(null);
   let marcada = $state(0);
   const sugestoes = $derived(
-    busca === null ? [] : ler((consultas) => consultas.sugestoesDeLink(busca!)),
+    busca === null || semLinks ? [] : ler((consultas) => consultas.sugestoesDeLink(busca!)),
   );
   // A lista pode encolher por uma mudança em outro lugar.
   const escolhida = $derived(Math.min(marcada, sugestoes.length - 1));
@@ -250,7 +252,11 @@
     lerSelecao();
     const copia = evento.clipboardData?.getData(TIPO_DA_COPIA) ?? "";
     const puro = evento.clipboardData?.getData("text/plain") ?? "";
-    editar(() => edicao.colar(ler((consultas) => consultas.textoDaCopia(copia)) ?? puro));
+    const copiado = ler((consultas) => {
+      const texto = consultas.textoDaCopia(copia);
+      return texto && semLinks ? consultas.textoSemLinks(texto) : texto;
+    });
+    editar(() => edicao.colar(copiado ?? puro));
   }
 
   /** Um clique fora do texto não pode tirar dele o foco e a seleção. */
@@ -307,7 +313,7 @@
       tabindex="0"
       aria-multiline="true"
       aria-labelledby={`${id}-rotulo`}
-      aria-autocomplete="list"
+      aria-autocomplete={semLinks ? "none" : "list"}
       aria-controls={sugestoes.length > 0 ? `${id}-sugestoes` : undefined}
       aria-activedescendant={sugestoes.length > 0 ? `${id}-sugestoes-${escolhida}` : undefined}
       contenteditable="true"
