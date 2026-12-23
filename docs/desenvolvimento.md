@@ -2,7 +2,7 @@
 
 ## Preparação
 
-No Windows: Node 24, Rust (MSVC), Build Tools do Visual Studio 2022 com C++ e WebView2. Depois de clonar o repositório, rode `npm ci`. Só a instalação de dependências e a primeira compilação usam a internet.
+No Windows: Node 24, Rust (MSVC), Build Tools do Visual Studio 2022 com C++ e WebView2. Depois de clonar o repositório, rode `npm ci`. Só a instalação de dependências, a primeira compilação e a geração do instalador usam a internet.
 
 ## Comandos
 
@@ -15,6 +15,7 @@ Todos na raiz do repositório.
 | `npm run check` | Verifica o isolamento do módulo de regras e os tipos de regras, ferramentas, testes e interface |
 | `npm run livros` | Converte os livros do Mestre em Pacotes: veja [Conversão dos livros](conversao-dos-livros.md) |
 | `npm run build` | Gera `src-tauri/target/release/campaign-organizer.exe`, sem instalador |
+| `npm run build:instalador` | Gera o executável e o instalador para Windows (ver "Instalador") |
 
 `npm run dev` usa um servidor do Vite em `127.0.0.1:1420`, só durante o desenvolvimento. No executável, a interface vai embutida e não há servidor. Não abra o `.exe` de `target/debug` sozinho: ele depende desse servidor.
 
@@ -239,6 +240,40 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - Para mostrar um Marcador a partir de outra tela, use `abrirMarcador` (`src/interface/abrir-marcador.ts`).
 - Para conferir a fluidez, os números de referência estão nos comentários das issues 04, 08, 09 e 10.
 
+## Instalador
+
+O instalador serve ao Windows 10 e 11 de 64 bits, instala só para o usuário atual, sem pedir administrador, e não usa a internet: leva o instalador completo do WebView2, que é da Microsoft. É por isso que tem perto de 290 MB.
+
+### Gerar
+
+1. Aumente `version` em `package.json` (`0.1.0` para `0.2.0`, por exemplo). É por ela que o instalador sabe se está atualizando.
+2. Rode `npm run build:instalador`.
+3. O arquivo sai em `src-tauri/target/release/bundle/nsis/Campaign Organizer_<versão>_x64-setup.exe`. Copie-o de lá para onde for guardar ou para um pendrive. A pasta `target` fica fora do Git.
+
+Gerar precisa de internet. O Tauri consulta o endereço do WebView2 a cada vez e baixa o que faltar em `src-tauri/target/.tauri`: o NSIS e um plugin dele (de `github.com/tauri-apps`) e o WebView2 (de `go.microsoft.com`, perto de 280 MB).
+
+### Instalar
+
+Abra o arquivo e siga as telas. A pasta padrão é `%LOCALAPPDATA%\Campaign Organizer`. Se o computador não tiver o WebView2, ele é instalado antes do app; se essa parte falhar, nada mais é instalado.
+
+O instalador não tem assinatura digital. Se ele chegou por download, o Windows pode mostrar "O Windows protegeu o computador" (SmartScreen): clique em "Mais informações" e em "Executar assim mesmo". Só faça isso com um arquivo que você mesmo gerou.
+
+### Atualizar
+
+Abra o instalador da versão nova por cima da antiga. Tanto "Desinstalar antes de instalar" quanto "Não desinstalar" servem: as Campanhas, o Conteúdo próprio, os Pacotes e as preferências ficam. Se o app estiver aberto, o instalador pede que ele feche, e ele salva o que falta. Se algo não puder ser salvo, o app continua aberto e a instalação para sem mudar nada.
+
+### Desinstalar
+
+Use "Aplicativos e recursos" do Windows. Saem o programa e os atalhos. As Campanhas ficam nas pastas delas, e a Biblioteca, em `%APPDATA%\local.campaign-organizer`; ao instalar de novo, tudo volta a aparecer. Para apagar também esses dados, apague essa pasta e `%LOCALAPPDATA%\local.campaign-organizer` à mão.
+
+### Como é feito
+
+- A configuração está em `bundle`, em `src-tauri/tauri.conf.json`. `active` é `false` para `npm run build` não gerar instalador; `build:instalador` o pede com `--bundles nsis`.
+- O NSIS não comprime (`compression`): o WebView2 já vem comprimido, e comprimir de novo economizaria 2 MB e faria toda instalação descompactar 290 MB, mesmo com o WebView2 já presente.
+- `src-tauri/instalador.nsh` muda duas coisas do modelo do Tauri: tira do desinstalador a opção de apagar os dados do app, que também apareceria ao atualizar, e fecha o app pela janela em vez de encerrá-lo à força. Ele depende de nomes internos do modelo (`$DeleteAppDataCheckboxState`, `$PassiveMode`, `MUI_UNPAGE_CONFIRM`, a classe de janela `Tauri Window`): ao atualizar o `@tauri-apps/cli` ou o `tauri`, confira de novo o que está em "Atualizar" e "Desinstalar". O script gerado fica em `src-tauri/target/release/nsis/x64/`.
+
 ## Sem rede
 
 A CSP em `src-tauri/tauri.conf.json` bloqueia qualquer recurso remoto. Fontes, ícones e imagens precisam acompanhar o app: as fontes vêm dos pacotes `@fontsource-variable`, e os ícones são desenhos próprios em `Icone.svelte`. Em `npm run dev`, o Vite envia a `devCsp` do mesmo arquivo, que só acrescenta o necessário para a recarga automática.
+
+O WebView2 é da Microsoft e, havendo rede, abre conexões próprias com ela (vistas na porta 443), que o app não pede e das quais não depende.
