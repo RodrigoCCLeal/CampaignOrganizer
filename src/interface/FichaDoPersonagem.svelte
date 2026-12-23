@@ -64,7 +64,7 @@
           aoConcluir={() => (edicao.aberta = false)}
         />
       {:else}
-        <ConteudoDoItem conteudo={ficha} />
+        <ConteudoDoItem {id} conteudo={ficha} />
       {/if}
       {#if ficha.atribuicao}<p class="discreto">{ficha.atribuicao}</p>{/if}
     {:else}

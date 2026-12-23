@@ -45,8 +45,18 @@ export const portas: Portas = {
   armazenamento,
   relogio: { agora: () => new Date() },
   ids: { novo: () => crypto.randomUUID() },
+  acaso: { dado: sortear },
   pacotesDoAplicativo: [srd],
 };
+
+function sortear(faces: number): number {
+  // Os sorteios que sobram da divisão são refeitos, ou os números menores sairiam mais.
+  const limite = 2 ** 32 - (2 ** 32 % faces);
+  const sorteio = new Uint32Array(1);
+  do crypto.getRandomValues(sorteio);
+  while (sorteio[0]! >= limite);
+  return (sorteio[0]! % faces) + 1;
+}
 
 /**
  * Abre o diálogo do sistema. Devolve `null` se o Mestre cancelar. Só as pastas

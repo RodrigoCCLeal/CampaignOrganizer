@@ -204,10 +204,16 @@ export interface GeradorDeIds {
   novo(): string;
 }
 
+export interface Acaso {
+  /** O que um dado de `faces` lados deu: de 1 a `faces`, com a mesma chance para cada um. */
+  dado(faces: number): number;
+}
+
 export interface Portas {
   readonly armazenamento: Armazenamento;
   readonly relogio: Relogio;
   readonly ids: GeradorDeIds;
+  readonly acaso: Acaso;
   /** O texto dos Pacotes que acompanham o aplicativo. */
   readonly pacotesDoAplicativo: readonly string[];
 }

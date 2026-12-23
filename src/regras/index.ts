@@ -86,11 +86,23 @@ import type { PreparoDoMapa } from "./preparo";
 import { Preferencias, type Tema } from "./preferencias";
 import { Recentes, type CampanhaRecente } from "./recentes";
 import {
+  itemNaoEncontrado,
   juntar,
   type Resultado,
   type ResultadoDaCriacao,
   type ResultadoComMensagem,
 } from "./resultado";
+import {
+  preparar,
+  prepararLivre,
+  rolar,
+  type AlvoDaRolagem,
+  type ModoDaRolagem,
+  type OpcoesDaRolagem,
+  type ResultadoDaRolagem,
+  type ResultadoDoPreparo,
+  type RolagemAchada,
+} from "./rolagens";
 import { sistemas, type Sistema } from "./sistemas";
 import type { TextoFormatado } from "./texto-formatado";
 import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
@@ -210,8 +222,22 @@ export type {
 export type { MudancaDasMagias } from "./magias-da-ficha";
 export type { InventarioDescrito, LinhaDescrita } from "./descricao-do-inventario";
 export type { FichaSimplesDescrita } from "./ficha-simples";
+export type {
+  AlvoDaRolagem,
+  CampoDeDado,
+  DadosDaRolagem,
+  GrupoDeRolagens,
+  ModoDaRolagem,
+  OpcoesDaRolagem,
+  ResultadoDaRolagem,
+  ResultadoDoPreparo,
+  Rolagem,
+  RolagemDisponivel,
+  RolagemPreparada,
+} from "./rolagens";
 export {
   ErroDeArmazenamento,
+  type Acaso,
   type Armazenamento,
   type CodigoDeErroDeArmazenamento,
   type EntradaDoExportado,
@@ -364,6 +390,11 @@ export interface Acoes {
   receberDano(id: string, dano: number): Resultado;
   /** Soma a `cura` aos PV atuais, até o máximo. Os temporários não mudam. */
   receberCura(id: string, cura: number): Resultado;
+  /**
+   * Rola os dados no app ou, com `digitados`, só soma o bônus ao que os dados físicos deram. Nada é
+   * guardado: o resultado só existe no que é devolvido.
+   */
+  rolar(alvo: AlvoDaRolagem, opcoes?: OpcoesDaRolagem): ResultadoDaRolagem;
   /** Cria outro, independente do original. */
   duplicarPersonagem(id: string): ResultadoDaCriacao;
   /** Como `escolherImagemDaNota`. */
@@ -518,6 +549,8 @@ export interface Consultas {
   rascunhoDaFicha(id: string): Rascunho | null;
   /** Todas as que podem ser marcadas em uma Ficha, com o texto de cada uma. */
   condicoes(): readonly CondicaoDescrita[];
+  /** O que `acoes.rolar` vai rolar e o que pedir ao Mestre se ele digitar os dados. */
+  rolagemPreparada(alvo: AlvoDaRolagem, modo?: ModoDaRolagem): ResultadoDoPreparo;
   /** Os da Campanha aberta, em ordem alfabética. */
   mapas(): readonly Mapa[];
   mapa(id: string): Mapa | null;
@@ -701,6 +734,15 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     return abertura;
   }
 
+  function acharRolagem(alvo: AlvoDaRolagem): RolagemAchada {
+    if ("formula" in alvo) return prepararLivre(alvo.formula);
+    return (
+      personagens.rolagem(alvo.de, alvo.chave) ??
+      biblioteca.rolagem(alvo.de, alvo.chave) ??
+      itemNaoEncontrado
+    );
+  }
+
   return {
     acoes: {
       iniciar: () => naFila(async () =>
@@ -736,6 +778,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarEstado: (id, mudanca) => personagens.alterarEstado(id, mudanca),
       receberDano: (id, dano) => personagens.receberDano(id, dano),
       receberCura: (id, cura) => personagens.receberCura(id, cura),
+      rolar: (alvo, opcoes = {}) => {
+        const achada = acharRolagem(alvo);
+        return achada.ok ? rolar(achada.pronta, opcoes, portas.acaso) : achada;
+      },
       duplicarPersonagem: (id) => personagens.duplicar(id),
       escolherImagemDoPersonagem: (id, origem) =>
         naFila(() => personagens.escolherImagem(id, origem)),
@@ -792,6 +838,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       formularioDaFicha: () => camposDaFichaSimples,
       rascunhoDaFicha: (id) => personagens.rascunhoDaFicha(id),
       condicoes: () => condicoesDescritas,
+      rolagemPreparada: (alvo, modo) => {
+        const achada = acharRolagem(alvo);
+        return achada.ok ? { ok: true, preparada: preparar(achada.pronta, modo) } : achada;
+      },
       mapas: () => mapas.lista,
       mapa: (id) => mapas.achar(id),
       marcadores: (mapa, filtro) => mapas.marcadores.listar(mapa, filtro),

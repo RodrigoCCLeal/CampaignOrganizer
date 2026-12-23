@@ -177,7 +177,7 @@
         />
         <ValorCalculado {id} {valor} rotulo="Valor final" />
         <ValorCalculado {id} valor={modificador} rotulo="Modificador" />
-        <ValorCalculado {id} valor={salvaguarda} rotulo="Salvaguarda" />
+        <ValorCalculado {id} valor={salvaguarda} rotulo="Salvaguarda" rola />
       </div>
     {/each}
   </div>
@@ -186,7 +186,7 @@
 <section aria-labelledby={`${base}-pericias`}>
   <h3 id={`${base}-pericias`}>Perícias</h3>
   <div class="colunas">
-    {#each ficha.pericias as valor (valor.chave)}<ValorCalculado {id} {valor} />{/each}
+    {#each ficha.pericias as valor (valor.chave)}<ValorCalculado {id} {valor} rola />{/each}
   </div>
 </section>
 

@@ -6,7 +6,6 @@ import {
   modificador,
   niveisDeDesafio,
   pericias,
-  proficienciaPorDesafio,
   sentidos,
   tamanhos,
   tiposDeCriatura,
@@ -39,6 +38,13 @@ import {
   umDe,
 } from "./esquema";
 import { campoDaObservacao, opcoesDe, type Campo } from "./formulario";
+import {
+  bonusDaPericia,
+  bonusDaSalvaguarda,
+  rolagensDaCaracteristica,
+  rolagensGerais,
+  type LugarDaCaracteristica,
+} from "./rolagens-do-inimigo";
 import type { TextoFormatado } from "./texto-formatado";
 import type { DadoDoResumo } from "./links";
 import type { ConteudoDoItem, DestaquesDoItem, SecaoDoItem } from "./tipos-da-biblioteca";
@@ -447,6 +453,7 @@ export function descreverInimigo(inimigo: DadosDeInimigo): ConteudoDoItem {
       valor: inimigo.atributos[atributo],
       modificador: comSinal(modificador(inimigo.atributos[atributo])),
     })),
+    rolagens: rolagensGerais(inimigo),
     secoes: listarSecoes(inimigo),
   };
 }
@@ -463,11 +470,7 @@ function identificar({ tamanho, tipoDeCriatura, subtipo, tendencia }: DadosDeIni
 
 function escreverSalvaguardas(inimigo: DadosDeInimigo): string {
   return (inimigo.salvaguardas ?? [])
-    .map(({ atributo, bonus }) => {
-      const calculado =
-        modificador(inimigo.atributos[atributo]) + proficienciaPorDesafio(inimigo.nd);
-      return `${atributos[atributo]} ${comSinal(bonus ?? calculado)}`;
-    })
+    .map(({ atributo }) => `${atributos[atributo]} ${comSinal(bonusDaSalvaguarda(inimigo, atributo))}`)
     .join(", ");
 }
 
@@ -475,15 +478,6 @@ function escreverPericias(inimigo: DadosDeInimigo): string {
   return (inimigo.pericias ?? [])
     .map(({ pericia }) => `${pericias[pericia].nome} ${comSinal(bonusDaPericia(inimigo, pericia))}`)
     .join(", ");
-}
-
-function bonusDaPericia(inimigo: DadosDeInimigo, pericia: Pericia): number {
-  const base = modificador(inimigo.atributos[pericias[pericia].atributo]);
-  const treinada = inimigo.pericias?.find((outra) => outra.pericia === pericia);
-  if (!treinada) return base;
-  if (treinada.bonus !== undefined) return treinada.bonus;
-  const vezes = treinada.grau === "especialista" ? 2 : 1;
-  return base + vezes * proficienciaPorDesafio(inimigo.nd);
 }
 
 function escreverSentidos(inimigo: DadosDeInimigo): string {
@@ -523,27 +517,33 @@ export function secoesDasAcoes({ tracos: _, ...inimigo }: DadosDeInimigo): Secao
 
 function listarSecoes(inimigo: DadosDeInimigo): SecaoDoItem[] {
   const { acoesLendarias } = inimigo;
-  const grupos: [string, readonly Caracteristica[] | undefined][] = [
-    ["Traços", inimigo.tracos],
-    ["Ações", inimigo.acoes],
-    ["Ações bônus", inimigo.acoesBonus],
-    ["Reações", inimigo.reacoes],
+  const grupos: [string, Exclude<LugarDaCaracteristica, "acoesLendarias">][] = [
+    ["Traços", "tracos"],
+    ["Ações", "acoes"],
+    ["Ações bônus", "acoesBonus"],
+    ["Reações", "reacoes"],
   ];
-  const secoes: SecaoDoItem[] = grupos.flatMap(([titulo, itens = []]) =>
-    itens.length === 0
+  const secoes: SecaoDoItem[] = grupos.flatMap(([titulo, lugar]) => {
+    const itens = inimigo[lugar] ?? [];
+    return itens.length === 0
       ? []
       : [
           {
             titulo,
             texto: [],
-            itens: itens.map(({ nome, uso, texto }) => ({ nome: comObservacao(nome, uso), texto })),
+            itens: itens.map((caracteristica, indice) => ({
+              nome: comObservacao(caracteristica.nome, caracteristica.uso),
+              texto: caracteristica.texto,
+              ...rolagensDaCaracteristica(caracteristica, lugar, indice),
+            })),
           },
-        ],
-  );
+        ];
+  });
   if (!acoesLendarias) return secoes;
-  const itens = acoesLendarias.opcoes.map(({ nome, custo, texto }) => ({
-    nome: comObservacao(nome, custo > 1 ? `custa ${custo} ações` : undefined),
-    texto,
+  const itens = acoesLendarias.opcoes.map((opcao, indice) => ({
+    nome: comObservacao(opcao.nome, opcao.custo > 1 ? `custa ${opcao.custo} ações` : undefined),
+    texto: opcao.texto,
+    ...rolagensDaCaracteristica(opcao, "acoesLendarias", indice),
   }));
   return [...secoes, { titulo: "Ações lendárias", texto: acoesLendarias.texto, itens }];
 }

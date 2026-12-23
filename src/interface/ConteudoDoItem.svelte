@@ -1,14 +1,17 @@
 <script lang="ts">
   import type { FichaSimplesDescrita, DetalhesDoItem, TextoFormatado } from "../regras";
   import EfeitosDoItem from "./EfeitosDoItem.svelte";
+  import RolagensOferecidas from "./RolagensOferecidas.svelte";
   import TextoParaLer from "./TextoParaLer.svelte";
 
   /** Os dados de um item da Biblioteca ou de uma Ficha simples, prontos das regras. */
   interface Props {
+    /** O do item ou o do Personagem dono da Ficha. */
+    id: string;
     conteudo: DetalhesDoItem | FichaSimplesDescrita;
   }
 
-  let { conteudo }: Props = $props();
+  let { id, conteudo }: Props = $props();
 </script>
 
 {#snippet textoDoItem(texto: TextoFormatado)}
@@ -36,6 +39,13 @@
       {/each}
     </dl>
   {/if}
+
+  {#each conteudo.rolagens ?? [] as { titulo, itens } (titulo)}
+    <section aria-label={titulo}>
+      <h2>{titulo}</h2>
+      <RolagensOferecidas de={id} grupo={titulo} rolagens={itens} />
+    </section>
+  {/each}
 
   {#if conteudo.texto.length > 0}{@render textoDoItem(conteudo.texto)}{/if}
 
@@ -69,6 +79,9 @@
         <div>
           <h3>{caracteristica.nome}</h3>
           {@render textoDoItem(caracteristica.texto)}
+          {#if caracteristica.rolagens}
+            <RolagensOferecidas de={id} grupo={caracteristica.nome} rolagens={caracteristica.rolagens} />
+          {/if}
           {#if caracteristica.efeitos?.length}
             <EfeitosDoItem efeitos={caracteristica.efeitos} />
           {/if}

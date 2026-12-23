@@ -71,6 +71,7 @@ import {
   type DadosDeSubRaca,
 } from "./raca";
 import { maiuscula } from "./escrita";
+import type { GrupoDeRolagens, RolagemDisponivel } from "./rolagens";
 import type { Campo, Opcao } from "./formulario";
 import { camposDoTalento, descreverTalento, regraDoTalento, type DadosDeTalento } from "./talento";
 import { temConteudo, type TextoFormatado } from "./texto-formatado";
@@ -98,6 +99,8 @@ export interface ConteudoDoItem {
   readonly dados: readonly DadoDoResumo[];
   /** Vazio nos tipos que não têm atributos. */
   readonly atributos: readonly AtributoDoItem[];
+  /** Só em um Inimigo e em uma Ficha simples. As de uma característica vêm com ela. */
+  readonly rolagens?: readonly GrupoDeRolagens[];
   /** Só em classes e em subclasses que conjuram: o que se recebe em cada nível. */
   readonly tabela?: TabelaDoItem;
   readonly secoes: readonly SecaoDoItem[];
@@ -134,6 +137,8 @@ export interface CaracteristicaDescrita {
   readonly nome: string;
   readonly texto: TextoFormatado;
   readonly efeitos?: readonly EfeitoDescrito[];
+  /** O ataque e os danos dela, se tiver. */
+  readonly rolagens?: readonly RolagemDisponivel[];
 }
 
 export type ValorDeFiltro = string | number;

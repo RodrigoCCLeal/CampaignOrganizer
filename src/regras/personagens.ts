@@ -68,6 +68,9 @@ import {
 } from "./personagem";
 import type { Pasta, Portas } from "./portas";
 import { falha, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
+import type { RolagemAchada } from "./rolagens";
+import { rolagemDaFicha } from "./rolagens-da-ficha";
+import { rolagemDoInimigo } from "./rolagens-do-inimigo";
 import { contem } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import { mudarGastos, type Gastos } from "./usos";
@@ -164,6 +167,17 @@ export class Personagens {
           this.#biblioteca,
           personagem.fichaSimples !== null,
         );
+  }
+
+  /** `null` se o Personagem não existir. */
+  rolagem(id: string, chave: string): RolagemAchada | null {
+    const personagem = this.achar(id);
+    if (!personagem) return null;
+    const { nome, fichaCompleta } = personagem;
+    const simples = fichaSimplesEmUso(personagem);
+    if (simples) return rolagemDoInimigo(simples.dados, nome, chave);
+    const completa = descreverFichaCompleta(fichaCompleta ?? fichaEmBranco, this.#biblioteca, false);
+    return rolagemDaFicha(completa, nome, chave);
   }
 
   #resumir(personagem: Personagem): ConteudoDoResumo {

@@ -37,6 +37,8 @@ import {
   type ResultadoDaCriacao,
   type ResultadoComMensagem,
 } from "./resultado";
+import { rolagemInexistente, type RolagemAchada } from "./rolagens";
+import { rolagemDoInimigo } from "./rolagens-do-inimigo";
 import { sistemas } from "./sistemas";
 import { acharPelosNomes, contem, simplificar } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
@@ -513,6 +515,13 @@ export class Biblioteca implements FonteDaBusca {
   /** Os dados de jogo de um item, para o cálculo das Fichas. */
   conteudo(id: string): ItemGuardado | null {
     return this.#porId.get(id)?.conteudo ?? null;
+  }
+
+  /** `null` se o item não existir. */
+  rolagem(id: string, chave: string): RolagemAchada | null {
+    const item = this.conteudo(id);
+    if (!item) return null;
+    return item.tipo === "inimigo" ? rolagemDoInimigo(item.dados, item.nome, chave) : rolagemInexistente;
   }
 
   doTipo<Tipo extends TipoDaBiblioteca>(

@@ -14,9 +14,10 @@
     <div role="group" aria-label={nome}>
       <h4>{nome}</h4>
       <p class="discreto">{detalhe}</p>
-      <ValorCalculado {id} valor={ataque} rotulo="Ataque" />
-      {#each danos as { rotulo, tipo, valor } (valor.chave)}
-        <ValorCalculado {id} {valor} rotulo={`${rotulo} (${tipo})`} />
+      <ValorCalculado {id} valor={ataque} rotulo="Ataque" rola />
+      {#each danos as { rotulo, dado, tipo, valor } (valor.chave)}
+        <!-- Um dano sem dado, como o desarmado, já é o resultado. -->
+        <ValorCalculado {id} {valor} rotulo={`${rotulo} (${tipo})`} rola={dado !== null} />
       {/each}
     </div>
   {/each}

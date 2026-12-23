@@ -110,6 +110,11 @@ async function iniciarRegras(
     armazenamento: armazenamento as Armazenamento,
     relogio: { agora: () => new Date(0) },
     ids: { novo: () => "novo" },
+    acaso: {
+      dado: () => {
+        throw new Error("A conversão não rola dados.");
+      },
+    },
     pacotesDoAplicativo,
   });
   const inicio = await regras.acoes.iniciar();

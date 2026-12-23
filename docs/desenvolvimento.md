@@ -32,7 +32,7 @@ Todos na raiz do repositório.
 | `ferramentas/conversao/` | A [conversão dos livros](conversao-dos-livros.md) em Pacotes, fora do app |
 | `scripts/` | Verificações usadas por `npm run check` |
 
-`criarModuloDeRegras(portas)` recebe o que vem de fora (`src/regras/portas.ts`: armazenamento, relógio, gerador de ids e o texto dos Pacotes que acompanham o app) e devolve:
+`criarModuloDeRegras(portas)` recebe o que vem de fora (`src/regras/portas.ts`: armazenamento, relógio, gerador de ids, acaso (os dados) e o texto dos Pacotes que acompanham o app) e devolve:
 
 - `acoes`: o que o Mestre faz. Uma falha prevista volta no `Resultado`, com código e mensagem pronta para a tela; nunca é lançada.
 - `consultas`: o que a tela mostra, sempre a partir da memória e com valores imutáveis.
@@ -164,6 +164,16 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - Na tela, `abrirCriacaoGuiada(navegacao, passo)` (`src/interface/guia-da-criacao.ts`) abre a criação guiada do Personagem aberto, no lugar do resto da tela dele.
 - Raça, sub-raça, classe, subclasses, antecedente, os talentos e magias escolhidos, também os da lista `magias`, e os itens do inventário entram em `citados`. Uma ausente da Biblioteca continua escolhida, e o nome diz qual Pacote falta: a da lista `magias` aparece em um grupo próprio dela, a do inventário na linha dela, e as outras em `ausentes`.
 - No resumo da barra, `secoes` traz grupos de características, como as ações.
+
+## Rolagens
+
+- Uma rolagem não é guardada: `acoes.rolar(alvo, { modo, digitados })` (`src/regras/rolagens.ts`) só devolve o resultado, com cada dado, o bônus e o total. O alvo é `{ de, chave }`, com o id de um Personagem ou de um Inimigo, ou `{ formula: "2d6+3" }`, a rolagem livre.
+- As duas origens seguem o mesmo caminho. Sem `digitados`, os dados vêm da porta `acaso`; com eles, um número por campo de `consultas.rolagemPreparada(alvo, modo).campos`: a soma de cada tipo de dado ou, com vantagem ou desvantagem, os dois d20. Nos testes, `montarApp` recebe a lista do que os dados darão.
+- Vantagem e desvantagem valem só para uma fórmula com um só d20, também com outros dados somados. As regras recusam as outras; a tela rola um dano sem o modo escolhido e diz isso.
+- Na Ficha completa, a chave é a do `ValorDaFicha` (`pericia:atletismo`, `ataque:<linha>`, `dano:<linha>`), e o bônus é o dele, com Efeitos e Valor fixado (`rolagens-da-ficha.ts`). As ressalvas e os `situacionais` vão em `avisos`: nada disso escolhe vantagem sozinho.
+- No Inimigo e na Ficha simples (`rolagens-do-inimigo.ts`), `rolagens` do conteúdo traz todas as salvaguardas e perícias, e `rolagens` de cada característica, o ataque e os danos dela, também no resumo da barra. A chave usa a posição dela na lista: consulte de novo se a Ficha mudar, não a guarde. Um dano sem dados, como "1", não tem rolagem.
+- O dano nunca fica abaixo de 0. O acerto crítico não dobra os dados: para isso, há a rolagem livre.
+- Na tela, `BotaoDeRolagem` serve a qualquer lugar e fala com o `Rolador` (`rolador.svelte.ts`), que `Estrutura.svelte` fornece. O resultado aparece na bandeja, embaixo da área central, e não na barra lateral, que pode ser de onde o Mestre rolou. Fechar a bandeja volta ao modo normal.
 
 ## Encontros
 

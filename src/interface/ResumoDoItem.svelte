@@ -6,6 +6,7 @@
   import Imagem from "./Imagem.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
+  import RolagensOferecidas from "./RolagensOferecidas.svelte";
   import TextoParaLer from "./TextoParaLer.svelte";
   import { descreverItem } from "./tipos-de-item";
 
@@ -73,6 +74,9 @@
           <div>
             <h5>{item.nome}</h5>
             <TextoParaLer texto={item.texto} aoAbrirLink={(link) => consultarItem(barra, link)} />
+            {#if item.rolagens}
+              <RolagensOferecidas de={id} grupo={item.nome} rolagens={item.rolagens} />
+            {/if}
             {#if item.efeitos?.length}<EfeitosDoItem efeitos={item.efeitos} />{/if}
           </div>
         {/each}

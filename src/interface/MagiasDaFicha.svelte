@@ -45,7 +45,7 @@
   <div class="colunas">
     {#each conjuracao.habilidades as { atributo, cd, ataque } (atributo)}
       <ValorCalculado {id} valor={cd} />
-      <ValorCalculado {id} valor={ataque} />
+      <ValorCalculado {id} valor={ataque} rola />
     {/each}
   </div>
 {/if}

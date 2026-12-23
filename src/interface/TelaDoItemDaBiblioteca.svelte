@@ -49,7 +49,7 @@
         aoConcluir={() => (edicao.aberta = false)}
       />
     {:else}
-      <ConteudoDoItem conteudo={item} />
+      <ConteudoDoItem {id} conteudo={item} />
     {/if}
 
     <footer>

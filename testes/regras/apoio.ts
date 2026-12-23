@@ -411,11 +411,20 @@ export function montarApp(
   armazenamento: ArmazenamentoEmMemoria,
   agora = "2026-01-10T20:00:00.000Z",
   pacotes: readonly string[] = [],
+  /** O que os dados darão, na ordem. O teste pode acrescentar mais; rolar sem nenhum é um erro. */
+  dados: number[] = [],
 ): ModuloDeRegras {
   return criarModuloDeRegras({
     armazenamento,
     relogio: { agora: () => new Date(agora) },
     ids: { novo: () => `id-${proximoId++}` },
+    acaso: {
+      dado(faces) {
+        const valor = dados.shift();
+        if (valor === undefined || valor > faces) throw new Error(`Sem um valor para o d${faces}.`);
+        return valor;
+      },
+    },
     pacotesDoAplicativo: pacotes,
   });
 }

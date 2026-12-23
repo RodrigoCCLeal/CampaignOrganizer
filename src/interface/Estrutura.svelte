@@ -3,11 +3,14 @@
   import type { Campanha, TipoDaBiblioteca } from "../regras";
   import AreaCentral from "./AreaCentral.svelte";
   import { Barra, fornecerBarra, ID_DA_BARRA } from "./barra.svelte";
+  import BandejaDeRolagens from "./BandejaDeRolagens.svelte";
   import BarraLateral from "./BarraLateral.svelte";
   import BuscaGeral from "./BuscaGeral.svelte";
   import Icone from "./Icone.svelte";
   import Menu from "./Menu.svelte";
   import { fornecerNavegacao, Navegacao } from "./navegacao.svelte";
+  import { obterRegras } from "./regras";
+  import { fornecerRolador, ID_DA_BANDEJA, Rolador } from "./rolador.svelte";
   import TelaDaBiblioteca from "./TelaDaBiblioteca.svelte";
   import TelaDaCampanha from "./TelaDaCampanha.svelte";
   import TelaDaLixeira from "./TelaDaLixeira.svelte";
@@ -23,11 +26,12 @@
   import TelaDoPersonagem from "./TelaDoPersonagem.svelte";
   import TelaInicial from "./TelaInicial.svelte";
 
-  // App.svelte recria a estrutura a cada Campanha; a navegação e a barra recomeçam com ela.
+  // App.svelte recria a estrutura a cada Campanha; a navegação, a barra e as rolagens recomeçam com ela.
   let { campanha }: { campanha: Campanha | null } = $props();
 
   const navegacao = fornecerNavegacao(new Navegacao());
   const barra = fornecerBarra(new Barra());
+  const rolador = fornecerRolador(new Rolador(obterRegras()));
 
   let alternador: HTMLButtonElement;
   let busca: BuscaGeral;
@@ -59,6 +63,16 @@
         <Icone nome="buscar" />
         Buscar
         <kbd>Ctrl+K</kbd>
+      </button>
+      <button
+        type="button"
+        aria-expanded={rolador.aberta}
+        aria-controls={rolador.aberta ? ID_DA_BANDEJA : undefined}
+        onclick={(evento) =>
+          rolador.aberta ? rolador.fechar() : rolador.abrir(evento.currentTarget)}
+      >
+        <Icone nome="dado" />
+        Rolagens
       </button>
       <button
         type="button"
@@ -110,6 +124,7 @@
         {/if}
       </AreaCentral>
     {/key}
+    {#if rolador.aberta}<BandejaDeRolagens />{/if}
   </div>
   {#if barra.aberta}
     <BarraLateral aoFechar={sairDaBarra} />
@@ -135,8 +150,18 @@
 
   .topo {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 0.5rem;
     padding: 0.75rem 1rem 0.5rem;
+    container-type: inline-size;
+  }
+
+  /* Com a barra aberta em uma janela de 1024 px, os botões não caberiam em uma linha. */
+  @container (max-width: 32rem) {
+    kbd {
+      display: none;
+    }
   }
 
   .topo button {

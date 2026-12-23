@@ -255,8 +255,21 @@ describe("consultar um item", () => {
         {
           titulo: "Ações",
           texto: [],
-          itens: [{ nome: "Cimitarra", texto: goblin.dados.acoes[0]!.texto }],
+          itens: [
+            {
+              nome: "Cimitarra",
+              texto: goblin.dados.acoes[0]!.texto,
+              rolagens: [
+                { chave: "ataque:acoes:0", nome: "Ataque", escrito: "+4" },
+                { chave: "dano:acoes:0:0", nome: "Dano", escrito: "1d6+2 cortante" },
+              ],
+            },
+          ],
         },
+      ],
+      rolagens: [
+        { titulo: "Salvaguardas", itens: expect.any(Array) },
+        { titulo: "Perícias", itens: expect.any(Array) },
       ],
       atribuicao: "Escrito para os testes.",
     });
