@@ -2,7 +2,7 @@
   "versaoDoFormato": 1,
   "id": "srd-5-1",
   "nome": "SRD 5.1 (recorte)",
-  "versao": 3,
+  "versao": 4,
   "sistema": "dnd5e-2014",
   "livro": "SRD 5.1",
   "publicadoEm": "2023-01-27",
@@ -4721,6 +4721,35 @@
       }
     },
     {
+      "chave": "chain-shirt",
+      "tipo": "equipamento",
+      "nome": "Camisão de Malha",
+      "nomeOriginal": "Chain shirt",
+      "referencia": {
+        "pagina": 64
+      },
+      "texto": [
+        {
+          "tipo": "paragrafo",
+          "trechos": [
+            {
+              "texto": "Feito de anéis de metal entrelaçados, é usado entre camadas de roupa ou de couro. Dá uma proteção modesta à parte de cima do corpo, e as camadas de fora abafam o som dos anéis."
+            }
+          ]
+        }
+      ],
+      "dados": {
+        "categoria": "armadura",
+        "armadura": "media",
+        "ca": 13,
+        "preco": {
+          "quantidade": 50,
+          "moeda": "po"
+        },
+        "peso": 10
+      }
+    },
+    {
       "chave": "chain-mail",
       "tipo": "equipamento",
       "nome": "Cota de Malha",
@@ -5058,6 +5087,34 @@
           "moeda": "po"
         },
         "peso": 2
+      }
+    },
+    {
+      "chave": "greatsword",
+      "tipo": "equipamento",
+      "nome": "Espada Grande",
+      "nomeOriginal": "Greatsword",
+      "referencia": {
+        "pagina": 66
+      },
+      "texto": [],
+      "dados": {
+        "categoria": "arma",
+        "grupo": "marcial",
+        "alcance": "corpo-a-corpo",
+        "dano": {
+          "formula": "2d6",
+          "tipo": "cortante"
+        },
+        "propriedades": [
+          "pesada",
+          "duas-maos"
+        ],
+        "preco": {
+          "quantidade": 50,
+          "moeda": "po"
+        },
+        "peso": 3
       }
     },
     {

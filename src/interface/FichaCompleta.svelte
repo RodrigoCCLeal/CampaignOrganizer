@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { FichaCompletaDescrita, MudancaDaFichaCompleta, Opcao } from "../regras";
+  import AtaquesDaFicha from "./AtaquesDaFicha.svelte";
   import CampoDeNumero from "./CampoDeNumero.svelte";
   import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
   import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import EstadoAtual from "./EstadoAtual.svelte";
+  import InventarioDaFicha from "./InventarioDaFicha.svelte";
   import { obterRegras } from "./regras";
   import ValorCalculado from "./ValorCalculado.svelte";
 
@@ -11,6 +13,8 @@
 
   const { acoes, ler } = obterRegras();
   const opcoes = $derived(ler((consultas) => consultas.opcoesDaFichaCompleta(id)));
+  /** As de um item do inventário ficam junto dele. */
+  const decisoes = $derived(ficha.decisoes.filter(({ alvo }) => alvo.linha === undefined));
   const base = $props.id();
   let erro = $state("");
 
@@ -94,10 +98,10 @@
 {/if}
 {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
 
-{#if opcoes && ficha.decisoes.length > 0}
+{#if opcoes && decisoes.length > 0}
   <section aria-labelledby={`${base}-escolhas`}>
     <h3 id={`${base}-escolhas`}>Escolhas</h3>
-    <DecisoesDaFicha {id} decisoes={ficha.decisoes} opcoes={opcoes.decisoes} />
+    <DecisoesDaFicha {id} {decisoes} opcoes={opcoes.decisoes} />
   </section>
 {/if}
 
@@ -111,6 +115,11 @@
       <ValorCalculado {id} {valor} />
     {/each}
   </div>
+</section>
+
+<section aria-labelledby={`${base}-ataques`}>
+  <h3 id={`${base}-ataques`}>Ataques</h3>
+  <AtaquesDaFicha {id} ataques={ficha.ataques} />
 </section>
 
 <section aria-labelledby={`${base}-atributos`}>
@@ -141,6 +150,13 @@
     {#each ficha.pericias as valor (valor.chave)}<ValorCalculado {id} {valor} />{/each}
   </div>
 </section>
+
+{#if opcoes}
+  <section aria-labelledby={`${base}-inventario`}>
+    <h3 id={`${base}-inventario`}>Inventário</h3>
+    <InventarioDaFicha {id} {ficha} {opcoes} />
+  </section>
+{/if}
 
 {#if ficha.recursos.length > 0}
   <section aria-labelledby={`${base}-recursos`}>

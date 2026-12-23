@@ -258,7 +258,8 @@ export function escreverPeso(peso: number): string {
   return `${pesoEscrito.format(peso)} kg`;
 }
 
-function dadosDaArma({ dano, propriedades, danoComDuasMaos, distancia }: Arma): DadoDoResumo[] {
+/** Uma a uma, como "versátil (1d10)". */
+export function escreverPropriedades({ propriedades, danoComDuasMaos, distancia }: Arma): string[] {
   const alcances = distancia
     ? `distância ${numero.format(distancia.normal)}/${numero.format(distancia.maxima)} m`
     : undefined;
@@ -266,12 +267,16 @@ function dadosDaArma({ dano, propriedades, danoComDuasMaos, distancia }: Arma): 
     ...(alcances && { municao: alcances, arremesso: alcances }),
     ...(danoComDuasMaos && { versatil: danoComDuasMaos }),
   };
-  const escritas = propriedades.map((propriedade) =>
+  return propriedades.map((propriedade) =>
     comObservacao(propriedadesDeArma[propriedade], observacoes[propriedade]),
   );
+}
+
+function dadosDaArma(arma: Arma): DadoDoResumo[] {
+  const { dano } = arma;
   return [
     { rotulo: "Dano", valor: dano ? `${dano.formula} ${tiposDeDano[dano.tipo]}` : "—" },
-    { rotulo: "Propriedades", valor: escritas.join(", ") || "—" },
+    { rotulo: "Propriedades", valor: escreverPropriedades(arma).join(", ") || "—" },
   ];
 }
 

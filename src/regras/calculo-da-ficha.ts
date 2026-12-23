@@ -1,3 +1,4 @@
+import { calcularAtaques, entraEmAlgumAtaque, type AtaqueDaFicha } from "./ataques";
 import { escreverMetros } from "./deslocamento";
 import {
   armaduras,
@@ -15,6 +16,7 @@ import {
   type ModoDeDeslocamento,
   type Pericia,
 } from "./dnd5e";
+import type { DadosDeArmadura, EmUso, Peca } from "./equipados";
 import {
   escreverEfeito,
   escreverFormaDeConjurar,
@@ -22,8 +24,9 @@ import {
   type Nomear,
   type Proficiencias,
   type Quantidade,
+  type SituacaoDaArmadura,
 } from "./efeitos";
-import type { EfeitoDaFicha, EfeitoDireto, Fonte } from "./efeitos-da-ficha";
+import { origensDe, type EfeitoDaFicha, type EfeitoDireto, type Fonte } from "./efeitos-da-ficha";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
 import { idNaBiblioteca } from "./tipos-da-biblioteca";
@@ -80,12 +83,13 @@ export interface ValoresDaFicha {
   readonly pericias: readonly ValorDaFicha[];
   readonly proficiencia: ValorDaFicha;
   readonly pv: ValorDaFicha;
-  /** Sem armadura nem escudo. */
+  /** Com a armadura e o escudo que ele usa. */
   readonly ca: ValorDaFicha;
   readonly iniciativa: ValorDaFicha;
   /** Um por modo que o Personagem tem. O de caminhada vem sempre, e é o primeiro. */
   readonly deslocamentos: readonly ValorDaFicha[];
   readonly recursos: readonly RecursoDaFicha[];
+  readonly ataques: readonly AtaqueDaFicha[];
   readonly magias: readonly MagiaConcedidaNaFicha[];
   /** O que o Personagem tem e não é um número dele. Só as que têm algo. */
   readonly listas: readonly ListaDaFicha[];
@@ -129,11 +133,16 @@ export const todosOsValores: readonly string[] = [
   "pv",
   "ca",
   "iniciativa",
+  "ataque",
+  "dano",
 ];
+
+/** Os que mudam conforme a armadura ou o escudo que ele usa. */
+export const valoresDaArmadura: readonly string[] = ["ca", "pericia:furtividade", ...todosOsDeslocamentos];
 
 /** Todos, um a um, sem os agrupar. */
 export function listarValores(valores: ValoresDaFicha): ValorDaFicha[] {
-  const { atributos, pericias, proficiencia, pv, ca, iniciativa, deslocamentos, recursos } = valores;
+  const { atributos, pericias, proficiencia, pv, ca, iniciativa, deslocamentos, recursos, ataques } = valores;
   return [
     ...atributos.flatMap(({ valor, modificador, salvaguarda }) => [valor, modificador, salvaguarda]),
     ...pericias,
@@ -143,11 +152,12 @@ export function listarValores(valores: ValoresDaFicha): ValorDaFicha[] {
     iniciativa,
     ...deslocamentos,
     ...recursos.map(({ usos }) => usos),
+    ...ataques.flatMap(({ ataque, danos }) => [ataque, ...danos.map(({ valor }) => valor)]),
   ];
 }
 
 /** Uma parcela que pode ainda não ser conhecida. */
-interface Termo {
+export interface Termo {
   readonly origem: string;
   readonly valor: number | null;
   readonly faltam?: readonly string[];
@@ -163,26 +173,50 @@ const FALTA_O_NIVEL = "o nível";
 /** O que falta saber e quais valores isso pode mudar. */
 export interface Incerteza {
   readonly texto: string;
+  /**
+   * As chaves deles. Com "/", só em uma situação, como "ca/com-armadura", ou com certas armas, como
+   * "dano/armas-a-distancia"; "ataque" e "dano" são os de todas.
+   */
   readonly muda: readonly string[];
+}
+
+/** O que as contas usam além das escolhas. */
+interface Base {
+  readonly efeitos: readonly EfeitoDaFicha[];
+  readonly emUso: EmUso;
+  readonly incertezas: readonly Incerteza[];
+}
+
+/** Com o que cada valor é montado. */
+export interface Contas {
+  somar(
+    chave: string,
+    rotulo: string,
+    escrever: (valor: number) => string,
+    termos: readonly Termo[],
+    ressalvas?: readonly string[],
+    situacionais?: readonly string[],
+  ): ValorDaFicha;
+  /** Vazio se não há proficiência. Mais de uma origem não a dobra. */
+  comProficiencia(origens: readonly string[], rotulo?: string): Termo[];
+  /** `linha` é a do inventário de onde o bônus vem, se vem de uma. */
+  somarBonus(serve: (bonus: Bonus, linha: string | undefined) => boolean): Termo[];
+  /** Os Efeitos que não valem na situação de agora, por extenso. */
+  lembrar(serve: (efeito: EfeitoDireto) => boolean): string[];
+  modificadorDe(atributo: Atributo): Termo;
+  /** As de um valor, pelas chaves em que uma `Incerteza` pode falar dele. */
+  ressalvasDe(...chaves: readonly string[]): string[];
 }
 
 /** Das escolhas e dos Efeitos que já valem aos valores. */
 export function calcularFicha(
   { nivel, atributos: digitados, fixados }: FichaCompleta,
   { raca, classe }: ItensDaFicha,
-  efeitos: readonly EfeitoDaFicha[],
-  incertezas: readonly Incerteza[],
+  { efeitos, emUso, incertezas }: Base,
   { nomear, conteudo }: Pick<BibliotecaDaFicha, "nomear" | "conteudo">,
 ): ValoresDaFicha {
   /** O fixado, se houver, já entra aqui no lugar do calculado: é ele que os outros valores usam. */
-  const somar = (
-    chave: string,
-    rotulo: string,
-    escrever: (valor: number) => string,
-    termos: readonly Termo[],
-    ressalvas: readonly string[] = [],
-    situacionais: readonly string[] = [],
-  ): ValorDaFicha => {
+  const somar: Contas["somar"] = (chave, rotulo, escrever, termos, ressalvas = [], situacionais = []) => {
     const calculado = calcular(escrever, termos, ressalvas);
     const fixado = fixados[chave];
     if (fixado === undefined) return { chave, rotulo, ...calculado, calculado: null, situacionais };
@@ -205,11 +239,25 @@ export function calcularFicha(
       ? [{ origem, texto: escreverEfeito(efeito, nomear), muda: `atributo:${efeito.atributo}` }]
       : [],
   );
-  /** As de um valor, além das que vêm com as parcelas dele. */
-  const ressalvasDe = (chave: string): string[] => [
-    ...incertezas.filter(({ muda }) => muda.includes(chave)).map(({ texto }) => texto),
+  const situacoes: Readonly<Record<SituacaoDaArmadura, boolean>> = {
+    "com-armadura": emUso.armadura !== null,
+    "sem-armadura": emUso.armadura === null,
+    "sem-armadura-nem-escudo": emUso.armadura === null && emUso.escudo === null,
+    "sem-armadura-pesada": emUso.armadura?.dados.armadura !== "pesada",
+  };
+  const vale = (quando: SituacaoDaArmadura | undefined): boolean =>
+    quando === undefined || situacoes[quando];
+  /** Uma chave e ela em cada situação que vale agora. */
+  const nestaSituacao = (chave: string): string[] => [
+    chave,
+    ...chavesDe(situacoes)
+      .filter(vale)
+      .map((quando) => naSituacao(chave, quando)),
+  ];
+  const ressalvasDe: Contas["ressalvasDe"] = (...chaves) => [
+    ...incertezas.filter(({ muda }) => muda.some((chave) => chaves.includes(chave))).map(({ texto }) => texto),
     ...foraDoCalculo
-      .filter(({ muda }) => muda === chave)
+      .filter(({ muda }) => chaves.includes(muda))
       .map(({ origem, texto }) => `Ainda não conta: ${origem} (${texto}).`),
   ];
 
@@ -220,8 +268,7 @@ export function calcularFicha(
       faltam: [FALTA_O_NIVEL],
     },
   ]);
-  /** Vazio se não há proficiência. Mais de uma origem não a dobra. */
-  const comProficiencia = (origens: readonly string[], rotulo = proficiencia.rotulo): Termo[] =>
+  const comProficiencia: Contas["comProficiencia"] = (origens, rotulo = proficiencia.rotulo) =>
     origens.length === 0
       ? []
       : [citarFixado(termoDe(proficiencia), `${rotulo} (${origens.join("; ")})`, rotulo)];
@@ -240,16 +287,13 @@ export function calcularFicha(
       valor: base.valor === null ? null : Math.max(minimo, base.valor * vezes),
     };
   };
-  const somarBonus = (serve: (bonus: Bonus) => boolean): Termo[] =>
-    efeitos.flatMap(({ efeito, origem }) =>
-      efeito.tipo === "bonus" && serve(efeito) ? [medir(efeito.valor, origem)] : [],
+  const somarBonus: Contas["somarBonus"] = (serve) =>
+    efeitos.flatMap(({ efeito, origem, linha }) =>
+      efeito.tipo === "bonus" && serve(efeito, linha) ? [medir(efeito.valor, origem)] : [],
     );
-  /** Os que valem só em certas situações, por extenso. */
-  const lembrar = (serve: (bonus: Bonus) => boolean): string[] =>
+  const lembrar: Contas["lembrar"] = (serve) =>
     efeitos.flatMap(({ efeito, origem }) =>
-      efeito.tipo === "bonus" && serve(efeito)
-        ? [comObservacao(escreverEfeito(efeito, nomear), origem)]
-        : [],
+      serve(efeito) ? [comObservacao(escreverEfeito(efeito, nomear), origem)] : [],
     );
 
   const calcularAtributo = (atributo: Atributo) => {
@@ -307,6 +351,9 @@ export function calcularFicha(
           ...somarBonus((bonus) => bonus.em === "pericia" && [pericia, "todas"].includes(bonus.pericia)),
         ],
         ressalvasDe(`pericia:${pericia}`),
+        pericia === "furtividade" && emUso.armadura?.dados.desvantagemEmFurtividade
+          ? [`desvantagem, por ${emUso.armadura.nome}`]
+          : [],
       );
     }),
     proficiencia,
@@ -334,6 +381,14 @@ export function calcularFicha(
     ),
     deslocamentos: calcularDeslocamentos(),
     recursos: calcularRecursos(),
+    ataques: calcularAtaques(emUso, efeitos, {
+      somar,
+      comProficiencia,
+      somarBonus,
+      lembrar,
+      modificadorDe,
+      ressalvasDe,
+    }),
     magias: efeitos.flatMap(({ efeito, origem }) => {
       if (efeito.tipo !== "magia") return [];
       const id = idNaBiblioteca({ tipo: "magia", chave: efeito.magia });
@@ -346,19 +401,30 @@ export function calcularFicha(
         },
       ];
     }),
-    listas: listar(efeitos, nomear),
+    listas: listar(efeitos, emUso, nomear),
     foraDoCalculo: foraDoCalculo.map(({ origem, texto }) => ({ origem, texto })),
   };
 
-  /** Sem armadura nem escudo. Das fórmulas possíveis, vale uma só: a de maior resultado. */
+  /**
+   * A da armadura vestida ou, sem nenhuma, a de uma das fórmulas possíveis: a de maior resultado.
+   * As fórmulas não se somam, nem entre si nem com a armadura.
+   */
   function calcularCA(): ValorDaFicha {
-    const formulas = [
+    const { armadura, escudo } = emUso;
+    const podeUsar = (efeito: EfeitoDireto) =>
+      efeito.tipo === "formula-de-ca" && !armadura && (efeito.escudo || !escudo);
+    const semArmadura = [
       { origem: "Base", base: 10, atributos: ["des"] as readonly Atributo[] },
       ...efeitos.flatMap(({ efeito, origem }) =>
-        efeito.tipo === "formula-de-ca" ? [{ ...efeito, origem: `Base (${origem})` }] : [],
+        efeito.tipo === "formula-de-ca" && podeUsar(efeito)
+          ? [{ ...efeito, origem: `Base (${origem})` }]
+          : [],
       ),
-    ].map(({ origem, base, atributos }) => {
-      const termos: Termo[] = [{ origem, valor: base }, ...atributos.map(modificadorDe)];
+    ].map(({ origem, base, atributos }): Termo[] => [
+      { origem, valor: base },
+      ...atributos.map(modificadorDe),
+    ]);
+    const formulas = (armadura ? [termosDaArmadura(armadura)] : semArmadura).map((termos) => {
       // Uma que ainda não dá para calcular pode ser a maior: a CA fica sem valor até lá.
       const total = termos.reduce((soma, { valor }) => soma + (valor ?? Infinity), 0);
       return { termos, total };
@@ -367,25 +433,44 @@ export function calcularFicha(
     const deTodas = formulas.flatMap(({ termos }) => termos.flatMap(({ ressalvas = [] }) => ressalvas));
     return somar(
       "ca",
-      "CA sem armadura",
+      "CA",
       String,
-      [...melhor.termos, ...somarBonus((bonus) => bonus.em === "ca" && bonus.quando !== "com-armadura")],
-      [...ressalvasDe("ca"), ...deTodas],
-      lembrar((bonus) => bonus.em === "ca" && bonus.quando === "com-armadura"),
+      [
+        ...melhor.termos,
+        ...(escudo ? [{ origem: escudo.nome, valor: escudo.dados.ca }] : []),
+        ...somarBonus((bonus) => bonus.em === "ca" && vale(bonus.quando)),
+      ],
+      [...ressalvasDe(...nestaSituacao("ca")), ...deTodas],
+      lembrar(
+        (efeito) =>
+          (efeito.tipo === "bonus" && efeito.em === "ca" && !vale(efeito.quando)) ||
+          (efeito.tipo === "formula-de-ca" && !podeUsar(efeito)),
+      ),
     );
   }
 
-  /** O que depende da armadura não entra: a Ficha ainda não sabe o que ele veste. */
+  function termosDaArmadura({ nome, dados }: Peca<DadosDeArmadura>): Termo[] {
+    const base = { origem: nome, valor: dados.ca };
+    if (dados.armadura === "pesada") return [base];
+    const destreza = modificadorDe("des");
+    if (dados.armadura === "leve") return [base, destreza];
+    const valor = destreza.valor === null ? null : Math.min(destreza.valor, 2);
+    return [base, { ...destreza, origem: `${destreza.origem}, até +2`, valor }];
+  }
+
   function calcularDeslocamentos(): ValorDaFicha[] {
     const daRaca = raca?.dados.deslocamento ?? [];
     return chavesDe(deslocamentos).flatMap((modo: ModoDeDeslocamento) => {
       const chave = `deslocamento:${modo}`;
       const doModo = daRaca.find((outro) => outro.modo === modo);
-      const sempre = somarBonus((bonus) => bonus.em === "deslocamento" && bonus.modo === modo && !bonus.quando);
-      const situacionais = lembrar(
-        (bonus) => bonus.em === "deslocamento" && bonus.modo === modo && bonus.quando !== undefined,
-      );
-      const tem = doModo || sempre.length > 0 || situacionais.length > 0;
+      const doBonus = (efeito: EfeitoDireto, agora: boolean) =>
+        efeito.tipo === "bonus" &&
+        efeito.em === "deslocamento" &&
+        efeito.modo === modo &&
+        vale(efeito.quando) === agora;
+      const valendo = somarBonus((bonus) => doBonus(bonus, true));
+      const situacionais = lembrar((efeito) => doBonus(efeito, false));
+      const tem = doModo || valendo.length > 0 || situacionais.length > 0;
       if (!tem && modo !== "caminhada") return [];
       const base: Termo[] = doModo
         ? [{ origem: raca!.nome, valor: doModo.metros }]
@@ -397,8 +482,8 @@ export function calcularFicha(
           chave,
           comObservacao(`Deslocamento de ${deslocamentos[modo]}`, doModo?.observacao),
           escreverMetros,
-          [...base, ...sempre],
-          ressalvasDe(chave),
+          [...base, ...valendo],
+          ressalvasDe(...nestaSituacao(chave)),
           situacionais,
         ),
       ];
@@ -441,28 +526,17 @@ function dependeDeAtributo(valor: Quantidade): boolean {
   return typeof valor === "object" && Object.hasOwn(atributos, valor.de);
 }
 
-/** De onde vem a proficiência ou a especialização em algo. */
-function origensDe(
-  efeitos: readonly EfeitoDaFicha[],
-  tipo: "proficiencia" | "especializacao",
-  campo: "pericias" | "salvaguardas",
-  procurada: Pericia | Atributo,
-): string[] {
-  const origens = efeitos.flatMap(({ efeito, origem }) => {
-    if (efeito.tipo !== tipo) return [];
-    const dadas: readonly string[] = (campo in efeito && efeito[campo as "pericias"]) || [];
-    return dadas.includes(procurada) ? [origem] : [];
-  });
-  return semRepetir(origens);
-}
-
-function listar(efeitos: readonly EfeitoDaFicha[], nomear: Nomear): ListaDaFicha[] {
+function listar(efeitos: readonly EfeitoDaFicha[], emUso: EmUso, nomear: Nomear): ListaDaFicha[] {
   /** Com mais de uma forma de tirar nomes de um Efeito, os da primeira vêm antes. */
-  const montar = (titulo: string, ...formas: ((efeito: EfeitoDireto) => readonly string[])[]) => {
+  const montar = (
+    titulo: string,
+    ...formas: ((efeito: EfeitoDireto, daFicha: EfeitoDaFicha) => readonly string[])[]
+  ) => {
     const origens = new Map<string, string[]>();
     for (const nomesDe of formas) {
-      for (const { efeito, origem } of efeitos) {
-        for (const nome of nomesDe(efeito)) {
+      for (const daFicha of efeitos) {
+        const { efeito, origem } = daFicha;
+        for (const nome of nomesDe(efeito, daFicha)) {
           origens.set(nome, semRepetir([...(origens.get(nome) ?? []), origem]));
         }
       }
@@ -492,8 +566,11 @@ function listar(efeitos: readonly EfeitoDaFicha[], nomear: Nomear): ListaDaFicha
           )
         : [],
     ),
-    ...montar("Bônus em ataques e dano", (efeito) =>
-      efeito.tipo === "bonus" && (efeito.em === "ataque" || efeito.em === "dano")
+    // Só os que ainda não aparecem em um ataque, como os de magias ou de armas que ele não empunha.
+    ...montar("Bônus em ataques e dano", (efeito, daFicha) =>
+      efeito.tipo === "bonus" &&
+      (efeito.em === "ataque" || efeito.em === "dano") &&
+      !entraEmAlgumAtaque(daFicha, emUso)
         ? [escreverEfeito(efeito, nomear)]
         : [],
     ),
@@ -516,14 +593,14 @@ function listar(efeitos: readonly EfeitoDaFicha[], nomear: Nomear): ListaDaFicha
   ];
 }
 
-/** As chaves dos valores que uma escolha ainda por fazer pode mudar. */
-export function valoresQueMuda(entre: Fonte): readonly string[] {
+/** As chaves dos valores que uma escolha ainda por fazer pode mudar. `linha` é a do item que a pede. */
+export function valoresQueMuda(entre: Fonte, linha?: string): readonly string[] {
   switch (entre.de) {
     case "opcoes":
       return entre.opcoes.flatMap(({ efeitos = [] }) =>
         efeitos.flatMap((efeito) => {
-          if (efeito.tipo !== "escolha") return valoresDoEfeito(efeito);
-          return efeito.entre.de === "escolha" ? todosOsValores : valoresQueMuda(efeito.entre);
+          if (efeito.tipo !== "escolha") return valoresDoEfeito(efeito, linha);
+          return efeito.entre.de === "escolha" ? todosOsValores : valoresQueMuda(efeito.entre, linha);
         }),
       );
     case "pericias":
@@ -535,16 +612,19 @@ export function valoresQueMuda(entre: Fonte): readonly string[] {
   }
 }
 
-function valoresDoEfeito(efeito: EfeitoDireto): readonly string[] {
+function valoresDoEfeito(efeito: EfeitoDireto, linha: string | undefined): readonly string[] {
   switch (efeito.tipo) {
     case "bonus":
-      return valoresDoBonus(efeito);
+      return valoresDoBonus(efeito, linha);
     case "formula-de-ca":
-      return ["ca"];
+      return ["ca/sem-armadura"];
     case "proficiencia":
       return [
         ...(efeito.pericias ?? []).map((pericia) => `pericia:${pericia}`),
         ...(efeito.salvaguardas ?? []).map((atributo) => `salvaguarda:${atributo}`),
+        ...[...(efeito.categoriasDeArmas ?? []), ...(efeito.armas ?? [])].map(
+          (quais) => `proficiencia-em-armas:${quais}`,
+        ),
       ];
     case "especializacao":
       return (efeito.pericias ?? []).map((pericia) => `pericia:${pericia}`);
@@ -553,14 +633,14 @@ function valoresDoEfeito(efeito: EfeitoDireto): readonly string[] {
   }
 }
 
-function valoresDoBonus(bonus: Bonus): readonly string[] {
+function valoresDoBonus(bonus: Bonus, linha: string | undefined): readonly string[] {
   switch (bonus.em) {
     case "atributo":
       return [`atributo:${bonus.atributo}`];
     case "ca":
-      return bonus.quando === "com-armadura" ? [] : ["ca"];
+      return [naSituacao("ca", bonus.quando)];
     case "deslocamento":
-      return bonus.quando === undefined ? [`deslocamento:${bonus.modo}`] : [];
+      return [naSituacao(`deslocamento:${bonus.modo}`, bonus.quando)];
     case "pericia":
       return bonus.pericia === "todas" ? todasAsPericias : [`pericia:${bonus.pericia}`];
     case "salvaguarda":
@@ -570,8 +650,12 @@ function valoresDoBonus(bonus: Bonus): readonly string[] {
       return [bonus.em];
     case "ataque":
     case "dano":
-      return [];
+      return [bonus.com === "esta-arma" ? `${bonus.em}:${linha}` : `${bonus.em}/${bonus.com}`];
   }
+}
+
+function naSituacao(chave: string, quando: SituacaoDaArmadura | undefined): string {
+  return quando === undefined ? chave : `${chave}/${quando}`;
 }
 
 /** O dado inteiro no 1º nível e a média dele nos outros, com a Constituição em todos. */
@@ -605,7 +689,12 @@ function termosDosPv(
   ];
 }
 
-/** Cada aumento, na ordem dos níveis, soma até o limite dele, mas não baixa um valor que já o passava. */
+/** Na ordem dos níveis; os de itens do inventário, que se tiram e se põem, vêm depois de todos. */
+function naOrdem(a: EfeitoDaFicha, b: EfeitoDaFicha): number {
+  return Number(a.linha !== undefined) - Number(b.linha !== undefined) || a.nivel - b.nivel;
+}
+
+/** Cada aumento, na ordem deles, soma até o limite dele, mas não baixa um valor que já o passava. */
 function termosDoAtributo(
   atributo: Atributo,
   digitado: number | null,
@@ -615,7 +704,7 @@ function termosDoAtributo(
   const faltam = [`o valor de ${atributos[atributo]}`];
   const termos: Termo[] = [{ origem: "Valor digitado", valor: digitado, faltam }];
   let atual = digitado;
-  for (const { efeito, origem } of [...efeitos].sort((a, b) => a.nivel - b.nivel)) {
+  for (const { efeito, origem } of [...efeitos].sort(naOrdem)) {
     if (!ehAumento(efeito) || efeito.atributo !== atributo || dependeDeAtributo(efeito.valor)) continue;
     if (atual === null) continue;
     const aumento = medir(efeito.valor, origem);

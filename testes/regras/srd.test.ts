@@ -408,6 +408,7 @@ test.each([
   ["sling", "1d4 concussão", "munição (distância 9/36 m)", "1 pp", undefined],
   ["battleaxe", "1d8 cortante", "versátil (1d10)", "10 po", "2 kg"],
   ["longsword", "1d8 cortante", "versátil (1d10)", "15 po", "1,5 kg"],
+  ["greatsword", "2d6 cortante", "pesada, duas mãos", "50 po", "3 kg"],
   ["shortsword", "1d6 perfurante", "acuidade, leve", "10 po", "1 kg"],
   ["warhammer", "1d8 concussão", "versátil (1d10)", "15 po", "1 kg"],
   ["longbow", "1d8 perfurante", "munição (distância 45/180 m), pesada, duas mãos", "50 po", "1 kg"],
@@ -420,6 +421,9 @@ test.each([
 test("armaduras e outros equipamentos", () => {
   expect(dadosDe("equipamento:leather")).toEqual({
     CA: "11 + modificador de Destreza", Preço: "10 po", Peso: "5 kg",
+  });
+  expect(dadosDe("equipamento:chain-shirt")).toEqual({
+    CA: "13 + modificador de Destreza (máximo 2)", Preço: "50 po", Peso: "10 kg",
   });
   expect(dadosDe("equipamento:chain-mail")).toEqual({
     CA: "16", "Força mínima": "13", Furtividade: "desvantagem", Preço: "75 po", Peso: "27,5 kg",

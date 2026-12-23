@@ -35,7 +35,7 @@ import {
   regraDoEquipamento,
   type DadosDeEquipamento,
 } from "./equipamento";
-import type { Regra } from "./esquema";
+import { anotar, type Regra } from "./esquema";
 import {
   camposDoInimigo,
   descreverInimigo,
@@ -386,6 +386,16 @@ export function idNaBiblioteca({
 export function chaveNaBiblioteca(id: string): string | null {
   const [tipo, chave] = id.split(":");
   return ehTipoDaBiblioteca(tipo) && chave ? chave : null;
+}
+
+/** O identificador de um item de um destes tipos, que pode não estar na Biblioteca. */
+export function identificadorDe(...aceitos: readonly TipoDaBiblioteca[]): Regra {
+  return (valor, lugar, problemas) => {
+    const chave = typeof valor === "string" ? chaveNaBiblioteca(valor) : null;
+    if (chave === null || !aceitos.some((tipo) => valor === idNaBiblioteca({ tipo, chave }))) {
+      anotar(problemas, lugar, "deve ser o identificador de um item da Biblioteca");
+    }
+  };
 }
 
 /** Os campos em que os dados de um item citam outros, só pela chave, e o tipo do citado. */

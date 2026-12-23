@@ -90,6 +90,7 @@ describe("fixar e voltar", () => {
       ].flatMap((nomes) => nomes.map((nome) => `pericia:${nome}`)),
       ...["proficiencia", "pv", "ca", "iniciativa", "deslocamento:caminhada"],
       ...["recurso:second-wind", "recurso:action-surge"],
+      ...["ataque:desarmado", "dano:desarmado"],
     ];
     expect(Object.keys(valoresPorChave(ficha(id))).toSorted()).toEqual(chaves.toSorted());
     for (const chave of chaves) {
@@ -125,7 +126,7 @@ describe("fixar e voltar", () => {
   });
 
   test.each<[string, number, string]>([
-    ["ca", 1.5, "“CA sem armadura” deve ser um número inteiro a partir de 0."],
+    ["ca", 1.5, "“CA” deve ser um número inteiro a partir de 0."],
     ["pv", -1, "“PV máximos” deve ser um número inteiro a partir de 0."],
     ["atributo:for", 31, "“Força” deve ser um número inteiro de 1 a 30."],
     ["pericia:atletismo", Number.NaN, "“Atletismo” deve ser um número inteiro."],
@@ -351,7 +352,7 @@ describe("resumo na barra lateral", () => {
     fixar(id, { ca: 17, pv: 20, "modificador:des": 4 });
     expect(regras.consultas.resumo(id)?.dados).toEqual([
       { rotulo: "Tipo", valor: "PC" },
-      { rotulo: "CA sem armadura", valor: "17 (alterado à mão)" },
+      { rotulo: "CA", valor: "17 (alterado à mão)" },
       { rotulo: "PV", valor: "6 de 20 (alterado à mão)" },
       { rotulo: "Iniciativa", valor: "+4" },
     ]);
@@ -397,7 +398,7 @@ describe("guardar", () => {
     const antes = ficha(id);
     await reabrir();
     expect(ficha(id)).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(8);
+    expect(arquivo().versaoDoFormato).toBe(9);
     expect(arquivo().personagens[0].fichaCompleta.fixados).toEqual({ ca: 17, "modificador:des": -1 });
     fixar(id, { ca: null });
     await reabrir();
@@ -421,7 +422,7 @@ describe("guardar", () => {
     expect(regras.acoes.restaurar("x")).toEqual({ ok: true });
     await reabrir();
     expect(ficha("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(8);
+    expect(arquivo().versaoDoFormato).toBe(9);
   });
 
   test.each<[string, unknown]>([

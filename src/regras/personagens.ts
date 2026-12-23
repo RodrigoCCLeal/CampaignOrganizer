@@ -12,6 +12,7 @@ import {
   mudarFichaCompleta,
   type BibliotecaDaFicha,
   type FichaCompleta,
+  type FichaMudada,
   type MudancaDaFichaCompleta,
 } from "./ficha-completa";
 import {
@@ -25,6 +26,13 @@ import {
 } from "./ficha-simples";
 import type { Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
+import {
+  acrescentarAoInventario,
+  mudarNoInventario,
+  retirarDoInventario,
+  type MudancaNoInventario,
+  type NovoItemDoInventario,
+} from "./inventario";
 import type { ItensCitados } from "./itens-citados";
 import type { ConteudoDoResumo, FonteDeItens } from "./links";
 import type { FonteDaLixeira } from "./lixeira";
@@ -84,6 +92,8 @@ export class Personagens {
 
   readonly #biblioteca: BibliotecaDasFichas;
 
+  readonly #ids: Portas["ids"];
+
   constructor(
     portas: Portas,
     gravador: Gravador,
@@ -92,6 +102,7 @@ export class Personagens {
     aoMudar: () => void,
   ) {
     this.#biblioteca = biblioteca;
+    this.#ids = portas.ids;
     const formato: Formato<Personagem> = {
       ...formatoDosPersonagens,
       resumir: (personagem) => this.#resumir(personagem),
@@ -234,9 +245,35 @@ export class Personagens {
   }
 
   alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado {
+    return this.#mudarFichaCompleta(id, (ficha) => mudarFichaCompleta(ficha, mudanca, this.#biblioteca));
+  }
+
+  /** O `id` da criação é o da linha. */
+  acrescentarAoInventario(id: string, novo: NovoItemDoInventario): ResultadoDaCriacao {
+    const linha = this.#ids.novo();
+    const mudanca = this.#mudarFichaCompleta(id, (ficha) =>
+      acrescentarAoInventario(ficha, novo, linha, this.#biblioteca),
+    );
+    return mudanca.ok ? { ok: true, id: linha } : mudanca;
+  }
+
+  alterarNoInventario(id: string, linha: string, mudanca: MudancaNoInventario): Resultado {
+    return this.#mudarFichaCompleta(id, (ficha) =>
+      mudarNoInventario(ficha, linha, mudanca, this.#biblioteca),
+    );
+  }
+
+  retirarDoInventario(id: string, linha: string): Resultado {
+    return this.#mudarFichaCompleta(id, (ficha) => retirarDoInventario(ficha, linha));
+  }
+
+  #mudarFichaCompleta(
+    id: string,
+    mudar: (ficha: FichaCompleta) => FichaMudada,
+  ): Resultado {
     const achado = this.#comFichaCompleta(id);
     if (!achado.ok) return achado;
-    const mudada = mudarFichaCompleta(achado.ficha, mudanca, this.#biblioteca);
+    const mudada = mudar(achado.ficha);
     if (!mudada.ok) return mudada;
     return this.#colecao.trocar({ ...achado.item, fichaCompleta: mudada.ficha });
   }

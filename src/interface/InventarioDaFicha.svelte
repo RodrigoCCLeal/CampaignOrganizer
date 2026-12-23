@@ -1,0 +1,275 @@
+<script lang="ts">
+  import type {
+    FichaCompletaDescrita,
+    LinhaDescrita,
+    MudancaNoInventario,
+    OpcoesDaFicha,
+    Resultado,
+  } from "../regras";
+  import { obterBarra } from "./barra.svelte";
+  import CampoDeItens from "./CampoDeItens.svelte";
+  import CampoDeNome from "./CampoDeNome.svelte";
+  import CampoDeNumero from "./CampoDeNumero.svelte";
+  import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
+  import Icone from "./Icone.svelte";
+  import { obterRegras } from "./regras";
+  import ResumoDoItem from "./ResumoDoItem.svelte";
+
+  interface Props {
+    id: string;
+    ficha: FichaCompletaDescrita;
+    opcoes: OpcoesDaFicha;
+  }
+
+  let { id, ficha, opcoes }: Props = $props();
+
+  const { acoes, ler } = obterRegras();
+  const barra = obterBarra();
+  const inventario = $derived(ficha.inventario);
+  let campo: CampoDeItens;
+  let foraDaBiblioteca = $state("");
+  let erro = $state("");
+  let recusa = $state<{ linha: string; mensagem: string }>();
+
+  const mudar = (linha: LinhaDescrita, mudanca: MudancaNoInventario): Resultado =>
+    acoes.alterarNoInventario(id, linha.id, mudanca);
+
+  /** Para o que não é um campo de texto, que mostra ele mesmo por que foi recusado. */
+  function tentar(linha: LinhaDescrita, mudanca: MudancaNoInventario): void {
+    const resultado = mudar(linha, mudanca);
+    recusa = resultado.ok ? undefined : { linha: linha.id, mensagem: resultado.erro.mensagem };
+  }
+
+  function acrescentar(evento: SubmitEvent): void {
+    evento.preventDefault();
+    const resultado = acoes.acrescentarAoInventario(id, { nome: foraDaBiblioteca });
+    erro = resultado.ok ? "" : resultado.erro.mensagem;
+    if (resultado.ok) foraDaBiblioteca = "";
+  }
+
+  function retirar(linha: LinhaDescrita): void {
+    acoes.retirarDoInventario(id, linha.id);
+    // O botão clicado some junto com a linha.
+    campo.focar();
+  }
+</script>
+
+{#snippet marca(rotulo: string, marcada: boolean, aoMudar: (marcada: boolean) => void)}
+  <label class="opcao">
+    <input
+      type="checkbox"
+      checked={marcada}
+      onchange={({ currentTarget }) => aoMudar(currentTarget.checked)}
+    />
+    {rotulo}
+  </label>
+{/snippet}
+
+{#snippet identificacao(linha: LinhaDescrita)}
+  {const { item, nome } = $derived(linha)}
+  {#if item === null}
+    <div class="nome">
+      <CampoDeNome rotulo="Nome" valor={nome} aoMudar={(nome) => mudar(linha, { nome })} />
+    </div>
+  {:else if ler((consultas) => consultas.item(item))}
+    <button type="button" class="nome" onclick={() => barra.mostrar(ResumoDoItem, { id: item })}>
+      {nome}
+    </button>
+  {:else}
+    <span class="nome"><em>{nome}</em></span>
+  {/if}
+{/snippet}
+
+<p class="discreto">
+  Sintonização: <strong>{inventario.sintonizacao.usados} de {inventario.sintonizacao.limite}</strong>
+  itens. Peso total: <strong>{inventario.peso.total}</strong>, com as moedas.
+</p>
+{#if inventario.sintonizacao.aviso}<p class="aviso">{inventario.sintonizacao.aviso}</p>{/if}
+{#if inventario.peso.semPeso.length > 0}
+  <p class="discreto">Fora do total, sem peso conhecido: {inventario.peso.semPeso.join(", ")}.</p>
+{/if}
+
+{#if inventario.itens.length > 0}
+  <ul>
+    {#each inventario.itens as linha (linha.id)}
+      {const decisoes = $derived(ficha.decisoes.filter(({ alvo }) => alvo.linha === linha.id))}
+      {const bases = $derived(opcoes.bases[linha.id] ?? [])}
+      <li aria-label={linha.nome}>
+        {@render identificacao(linha)}
+        <div class="numero quantidade">
+          <CampoDeNumero
+            rotulo="Quantidade"
+            valor={linha.quantidade}
+            minimo={1}
+            aoMudar={(quantidade) => mudar(linha, { quantidade: quantidade ?? NaN })}
+          />
+        </div>
+        {#if linha.podeAnotarPeso}
+          <div class="numero">
+            <CampoDeNumero
+              rotulo="Peso de um, em kg"
+              valor={linha.pesoAnotado}
+              decimal
+              aoMudar={(peso) => mudar(linha, { peso })}
+            />
+          </div>
+        {/if}
+        <span class="peso">{linha.peso ?? "—"}</span>
+        {@render marca("Equipado", linha.equipado, (equipado) => tentar(linha, { equipado }))}
+        {#if linha.precisaDeSintonizacao || linha.sintonizado}
+          {@render marca("Sintonizado", linha.sintonizado, (sintonizado) =>
+            tentar(linha, { sintonizado }),
+          )}
+        {/if}
+        <button
+          type="button"
+          class="icone"
+          aria-label={`Retirar ${linha.nome} do inventário`}
+          title="Retirar do inventário"
+          onclick={() => retirar(linha)}
+        >
+          <Icone nome="fechar" />
+        </button>
+        {#if bases.length > 0}
+          <label class="inteira">
+            Equipamento que ele é
+            <select bind:value={() => linha.base, (base) => tentar(linha, { base })}>
+              <option value={null}>Escolha</option>
+              {#each bases as { valor, rotulo } (valor)}<option value={valor}>{rotulo}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if decisoes.length > 0}
+          <div class="inteira"><DecisoesDaFicha {id} {decisoes} opcoes={opcoes.decisoes} /></div>
+        {/if}
+        {#each linha.avisos as aviso (aviso)}<p class="aviso inteira">{aviso}</p>{/each}
+        {#if recusa?.linha === linha.id}
+          <p class="aviso inteira" role="alert">{recusa.mensagem}</p>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+<CampoDeItens
+  bind:this={campo}
+  rotulo="Acrescentar um equipamento ou item mágico"
+  procurar={(busca) => ler((consultas) => consultas.sugestoesParaInventario(busca))}
+  semNome="Nenhum equipamento ou item mágico com esse nome."
+  semItens="Não há equipamentos nem itens mágicos na Biblioteca."
+  aoEscolher={(item) => acoes.acrescentarAoInventario(id, { item })}
+/>
+<form onsubmit={acrescentar}>
+  <input
+    type="text"
+    aria-label="Item fora da Biblioteca"
+    placeholder="Item fora da Biblioteca…"
+    bind:value={foraDaBiblioteca}
+    oninput={() => (erro = "")}
+  />
+  <button type="submit">Acrescentar</button>
+</form>
+{#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
+
+<h4>Moedas</h4>
+<div class="moedas">
+  {#each inventario.moedas as { moeda, nome, quantidade } (moeda)}
+    <CampoDeNumero
+      rotulo={nome}
+      valor={quantidade}
+      aoMudar={(nova) => acoes.alterarFichaCompleta(id, { moedas: { [moeda]: nova ?? NaN } })}
+    />
+  {/each}
+</div>
+
+<style>
+  h4,
+  p {
+    margin: 0;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--divisoria);
+  }
+
+  .nome {
+    flex: 1 1 12rem;
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .numero {
+    width: 9rem;
+  }
+
+  .quantidade {
+    width: 6rem;
+  }
+
+  .numero :global(input),
+  .moedas :global(input) {
+    width: 100%;
+  }
+
+  .peso {
+    min-width: 4rem;
+    text-align: right;
+  }
+
+  .opcao {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .icone {
+    padding: 0.375rem;
+    border-color: transparent;
+    background: none;
+  }
+
+  .inteira {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .moedas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: 1rem;
+  }
+
+  form {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  form input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .discreto {
+    color: var(--texto-discreto);
+    font-size: 0.875rem;
+  }
+
+  .discreto strong {
+    color: var(--texto);
+  }
+</style>

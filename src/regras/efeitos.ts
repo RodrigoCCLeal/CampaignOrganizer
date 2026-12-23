@@ -96,7 +96,7 @@ const situacoesDaArmadura = {
   "sem-armadura-nem-escudo": "sem armadura nem escudo",
   "sem-armadura-pesada": "sem armadura pesada",
 } as const;
-type SituacaoDaArmadura = keyof typeof situacoesDaArmadura;
+export type SituacaoDaArmadura = keyof typeof situacoesDaArmadura;
 
 const alvosDoBonus = {
   armas: "armas",
@@ -109,7 +109,7 @@ const alvosDoBonus = {
   "esta-arma": "esta arma",
   magias: "magias",
 } as const;
-type AlvoDoBonus = keyof typeof alvosDoBonus;
+export type AlvoDoBonus = keyof typeof alvosDoBonus;
 
 /** Vale só sem armadura, e a Ficha usa a maior das CA possíveis. */
 interface FormulaDeCA {

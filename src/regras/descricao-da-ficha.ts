@@ -1,16 +1,18 @@
 import {
-  calcularFicha,
   listarValores,
   todasAsPericias,
   todosOsValores,
+  valoresDaArmadura,
   valoresQueMuda,
   type ValorDaFicha,
   type ValoresDaFicha,
 } from "./calculo-da-ficha";
+import type { AtaqueDaFicha } from "./ataques";
 import { opcoesDeNivel } from "./caracteristicas";
 import { escreverMetros } from "./deslocamento";
-import { atributos, deslocamentos, type ModoDeDeslocamento, type Pericia } from "./dnd5e";
+import { atributos, comSinal, deslocamentos, type ModoDeDeslocamento, type Pericia } from "./dnd5e";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
+import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
 import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
 import {
   escreverAlvo,
@@ -29,14 +31,27 @@ import {
   ehDaClasse,
   ehDaRaca,
   jaEscolheSubclasse,
+  montarFicha,
   subclasseEscolhida,
   type BibliotecaDaFicha,
   type FichaCompleta,
+  type FichaMontada,
   type ItensDaFicha,
 } from "./ficha-completa";
+import { valoresDeOutraArma } from "./ataques";
+import {
+  acharAusenteDaLinha,
+  acharDaLinha,
+  baseEscolhida,
+  escolherBases,
+  nomeDaLinha,
+  tipoDeBase,
+  type EmUso,
+} from "./equipados";
 import type { Opcao } from "./formulario";
-import type { ConteudoDoResumo } from "./links";
+import type { ConteudoDoResumo, DadoDoResumo } from "./links";
 import type { ItemGuardado } from "./tipos-da-biblioteca";
+import { DESARMADO, rotulosDaLinha } from "./valor-fixado";
 
 /** O que a tela mostra de uma Ficha completa. */
 export interface FichaCompletaDescrita extends ValoresDaFicha {
@@ -57,6 +72,7 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   readonly ausentes: readonly string[];
   /** Os guardados de valores que ele não tem agora, como os usos de um recurso que perdeu. */
   readonly fixadosSemUso: readonly FixadoSemUso[];
+  readonly inventario: InventarioDescrito;
   readonly estado: EstadoDescrito;
 }
 
@@ -84,7 +100,8 @@ export interface DecisaoDescrita {
   readonly avisos: readonly string[];
 }
 
-export interface EscolhasFeitas extends Omit<FichaCompleta, "estado" | "subclasses" | "decisoes" | "fixados"> {
+export interface EscolhasFeitas
+  extends Pick<FichaCompleta, "raca" | "subRaca" | "classe" | "antecedente" | "nivel" | "atributos"> {
   /** A da classe atual. */
   readonly subclasse: string | null;
 }
@@ -101,6 +118,8 @@ export interface OpcoesDaFicha {
   readonly niveis: readonly Opcao<number>[];
   /** Pelo `id` de cada decisão, o que oferecer em cada lugar dela. */
   readonly decisoes: Readonly<Record<string, readonly (readonly Opcao<string>[])[]>>;
+  /** Pelo `id` da linha, qual equipamento cada arma ou armadura mágica pode ser. Só as que não o dizem. */
+  readonly bases: Readonly<Record<string, readonly Opcao<string>[]>>;
 }
 
 export function descreverFichaCompleta(
@@ -108,11 +127,11 @@ export function descreverFichaCompleta(
   biblioteca: BibliotecaDaFicha,
   simplesGuardada: boolean,
 ): FichaCompletaDescrita {
-  const { estado, subclasses: _subclasses, decisoes: _decisoes, fixados: _fixados, ...escolhas } = ficha;
-  const itens = acharItens(ficha, biblioteca);
-  const { efeitos, escolhas: aFazer, caracteristicas } = reunirEfeitos(ficha, itens, biblioteca);
-  const faltas = acharFaltas(ficha, itens, biblioteca);
-  const ausentes = acharAusentes(ficha, itens, aFazer, biblioteca);
+  const { estado, raca, subRaca, classe, antecedente, nivel, atributos: digitados } = ficha;
+  const montada = montarFicha(ficha, biblioteca);
+  const { itens, efeitos, escolhas: aFazer, caracteristicas } = montada;
+  const faltas = acharFaltas(ficha, montada, biblioteca);
+  const ausentes = acharAusentes(ficha, montada, biblioteca);
   const abertas = aFazer.flatMap((escolha) => {
     const faltam = quantasFaltam(escolha);
     return faltam > 0 ? [{ ...escolha, faltam }] : [];
@@ -120,26 +139,37 @@ export function descreverFichaCompleta(
   const semValor = chavesDe(atributos).filter(
     (atributo) => ficha.atributos[atributo] === null && ficha.fixados[`atributo:${atributo}`] === undefined,
   );
-  const valores = calcularFicha(
-    ficha,
-    itens,
-    efeitos,
-    [
-      ...faltas.map(({ qual, muda }) => ({ texto: `Falta escolher ${qual}.`, muda })),
-      ...ausentes.map(({ qual, muda }) => ({ texto: `${qual} não está na Biblioteca.`, muda })),
-      ...abertas.map(({ origem, raiz }) => ({
-        texto: `Falta escolher: ${origem}.`,
-        muda: raiz ? valoresQueMuda(raiz.entre) : [],
-      })),
-    ],
-    biblioteca,
-  );
+  const valores = montada.calcular([
+    ...faltas.map(({ qual, muda }) => ({ texto: `Falta escolher ${qual}.`, muda })),
+    ...ausentes.map(({ qual, muda }) => ({ texto: `${qual} não está na Biblioteca.`, muda })),
+    ...acharAusentesEquipados(ficha, biblioteca).map((nome) => ({
+      texto: `O item equipado “${nome}” não está na Biblioteca.`,
+      muda: todosOsValores,
+    })),
+    ...abertas.map((escolha) => ({
+      texto: `Falta escolher: ${escolha.origem}.`,
+      muda:
+        escolha.raiz && conta(escolha, montada.emUso)
+          ? valoresQueMuda(escolha.raiz.entre, escolha.alvo.linha)
+          : [],
+    })),
+  ]);
   const subclasse = subclasseEscolhida(ficha);
+  // Algo ainda por escolher, ou ausente, pode dar uma proficiência que parece faltar.
+  const sabeAsProficiencias = ![...faltas, ...ausentes].some(({ muda }) => muda === todosOsValores);
   return {
     tipo: "completa",
     simplesGuardada,
     descricao: descreverPersonagem(ficha, itens, biblioteca),
-    escolhas: { ...escolhas, subclasse: deOutraClasse(subclasse, ficha, biblioteca) ? null : subclasse },
+    escolhas: {
+      raca,
+      subRaca,
+      classe,
+      subclasse: deOutraClasse(subclasse, ficha, biblioteca) ? null : subclasse,
+      antecedente,
+      nivel,
+      atributos: digitados,
+    },
     decisoes: aFazer.map((escolha) => descreverDecisao(escolha, efeitos)),
     pendencias: [
       ...faltas.map(({ qual }) => `Escolha ${qual}.`),
@@ -157,13 +187,14 @@ export function descreverFichaCompleta(
     ...valores,
     caracteristicas,
     fixadosSemUso: descreverFixadosSemUso(ficha, valores, biblioteca),
+    inventario: descreverInventario(ficha, montada, valores, sabeAsProficiencias, biblioteca),
     estado: descreverEstado(estado, valores.pv.valor),
   };
 }
 
-/** Só um deslocamento e um recurso podem deixar de existir: os outros valores toda Ficha tem. */
+/** Só um deslocamento, um recurso e os de uma arma podem deixar de existir: os outros toda Ficha tem. */
 function descreverFixadosSemUso(
-  { fixados }: FichaCompleta,
+  { fixados, inventario }: FichaCompleta,
   valores: ValoresDaFicha,
   biblioteca: BibliotecaDaFicha,
 ): FixadoSemUso[] {
@@ -176,6 +207,13 @@ function descreverFixadosSemUso(
         const modo = deslocamentos[nome as ModoDeDeslocamento];
         return { chave, rotulo: `Deslocamento de ${modo}`, escrito: escreverMetros(valor) };
       }
+      const familia = chave.slice(0, chave.indexOf(":"));
+      if (Object.hasOwn(rotulosDaLinha, familia)) {
+        const linha = inventario.find(({ id }) => id === nome);
+        const arma = linha ? nomeDaLinha(linha, biblioteca) : nome;
+        const rotulo = rotulosDaLinha[familia as keyof typeof rotulosDaLinha](arma);
+        return { chave, rotulo, escrito: comSinal(valor) };
+      }
       return { chave, rotulo: `Usos de ${nomeDoRecurso(nome, biblioteca) ?? nome}`, escrito: String(valor) };
     });
 }
@@ -187,9 +225,10 @@ function estaAusente(id: string | null, biblioteca: BibliotecaDaFicha): boolean 
 /** O que falta escolher além das decisões, e os valores que isso pode mudar. */
 function acharFaltas(
   ficha: FichaCompleta,
-  { raca, subRaca, classe, subclasse }: ItensDaFicha,
+  { itens, efeitos }: FichaMontada,
   biblioteca: BibliotecaDaFicha,
 ): { readonly qual: string; readonly muda: readonly string[] }[] {
+  const { raca, subRaca, classe, subclasse } = itens;
   const faltaSubRaca =
     raca !== null &&
     subRaca === null &&
@@ -209,14 +248,20 @@ function acharFaltas(
     ...faltas.map((qual) => ({ qual, muda: todosOsValores })),
     // Nas regras, um antecedente só muda perícias: os outros valores não ficam parciais por ele.
     ...(ficha.antecedente === null ? [{ qual: "o antecedente", muda: todasAsPericias }] : []),
+    ...ficha.inventario.flatMap((linha) => {
+      const { magico } = acharDaLinha(linha, biblioteca);
+      const tipo = magico && tipoDeBase(magico);
+      if (!tipo || baseEscolhida(linha, biblioteca) !== null) return [];
+      const muda = tipo === "armadura" ? valoresDaArmadura : valoresDeOutraArma(efeitos);
+      return [{ qual: `qual ${tipo} é “${magico.nome}”`, muda: linha.equipado ? muda : [] }];
+    }),
   ];
 }
 
 /** O que foi escolhido e não está na Biblioteca. Não se sabe o que mudaria. */
 function acharAusentes(
   ficha: FichaCompleta,
-  { classe }: ItensDaFicha,
-  escolhas: readonly EscolhaDaFicha[],
+  { itens: { classe }, escolhas, emUso }: FichaMontada,
   biblioteca: BibliotecaDaFicha,
 ): { readonly qual: string; readonly nome: string; readonly muda: readonly string[] }[] {
   const itens = [
@@ -233,20 +278,34 @@ function acharAusentes(
       ? [{ qual, nome: biblioteca.nomeDoLink(id), muda: todosOsValores }]
       : [],
   );
-  const dasEscolhas = escolhas.flatMap(({ raiz, lugares }) =>
-    lugares.flatMap(({ situacao, nome }) =>
+  const dasEscolhas = escolhas.flatMap((escolha) => {
+    const { raiz, lugares } = escolha;
+    return lugares.flatMap(({ situacao, nome }) =>
       raiz && situacao === "ausente"
         ? [
             {
               qual: raiz.entre.de === "talentos" ? "O talento escolhido" : "A magia escolhida",
               nome: nome ?? "",
-              muda: valoresQueMuda(raiz.entre),
+              muda: conta(escolha, emUso) ? valoresQueMuda(raiz.entre, escolha.alvo.linha) : [],
             },
           ]
         : [],
-    ),
-  );
+    );
+  });
   return [...itens, ...dasEscolhas];
+}
+
+/** Se o que se escolhe nela já vale: a de um item do inventário, só com ele em uso. */
+function conta({ ativa, alvo: { linha } }: EscolhaDaFicha, { foraDeUso }: EmUso): boolean {
+  return ativa && (linha === undefined || !foraDeUso.has(linha));
+}
+
+/** Os nomes do que está equipado e não se sabe o que faz. */
+function acharAusentesEquipados({ inventario }: FichaCompleta, biblioteca: BibliotecaDaFicha): string[] {
+  return inventario.flatMap((linha) => {
+    const ausente = linha.equipado ? acharAusenteDaLinha(linha, biblioteca) : null;
+    return ausente === null ? [] : [biblioteca.nomeDoLink(ausente)];
+  });
 }
 
 /** A ausente não falta: volta com o item. */
@@ -328,16 +387,30 @@ function deOutraClasse(
   return item?.tipo === "subclasse" && !ehDaClasse(item, classe);
 }
 
+function observar({ calculado, ressalvas }: ValorDaFicha): string | undefined {
+  if (calculado) return "alterado à mão";
+  return ressalvas.length > 0 ? "parcial" : undefined;
+}
+
+/** Como "+5, 1d8+3 cortante (1d10+3 com duas mãos)". */
+function resumirAtaque({ nome, ataque, danos }: AtaqueDaFicha): DadoDoResumo[] {
+  const valores = [ataque, ...danos.map(({ valor }) => valor)];
+  if (valores.some(({ valor }) => valor === null)) return [];
+  const [dano, comDuasMaos] = danos;
+  const observacoes = semRepetir([
+    ...(comDuasMaos ? [`${comDuasMaos.valor.escrito} com duas mãos`] : []),
+    ...valores.flatMap((valor) => observar(valor) ?? []),
+  ]);
+  const valor = [ataque.escrito, ...(dano ? [`${dano.valor.escrito} ${dano.tipo}`] : [])].join(", ");
+  return [{ rotulo: nome, valor: comObservacao(valor, observacoes.join("; ") || undefined) }];
+}
+
 /** O que consultar no meio da mesa. O que ainda não dá para calcular não aparece. */
 export function resumirFichaCompleta(
   ficha: FichaCompleta,
   biblioteca: BibliotecaDaFicha,
 ): Pick<ConteudoDoResumo, "descricao" | "dados"> {
-  const { descricao, ca, pv, iniciativa } = descreverFichaCompleta(ficha, biblioteca, false);
-  const observar = ({ calculado, ressalvas }: ValorDaFicha) => {
-    if (calculado) return "alterado à mão";
-    return ressalvas.length > 0 ? "parcial" : undefined;
-  };
+  const { descricao, ca, pv, iniciativa, ataques } = descreverFichaCompleta(ficha, biblioteca, false);
   const escrever = (valor: ValorDaFicha) =>
     valor.valor === null
       ? []
@@ -348,6 +421,7 @@ export function resumirFichaCompleta(
       ...escrever(ca),
       ...escreverEstado(ficha.estado, pv.valor, pv.valor === null ? undefined : observar(pv)),
       ...escrever(iniciativa),
+      ...ataques.flatMap((ataque) => (ataque.id === DESARMADO ? [] : resumirAtaque(ataque))),
     ],
   };
 }
@@ -377,5 +451,11 @@ export function opcoesDaFicha(ficha: FichaCompleta, biblioteca: BibliotecaDaFich
     antecedentes: montar(biblioteca.doTipo("antecedente"), ficha.antecedente),
     niveis: opcoesDeNivel,
     decisoes: opcoesDasEscolhas(escolhas, biblioteca),
+    bases: Object.fromEntries(
+      ficha.inventario.flatMap((linha) => {
+        const bases = escolherBases(linha, biblioteca);
+        return bases.length > 0 ? [[linha.id, bases]] : [];
+      }),
+    ),
   };
 }

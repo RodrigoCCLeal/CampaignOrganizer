@@ -26,11 +26,13 @@
 
 <div class="decisoes">
   {#each decisoes as decisao, ordem (decisao.id)}
-    {const { nome, origem, nivel, lugares, faltam, avisos } = $derived(decisao)}
+    {const { alvo, nome, origem, nivel, lugares, faltam, avisos } = $derived(decisao)}
     <fieldset aria-describedby={`${base}-${ordem}`}>
       <legend>{nome}</legend>
       <p id={`${base}-${ordem}`} class="discreto">
-        {origem}. {nivel}º nível.
+        {origem}.
+        <!-- Um item do inventário não vem com um nível. -->
+        {#if alvo.linha === undefined}{nivel}º nível.{/if}
         {#if faltam > 0}<strong>Falta escolher {faltam}.</strong>{/if}
       </p>
       {#each lugares as { opcao }, lugar (lugar)}

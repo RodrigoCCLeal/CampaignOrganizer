@@ -1,9 +1,13 @@
 import { atributos, deslocamentos, MAXIMO_DE_UM_ATRIBUTO, pericias } from "./dnd5e";
 import { anotar, chave as regraDaChave, inteiro, metros, problemasDe, type Regra } from "./esquema";
+import { chavesDe } from "./escrita";
 import { ehObjeto } from "./formato";
 
 /** O que o Mestre digitou no lugar do calculado, pela `chave` de cada `ValorDaFicha`. */
 export type Fixados = Readonly<Record<string, number>>;
+
+/** O `id` do ataque que não vem de nenhuma linha do inventário. */
+export const DESARMADO = "desarmado";
 
 const NAO_E_DA_FICHA = "não é um valor da Ficha";
 
@@ -27,8 +31,20 @@ const familias: Readonly<Record<string, { readonly regra: Regra; readonly tem: (
   salvaguarda: { regra: comOuSemSinal, tem: entre(atributos) },
   pericia: { regra: comOuSemSinal, tem: entre(pericias) },
   deslocamento: { regra: metros, tem: entre(deslocamentos) },
+  ataque: { regra: comOuSemSinal, tem: ehDeUmAtaque },
+  dano: { regra: comOuSemSinal, tem: ehDeUmAtaque },
+  "dano-duas-maos": { regra: comOuSemSinal, tem: ehIdDeLinha },
   recurso: { regra: aPartirDeZero, tem: (nome) => problemasDe(regraDaChave, nome).length === 0 },
 };
+
+/** Se serve à linha de um inventário. */
+export function ehIdDeLinha(id: string): boolean {
+  return /^[A-Za-z0-9-]+$/.test(id) && id !== DESARMADO;
+}
+
+function ehDeUmAtaque(id: string): boolean {
+  return id === DESARMADO || ehIdDeLinha(id);
+}
 
 function entre(termos: object): (nome: string) => boolean {
   return (nome) => Object.hasOwn(termos, nome);
@@ -58,3 +74,15 @@ export const regraDosFixados: Regra = (valor, lugar, problemas) => {
     else anotar(problemas, [...lugar, chave], NAO_E_DA_FICHA);
   }
 };
+
+/** O que pode ser fixado em uma linha do inventário, pela família da chave. */
+export const rotulosDaLinha = {
+  ataque: (nome: string) => `Ataque com ${nome}`,
+  dano: (nome: string) => `Dano com ${nome}`,
+  "dano-duas-maos": (nome: string) => `Dano com ${nome}, com duas mãos`,
+} as const;
+
+export function semFixadosDaLinha(fixados: Fixados, linha: string): Fixados {
+  const dela = new Set<string>(chavesDe(rotulosDaLinha).map((familia) => `${familia}:${linha}`));
+  return Object.fromEntries(Object.entries(fixados).filter(([chave]) => !dela.has(chave)));
+}

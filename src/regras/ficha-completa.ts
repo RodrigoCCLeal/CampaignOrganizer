@@ -1,4 +1,19 @@
-import { calcularFicha, listarValores } from "./calculo-da-ficha";
+import {
+  calcularFicha,
+  listarValores,
+  type Incerteza,
+  type ValoresDaFicha,
+} from "./calculo-da-ficha";
+import { acharPecas, escolherEmUso, type EmUso } from "./equipados";
+import {
+  linksDoInventario,
+  problemaDasMoedas,
+  regraDasMoedas,
+  regraDoInventario,
+  semMoedas,
+  type LinhaDoInventario,
+  type Moedas,
+} from "./inventario";
 import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "./dnd5e";
 import { estadoInicial, regraDoEstado, type EstadoAtual } from "./estado-atual";
 import type { Nomear } from "./efeitos";
@@ -9,6 +24,8 @@ import {
   escreverAlvo,
   reunirEfeitos,
   type Decisao,
+  type EfeitoDaFicha,
+  type Reunido,
 } from "./efeitos-da-ficha";
 import { chavesDe } from "./escrita";
 import {
@@ -18,14 +35,16 @@ import {
   inteiro,
   lista,
   objeto,
+  ouNada,
   problemasDe,
+  texto,
   type Regra,
 } from "./esquema";
 import { ehObjeto } from "./formato";
 import { falha, type Falha } from "./resultado";
 import {
-  chaveNaBiblioteca,
   idNaBiblioteca,
+  identificadorDe,
   type ItemGuardado,
   type TipoDaBiblioteca,
 } from "./tipos-da-biblioteca";
@@ -51,6 +70,9 @@ export interface FichaCompleta {
   readonly atributos: Readonly<Record<Atributo, number | null>>;
   /** Também as que o Personagem não tem mais, porque voltam a valer com o nível ou a classe. */
   readonly decisoes: readonly Decisao[];
+  /** Na ordem em que foi posto. */
+  readonly inventario: readonly LinhaDoInventario[];
+  readonly moedas: Moedas;
   /** Também os de valores que o Personagem não tem mais, porque podem voltar. */
   readonly fixados: Fixados;
   readonly estado: EstadoAtual;
@@ -65,16 +87,19 @@ export const fichaEmBranco: FichaCompleta = {
   nivel: null,
   atributos: { for: null, des: null, con: null, int: null, sab: null, car: null },
   decisoes: [],
+  inventario: [],
+  moedas: semMoedas,
   fixados: {},
   estado: estadoInicial,
 };
 
 /** Só o que for dado muda. `null` volta a ser algo por escolher. */
 export interface MudancaDaFichaCompleta
-  extends Partial<Omit<FichaCompleta, "atributos" | "estado" | "subclasses" | "decisoes" | "fixados">> {
+  extends Partial<Pick<FichaCompleta, "raca" | "subRaca" | "classe" | "antecedente" | "nivel">> {
   /** A da classe atual ou da que vier na mesma mudança. */
   readonly subclasse?: string | null;
   readonly atributos?: Partial<FichaCompleta["atributos"]>;
+  readonly moedas?: Partial<Moedas>;
   /**
    * Trocam só as de mesmo alvo, na ordem dada e depois do resto da mudança: uma pode ser a que
    * faz surgir a seguinte.
@@ -87,19 +112,8 @@ export interface MudancaDaFichaCompleta
 const nivel = inteiro(1, NIVEL_MAXIMO);
 const valorDeAtributo = inteiro(1, MAXIMO_DE_UM_ATRIBUTO);
 
-function ouNada(regra: Regra): Regra {
-  return (valor, lugar, problemas) => {
-    if (valor !== null) regra(valor, lugar, problemas);
-  };
-}
-
 function itemDoTipo(tipo: TipoDaBiblioteca): Regra {
-  return ouNada((valor, lugar, problemas) => {
-    const chave = typeof valor === "string" ? chaveNaBiblioteca(valor) : null;
-    if (chave === null || valor !== idNaBiblioteca({ tipo, chave })) {
-      anotar(problemas, lugar, "deve ser o identificador de um item da Biblioteca");
-    }
-  });
+  return ouNada(identificadorDe(tipo));
 }
 
 const identificador: Regra = (valor, lugar, problemas) => {
@@ -133,19 +147,24 @@ const regraDaFichaCompleta = objeto({
   ),
   decisoes: comCondicao<readonly Decisao[]>(
     lista(
-      objeto({
-        origem: identificador,
-        chave,
-        nivel,
-        vez: inteiro(1),
-        opcoes: lista(ouNada(opcaoEscolhida), { minimo: 1 }),
-      }),
+      objeto(
+        {
+          origem: identificador,
+          chave,
+          nivel,
+          vez: inteiro(1),
+          opcoes: lista(ouNada(opcaoEscolhida), { minimo: 1 }),
+        },
+        { linha: texto },
+      ),
     ),
     (decisoes) =>
       new Set(decisoes.map(escreverAlvo)).size === decisoes.length
         ? []
         : ["não pode repetir uma escolha"],
   ),
+  inventario: regraDoInventario,
+  moedas: regraDasMoedas,
   fixados: regraDosFixados,
   estado: regraDoEstado,
 });
@@ -196,6 +215,35 @@ export function acharItens(ficha: FichaCompleta, biblioteca: BibliotecaDaFicha):
   };
 }
 
+/** Tudo o que se tira das escolhas, antes das contas. */
+export interface FichaMontada extends Reunido {
+  readonly itens: ItensDaFicha;
+  readonly emUso: EmUso;
+  /** Só os que valem. */
+  readonly efeitos: readonly EfeitoDaFicha[];
+  calcular(incertezas?: readonly Incerteza[]): ValoresDaFicha;
+}
+
+export function montarFicha(ficha: FichaCompleta, biblioteca: BibliotecaDaFicha): FichaMontada {
+  const itens = acharItens(ficha, biblioteca);
+  const reunido = reunirEfeitos(ficha, itens, biblioteca);
+  const valendo = ({ foraDeUso }: EmUso) =>
+    reunido.efeitos.filter(({ linha }) => linha === undefined || !foraDeUso.has(linha));
+  const calcular = (emUso: EmUso, incertezas: readonly Incerteza[] = []) =>
+    calcularFicha(ficha, itens, { efeitos: valendo(emUso), emUso, incertezas }, biblioteca);
+  const emUso = escolherEmUso(acharPecas(ficha.inventario, biblioteca), (candidato) => {
+    const { ca } = calcular(candidato);
+    return (ca.calculado ?? ca).valor;
+  });
+  return {
+    ...reunido,
+    itens,
+    emUso,
+    efeitos: valendo(emUso),
+    calcular: (incertezas) => calcular(emUso, incertezas),
+  };
+}
+
 /** A da classe atual, mesmo que não esteja na Biblioteca. */
 export function subclasseEscolhida({ classe, subclasses }: FichaCompleta): string | null {
   return classe !== null && Object.hasOwn(subclasses, classe) ? subclasses[classe]! : null;
@@ -223,22 +271,30 @@ export function ehDaRaca({ dados }: ItemDoTipo<"sub-raca">, raca: string | null)
 
 /** Os itens da Biblioteca que a Ficha guarda, também os que só voltam a valer com outra classe. */
 export function linksDaFicha(ficha: FichaCompleta): string[] {
-  const { raca, subRaca, classe, subclasses, antecedente, decisoes } = ficha;
+  const { raca, subRaca, classe, subclasses, antecedente, decisoes, inventario } = ficha;
   const escolhidos = decisoes
     .flatMap(({ opcoes }) => opcoes)
     .filter((opcao) => opcao !== null && ehDaBiblioteca(opcao));
-  return [raca, subRaca, classe, antecedente, ...Object.values(subclasses), ...escolhidos].filter(
-    (id) => id !== null,
-  );
+  return [
+    ...[raca, subRaca, classe, antecedente, ...Object.values(subclasses), ...escolhidos],
+    ...linksDoInventario(inventario),
+  ].filter((id) => id !== null);
 }
+
+export type FichaMudada = { readonly ok: true; readonly ficha: FichaCompleta } | Falha;
 
 export function mudarFichaCompleta(
   ficha: FichaCompleta,
   mudanca: MudancaDaFichaCompleta,
   biblioteca: BibliotecaDaFicha,
-): { readonly ok: true; readonly ficha: FichaCompleta } | Falha {
-  const { subclasse, decisoes = [], atributos: digitados, fixados = {}, ...outras } = mudanca;
-  const nova = { ...ficha, ...outras, atributos: { ...ficha.atributos, ...digitados } };
+): FichaMudada {
+  const { subclasse, decisoes = [], atributos: digitados, moedas, fixados = {}, ...outras } = mudanca;
+  const nova = {
+    ...ficha,
+    ...outras,
+    atributos: { ...ficha.atributos, ...digitados },
+    moedas: { ...ficha.moedas, ...moedas },
+  };
   // A escolha anterior pode estar ausente da Biblioteca; uma nova, não.
   const foraDela = (tipo: TipoDaBiblioteca, id: string | null, antes: string | null) =>
     id !== null && id !== antes && biblioteca.conteudo(id)?.tipo !== tipo;
@@ -266,7 +322,9 @@ export function mudarFichaCompleta(
       `${atributos[errado]} deve ser um número inteiro de 1 a ${MAXIMO_DE_UM_ATRIBUTO}.`,
     );
   }
-  let mudada: ReturnType<typeof mudarFichaCompleta> =
+  const dasMoedas = problemaDasMoedas(nova.moedas);
+  if (dasMoedas) return falha("dados-invalidos", dasMoedas);
+  let mudada: FichaMudada =
     subclasse === undefined
       ? { ok: true, ficha: nova }
       : escolherSubclasse(nova, subclasse, biblioteca);
@@ -281,7 +339,7 @@ function fixarValores(
   ficha: FichaCompleta,
   mudancas: NonNullable<MudancaDaFichaCompleta["fixados"]>,
   biblioteca: BibliotecaDaFicha,
-): ReturnType<typeof mudarFichaCompleta> {
+): FichaMudada {
   const fixados = { ...ficha.fixados };
   const novos: [string, number][] = [];
   for (const [chave, valor] of Object.entries(mudancas)) {
@@ -289,9 +347,7 @@ function fixarValores(
     else novos.push([chave, valor]);
   }
   if (novos.length > 0) {
-    const itens = acharItens(ficha, biblioteca);
-    const { efeitos } = reunirEfeitos(ficha, itens, biblioteca);
-    const valores = listarValores(calcularFicha(ficha, itens, efeitos, [], biblioteca));
+    const valores = listarValores(montarFicha(ficha, biblioteca).calcular());
     for (const [chave, valor] of novos) {
       const daFicha = valores.find((outro) => outro.chave === chave);
       if (!daFicha) return semEsseValor;
@@ -306,10 +362,10 @@ function fixarValores(
 
 function decidir(
   ficha: FichaCompleta,
-  { origem, chave, nivel, vez, opcoes }: Decisao,
+  { origem, chave, nivel, vez, linha, opcoes }: Decisao,
   biblioteca: BibliotecaDaFicha,
-): ReturnType<typeof mudarFichaCompleta> {
-  const alvo = { origem, chave, nivel, vez };
+): FichaMudada {
+  const alvo = { origem, chave, nivel, vez, ...(linha !== undefined && { linha }) };
   const { escolhas } = reunirEfeitos(ficha, acharItens(ficha, biblioteca), biblioteca);
   const escolha = escolhas.find((outra) => ehOAlvo(outra.alvo, alvo));
   if (!escolha) return semEssaEscolha;
@@ -333,7 +389,7 @@ function escolherSubclasse(
   ficha: FichaCompleta,
   subclasse: string | null,
   biblioteca: BibliotecaDaFicha,
-): ReturnType<typeof mudarFichaCompleta> {
+): FichaMudada {
   const { classe, subclasses } = ficha;
   if (subclasse === subclasseEscolhida(ficha)) return { ok: true, ficha };
   if (classe === null) return faltaAClasse;

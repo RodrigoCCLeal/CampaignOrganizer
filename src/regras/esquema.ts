@@ -80,6 +80,13 @@ export const medida = conferir(
   "deve ser um número a partir de 0",
 );
 
+/** Aceita também `null`, que é o que ainda falta. */
+export function ouNada(regra: Regra): Regra {
+  return (valor, lugar, problemas) => {
+    if (valor !== null) regra(valor, lugar, problemas);
+  };
+}
+
 export function umDe(valores: readonly unknown[]): Regra {
   return conferir((valor) => valores.includes(valor), `deve ser um destes: ${valores.join(", ")}`);
 }

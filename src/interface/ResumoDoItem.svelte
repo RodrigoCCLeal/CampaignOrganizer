@@ -54,7 +54,8 @@
     </header>
     {#if resumo.dados.length > 0}
       <dl>
-        {#each resumo.dados as { rotulo, valor } (rotulo)}
+        <!-- Duas armas iguais dão dois dados com o mesmo rótulo. -->
+        {#each resumo.dados as { rotulo, valor }, indice (indice)}
           <div>
             <dt>{rotulo}:</dt>
             <dd>{valor}</dd>

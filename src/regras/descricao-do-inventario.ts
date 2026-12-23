@@ -1,0 +1,207 @@
+import { origensDaProficiencia } from "./ataques";
+import type { ValoresDaFicha } from "./calculo-da-ficha";
+import { armaduras, moedas, type Moeda } from "./dnd5e";
+import { origensDe } from "./efeitos-da-ficha";
+import { escreverPeso } from "./equipamento";
+import { chavesDe, maiuscula } from "./escrita";
+import {
+  acharAusenteDaLinha,
+  acharDaLinha,
+  baseEscolhida,
+  nomeDaLinha,
+  type AchadoDaLinha,
+  type DadosDeArma,
+  type DadosDeArmadura,
+  type Peca,
+} from "./equipados";
+import type { BibliotecaDaFicha, FichaCompleta, FichaMontada } from "./ficha-completa";
+import { LIMITE_DE_SINTONIZACAO, type LinhaDoInventario } from "./inventario";
+
+export interface LinhaDescrita {
+  readonly id: string;
+  /** O identificador na Biblioteca; `null` se é só um texto do Mestre. */
+  readonly item: string | null;
+  readonly nome: string;
+  readonly quantidade: number;
+  readonly equipado: boolean;
+  readonly sintonizado: boolean;
+  readonly precisaDeSintonizacao: boolean;
+  /** Só de uma arma ou armadura mágica que não diz qual é: a escolhida, ou `null`. */
+  readonly base: string | null;
+  /** Já vezes a quantidade, como "1,5 kg"; `null` se não é conhecido. */
+  readonly peso: string | null;
+  /** Se a Biblioteca não o diz. */
+  readonly podeAnotarPeso: boolean;
+  /** O que o Mestre anotou, de uma unidade, em quilogramas. */
+  readonly pesoAnotado: number | null;
+  /** O que o Mestre precisa saber. Nada disso impede de usar o item. */
+  readonly avisos: readonly string[];
+}
+
+export interface InventarioDescrito {
+  readonly itens: readonly LinhaDescrita[];
+  readonly sintonizacao: {
+    readonly usados: number;
+    readonly limite: number;
+    readonly aviso: string | null;
+  };
+  readonly moedas: readonly { readonly moeda: Moeda; readonly nome: string; readonly quantidade: number }[];
+  /** Só para consulta: a Ficha não aplica penalidade nenhuma por ele. */
+  readonly peso: {
+    /** Do que é conhecido, com as moedas. */
+    readonly total: string;
+    /** Os nomes do que não entrou nele. */
+    readonly semPeso: readonly string[];
+  };
+}
+
+/** Quantas moedas, de qualquer tipo, pesam 1 kg. */
+const MOEDAS_POR_QUILOGRAMA = 100;
+
+export function descreverInventario(
+  { inventario, moedas: guardadas }: FichaCompleta,
+  montada: FichaMontada,
+  valores: ValoresDaFicha,
+  sabeAsProficiencias: boolean,
+  biblioteca: BibliotecaDaFicha,
+): InventarioDescrito {
+  const usados = inventario.filter((linha) => ocupaSintonizacao(linha, biblioteca)).length;
+  const moedasGuardadas = chavesDe(moedas).map((moeda) => ({
+    moeda,
+    nome: maiuscula(moedas[moeda]),
+    quantidade: guardadas[moeda],
+  }));
+  const quantasMoedas = moedasGuardadas.reduce((soma, { quantidade }) => soma + quantidade, 0);
+  const pesos = inventario.map((linha) => ({ linha, gramas: gramasDaLinha(linha, biblioteca) }));
+  const total = pesos.reduce(
+    (soma, { gramas }) => soma + (gramas ?? 0),
+    (quantasMoedas * 1000) / MOEDAS_POR_QUILOGRAMA,
+  );
+  return {
+    itens: pesos.map(({ linha, gramas }) => descreverLinha(linha, gramas)),
+    sintonizacao: {
+      usados,
+      limite: LIMITE_DE_SINTONIZACAO,
+      aviso:
+        usados > LIMITE_DE_SINTONIZACAO
+          ? `São ${usados} itens sintonizados, e o limite é ${LIMITE_DE_SINTONIZACAO}.`
+          : null,
+    },
+    moedas: moedasGuardadas,
+    peso: {
+      total: escreverPeso(total / 1000),
+      semPeso: pesos.flatMap(({ linha, gramas }) =>
+        gramas === null ? [nomeDaLinha(linha, biblioteca)] : [],
+      ),
+    },
+  };
+
+  function descreverLinha(linha: LinhaDoInventario, gramas: number | null): LinhaDescrita {
+    const { id, item, quantidade, equipado, sintonizado, peso } = linha;
+    const achado = acharDaLinha(linha, biblioteca);
+    return {
+      id,
+      item,
+      nome: nomeDaLinha(linha, biblioteca),
+      quantidade,
+      equipado,
+      sintonizado,
+      precisaDeSintonizacao: achado.magico?.dados.sintonizacao !== undefined,
+      base: baseEscolhida(linha, biblioteca),
+      peso: gramas === null ? null : escreverPeso(gramas / 1000),
+      podeAnotarPeso: pesoNaBiblioteca(achado) === undefined,
+      pesoAnotado: peso,
+      avisos: [
+        ...avisosDeAusente(linha),
+        ...avisosDeSintonizacao(linha, achado),
+        ...(equipado ? avisosDeEquipado(linha.id, achado) : []),
+      ],
+    };
+  }
+
+  function avisosDeAusente(linha: LinhaDoInventario): string[] {
+    const ausente = acharAusenteDaLinha(linha, biblioteca);
+    if (ausente === null) return [];
+    return [
+      ausente === linha.item
+        ? "Não está na Biblioteca deste computador. Volta a valer quando ela o tiver."
+        : `O equipamento que ele é não está na Biblioteca deste computador: ${biblioteca.nomeDoLink(ausente)}.`,
+    ];
+  }
+
+  function avisosDeSintonizacao(linha: LinhaDoInventario, { magico }: AchadoDaLinha): string[] {
+    const { equipado, sintonizado } = linha;
+    if (!magico?.dados.sintonizacao) return [];
+    if (!sintonizado) return equipado ? ["Sem sintonização, os benefícios mágicos não valem."] : [];
+    const primeira = inventario.find((outra) => outra.sintonizado && outra.item === linha.item);
+    return [
+      ...(equipado ? [] : ["Sintonizado, mas não equipado: os benefícios mágicos não valem."]),
+      ...(primeira === linha
+        ? []
+        : ["Já há uma cópia dele sintonizada, e ninguém se sintoniza com duas."]),
+    ];
+  }
+
+  function avisosDeEquipado(linha: string, { equipamento }: AchadoDaLinha): string[] {
+    const dados = equipamento?.dados;
+    if (dados?.categoria === "armadura") return avisosDaArmadura(linha, dados);
+    const arma = montada.emUso.armas.find((outra) => outra.linha === linha);
+    return arma ? avisosDaArma(arma) : [];
+  }
+
+  function avisosDaArma(arma: Peca<DadosDeArma>): string[] {
+    return [
+      ...(sabeAsProficiencias && origensDaProficiencia(arma, montada.efeitos).length === 0
+        ? ["Sem proficiência com esta arma: o ataque não soma o bônus de proficiência."]
+        : []),
+      ...(arma.dados.propriedades.includes("duas-maos") && montada.emUso.escudo
+        ? ["Pede as duas mãos, mas há um escudo equipado."]
+        : []),
+    ];
+  }
+
+  function avisosDaArmadura(
+    linha: string,
+    { armadura: tipo, forcaMinima = 0 }: DadosDeArmadura,
+  ): string[] {
+    const { armadura, escudo, foraDeUso } = montada.emUso;
+    if (foraDeUso.has(linha)) {
+      return [
+        tipo === "escudo"
+          ? `Não conta: só um escudo vale por vez, e o que dá a maior CA é “${escudo!.nome}”.`
+          : `Não conta: só uma armadura vale por vez, e a que dá a maior CA é “${armadura!.nome}”.`,
+      ];
+    }
+    const forca = valores.atributos.find(({ atributo }) => atributo === "for")!.valor.valor;
+    return [
+      ...(sabeAsProficiencias && origensDe(montada.efeitos, "proficiencia", "armaduras", tipo).length === 0
+        ? [
+            `Sem proficiência em ${armaduras[tipo][1]}: há desvantagem em ataques, testes de habilidade e testes de resistência de Força e Destreza, e não dá para conjurar magias.`,
+          ]
+        : []),
+      ...(forca !== null && forca < forcaMinima
+        ? [
+            `Pede Força ${forcaMinima}. Com menos, o deslocamento cai 3 m, salvo se uma característica disser o contrário. A Ficha não desconta.`,
+          ]
+        : []),
+    ];
+  }
+}
+
+/** De um ausente não se sabe se ainda pede sintonização: conta como antes. */
+function ocupaSintonizacao(linha: LinhaDoInventario, biblioteca: BibliotecaDaFicha): boolean {
+  if (!linha.sintonizado) return false;
+  const { magico } = acharDaLinha(linha, biblioteca);
+  return magico === null || magico.dados.sintonizacao !== undefined;
+}
+
+/** Em gramas inteiros, para a soma não ter erro de ponto flutuante; `null` se não é conhecido. */
+function gramasDaLinha(linha: LinhaDoInventario, biblioteca: BibliotecaDaFicha): number | null {
+  const peso = pesoNaBiblioteca(acharDaLinha(linha, biblioteca)) ?? linha.peso;
+  return peso === null ? null : Math.round(peso * 1000 * linha.quantidade);
+}
+
+/** O do item mágico ou, se ele não diz, o do equipamento que ele é. */
+function pesoNaBiblioteca({ magico, equipamento }: AchadoDaLinha): number | undefined {
+  return magico?.dados.peso ?? equipamento?.dados.peso;
+}

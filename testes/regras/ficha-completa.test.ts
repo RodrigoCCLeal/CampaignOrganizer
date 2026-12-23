@@ -550,7 +550,7 @@ describe("guardar", () => {
   test("o arquivo só tem as escolhas e o estado atual", async () => {
     criar(bruenor);
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(8);
+    expect(arquivo().versaoDoFormato).toBe(9);
     expect(arquivo().personagens[0].fichaCompleta).toEqual({
       raca: "raca:dwarf",
       subRaca: "sub-raca:test-dwarf",
@@ -559,6 +559,8 @@ describe("guardar", () => {
       antecedente: "antecedente:acolyte",
       nivel: 1,
       decisoes: [],
+      inventario: [],
+      moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 },
       fixados: {},
       atributos: { for: 15, des: 10, con: 14, int: 8, sab: 13, car: 12 },
       estado: { pvAtuais: null, pvTemporarios: 0, condicoes: [] },
@@ -620,7 +622,7 @@ describe("resumo na barra lateral", () => {
       descricao: "Anão de Teste, Guerreiro, 1º nível",
       dados: [
         { rotulo: "Tipo", valor: "PC" },
-        { rotulo: "CA sem armadura", valor: "10" },
+        { rotulo: "CA", valor: "10" },
         { rotulo: "PV", valor: "6 de 13" },
         { rotulo: "Condições", valor: "caído" },
         { rotulo: "Iniciativa", valor: "+0" },
@@ -633,7 +635,7 @@ describe("resumo na barra lateral", () => {
     });
     preencher(id, { subRaca: null });
     expect(regras.consultas.resumo(id)?.dados).toContainEqual({
-      rotulo: "CA sem armadura",
+      rotulo: "CA",
       valor: "10 (parcial)",
     });
   });
@@ -704,7 +706,7 @@ describe("abrir o que está no disco", () => {
     const versao6 = arquivo();
     versao6.versaoDoFormato = 6;
     const [personagem] = versao6.personagens;
-    for (const novo of ["subclasses", "antecedente", "decisoes", "fixados"]) {
+    for (const novo of ["subclasses", "antecedente", "decisoes", "fixados", "inventario", "moedas"]) {
       delete personagem.fichaCompleta[novo];
     }
     const semFicha = { ...personagem, id: "s", fichaCompleta: null };
@@ -717,7 +719,7 @@ describe("abrir o que está no disco", () => {
     regras.acoes.restaurar("x");
     await reabrir();
     expect(completa("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(8);
+    expect(arquivo().versaoDoFormato).toBe(9);
   });
 
   const decisao = { origem: "classe:fighter", chave: "skills", nivel: 1, vez: 1, opcoes: ["atletismo"] };

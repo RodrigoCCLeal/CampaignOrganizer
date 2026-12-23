@@ -4,8 +4,9 @@ import {
   type CaracteristicaPorNivel,
 } from "./caracteristicas";
 import { pericias, type Pericia } from "./dnd5e";
-import { escolhasDe, type Efeito, type Escolha } from "./efeitos";
-import { chavesDe, comObservacao } from "./escrita";
+import { escolhasDe, type Efeito, type Escolha, type Proficiencias } from "./efeitos";
+import { chavesDe, comObservacao, semRepetir } from "./escrita";
+import { acharDaLinha, estaAtivo, nomeDaLinha } from "./equipados";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
 import type { Opcao } from "./formulario";
 import { ehDeConteudoProprio } from "./pacote";
@@ -22,6 +23,8 @@ export interface AlvoDaDecisao {
   readonly chave: string;
   readonly nivel: number;
   readonly vez: number;
+  /** Só de um item do inventário: a linha em que ele está. */
+  readonly linha?: string;
 }
 
 /** O que o Mestre escolheu. Continua guardado enquanto o Personagem não tem mais a escolha. */
@@ -43,6 +46,8 @@ export interface EfeitoDaFicha {
   readonly origem: string;
   /** O nível em que o Personagem o recebeu. */
   readonly nivel: number;
+  /** Só de um item do inventário: a linha em que ele está. */
+  readonly linha?: string | undefined;
 }
 
 /** Uma escolha que o Personagem já tem para fazer, feita ou não. */
@@ -55,6 +60,8 @@ export interface EscolhaDaFicha {
   readonly origem: string;
   /** Um por opção a escolher. */
   readonly lugares: readonly Lugar[];
+  /** Falso na de um item do inventário que não está em uso: já pode ser feita, mas ainda não conta. */
+  readonly ativa: boolean;
 }
 
 /** A escolha de onde saem as opções; quase sempre, a própria. */
@@ -95,7 +102,7 @@ export interface GrupoDeTextos {
   readonly itens: readonly TextoDaFicha[];
 }
 
-interface Reunido {
+export interface Reunido {
   readonly efeitos: readonly EfeitoDaFicha[];
   readonly escolhas: readonly EscolhaDaFicha[];
   readonly caracteristicas: readonly GrupoDeTextos[];
@@ -104,7 +111,9 @@ interface Reunido {
 type Caracteristica = CaracteristicaComEfeitos | CaracteristicaPorNivel;
 
 /** Um item que dá Efeitos à Ficha. */
-type ItemComEfeitos = NonNullable<ItensDaFicha[keyof ItensDaFicha]> | Extract<ItemGuardado, { tipo: "talento" }>;
+type ItemComEfeitos =
+  | NonNullable<ItensDaFicha[keyof ItensDaFicha]>
+  | Extract<ItemGuardado, { tipo: "talento" | "item-magico" }>;
 
 /** De onde sai o que se recebe em um ponto do percurso. */
 interface Contexto {
@@ -117,11 +126,15 @@ interface Contexto {
   /** Onde entram os textos. */
   readonly textos: TextoDaFicha[];
   readonly desde: number;
+  /** Só de um item do inventário. */
+  readonly linha?: string | undefined;
+  /** Ausente, vale. */
+  readonly ativo?: boolean;
 }
 
 /** O que os itens do Personagem dão a ele até o nível atual, com o que o Mestre escolheu. */
 export function reunirEfeitos(
-  { nivel, decisoes }: Pick<FichaCompleta, "nivel" | "decisoes">,
+  { nivel, decisoes, inventario }: Pick<FichaCompleta, "nivel" | "decisoes" | "inventario">,
   { raca, subRaca, classe, subclasse, antecedente }: ItensDaFicha,
   biblioteca: BibliotecaDaFicha,
 ): Reunido {
@@ -130,6 +143,7 @@ export function reunirEfeitos(
   const efeitos: EfeitoDaFicha[] = [];
   const escolhas: EscolhaDaFicha[] = [];
   const tomadas = new Tomadas();
+  const tomadasDosGuardados = new Map<string, Tomadas>();
   const vezes = new Map<string, number>();
 
   const dosTalentos: TextoDaFicha[] = [];
@@ -138,15 +152,41 @@ export function reunirEfeitos(
     receberItem(item, 1, itens);
     return { titulo: item.nome, itens };
   });
+  const dosItensMagicos: TextoDaFicha[] = [];
+  for (const linha of inventario) {
+    const { magico: item } = acharDaLinha(linha, biblioteca);
+    if (!item) continue;
+    const ativo = estaAtivo(linha, item);
+    const textos = ativo ? dosItensMagicos : [];
+    if (item.texto.length > 0) textos.push({ nome: item.nome, texto: item.texto });
+    const nome = nomeDaLinha(linha, biblioteca);
+    receber(item.dados.efeitos, {
+      item,
+      de: "item",
+      origem: nome,
+      base: nome,
+      textos,
+      desde: 1,
+      linha: linha.id,
+      ativo,
+    });
+  }
   return {
     efeitos,
     escolhas,
-    caracteristicas: [...caracteristicas, { titulo: "Talentos", itens: dosTalentos }].filter(
-      ({ itens }) => itens.length > 0,
-    ),
+    caracteristicas: [
+      ...caracteristicas,
+      { titulo: "Talentos", itens: dosTalentos },
+      { titulo: "Itens mágicos", itens: dosItensMagicos },
+    ].filter(({ itens }) => itens.length > 0),
   };
 
-  function receberItem(item: ItemComEfeitos, desde: number, textos: TextoDaFicha[]): void {
+  function receberItem(
+    item: ItemComEfeitos,
+    desde: number,
+    textos: TextoDaFicha[],
+    doInventario: Pick<Contexto, "linha" | "ativo"> = {},
+  ): void {
     const { dados } = item;
     // Um talento repetível pode vir duas vezes: o nível diz qual é qual.
     const repetivel = item.tipo === "talento" && item.dados.repetivel;
@@ -156,7 +196,7 @@ export function reunirEfeitos(
       const trechos = [{ texto: item.dados.idiomas }];
       textos.push({ nome: "Idiomas", texto: [{ tipo: "paragrafo", trechos }] });
     }
-    receber(dados.efeitos, { item, de: "item", origem: nome, base: nome, textos, desde });
+    receber(dados.efeitos, { item, de: "item", origem: nome, base: nome, textos, desde, ...doInventario });
     if (!("caracteristicas" in dados)) return;
     for (const caracteristica of dados.caracteristicas as readonly Caracteristica[]) {
       const niveis = niveisDe(caracteristica);
@@ -167,7 +207,15 @@ export function reunirEfeitos(
       for (const nivel of recebida) {
         const quando = niveis.length > 1 ? escreverNiveis([nivel]) : undefined;
         const origem = comObservacao(`${nome}, ${caracteristica.nome}`, quando);
-        receber(caracteristica.efeitos, { item, de: "caracteristica", origem, base: origem, textos, desde: nivel });
+        receber(caracteristica.efeitos, {
+          item,
+          de: "caracteristica",
+          origem,
+          base: origem,
+          textos,
+          desde: nivel,
+          ...doInventario,
+        });
       }
     }
   }
@@ -177,15 +225,32 @@ export function reunirEfeitos(
       const nivel = Math.max(contexto.desde, efeito.nivel ?? 1);
       if (nivel > nivelAtual) continue;
       if (efeito.tipo === "escolha") receberEscolha(efeito, { ...contexto, desde: nivel });
-      else efeitos.push({ efeito, origem: contexto.origem, nivel });
+      else dar(efeito, contexto.origem, nivel, contexto);
     }
   }
 
+  /** Um item guardado não toma a opção de um em uso: as escolhas dele só se comparam entre si. */
+  function tomadasDe({ linha, ativo = true }: Contexto): Tomadas {
+    if (ativo || linha === undefined) return tomadas;
+    const daLinha = tomadasDosGuardados.get(linha) ?? new Tomadas();
+    tomadasDosGuardados.set(linha, daLinha);
+    return daLinha;
+  }
+
+  function dar(efeito: EfeitoDireto, origem: string, nivel: number, { linha, ativo = true }: Contexto): void {
+    if (ativo) efeitos.push({ efeito, origem, nivel, ...(linha !== undefined && { linha }) });
+  }
+
   function receberEscolha(escolha: Escolha, contexto: Contexto): void {
-    const { item, de, base, textos, desde: nivel } = contexto;
+    const { item, de, base, textos, desde: nivel, linha, ativo = true } = contexto;
     // O nome de uma característica já diz qual é a escolha.
     const origem = de === "caracteristica" ? base : `${base}, ${escolha.nome}`;
-    const semVez = { origem: idNaBiblioteca(item), chave: escolha.chave, nivel };
+    const semVez = {
+      origem: idNaBiblioteca(item),
+      chave: escolha.chave,
+      nivel,
+      ...(linha !== undefined && { linha }),
+    };
     const vez = (vezes.get(escreverAlvo(semVez)) ?? 0) + 1;
     vezes.set(escreverAlvo(semVez), vez);
     const alvo = { ...semVez, vez };
@@ -193,7 +258,7 @@ export function reunirEfeitos(
     const feitas = decisoes.find((decisao) => ehOAlvo(decisao, alvo))?.opcoes ?? [];
     const lugares: Lugar[] = [];
     // Antes do que vem dentro dela, para as escolhas ficarem na ordem em que são feitas.
-    escolhas.push({ alvo, escolha, raiz, origem, lugares });
+    escolhas.push({ alvo, escolha, raiz, origem, lugares, ativa: ativo });
 
     for (let indice = 0; indice < escolha.quantidade; indice++) {
       const opcao = feitas[indice] ?? null;
@@ -207,7 +272,7 @@ export function reunirEfeitos(
         lugares.push({ opcao, nome: escreverOpcao(opcao, biblioteca), situacao });
         continue;
       }
-      const repetida = !tomadas.tomar({ escolha, raiz, opcao, achada });
+      const repetida = !tomadasDe(contexto).tomar({ escolha, raiz, opcao, achada, linha });
       lugares.push({
         opcao,
         nome: achada.nome,
@@ -215,18 +280,17 @@ export function reunirEfeitos(
         ...(achada.efeito && { efeito: achada.efeito }),
       });
       if (repetida) continue;
-      if (achada.efeito) efeitos.push({ efeito: achada.efeito, origem, nivel });
-      else if (achada.talento) receberItem(achada.talento, nivel, dosTalentos);
+      if (achada.efeito) dar(achada.efeito, origem, nivel, contexto);
+      else if (achada.talento) receberItem(achada.talento, nivel, ativo ? dosTalentos : [], { linha, ativo });
       else {
         if (achada.texto) textos.push({ nome: `${escolha.nome}: ${achada.nome}`, texto: achada.texto });
         const daOpcao = de === "opcao" ? base : origem;
         receber(achada.efeitos, {
+          ...contexto,
           item: raiz.item,
           de: "opcao",
           origem: `${daOpcao}, ${achada.nome}`,
           base: daOpcao,
-          textos,
-          desde: nivel,
         });
       }
     }
@@ -343,6 +407,7 @@ interface Tomada {
   readonly raiz: Raiz;
   readonly opcao: string;
   readonly achada: OpcaoAchada;
+  readonly linha: string | undefined;
 }
 
 /**
@@ -363,8 +428,10 @@ class Tomadas {
   }
 }
 
-function seExcluem(a: Pick<Tomada, "raiz">, b: Pick<Tomada, "raiz">): boolean {
+function seExcluem(a: Pick<Tomada, "raiz" | "linha">, b: Pick<Tomada, "raiz" | "linha">): boolean {
   if (a.raiz.entre.de === "talentos" && b.raiz.entre.de === "talentos") return true;
+  // Dois itens iguais no inventário são escolhas à parte.
+  if (a.linha !== b.linha) return false;
   return a.raiz.chave === b.raiz.chave && idNaBiblioteca(a.raiz.item) === idNaBiblioteca(b.raiz.item);
 }
 
@@ -381,7 +448,13 @@ export function opcoesDasEscolhas(
     const todas = raiz ? opcoesDaFonte(raiz.entre, biblioteca) : [];
     const deOutras = escolhas
       .filter((outra) => outra !== daFicha && raiz && outra.raiz)
-      .filter((outra) => seExcluem({ raiz: outra.raiz! }, { raiz: raiz! }))
+      .filter((outra) => outra.ativa || outra.alvo.linha === alvo.linha)
+      .filter((outra) =>
+        seExcluem(
+          { raiz: outra.raiz!, linha: outra.alvo.linha },
+          { raiz: raiz!, linha: alvo.linha },
+        ),
+      )
       .flatMap((outra) => outra.lugares.map(({ opcao }) => opcao));
     const porLugar = lugares.map(({ opcao: atual, nome }, lugar) => {
       const daqui = lugares.filter((_, outro) => outro !== lugar).map(({ opcao }) => opcao);
@@ -427,12 +500,27 @@ function opcoesDaFonte(
 }
 
 export function ehOAlvo(a: AlvoDaDecisao, b: AlvoDaDecisao): boolean {
-  return a.origem === b.origem && a.chave === b.chave && a.nivel === b.nivel && a.vez === b.vez;
+  return escreverAlvo(a) === escreverAlvo(b);
 }
 
 export function escreverAlvo(alvo: Omit<AlvoDaDecisao, "vez"> & { readonly vez?: number }): string {
-  const { origem, chave, nivel, vez } = alvo;
-  return [origem, chave, nivel, ...(vez === undefined ? [] : [vez])].join("|");
+  const { origem, chave, nivel, vez, linha } = alvo;
+  return [origem, chave, nivel, vez, linha].filter((parte) => parte !== undefined).join("|");
+}
+
+/** De onde vem a proficiência ou a especialização em algo. */
+export function origensDe(
+  efeitos: readonly EfeitoDaFicha[],
+  tipo: "proficiencia" | "especializacao",
+  campo: keyof Proficiencias,
+  procurada: string,
+): string[] {
+  const origens = efeitos.flatMap(({ efeito, origem }) => {
+    if (efeito.tipo !== tipo) return [];
+    const dadas: readonly string[] = (campo in efeito && efeito[campo as "pericias"]) || [];
+    return dadas.includes(procurada) ? [origem] : [];
+  });
+  return semRepetir(origens);
 }
 
 /** Todos os níveis em que é recebida. */
@@ -441,7 +529,15 @@ function niveisDe(caracteristica: Caracteristica): readonly number[] {
   return [caracteristica.nivel ?? 1, ...outros];
 }
 
-const tiposComEfeitos = ["raca", "sub-raca", "classe", "subclasse", "antecedente", "talento"] as const;
+const tiposComEfeitos = [
+  "raca",
+  "sub-raca",
+  "classe",
+  "subclasse",
+  "antecedente",
+  "talento",
+  "item-magico",
+] as const;
 
 /** Para um que o Personagem não tem mais. `null` se nenhum item da Biblioteca o dá. */
 export function nomeDoRecurso(chave: string, biblioteca: BibliotecaDaFicha): string | null {

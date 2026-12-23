@@ -7,7 +7,8 @@ export function fichaCompletaDe(regras: ModuloDeRegras, id: string): FichaComple
 }
 
 export function valoresPorChave(ficha: FichaCompletaDescrita): Record<string, ValorDaFicha> {
-  const { atributos, pericias, proficiencia, pv, ca, iniciativa, deslocamentos, recursos } = ficha;
+  const { atributos, pericias, proficiencia, pv, ca, iniciativa, deslocamentos, recursos, ataques } =
+    ficha;
   const todos = [
     ...atributos.flatMap(({ valor, modificador, salvaguarda }) => [valor, modificador, salvaguarda]),
     ...pericias,
@@ -17,6 +18,7 @@ export function valoresPorChave(ficha: FichaCompletaDescrita): Record<string, Va
     iniciativa,
     ...deslocamentos,
     ...recursos.map(({ usos }) => usos),
+    ...ataques.flatMap(({ ataque, danos }) => [ataque, ...danos.map(({ valor }) => valor)]),
   ];
   return Object.fromEntries(todos.map((valor) => [valor.chave, valor]));
 }

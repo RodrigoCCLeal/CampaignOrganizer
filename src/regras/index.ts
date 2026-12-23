@@ -38,6 +38,11 @@ import type { EncontroDescrito } from "./descricao-do-encontro";
 import { opcoesDeCondicao, type MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { MudancaDaFichaCompleta } from "./ficha-completa";
+import {
+  vaiNoInventario,
+  type MudancaNoInventario,
+  type NovoItemDoInventario,
+} from "./inventario";
 import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Exportador, nomeParaExportar } from "./exportador";
@@ -165,6 +170,9 @@ export type {
 } from "./descricao-da-ficha";
 export type { AlvoDaDecisao, Decisao, GrupoDeTextos, TextoDaFicha } from "./efeitos-da-ficha";
 export type { MudancaDaFichaCompleta } from "./ficha-completa";
+export type { AtaqueDaFicha, DanoDaFicha } from "./ataques";
+export type { MudancaNoInventario, NovoItemDoInventario } from "./inventario";
+export type { InventarioDescrito, LinhaDescrita } from "./descricao-do-inventario";
 export type { FichaSimplesDescrita } from "./ficha-simples";
 export {
   ErroDeArmazenamento,
@@ -276,6 +284,14 @@ export interface Acoes {
    * calculado, e `null` volta ao cálculo.
    */
   alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado;
+  /**
+   * Põe um item da Biblioteca, ou só um nome, no inventário da Ficha completa em uso. Sempre em
+   * uma linha nova, com o `id` devolvido.
+   */
+  acrescentarAoInventario(id: string, novo: NovoItemDoInventario): ResultadoDaCriacao;
+  /** Só o que for dado muda. Nada que o Personagem não deveria poder usar é impedido, só avisado. */
+  alterarNoInventario(id: string, linha: string, mudanca: MudancaNoInventario): Resultado;
+  retirarDoInventario(id: string, linha: string): Resultado;
   /** PV atuais, PV temporários e condições da Ficha em uso. Só o que for dado muda. */
   alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado;
   /** Cria outro, independente do original. */
@@ -396,6 +412,8 @@ export interface Consultas {
   ficha(id: string): FichaDescrita | null;
   /** O que oferecer em cada escolha; `null` se o Personagem não usa uma Ficha completa. */
   opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null;
+  /** Como `sugestoesDeLink`, só com os equipamentos e os itens mágicos da Biblioteca. */
+  sugestoesParaInventario(busca: string): readonly ItemParaLigar[];
   /** O que pedir em uma Ficha simples, como `formularioDaBiblioteca`. */
   formularioDaFicha(): readonly Campo[];
   /** Os valores do formulário; `null` se o Personagem não usa uma Ficha simples. */
@@ -602,6 +620,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       escolherFicha: (id, ficha) => personagens.escolherFicha(id, ficha),
       alterarFichaSimples: (id, rascunho) => personagens.alterarFichaSimples(id, rascunho),
       alterarFichaCompleta: (id, mudanca) => personagens.alterarFichaCompleta(id, mudanca),
+      acrescentarAoInventario: (id, novo) => personagens.acrescentarAoInventario(id, novo),
+      alterarNoInventario: (id, linha, mudanca) => personagens.alterarNoInventario(id, linha, mudanca),
+      retirarDoInventario: (id, linha) => personagens.retirarDoInventario(id, linha),
       alterarEstado: (id, mudanca) => personagens.alterarEstado(id, mudanca),
       duplicarPersonagem: (id) => personagens.duplicar(id),
       escolherImagemDoPersonagem: (id, origem) =>
@@ -662,6 +683,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       encontros: () => encontros.lista,
       encontro: (id) => encontros.achar(id),
       encontroDescrito: (id) => encontros.descrever(id),
+      sugestoesParaInventario: (busca) => links.sugestoes(busca, { serve: vaiNoInventario }),
       sugestoesParaEncontro: (id, busca) => {
         const encontro = encontros.achar(id);
         if (!encontro) return [];

@@ -4,11 +4,14 @@ import type {
   EscolhasDaImportacao,
   ExameDoExportado,
   ModuloDeRegras,
+  MudancaNoInventario,
+  NovoItemDoInventario,
   Resultado,
   ResultadoDaCriacao,
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp, type EntradaDeTeste } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
+import { fichaCompletaDe } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 const NOVA = "E:\\Mesas\\Barovia";
@@ -45,13 +48,15 @@ function idDe(criacao: ResultadoDaCriacao): string {
   return criacao.id;
 }
 
-function preencher(regras: ModuloDeRegras, tipo: "talento" | "classe" | "subclasse", nome: string, dados: Objeto) {
+type TipoCadastrado = "talento" | "classe" | "subclasse" | "equipamento" | "item-magico";
+
+function preencher(regras: ModuloDeRegras, tipo: TipoCadastrado, nome: string, dados: Objeto) {
   const emBranco = regras.consultas.rascunhoDaBiblioteca(tipo);
   const texto = [paragrafo("Faz algo.")];
   return { ...emBranco, nome, texto, dados: { ...(emBranco.dados as Objeto), ...dados } };
 }
 
-const cadastrar = (regras: ModuloDeRegras, tipo: "talento" | "classe" | "subclasse", nome: string, dados: Objeto = {}) =>
+const cadastrar = (regras: ModuloDeRegras, tipo: TipoCadastrado, nome: string, dados: Objeto = {}) =>
   idDe(regras.acoes.cadastrarNaBiblioteca(tipo, preencher(regras, tipo, nome, dados)));
 
 const citando = (...ids: string[]) => [
@@ -712,5 +717,115 @@ describe("uma falha no meio", () => {
         else expect(depois).toEqual(antes);
       },
     );
+  });
+});
+
+describe("o inventário de um Personagem", () => {
+  let pc: string;
+  /** De Conteúdo próprio: uma arma, uma armadura mágica que não diz qual é e a armadura que ela é. */
+  let proprios: { martelo: string; couraca: string; escama: string };
+
+  beforeEach(async () => {
+    const escama = cadastrar(feita, "equipamento", "Escama Negra", {
+      categoria: "armadura",
+      armadura: "media",
+      ca: 14,
+      peso: 20,
+    });
+    const martelo = cadastrar(feita, "equipamento", "Martelo da Forja", {
+      categoria: "arma",
+      grupo: "marcial",
+      alcance: "corpo-a-corpo",
+      dano: { formula: "1d10", tipo: "concussao" },
+      propriedades: [],
+      peso: 5,
+    });
+    const couraca = cadastrar(feita, "item-magico", "Couraça Viva", {
+      tipoDeItem: "armadura",
+      raridade: "raro",
+      sintonizacao: { requisito: "" },
+    });
+    proprios = { martelo, couraca, escama };
+    pc = idDe(feita.acoes.criarPersonagem({ tipo: "pc", nome: "Bia" }));
+    const { alterarFichaCompleta, acrescentarAoInventario, alterarNoInventario } = feita.acoes;
+    const mudanca = {
+      classe: "classe:fighter",
+      nivel: 1,
+      atributos: { for: 16, des: 14, con: 12, int: 10, sab: 10, car: 10 },
+      moedas: { pc: 7, po: 120 },
+    };
+    expect(alterarFichaCompleta(pc, mudanca)).toEqual({ ok: true });
+    const por = (novo: NovoItemDoInventario, como: MudancaNoInventario) => {
+      const linha = idDe(acrescentarAoInventario(pc, novo));
+      expect(alterarNoInventario(pc, linha, como)).toEqual({ ok: true });
+      return linha;
+    };
+    const magica = por(
+      { item: "item-magico:weapon-1-2-or-3" },
+      { equipado: true, base: "equipamento:longsword" },
+    );
+    const { alvo } = fichaCompletaDe(feita, pc).decisoes.find(({ alvo }) => alvo.linha === magica)!;
+    expect(alterarFichaCompleta(pc, { decisoes: [{ ...alvo, opcoes: ["plus-2"] }] })).toEqual({ ok: true });
+    por({ item: "item-magico:cloak-of-protection" }, { equipado: true, sintonizado: true });
+    const doMartelo = por({ item: martelo }, { equipado: true });
+    por({ item: couraca }, { equipado: true, sintonizado: true, base: escama });
+    por({ nome: "Carta de Strahd" }, { quantidade: 3, peso: 0.1 });
+    expect(alterarFichaCompleta(pc, { fixados: { [`ataque:${doMartelo}`]: 9 } })).toEqual({ ok: true });
+    await exportar();
+  });
+
+  /** O que a tela mostra e depende do inventário. */
+  function conferir(regras: ModuloDeRegras, copia = ""): void {
+    const { inventario, ca, ataques } = fichaCompletaDe(regras, pc);
+    const { itens, sintonizacao, moedas, peso } = inventario;
+    expect(
+      itens.map(({ nome, quantidade, equipado, sintonizado }) => [nome, quantidade, equipado, sintonizado]),
+    ).toEqual([
+      ["Espada Longa (Arma +1, +2 ou +3)", 1, true, false],
+      ["Manto de Proteção", 1, true, true],
+      [`Martelo da Forja${copia}`, 1, true, false],
+      [`Escama Negra${copia} (Couraça Viva${copia})`, 1, true, true],
+      ["Carta de Strahd", 3, false, false],
+    ]);
+    expect(sintonizacao.usados).toBe(2);
+    expect(moedas.map(({ quantidade }) => quantidade)).toEqual([7, 0, 0, 120, 0]);
+    expect(peso.total).toBe("28,07 kg"); // 1,5 + 5 + 20 + 0,3 + 1,27
+    expect(ca.escrito).toBe("17"); // 14 + 2 + 1
+    expect(ataques.map(({ ataque, danos }) => [ataque.escrito, danos[0]!.valor.escrito])).toEqual([
+      ["+7", "1d8+5"],
+      ["+9", "1d10+3"],
+      ["+5", "4"],
+    ]);
+  }
+
+  test("chega inteiro a outro computador, com o Conteúdo próprio que ele usa e a base dele", async () => {
+    conferir(feita);
+    const levado = origem.exportado(ZIP)!.map(({ conteudo }) => conteudo).join();
+    for (const id of Object.values(proprios)) expect(levado).toContain(id.split(":")[1]);
+
+    const regras = await abrir(disco, [srd, talentos]);
+    expect(await importar(regras, paraNova)).toEqual({ ok: true });
+    conferir(regras);
+    expect(regras.consultas.personagem(pc)).toEqual(feita.consultas.personagem(pc));
+    for (const id of Object.values(proprios)) {
+      expect(regras.consultas.itemDaBiblioteca(id)).toEqual(feita.consultas.itemDaBiblioteca(id));
+    }
+    const reaberto = await abrir(disco, [srd, talentos]);
+    expect(await reaberto.acoes.abrirCampanha(NOVA)).toEqual({ ok: true });
+    conferir(reaberto);
+  });
+
+  test("ao ficar com os dois Conteúdos próprios, o inventário e a base levam aos do arquivo", async () => {
+    disco.colocar("dados", PROPRIO, origem.conteudo("dados", PROPRIO)!);
+    const regras = await abrir(disco, [srd, talentos]);
+    for (const id of Object.values(proprios)) {
+      const rascunho = { ...regras.consultas.rascunhoDoItem(id)!, texto: [paragrafo("Mudou.")] };
+      expect(regras.acoes.alterarNaBiblioteca(id, rascunho)).toEqual({ ok: true });
+    }
+    expect(await importar(regras, { ...paraNova, conteudoDiferente: "manter-os-dois" })).toEqual({ ok: true });
+    conferir(regras, " (cópia)");
+    const { inventario } = regras.consultas.personagem(pc)!.fichaCompleta!;
+    const citados = inventario.flatMap(({ item, base }) => [item, base]);
+    for (const id of Object.values(proprios)) expect(citados).not.toContain(id);
   });
 });

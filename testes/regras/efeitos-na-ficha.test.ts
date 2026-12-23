@@ -268,7 +268,7 @@ describe("cada tipo de Efeito", () => {
     expect(parcelas(id, "ca")).toEqual(["Base: 10", "Modificador de Destreza: +2"]);
   });
 
-  test("o deslocamento vem da raça, com os bônus que valem sempre", async () => {
+  test("o deslocamento vem da raça, com os bônus que valem com o que ele veste", async () => {
     const id = await comEfeitos([
       bonus("deslocamento", 1.5, { modo: "caminhada" }),
       bonus("deslocamento", 3, { modo: "caminhada", quando: "sem-armadura-nem-escudo", nivel: 2 }),
@@ -278,10 +278,7 @@ describe("cada tipo de Efeito", () => {
     expect(valor(id, "deslocamento:caminhada")).toMatchObject({ escrito: "9 m", situacionais: [] });
     expect(valor(id, "deslocamento:voo")).toMatchObject({ rotulo: "Deslocamento de voo", escrito: "9 m" });
     mudar(id, { nivel: 2 });
-    expect(valor(id, "deslocamento:caminhada")).toMatchObject({
-      escrito: "9 m",
-      situacionais: ["+3 m no deslocamento de caminhada, sem armadura nem escudo (Treino)"],
-    });
+    expect(valor(id, "deslocamento:caminhada")).toMatchObject({ escrito: "12 m", situacionais: [] });
     mudar(id, { raca: null });
     expect(valor(id, "deslocamento:caminhada")).toMatchObject({ valor: null, faltam: ["a raça"] });
   });
@@ -334,15 +331,16 @@ describe("cada tipo de Efeito", () => {
     });
   });
 
-  test("bônus de ataque e de dano aparecem com as armas a que se aplicam", async () => {
+  test("um bônus de ataque ou dano aparece à parte só se não entra em nenhum ataque", async () => {
     const id = await comEfeitos([
       bonus("ataque", 2, { com: "armas-a-distancia" }),
       bonus("dano", { de: "for" }, { com: "desarmado" }),
     ]);
     expect(listas(id)["Bônus em ataques e dano"]).toEqual([
       "+2 nas jogadas de ataque com armas à distância [Treino]",
-      "+ modificador de Força nas jogadas de dano com golpes desarmados [Treino]",
     ]);
+    const forca = valor(id, "modificador:for").valor!;
+    expect(valor(id, "dano:desarmado").valor).toBe(1 + 2 * forca);
   });
 
   test("uma magia concedida diz como é conjurada e leva ao item da Biblioteca", async () => {
