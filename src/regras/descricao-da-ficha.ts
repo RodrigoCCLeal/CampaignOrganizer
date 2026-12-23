@@ -5,6 +5,7 @@ import {
   valoresDaArmadura,
   valoresDaSubclasse,
   valoresQueMuda,
+  type RecursoDaFicha,
   type ValorDaFicha,
   type ValoresDaFicha,
 } from "./calculo-da-ficha";
@@ -12,7 +13,7 @@ import type { AtaqueDaFicha } from "./ataques";
 import { opcoesDeNivel } from "./caracteristicas";
 import { escreverMetros } from "./deslocamento";
 import { atributos, comSinal, deslocamentos, type ModoDeDeslocamento, type Pericia } from "./dnd5e";
-import { rotuloDaConjuracao, type EspacosDaFicha } from "./conjuracao";
+import { rotuloDaConjuracao, type ConjuracaoDaFicha } from "./conjuracao";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
 import { descreverMagias, type MagiasDescritas } from "./descricao-das-magias";
 import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
@@ -56,6 +57,7 @@ import type { Opcao } from "./formulario";
 import type { ConteudoDoResumo, DadoDoResumo } from "./links";
 import { ehChaveGerada } from "./pacote";
 import type { ItemGuardado } from "./tipos-da-biblioteca";
+import { descreverUsos, type UsosDaFicha, type UsosDescritos } from "./usos";
 import { DESARMADO, rotulosDaLinha } from "./valor-fixado";
 
 /** O que a tela mostra de uma Ficha completa. */
@@ -82,6 +84,8 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   readonly magias: MagiasDescritas;
   readonly inventario: InventarioDescrito;
   readonly estado: EstadoDescrito;
+  /** Os espaços de magia e os recursos, com o que já foi gasto. */
+  readonly usos: UsosDaFicha;
 }
 
 /** Volta a valer se o Personagem tiver o valor de novo. */
@@ -216,6 +220,7 @@ export function descreverFichaCompleta(
     magias,
     inventario: descreverInventario(ficha, montada, valores, sabeAsProficiencias, biblioteca),
     estado: descreverEstado(estado, valores.pv.valor),
+    usos: descreverUsos(estado.gastos, valores),
   };
 }
 
@@ -449,12 +454,26 @@ function resumirAtaque({ nome, ataque, danos }: AtaqueDaFicha): DadoDoResumo[] {
   return [{ rotulo: nome, valor: comObservacao(valor, observacoes.join("; ") || undefined) }];
 }
 
-function resumirEspacos(espacos: readonly EspacosDaFicha[]): DadoDoResumo[] {
+/** Como "1 de 4", ou só o total se nada foi gasto. */
+function escreverUso(total: ValorDaFicha, { gastos, disponiveis }: UsosDescritos): string {
+  const escrito = gastos > 0 ? `${disponiveis} de ${total.escrito}` : total.escrito;
+  return comObservacao(escrito, observar(total));
+}
+
+function resumirEspacos({ espacos }: ConjuracaoDaFicha, usos: UsosDaFicha): DadoDoResumo[] {
   if (espacos.length === 0) return [];
   const valor = espacos
-    .map(({ nivel, total }) => `${nivel}º nível, ${comObservacao(total.escrito, observar(total))}`)
+    .map(({ nivel, total }, indice) => `${nivel}º nível, ${escreverUso(total, usos.espacos[indice]!)}`)
     .join("; ");
   return [{ rotulo: "Espaços de magia", valor }];
+}
+
+/** Só os que já foram usados: os outros estão na Ficha. */
+function resumirRecursos(recursos: readonly RecursoDaFicha[], usos: UsosDaFicha): DadoDoResumo[] {
+  return recursos.flatMap(({ nome, usos: total }, indice) => {
+    const uso = usos.recursos[indice]!;
+    return uso.gastos > 0 && total.valor !== null ? [{ rotulo: nome, valor: escreverUso(total, uso) }] : [];
+  });
 }
 
 /** O que consultar no meio da mesa. O que ainda não dá para calcular não aparece. */
@@ -462,7 +481,8 @@ export function resumirFichaCompleta(
   ficha: FichaCompleta,
   biblioteca: BibliotecaDaFicha,
 ): Pick<ConteudoDoResumo, "descricao" | "dados"> {
-  const { descricao, ca, pv, iniciativa, ataques, conjuracao } = descreverFichaCompleta(ficha, biblioteca, false);
+  const { descricao, ca, pv, iniciativa, ataques, conjuracao, recursos, usos } =
+    descreverFichaCompleta(ficha, biblioteca, false);
   const escrever = (valor: ValorDaFicha) =>
     valor.valor === null
       ? []
@@ -475,7 +495,8 @@ export function resumirFichaCompleta(
       ...escrever(iniciativa),
       ...ataques.flatMap((ataque) => (ataque.id === DESARMADO ? [] : resumirAtaque(ataque))),
       ...conjuracao.habilidades.flatMap(({ cd, ataque }) => [...escrever(cd), ...escrever(ataque)]),
-      ...resumirEspacos(conjuracao.espacos),
+      ...resumirEspacos(conjuracao, usos),
+      ...resumirRecursos(recursos, usos),
     ],
   };
 }

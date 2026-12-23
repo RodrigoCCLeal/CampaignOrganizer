@@ -178,7 +178,7 @@ describe("PV e condições", () => {
   test("as condições a escolher são as 15 do Livro do Jogador", () => {
     const condicoes = regras.consultas.condicoes();
     expect(condicoes).toHaveLength(15);
-    expect(condicoes).toContainEqual({ valor: "caido", rotulo: "Caído" });
+    expect(condicoes).toContainEqual(expect.objectContaining({ valor: "caido", rotulo: "Caído" }));
   });
 });
 

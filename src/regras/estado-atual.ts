@@ -1,9 +1,9 @@
 import { condicoes, type Condicao } from "./dnd5e";
-import { comObservacao, maiuscula } from "./escrita";
-import { comCondicao, inteiro, lista, objeto, umaChaveDe, problemasDe, type Regra } from "./esquema";
-import { opcoesDe, type Opcao } from "./formulario";
+import { comObservacao } from "./escrita";
+import { comCondicao, inteiro, lista, objeto, umaChaveDe, problemasDe, type Campos, type Regra } from "./esquema";
 import type { DadoDoResumo } from "./links";
 import { falha, type Falha } from "./resultado";
+import type { Gastos } from "./usos";
 
 /** O que muda em jogo. Fica à parte dos dados da Ficha, que dizem como o Personagem é. */
 export interface EstadoAtual {
@@ -20,6 +20,8 @@ export interface MudancaDoEstado {
   readonly pvAtuais?: number;
   readonly pvTemporarios?: number;
   readonly condicoes?: readonly Condicao[];
+  /** Só em uma Ficha completa: quantos já foram usados, pela `chave` em `FichaCompletaDescrita.usos`. */
+  readonly gastos?: Gastos;
 }
 
 export interface EstadoDescrito {
@@ -39,24 +41,23 @@ const semRepeticao = comCondicao<readonly Condicao[]>(lista(umaChaveDe(condicoes
   new Set(marcadas).size === marcadas.length ? [] : ["não pode repetir uma condição"],
 );
 
-export const regraDoEstado = objeto({
+export const camposDoEstado: Campos = {
   pvAtuais: (valor, lugar, problemas) => {
     if (valor !== null) pv(valor, lugar, problemas);
   },
   pvTemporarios: pv,
   condicoes: semRepeticao,
-});
+};
+export const regraDoEstado = objeto(camposDoEstado);
 
-export const opcoesDeCondicao: readonly Opcao<Condicao>[] = opcoesDe(
-  condicoes,
-  maiuscula,
-) as readonly Opcao<Condicao>[];
+/** `Estado` pode ter mais, que continua como estava. */
+export type EstadoMudado<Estado> = { readonly ok: true; readonly estado: Estado } | Falha;
 
-export function mudarEstado(
-  estado: EstadoAtual,
+export function mudarEstado<Estado extends EstadoAtual>(
+  estado: Estado,
   pvMaximos: number | null,
-  { pvAtuais, pvTemporarios, condicoes }: MudancaDoEstado,
-): { readonly ok: true; readonly estado: EstadoAtual } | Falha {
+  { pvAtuais, pvTemporarios, condicoes }: Omit<MudancaDoEstado, "gastos">,
+): EstadoMudado<Estado> {
   if (pvAtuais !== undefined && !serve(inteiro(0, pvMaximos ?? undefined), pvAtuais)) {
     const limite = pvMaximos === null ? "a partir de 0" : `de 0 a ${pvMaximos}`;
     return falha("dados-invalidos", `Os PV atuais devem ser um número inteiro ${limite}.`);
@@ -71,12 +72,52 @@ export function mudarEstado(
   return {
     ok: true,
     estado: {
+      ...estado,
       pvAtuais: novos === undefined ? estado.pvAtuais : novos,
       pvTemporarios: pvTemporarios ?? estado.pvTemporarios,
       condicoes: condicoes ?? estado.condicoes,
     },
   };
 }
+
+/** Sai primeiro dos PV temporários; o que sobra, dos atuais, que não ficam abaixo de 0. */
+export function receberDano<Estado extends EstadoAtual>(
+  estado: Estado,
+  pvMaximos: number | null,
+  dano: number,
+): EstadoMudado<Estado> {
+  if (!serve(pv, dano)) {
+    return falha("dados-invalidos", "O dano deve ser um número inteiro a partir de 0.");
+  }
+  const { pvAtuais, pvTemporarios } = descreverEstado(estado, pvMaximos);
+  const absorvido = Math.min(dano, pvTemporarios);
+  const resto = dano - absorvido;
+  const temporarios = { pvTemporarios: pvTemporarios - absorvido };
+  if (resto === 0) return mudarEstado(estado, pvMaximos, temporarios);
+  if (pvAtuais === null) return semPvAtuais;
+  return mudarEstado(estado, pvMaximos, { ...temporarios, pvAtuais: Math.max(0, pvAtuais - resto) });
+}
+
+/** Não passa do máximo, se ele é conhecido, nem devolve PV temporários. */
+export function receberCura<Estado extends EstadoAtual>(
+  estado: Estado,
+  pvMaximos: number | null,
+  cura: number,
+): EstadoMudado<Estado> {
+  if (!serve(pv, cura)) {
+    return falha("dados-invalidos", "A cura deve ser um número inteiro a partir de 0.");
+  }
+  const { pvAtuais } = descreverEstado(estado, pvMaximos);
+  if (pvAtuais === null) return semPvAtuais;
+  const curados = Math.min(pvAtuais + cura, pvMaximos ?? Infinity);
+  // Quem não tinha o que curar continua com o número anotado, que pode passar do máximo.
+  return curados === pvAtuais ? { ok: true, estado } : mudarEstado(estado, pvMaximos, { pvAtuais: curados });
+}
+
+const semPvAtuais = falha(
+  "dados-invalidos",
+  "Anote antes os PV atuais: ainda não dá para calcular os PV deste Personagem.",
+);
 
 function serve(regra: Regra, valor: unknown): boolean {
   return problemasDe(regra, valor).length === 0;

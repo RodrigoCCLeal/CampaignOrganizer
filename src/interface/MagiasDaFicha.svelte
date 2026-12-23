@@ -52,7 +52,7 @@
 
 {#if conjuracao.espacos.length > 0}
   <h4>Espaços de magia</h4>
-  <p class="discreto">Voltam em um {conjuracao.recupera}.</p>
+  <p class="discreto">O total de cada nível, que volta em um {conjuracao.recupera}. Os usados ficam no começo da Ficha.</p>
   <div class="colunas">
     {#each conjuracao.espacos as { nivel, total } (nivel)}<ValorCalculado {id} valor={total} />{/each}
   </div>

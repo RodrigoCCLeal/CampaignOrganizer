@@ -28,7 +28,7 @@ import {
 } from "./copias-de-seguranca";
 import { Gravador, type Gravacao } from "./gravador";
 import type { Campo, Opcao, Rascunho } from "./formulario";
-import type { Condicao } from "./dnd5e";
+import { condicoesDescritas, type CondicaoDescrita } from "./condicoes";
 import { quemEstaEm, type Encontro } from "./encontro";
 import {
   Encontros,
@@ -37,7 +37,7 @@ import {
   type NovoEncontro,
 } from "./encontros";
 import type { EncontroDescrito } from "./descricao-do-encontro";
-import { opcoesDeCondicao, type MudancaDoEstado } from "./estado-atual";
+import type { MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
 import type { MudancaDaFichaCompleta } from "./ficha-completa";
@@ -159,7 +159,9 @@ export type {
   NovaFicha,
   NovoPersonagem,
 } from "./personagens";
+export type { CondicaoDescrita } from "./condicoes";
 export type { EstadoDescrito, MudancaDoEstado } from "./estado-atual";
+export type { UsosDaFicha, UsosDescritos } from "./usos";
 export type {
   AtributoDaFicha,
   Calculo,
@@ -321,6 +323,10 @@ export interface Acoes {
   retirarDoInventario(id: string, linha: string): Resultado;
   /** PV atuais, PV temporários e condições da Ficha em uso. Só o que for dado muda. */
   alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado;
+  /** Tira o `dano`, já com resistências e metades, dos PV temporários e, depois, dos atuais. */
+  receberDano(id: string, dano: number): Resultado;
+  /** Soma a `cura` aos PV atuais, até o máximo. Os temporários não mudam. */
+  receberCura(id: string, cura: number): Resultado;
   /** Cria outro, independente do original. */
   duplicarPersonagem(id: string): ResultadoDaCriacao;
   /** Como `escolherImagemDaNota`. */
@@ -469,8 +475,8 @@ export interface Consultas {
   formularioDaFicha(): readonly Campo[];
   /** Os valores do formulário; `null` se o Personagem não usa uma Ficha simples. */
   rascunhoDaFicha(id: string): Rascunho | null;
-  /** Todas as que podem ser marcadas em uma Ficha. */
-  condicoes(): readonly Opcao<Condicao>[];
+  /** Todas as que podem ser marcadas em uma Ficha, com o texto de cada uma. */
+  condicoes(): readonly CondicaoDescrita[];
   /** Os da Campanha aberta, em ordem alfabética. */
   mapas(): readonly Mapa[];
   mapa(id: string): Mapa | null;
@@ -682,6 +688,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarNoInventario: (id, linha, mudanca) => personagens.alterarNoInventario(id, linha, mudanca),
       retirarDoInventario: (id, linha) => personagens.retirarDoInventario(id, linha),
       alterarEstado: (id, mudanca) => personagens.alterarEstado(id, mudanca),
+      receberDano: (id, dano) => personagens.receberDano(id, dano),
+      receberCura: (id, cura) => personagens.receberCura(id, cura),
       duplicarPersonagem: (id) => personagens.duplicar(id),
       escolherImagemDoPersonagem: (id, origem) =>
         naFila(() => personagens.escolherImagem(id, origem)),
@@ -735,7 +743,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       magiasParaAFicha: (id, filtro = {}) => personagens.procurarMagias(id, filtro),
       formularioDaFicha: () => camposDaFichaSimples,
       rascunhoDaFicha: (id) => personagens.rascunhoDaFicha(id),
-      condicoes: () => opcoesDeCondicao,
+      condicoes: () => condicoesDescritas,
       mapas: () => mapas.lista,
       mapa: (id) => mapas.achar(id),
       marcadores: (mapa, filtro) => mapas.marcadores.listar(mapa, filtro),

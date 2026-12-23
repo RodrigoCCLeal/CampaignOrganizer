@@ -632,7 +632,7 @@ describe("as magias no resto do app e no arquivo", () => {
     await reabrir(...itensDeTeste);
     expect(magias("x")).toHaveLength(1);
     expect(ficha("x").inventario).toEqual(antes.inventario);
-    expect(arquivo().versaoDoFormato).toBe(10);
+    expect(arquivo().versaoDoFormato).toBe(11);
   });
 
   const luzDoArquivo = { magia: "magia:light", preparada: false };

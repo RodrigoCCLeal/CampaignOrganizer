@@ -21,7 +21,7 @@ import {
   type MudancaDasMagias,
 } from "./magias-da-ficha";
 import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "./dnd5e";
-import { estadoInicial, regraDoEstado, type EstadoAtual } from "./estado-atual";
+import { camposDoEstado, estadoInicial, type EstadoAtual } from "./estado-atual";
 import type { Nomear } from "./efeitos";
 import {
   ehDaBiblioteca,
@@ -54,6 +54,7 @@ import {
   type ItemGuardado,
   type TipoDaBiblioteca,
 } from "./tipos-da-biblioteca";
+import { regraDosGastos, type Gastos } from "./usos";
 import { problemaDoFixado, regraDosFixados, type Fixados } from "./valor-fixado";
 
 /**
@@ -83,7 +84,11 @@ export interface FichaCompleta {
   readonly moedas: Moedas;
   /** Também os de valores que o Personagem não tem mais, porque podem voltar. */
   readonly fixados: Fixados;
-  readonly estado: EstadoAtual;
+  readonly estado: EstadoDaFichaCompleta;
+}
+
+export interface EstadoDaFichaCompleta extends EstadoAtual {
+  readonly gastos: Gastos;
 }
 
 export const fichaEmBranco: FichaCompleta = {
@@ -99,7 +104,7 @@ export const fichaEmBranco: FichaCompleta = {
   inventario: [],
   moedas: semMoedas,
   fixados: {},
-  estado: estadoInicial,
+  estado: { ...estadoInicial, gastos: {} },
 };
 
 /** Só o que for dado muda. `null` volta a ser algo por escolher. */
@@ -177,7 +182,7 @@ const regraDaFichaCompleta = objeto({
   inventario: regraDoInventario,
   moedas: regraDasMoedas,
   fixados: regraDosFixados,
-  estado: regraDoEstado,
+  estado: objeto({ ...camposDoEstado, gastos: regraDosGastos }),
 });
 
 export function ehFichaCompleta(valor: unknown): valor is FichaCompleta {

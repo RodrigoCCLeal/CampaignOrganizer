@@ -917,7 +917,7 @@ describe("o arquivo", () => {
     equipar("x", "equipamento:dagger");
     await reabrir();
     expect(linhas("x")).toHaveLength(1);
-    expect(arquivo().versaoDoFormato).toBe(10);
+    expect(arquivo().versaoDoFormato).toBe(11);
   });
 
   const espada = {

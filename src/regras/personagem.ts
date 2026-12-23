@@ -43,11 +43,16 @@ export function ehTipoDePersonagem(valor: unknown): valor is TipoDePersonagem {
   return valor === "pc" || valor === "npc";
 }
 
+/** Um estado que não é um objeto fica como está, para o arquivo ser dado como danificado. */
+function comGastos(estado: unknown): unknown {
+  return ehObjeto(estado) ? { ...estado, gastos: {} } : estado;
+}
+
 /** Sem `resumir`, que depende da Biblioteca: veja `Personagens`. */
 export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 10,
+  versao: 11,
   campo: "personagens",
   ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta }) =>
     ehTipoDePersonagem(tipo) &&
@@ -60,7 +65,8 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira; até a
   // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca; até a 5, a
   // Ficha completa não tinha conteúdo; na 6, ela não tinha subclasse, antecedente nem outras escolhas;
-  // até a 7, nem Valores fixados; até a 8, nem inventário; até a 9, nem magias.
+  // até a 7, nem Valores fixados; até a 8, nem inventário; até a 9, nem magias; até a 10, nem o
+  // que foi gasto dos espaços de magia e dos recursos.
   migrar: (personagem, versao) => ({
     ...personagem,
     ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
@@ -68,14 +74,15 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
     ...(versao <= 5 && { fichaCompleta: null }),
     // Com limites: o que uma versão já traz não pode ser esvaziado.
     ...(versao >= 6 &&
-      versao <= 9 &&
+      versao <= 10 &&
       ehObjeto(personagem.fichaCompleta) && {
         fichaCompleta: {
           ...personagem.fichaCompleta,
           ...(versao === 6 && { subclasses: {}, antecedente: null, decisoes: [] }),
           ...(versao <= 7 && { fixados: {} }),
           ...(versao <= 8 && { inventario: [], moedas: semMoedas }),
-          magias: [],
+          ...(versao <= 9 && { magias: [] }),
+          estado: comGastos(personagem.fichaCompleta.estado),
         },
       }),
   }),

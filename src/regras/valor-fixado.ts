@@ -67,6 +67,11 @@ function regraDoValor(chave: string): Regra | null {
   return tem(chave.slice(separador + 1)) ? regra : null;
 }
 
+/** Se alguma Ficha pode ter um valor com esta chave. */
+export function ehChaveDeValor(chave: string): boolean {
+  return regraDoValor(chave) !== null;
+}
+
 /** O que há de errado em fixar o valor em `fixado`, como "deve ser um número inteiro"; `null` se nada. */
 export function problemaDoFixado(chave: string, fixado: number): string | null {
   const regra = regraDoValor(chave);

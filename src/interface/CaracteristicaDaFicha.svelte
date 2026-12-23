@@ -3,9 +3,7 @@
   import TextoParaLer from "./TextoParaLer.svelte";
 
   /** Uma Ficha de nível alto tem dezenas: o texto só é desenhado quando aberto. */
-  let { nome, texto }: TextoDaFicha = $props();
-
-  let aberta = $state(false);
+  let { nome, texto, aberta = $bindable(false) }: TextoDaFicha & { aberta?: boolean } = $props();
 </script>
 
 <details bind:open={aberta}>

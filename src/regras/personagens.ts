@@ -11,7 +11,14 @@ import {
   type FiltroDeMagias,
   type MagiaParaAFicha,
 } from "./descricao-das-magias";
-import { mudarEstado, type MudancaDoEstado } from "./estado-atual";
+import {
+  mudarEstado,
+  receberCura,
+  receberDano,
+  type EstadoAtual,
+  type EstadoMudado,
+  type MudancaDoEstado,
+} from "./estado-atual";
 import {
   fichaEmBranco,
   mudarFichaCompleta,
@@ -54,6 +61,7 @@ import type { Pasta, Portas } from "./portas";
 import { falha, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
 import { contem } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
+import { mudarGastos, type Gastos } from "./usos";
 
 export interface NovoPersonagem {
   readonly tipo: TipoDePersonagem;
@@ -289,19 +297,39 @@ export class Personagens {
     return this.#colecao.trocar({ ...achado.item, fichaCompleta: mudada.ficha });
   }
 
-  alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado {
+  alterarEstado(id: string, { gastos, ...mudanca }: MudancaDoEstado): Resultado {
+    return this.#mudarEstado(id, (estado, pvMaximos) => mudarEstado(estado, pvMaximos, mudanca), gastos);
+  }
+
+  receberDano(id: string, dano: number): Resultado {
+    return this.#mudarEstado(id, (estado, pvMaximos) => receberDano(estado, pvMaximos, dano));
+  }
+
+  receberCura(id: string, cura: number): Resultado {
+    return this.#mudarEstado(id, (estado, pvMaximos) => receberCura(estado, pvMaximos, cura));
+  }
+
+  /** O da Ficha em uso, simples ou completa. */
+  #mudarEstado(
+    id: string,
+    mudar: <Estado extends EstadoAtual>(estado: Estado, pvMaximos: number | null) => EstadoMudado<Estado>,
+    gastos?: Gastos,
+  ): Resultado {
     const achado = this.#colecao.localizar(id);
     if (!achado.ok) return achado;
     const { item } = achado;
     const simples = fichaSimplesEmUso(item);
     if (simples) {
-      const mudado = mudarEstado(simples.estado, simples.dados.pv.media, mudanca);
+      if (gastos) return semFichaCompleta;
+      const mudado = mudar(simples.estado, simples.dados.pv.media);
       if (!mudado.ok) return mudado;
       return this.#colecao.trocar({ ...item, fichaSimples: { ...simples, estado: mudado.estado } });
     }
     const completa = item.fichaCompleta ?? fichaEmBranco;
-    const { pv } = descreverFichaCompleta(completa, this.#biblioteca, false);
-    const mudado = mudarEstado(completa.estado, pv.valor, mudanca);
+    const { pv, usos } = descreverFichaCompleta(completa, this.#biblioteca, false);
+    const gastou = mudarGastos(completa.estado.gastos, gastos ?? {}, usos);
+    if (!gastou.ok) return gastou;
+    const mudado = mudar({ ...completa.estado, gastos: gastou.gastos }, pv.valor);
     if (!mudado.ok) return mudado;
     return this.#colecao.trocar({ ...item, fichaCompleta: { ...completa, estado: mudado.estado } });
   }

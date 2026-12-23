@@ -126,7 +126,7 @@
   </section>
 {/if}
 
-<EstadoAtual {id} estado={ficha.estado} />
+<EstadoAtual {id} estado={ficha.estado} usos={ficha.usos} />
 
 <section aria-labelledby={`${base}-principais`}>
   <h3 id={`${base}-principais`}>Valores principais</h3>
