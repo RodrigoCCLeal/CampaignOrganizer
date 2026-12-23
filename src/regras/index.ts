@@ -235,6 +235,12 @@ export {
   type Trecho,
 } from "./texto-formatado";
 export { chaveNaBiblioteca } from "./tipos-da-biblioteca";
+/** Para a ferramenta de conversão dos livros (`ferramentas/conversao`), que fica fora do app. */
+export { ehTextoFormatado } from "./texto-formatado";
+export { comSinal, modificador, proficienciaPorDesafio } from "./dnd5e";
+export { escreverProblema, type Lugar } from "./esquema";
+export { problemasDoPacote, type ProblemaDoPacote } from "./pacote";
+export { itensCitadosNosDados } from "./tipos-da-biblioteca";
 export type {
   AtributoDoItem,
   CaracteristicaDescrita,

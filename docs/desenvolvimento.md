@@ -11,8 +11,9 @@ Todos na raiz do repositório.
 | Comando | O que faz |
 | --- | --- |
 | `npm run dev` | Abre o app em desenvolvimento, com recarga automática |
-| `npm test` | Roda os testes do módulo de regras |
-| `npm run check` | Verifica o isolamento do módulo de regras e os tipos de regras, testes e interface |
+| `npm test` | Roda os testes do módulo de regras e da conversão dos livros |
+| `npm run check` | Verifica o isolamento do módulo de regras e os tipos de regras, ferramentas, testes e interface |
+| `npm run livros` | Converte os livros do Mestre em Pacotes: veja [Conversão dos livros](conversao-dos-livros.md) |
 | `npm run build` | Gera `src-tauri/target/release/campaign-organizer.exe`, sem instalador |
 
 `npm run dev` usa um servidor do Vite em `127.0.0.1:1420`, só durante o desenvolvimento. No executável, a interface vai embutida e não há servidor. Não abra o `.exe` de `target/debug` sozinho: ele depende desse servidor.
@@ -26,6 +27,8 @@ Todos na raiz do repositório.
 | `src-tauri/` | Camada nativa, em Rust |
 | `pacotes/` | Pacotes que acompanham o app, embutidos no executável |
 | `testes/regras/` | Testes, que usam só a interface pública do módulo de regras |
+| `testes/conversao/` | Testes da conversão dos livros, só pela interface pública dela |
+| `ferramentas/conversao/` | A [conversão dos livros](conversao-dos-livros.md) em Pacotes, fora do app |
 | `scripts/` | Verificações usadas por `npm run check` |
 
 `criarModuloDeRegras(portas)` recebe o que vem de fora (`src/regras/portas.ts`: armazenamento, relógio, gerador de ids e o texto dos Pacotes que acompanham o app) e devolve:
@@ -121,6 +124,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - O campo dos Efeitos é um só (`campoDosEfeitos`, `src/regras/formulario-dos-efeitos.ts`), usado no item, nas características e dentro das opções de uma escolha. Ele não tem a forma exata dos dados: `abrirEfeitos` e `fecharEfeitos` convertem as quantidades, os usos e os recursos que tomam o lugar de outro (nos dados, a mesma chave; no formulário, `substitui`). Um tipo de Efeito novo precisa entrar nele e nos testes, que abrem e salvam todos os itens do SRD e exigem dados idênticos.
 - O Mestre nunca vê a chave de um recurso, de uma escolha ou de uma opção: `acoes.completarRascunho` a cria (`proprio-<id>`), e mudar o nome ou a ordem não a troca, porque as Fichas guardam por ela as escolhas e os Valores fixados. Um formulário aberto deve chamá-la a cada mudança. Duplicar um item próprio dá chaves novas; a cópia de um item de Pacote mantém as dele. Uma chave dessas que perdeu o dono (`ehChaveGerada`) não pode aparecer em uma mensagem.
 - `consultas.formularioDaBiblioteca(tipo, rascunho)` depende do rascunho: um Efeito pode citar outro do mesmo item, da classe da subclasse ou da raça da sub-raça. Talento, antecedente e item mágico podem usar as opções de uma escolha de qualquer item.
+- Os Pacotes dos livros são feitos em lotes, fora do app: o fluxo inteiro está em [Conversão dos livros](conversao-dos-livros.md). `problemasDoPacote` faz a mesma conferência de `lerPacote`, mas devolve todos os problemas, cada um com o seu item.
 - `pacotes/srd-5.1.json` é o recorte do SRD 5.1, com tradução própria. A `atribuicao` é exigida pela CC-BY-4.0 e aparece na Biblioteca e em cada item: não a retire. `testes/regras/srd.test.ts` confere os números com os publicados.
 
 ## Fichas

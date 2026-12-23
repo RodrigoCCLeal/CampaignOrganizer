@@ -8,6 +8,7 @@
     "dev:interface": "vite",
     "build": "tauri build",
     "build:interface": "vite build",
+    "livros": "node ferramentas/conversao/principal.mjs",
     "test": "vitest run",
     "check": "npm run check:regras && npm run check:testes && npm run check:interface",
     "check:regras": "node scripts/verificar-isolamento-das-regras.mjs && tsc -p tsconfig.regras.json",

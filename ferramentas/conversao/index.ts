@@ -1,0 +1,266 @@
+/**
+ * Transforma os livros do Mestre em Pacotes, em lotes que podem ser interrompidos e retomados.
+ * O uso está em docs/conversao-dos-livros.md. Aqui não há acesso a disco nem a PDF: quem chama
+ * (`principal.mjs` ou um teste) entrega os arquivos.
+ */
+import { ErroDeConversao, gravarJson, lerLista, type Arquivos } from "./arquivos";
+import { Glossario, type TermoDoLote } from "./glossario";
+import { idDe, type ItemEscrito } from "./itens";
+import type { Livro } from "./livros";
+import { Lotes, mudouDepoisDePronto, type LimitesDoLote, type Lote } from "./lotes";
+import {
+  Paginas,
+  type ConferenciaDasPaginas,
+  type CorrecaoConferida,
+  type PaginaExtraida,
+} from "./paginas";
+import {
+  escreverRelatorio,
+  montarRelatorio,
+  type OpcoesDoRelatorio,
+  type Relatorio,
+} from "./relatorio";
+import { suspeitasDoItem, type Suspeita } from "./suspeitas";
+import { TextoDoLivro } from "./texto-do-livro";
+import {
+  caminhoDoPacote,
+  escreverPacote,
+  lerNaBiblioteca,
+  problemasDosItens,
+  versaoDoPacote,
+  type ProblemaDoItem,
+} from "./validacao";
+
+export { ErroDeConversao, type Arquivos } from "./arquivos";
+export { LIVRO_DO_GLOSSARIO, livros, type Livro } from "./livros";
+export { descreverLote, descreverSuspeita } from "./relatorio";
+
+export interface PortasDaConversao {
+  readonly arquivos: Arquivos;
+  readonly livros: readonly Livro[];
+  /** O id do livro de onde vêm os termos do glossário. */
+  readonly livroDeReferencia: string;
+  /** O texto dos Pacotes que acompanham o app. */
+  readonly pacotesDoAplicativo: readonly string[];
+  readonly agora: () => Date;
+}
+
+/** O que a conferência de um lote achou. */
+export interface ConferenciaDoLote {
+  readonly faltando: readonly string[];
+  /** O que faria o app recusar o Pacote, e as correções que não se aplicam às páginas do lote. */
+  readonly problemas: readonly ProblemaDoItem[];
+  /** O que o app aceitaria, mas pode estar errado, sem as já aceitas. Só dos itens sem problemas. */
+  readonly suspeitas: readonly Suspeita[];
+}
+
+/** Uma suspeita que alguém conferiu e está certa como está. */
+export interface SuspeitaAceita {
+  readonly suspeita: string;
+  readonly item: string;
+  readonly texto: string;
+  readonly motivo: string;
+}
+
+export interface PacoteJuntado {
+  readonly caminho: string;
+  readonly versao: number;
+  readonly itens: number;
+  /** Falso se já havia um Pacote igual. */
+  readonly mudou: boolean;
+  /** Os lotes que ainda não entraram. */
+  readonly porFazer: readonly string[];
+}
+
+export type Conversao = ReturnType<typeof criarConversao>;
+
+function correcoesPerdidas(lotes: Lotes, { de, ate }: Lote): readonly ProblemaDoItem[] {
+  return lotes.paginas.correcoes
+    .filter(({ pagina, problema }) => problema !== null && pagina >= de && pagina <= ate)
+    .map(({ pagina, trecho, problema }) => ({
+      item: null,
+      texto: `a correção de “${trecho}”, na página ${pagina}, não foi aplicada: ${problema}`,
+    }));
+}
+
+export function criarConversao(portas: PortasDaConversao) {
+  const { arquivos, livros } = portas;
+
+  const livroDe = (id: string): Livro => {
+    const livro = livros.find((outro) => outro.id === id);
+    if (livro) return livro;
+    throw new ErroDeConversao(
+      `Não há o livro “${id}”. Os livros são: ${livros.map((outro) => outro.id).join(", ")}.`,
+    );
+  };
+  const paginasDe = (id: string) => new Paginas(arquivos, livroDe(id));
+  const lotesDe = (id: string) => new Lotes(arquivos, livroDe(id));
+
+  const lerGlossario = () => new Glossario(arquivos, livros, portas.livroDeReferencia);
+
+  const aceitasDe = (id: string) =>
+    lerLista<SuspeitaAceita>(arquivos, `${livroDe(id).id}/aceitas.json`, {
+      suspeita: "texto",
+      item: "texto",
+      texto: "texto",
+      motivo: "texto",
+    });
+
+  const conferir = (idDoLivro: string, lotes: Lotes, lote: Lote): ConferenciaDoLote => {
+    const livro = livroDe(idDoLivro);
+    const itens = lotes.itens(lote.id);
+    const dosItens = problemasDosItens(livro, itens);
+    const recusados = new Set(dosItens.map(({ item }) => item));
+    const problemas = [...dosItens, ...correcoesPerdidas(lotes, lote)];
+    const aceitas = new Set(aceitasDe(idDoLivro).map(({ suspeita }) => suspeita));
+    const glossario = lerGlossario();
+    const texto = new TextoDoLivro(lotes.textoCorrido(lote), glossario.uniformizador(livro));
+    const { vocabulario } = lotes;
+    const aceitaveis = itens.filter((item) => !recusados.has(idDe(item)));
+    const suspeitas = aceitaveis.flatMap((item) =>
+      suspeitasDoItem(item, {
+        livro,
+        lote,
+        texto,
+        vocabulario,
+        glossario,
+        esperado: lotes.esperado(idDe(item)),
+      }),
+    );
+    return {
+      faltando: lote.faltando,
+      problemas,
+      suspeitas: suspeitas.filter(({ id }) => !aceitas.has(id)),
+    };
+  };
+
+  /** Um item que está em dois lotes entra uma vez só. */
+  const itensConvertidos = (id: string): readonly ItemEscrito[] => {
+    const lotes = lotesDe(id);
+    const itens = lotes.lista.flatMap((lote) => lotes.itens(lote.id));
+    return [...new Map(itens.map((item) => [idDe(item), item])).values()];
+  };
+
+  return {
+    guardarTexto(livro: string, paginas: readonly PaginaExtraida[]): void {
+      Paginas.guardar(arquivos, livroDe(livro), paginas);
+    },
+    /** `pagina` é a impressa. O texto já vem com as correções anotadas. */
+    textoDaPagina: (livro: string, pagina: number): string => paginasDe(livro).texto(pagina),
+    conferirPaginas: (livro: string): ConferenciaDasPaginas => paginasDe(livro).conferir(),
+    correcoes: (livro: string): readonly CorrecaoConferida[] => paginasDe(livro).correcoes,
+
+    /** Cria lotes para os itens de `esperados.json` que ainda não estão em nenhum. */
+    dividir(livro: string, limites?: LimitesDoLote): readonly Lote[] {
+      const novos = lotesDe(livro).dividir(limites);
+      return lotesDe(livro).lista.filter(({ id }) => novos.includes(id));
+    },
+    lotes: (livro: string): readonly Lote[] => lotesDe(livro).lista,
+    /** Os itens de `esperados.json` que `dividir` ainda não pôs em um lote. */
+    semLote: (livro: string): readonly string[] => lotesDe(livro).semLote.map(({ id }) => id),
+    /** O primeiro que não está pronto; `null` se todos estão. */
+    proximo: (livro: string): Lote | null =>
+      lotesDe(livro).lista.find(({ situacao }) => situacao !== "pronto") ?? null,
+    textoDoLote(livro: string, lote: string): string {
+      const lotes = lotesDe(livro);
+      return lotes.texto(lotes.achar(lote));
+    },
+    /** Os do glossário e os nomes de itens de outros livros que aparecem no texto do lote. */
+    termosDoLote(livro: string, lote: string): readonly TermoDoLote[] {
+      const lotes = lotesDe(livro);
+      return lerGlossario().termosEm(lotes.textoCorrido(lotes.achar(lote)), livroDe(livro));
+    },
+    /** Os itens escritos, já como vão para o Pacote. */
+    itensDoLote: (livro: string, lote: string): readonly ItemEscrito[] => lotesDe(livro).itens(lote),
+    conferirLote(livro: string, lote: string): ConferenciaDoLote {
+      const lotes = lotesDe(livro);
+      return conferir(livro, lotes, lotes.achar(lote));
+    },
+    /** Confere e, se não houver nada a resolver, registra que o lote está pronto. */
+    concluir(livro: string, id: string): ConferenciaDoLote & { readonly concluido: boolean } {
+      const lotes = lotesDe(livro);
+      const lote = lotes.achar(id);
+      const conferencia = conferir(livro, lotes, lote);
+      const { faltando, problemas, suspeitas } = conferencia;
+      const concluido = faltando.length + problemas.length + suspeitas.length === 0;
+      if (concluido) lotes.concluir(lote, portas.agora());
+      return { ...conferencia, concluido };
+    },
+
+    /** Registra que alguém conferiu a suspeita com o livro e ela está certa como está. */
+    aceitar(livro: string, suspeita: string, motivo: string): void {
+      if (!motivo.trim()) throw new ErroDeConversao("Escreva o motivo de aceitar a suspeita.");
+      const lotes = lotesDe(livro);
+      const achada = lotes.lista
+        .flatMap((lote) => conferir(livro, lotes, lote).suspeitas)
+        .find(({ id }) => id === suspeita);
+      if (!achada) throw new ErroDeConversao(`Não há uma suspeita “${suspeita}” em aberto.`);
+      const { item, texto } = achada;
+      gravarJson(arquivos, `${livro}/aceitas.json`, [...aceitasDe(livro), { suspeita, item, texto, motivo }]);
+    },
+    aceitas: (livro: string): readonly SuspeitaAceita[] => aceitasDe(livro),
+
+    /** Junta os lotes prontos no Pacote do livro, se o app o aceitar. */
+    async juntar(id: string): Promise<PacoteJuntado> {
+      const livro = livroDe(id);
+      const lotes = lotesDe(id);
+      const todos = lotes.lista;
+      const mudados = todos.filter(({ situacao }) => mudouDepoisDePronto(situacao));
+      if (mudados.length > 0) {
+        const quais = mudados.map((lote) => lote.id).join(", ");
+        throw new ErroDeConversao(`Mudou depois de concluído: ${quais}. Confira e conclua de novo.`);
+      }
+      const prontos = todos.filter(({ situacao }) => situacao === "pronto");
+      if (prontos.length === 0) throw new ErroDeConversao(`${livro.titulo} não tem nenhum lote pronto.`);
+      // O glossário e os nomes dos outros livros mudam sem o lote mudar.
+      const pendentes = prontos.filter((lote) => {
+        const { problemas, suspeitas } = conferir(id, lotes, lote);
+        return problemas.length + suspeitas.length > 0;
+      });
+      if (pendentes.length > 0) {
+        const quais = pendentes.map((lote) => lote.id).join(", ");
+        throw new ErroDeConversao(`Há o que resolver em lotes prontos: ${quais}. Confira cada um.`);
+      }
+      const itens = prontos.flatMap((lote) => lotes.itens(lote.id));
+
+      const caminho = caminhoDoPacote(livro);
+      const anterior = arquivos.ler(caminho);
+      const versaoAnterior = versaoDoPacote(arquivos, livro);
+      const mudou = anterior !== escreverPacote(livro, versaoAnterior, itens);
+      const versao = mudou ? versaoAnterior + 1 : versaoAnterior;
+      const pacote = escreverPacote(livro, versao, itens);
+
+      const problemas = problemasDosItens(livro, itens);
+      if (problemas.length > 0) {
+        const escritos = problemas.map(({ item, texto }) => `\n  ${item ?? "Pacote"}: ${texto}`);
+        throw new ErroDeConversao(`O Pacote não serve:${escritos.join("")}`);
+      }
+      const recusa = await lerNaBiblioteca(pacote, itens, portas.pacotesDoAplicativo);
+      if (recusa) throw new ErroDeConversao(`O Pacote não serve: ${recusa}`);
+
+      if (mudou) arquivos.gravar(caminho, pacote);
+      const porFazer = todos.filter((lote) => !prontos.includes(lote)).map((lote) => lote.id);
+      return { caminho, versao, itens: itens.length, mudou, porFazer };
+    },
+
+    /** Confere o livro inteiro e grava o relatório na pasta dele. */
+    async relatorio(id: string, { sorteio = 1 }: OpcoesDoRelatorio = {}): Promise<Relatorio> {
+      const livro = livroDe(id);
+      const lotes = lotesDe(id);
+      const conferidos = lotes.lista.map((lote) => conferir(id, lotes, lote));
+      const relatorio = await montarRelatorio({
+        livro,
+        lotes,
+        convertidos: livros
+          .filter((outro) => arquivos.ler(`${outro.id}/lotes.json`) !== null)
+          .map((outro) => ({ livro: outro, itens: itensConvertidos(outro.id) })),
+        pacotesDoAplicativo: portas.pacotesDoAplicativo,
+        problemas: conferidos.flatMap(({ problemas }) => problemas),
+        suspeitas: conferidos.flatMap(({ suspeitas }) => suspeitas),
+        sorteio,
+      });
+      arquivos.gravar(relatorio.caminho, escreverRelatorio(relatorio, { livro, lotes }, aceitasDe(id)));
+      return relatorio;
+    },
+  };
+}

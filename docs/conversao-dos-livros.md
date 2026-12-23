@@ -1,0 +1,132 @@
+# Conversão dos livros
+
+Como os livros do Mestre, em PDF, viram Pacotes. A ferramenta fica em `ferramentas/conversao/`, fora do app, e roda sem internet com `npm run livros -- <comando>`. Sem comando, ela lista todos.
+
+Precisa do Python com o PyMuPDF (`pymupdf`), que lê os PDFs. O `pdftotext` não serve: embaralha os acentos do Caldeirão de Tasha.
+
+## O que nunca sai de `livros/`
+
+O texto dos livros é só para uso pessoal. Tudo o que a ferramenta grava fica em `livros/conversao/`, que o Git ignora; ela recusa gravar fora dali. Vale também para o que você escrever: nenhum trecho de livro entra em commit, teste, issue, documentação ou serviço externo. Os testes usam texto inventado. Os PDFs nunca são alterados.
+
+## Quem faz o quê
+
+| A ferramenta | Quem converte (o agente) |
+| --- | --- |
+| Extrai o texto de cada página, na ordem de leitura, com a página impressa | Confere na imagem da página o que parecer estranho |
+| Divide em lotes os itens esperados | Escreve a lista de esperados, a partir do índice e das listas do livro |
+| Prepara o texto e os termos de cada lote | Lê o texto e escreve os itens no formato do Pacote |
+| Valida, aponta suspeitas e registra o que está pronto | Corrige, ou aceita a suspeita com um motivo |
+| Junta os lotes prontos no Pacote e faz o relatório | Confere a amostra com o livro e importa o Pacote no app |
+
+## Passo a passo
+
+1. `extrair <livro>` grava o texto. Já foi feito para todos os que têm texto; repetir só é preciso se `extrair.py` mudar. Um PDF só de imagens é recusado, para não apagar um texto lido por OCR.
+2. `paginas <livro>` compara o número impresso em cada página com o esperado. As divergências devem ser só números soltos lidos na margem.
+3. Escreva os itens do trecho em `<livro>/esperados.json`. Faça isso antes de converter, e a partir do índice do livro: é essa lista que mostra o que faltou.
+4. `dividir <livro>` cria os lotes do que ainda não tem um. Os que já existem não mudam, e por isso a lista pode crescer de uma issue para outra. Enquanto houver itens sem lote, os comandos avisam.
+5. `proximo <livro>` prepara o primeiro lote que não está pronto e diz que arquivo ler e qual escrever. `lote <livro> <lote>` prepara um escolhido.
+6. Escreva os itens em `<livro>/lotes/<lote>.json`. Pode ser aos poucos: o lote fica "em andamento" e diz o que falta.
+7. `conferir <livro> <lote>` lista tudo o que há a resolver. `concluir` faz o mesmo e, sem nada a resolver, registra o lote como pronto.
+8. `juntar <livro>` grava `<livro>/pacote.json` com os lotes prontos. Antes, confere todos de novo: um termo novo no glossário pode criar suspeitas em um lote que continua "pronto".
+9. `relatorio <livro>` grava `<livro>/relatorio.md`. Confira cada item da amostra com o livro (`imagem <livro> <página>` gera a imagem) e corrija o que achar. Se achar um erro, sorteie outra com `--sorteio 2`.
+10. Importe o Pacote no app, pela tela da Biblioteca.
+
+Para continuar em outra sessão, rode `situacao <livro>` e depois `proximo <livro>`. Nada depende da sessão anterior: um lote é "pronto" enquanto os itens, o texto das páginas e a lista de esperados dele forem os mesmos de quando foi concluído. Se algo mudar, ele aparece como mudado, volta a ser o próximo e impede `juntar`, até ser concluído de novo.
+
+## Arquivos
+
+Em `livros/conversao/`. Os escritos à mão são conferidos: um campo faltando ou com o nome errado é apontado.
+
+| Arquivo | Quem escreve | Conteúdo |
+| --- | --- | --- |
+| `glossario.json` | agente | `ingles`, `portugues`, `categoria` e, se houver, `tipo`, `pagina`, `evitar`, `obs` |
+| `<livro>/texto.json` | ferramenta | O texto extraído, por página do PDF |
+| `<livro>/esperados.json` | agente | `grupo`, `tipo`, `nome`, `nomeOriginal`, `pagina` e, se houver, `ate`, `confere` |
+| `<livro>/correcoes.json` | agente | `pagina`, `trecho`, `correto`, `motivo` |
+| `<livro>/lotes.json`, `progresso.json`, `aceitas.json` | ferramenta | Os lotes, o que foi concluído e as suspeitas aceitas |
+| `<livro>/lotes/<lote>.txt` | ferramenta | O que ler para converter o lote |
+| `<livro>/lotes/<lote>.json` | agente | Os itens |
+| `<livro>/pacote.json`, `relatorio.md`, `paginas/` | ferramenta | O Pacote, o relatório e as imagens |
+
+Em `esperados.json`:
+
+- `grupo` separa assuntos em lotes diferentes e dá nome a eles (`magias` gera `magias-01`).
+- `pagina` é a impressa em que o item começa, e vira a da Referência. `ate` é a última; sem ela, a ferramenta inclui a página seguinte.
+- `confere` são valores que outra parte do livro diz do item, pelo caminho: `{ "dados.nivel": 3, "dados.classes": ["wizard"] }`, das listas de magias. Assim, a descrição e a lista se conferem.
+
+`correcoes.json` é o lugar dos erros conhecidos do livro, de tradução ou de impressão. O `trecho` tem de aparecer uma só vez na página. O texto já chega corrigido ao lote, e o relatório lista cada correção com o motivo; uma que não se aplica impede de concluir os lotes daquela página. Já estão anotadas as do Dragão Vermelho Adulto (Manual dos Monstros), as dos limites de XP dos níveis 11 e 15 (Guia do Mestre) e a do equipamento do bárbaro (Livro do Jogador).
+
+## Como escrever um item
+
+O formato é o do Pacote (veja [Biblioteca e Pacotes](desenvolvimento.md#biblioteca-e-pacotes)), com uma facilidade: um `texto` pode ser uma só string. Cada linha é um parágrafo, `# ` começa um título, `- ` é uma linha de lista e `**` marca o negrito. No equipamento inicial de uma classe, `texto` é um texto comum.
+
+- **Chave**: a do nome em inglês, como no SRD do app: minúsculas e hifens, sem apóstrofos nem o que está entre parênteses. "Smith’s Tools" é `smiths-tools`. É ela que faz o mesmo item de dois livros ser um só; a ferramenta aponta a que for diferente. Os livros em português não trazem o nome em inglês: use o da edição original.
+- **Texto**: fiel ao livro, inclusive nos erros de português. De um livro em inglês, traduza com os termos do lote.
+- **O que entra**: as regras e a descrição do item. Ficam de fora os quadros, as listas de nomes próprios e a ambientação da raça ou da classe.
+- **Tabelas**: o app não as tem. Viram um título e uma lista ("Segunda coluna: valor"). O que a tabela da classe diz e não é característica entra na característica a que se refere.
+- **Efeitos**: só o que vale sempre. O que depende de uma situação, como estar em fúria, fica no texto. Usos que aumentam com o nível são o mesmo `recurso` repetido com `nivel`.
+- **Opções dentro de uma característica** são uma `escolha`, mesmo sem Efeitos: a Ficha guarda qual foi feita.
+- O texto dos itens de um livro em português pode ser copiado de `texto.json` por um script seu, em vez de digitado: sai mais fiel e muito mais rápido. Guarde o script em `livros/conversao/`; o da prova, `livro-do-jogador/converter.py`, é só para ler como exemplo: rodá-lo troca `esperados.json` pela lista dele.
+
+## Problemas e suspeitas
+
+Os **problemas** vêm do módulo de regras (`problemasDoPacote`, a mesma conferência de `lerPacote`, sem o limite de três). Ao juntar, o Pacote ainda é importado em uma Biblioteca de memória, com o SRD do app. Nenhuma regra de formato é repetida na ferramenta.
+
+As **suspeitas** são o que o app aceitaria, mas pode estar errado:
+
+| Suspeita | Quando aparece |
+| --- | --- |
+| Texto diferente do livro | Livro em português: uma frase, nome ou valor não está nas páginas do lote. Todos: um dado rolado não está nelas |
+| Coluna misturada | O começo e o fim da frase estão em lugares diferentes |
+| Campo vazio, texto cortado, palavra partida, caractere estranho | Restos da extração |
+| Número fora da faixa | Dado que não existe, distância que não vem de pés, média que não é a dos dados, ataque ou CD que não saem dos atributos do Inimigo |
+| Diferente da lista | Nome, página ou `confere` não batem com `esperados.json` |
+| Chave diferente | Não é a do nome em inglês |
+| Tradução divergente | Termo que o glossário manda evitar, item com outro nome em outro livro, inglês esquecido no texto |
+
+Cada uma tem um código. Corrija o item ou, se ele estiver certo, `aceitar <livro> <código> "<motivo>"`. A aceitação vale para aquela frase: se ela mudar, a suspeita volta. Uma citação de item que não existe não impede de concluir, porque ele pode estar em outro lote ou livro; o relatório lista todas.
+
+A ferramenta **não** percebe tudo, e por isso a amostra é conferida por uma pessoa ou por quem converte:
+
+- Um parágrafo esquecido no meio de um item não gera suspeita: ela só procura no livro o que foi escrito.
+- Um valor certo de outro item das mesmas páginas passa, como o alcance da magia ao lado.
+- Nível, escola e outros campos que não são texto só são comparados se estiverem em `confere`.
+
+## Glossário
+
+`glossario.json` vale para todos os livros e segue o Livro do Jogador; `pagina` é onde ele traz o termo. Acrescente os termos novos com a tradução de lá. Os do Manual dos Monstros e do Guia do Mestre só entram se o Livro do Jogador não os tiver.
+
+- `evitar` lista as outras traduções que os livros usam. O Caldeirão de Tasha, por exemplo, diz "salvaguarda" e "contundente". Troque-as pelas do glossário: a comparação com o livro já conta com a troca e com a do artigo.
+- `tipo` é para nomes de itens: a mesma palavra pode ser uma magia e um equipamento.
+- Os nomes de itens não precisam ser repetidos nele. A ferramenta usa os de `esperados.json` do Livro do Jogador e, depois, os dos livros mais antigos.
+
+## Livros
+
+O catálogo, com data de publicação e deslocamento, está em `ferramentas/conversao/livros.ts`. O deslocamento é a página do PDF menos a impressa. "Conferem" são as páginas em que o número impresso foi lido e é o esperado. Os lotes são uma estimativa, pela contagem de magias, Inimigos e itens mágicos no texto e pelos limites normais (5 páginas ou 12 itens).
+
+| Livro | Texto | Deslocamento | Conferem | Lotes |
+| --- | --- | --- | --- | --- |
+| `livro-do-jogador` | Ótimo | 1 | 310 de 317 | 70: 33 de magias, 37 do resto |
+| `manual-dos-monstros` | Bom | 0 | 348 de 351 | 80 |
+| `guia-do-mestre` | Bom | 1 | 310 de 322 | 30 |
+| `guia-de-xanathar` | Bom, com ruído de OCR | −1 | 176 de 191 | 25 |
+| `caldeirao-de-tasha` | Bom | 0 | 155 de 162 | 30 |
+| `monstros-do-multiverso` | Bom, em inglês, com ruído de OCR | 1 | 218 de 291 | 70 |
+| `guia-do-volo` | Bom; alguns títulos ilegíveis | 2 | 217 de 226 | 25 inteiro; menos, sem o que foi republicado |
+| `tomo-de-mordenkainen` | Bom, em inglês; títulos com letras separadas | 1 | 77 de 258 | 35 inteiro; menos, sem o que foi republicado |
+| `guia-de-van-richten` | Bom, em inglês; títulos ruins | 1 | 165 de 259 | 15 |
+| `maldicao-de-strahd` | Razoável, em inglês, com ruído de OCR | 1 | 62 de 258 | 8 de Inimigos e itens; os capítulos são Notas e Mapas, não Pacote |
+| `fizban-racas`, `-classes`, `-talentos`, `-magias` | Bom, mas tradução automática | 0 | sem número impresso | 6 nos quatro |
+| `baralho-das-surpresas` | Bom, em inglês | 0 | sem número impresso | Só apoio ao item do Guia do Mestre |
+| `costa-da-espada` | **Nenhum: só imagem** | a descobrir | — | 6, depois do OCR |
+
+- Onde o número impresso falta em muitas páginas, confira a página de cada item na imagem.
+- Na tradução automática, o texto é revisado, e por isso não é comparado com o do PDF; só os dados rolados são.
+- Ainda não há comando para OCR. O texto lido deve entrar por `conversao.guardarTexto`, com as mesmas `paginas` que `extrair.py` devolve: criá-lo é parte da issue 63.
+- A data de publicação decide qual versão de um item vale no app: o livro publicado por último vence.
+
+## Código
+
+`ferramentas/conversao/index.ts` é a única interface: `criarConversao(portas)` recebe os arquivos, os livros e os Pacotes do app, e não acessa o disco nem os PDFs. Os testes, em `testes/conversao/`, usam arquivos em memória; "outra sessão" é criar a conversão de novo com os mesmos arquivos. `principal.mjs` é a linha de comando, `disco.mjs` é o único que grava e `extrair.py` lê o PDF.
+
+Um erro previsto é um `ErroDeConversao`, mostrado como mensagem. Qualquer outro é um defeito da ferramenta e aparece inteiro.

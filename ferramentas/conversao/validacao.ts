@@ -1,0 +1,118 @@
+import {
+  criarModuloDeRegras,
+  problemasDoPacote,
+  type Armazenamento,
+  type Consultas,
+  type ModuloDeRegras,
+} from "../../src/regras";
+import { ErroDeConversao, lerJson, type Arquivos } from "./arquivos";
+import { idDe, type ItemEscrito } from "./itens";
+import type { Livro } from "./livros";
+
+export interface ProblemaDoItem {
+  /** `null` se o problema é do Pacote, e não de um item. */
+  readonly item: string | null;
+  readonly texto: string;
+}
+
+/** O Pacote de um livro, como vai no arquivo. */
+export function escreverPacote(livro: Livro, versao: number, itens: readonly ItemEscrito[]): string {
+  const pacote = {
+    versaoDoFormato: 1,
+    id: livro.id,
+    nome: livro.titulo,
+    versao,
+    sistema: "dnd5e-2014",
+    livro: livro.titulo,
+    publicadoEm: livro.publicadoEm,
+    itens,
+  };
+  return `${JSON.stringify(pacote, null, 2)}\n`;
+}
+
+/** Quem confere é o módulo de regras: nada do formato dos itens é repetido aqui. */
+export function problemasDosItens(
+  livro: Livro,
+  itens: readonly ItemEscrito[],
+): readonly ProblemaDoItem[] {
+  return problemasDoPacote(escreverPacote(livro, 1, itens)).map(({ item, texto }) => ({
+    item: item === null ? null : idDe(itens[item]!),
+    texto,
+  }));
+}
+
+export function caminhoDoPacote({ id }: Livro): string {
+  return `${id}/pacote.json`;
+}
+
+/** 0 se ele ainda não existe. */
+export function versaoDoPacote(arquivos: Arquivos, livro: Livro): number {
+  const pacote = lerJson(arquivos, caminhoDoPacote(livro)) as { readonly versao: number } | null;
+  return pacote?.versao ?? 0;
+}
+
+/**
+ * Importa o Pacote no módulo de regras, como o app faria, e abre cada item. Devolve o motivo da
+ * recusa; `null` se tudo serve.
+ */
+export async function lerNaBiblioteca(
+  pacote: string,
+  itens: readonly ItemEscrito[],
+  pacotesDoAplicativo: readonly string[],
+): Promise<string | null> {
+  const regras = await iniciarRegras(new Map([["pacote", pacote]]), pacotesDoAplicativo);
+  const importado = await regras.acoes.importarPacote("pacote");
+  if (!importado.ok) return importado.erro.mensagem;
+  const ausente = itens.map(idDe).find((id) => !regras.consultas.itemDaBiblioteca(id));
+  return ausente ? `${ausente} não aparece na Biblioteca.` : null;
+}
+
+/** A Biblioteca que o app teria com todos os livros, sem os itens que ele recusaria. */
+export async function abrirBiblioteca(
+  convertidos: readonly { readonly livro: Livro; readonly itens: readonly ItemEscrito[] }[],
+  pacotesDoAplicativo: readonly string[],
+): Promise<Consultas> {
+  const pacotes = new Map(
+    convertidos.map(({ livro, itens }) => {
+      const recusados = new Set(problemasDosItens(livro, itens).map(({ item }) => item));
+      return [livro.id, escreverPacote(livro, 1, itens.filter((item) => !recusados.has(idDe(item))))];
+    }),
+  );
+  const regras = await iniciarRegras(pacotes, pacotesDoAplicativo);
+  for (const id of pacotes.keys()) {
+    const importado = await regras.acoes.importarPacote(id);
+    if (!importado.ok) throw new ErroDeConversao(`${id}: ${importado.erro.mensagem}`);
+  }
+  return regras.consultas;
+}
+
+/** O livro e os itens de um Pacote que já se sabe estar certo. */
+export function livroDoPacote(pacote: string): {
+  readonly titulo: string;
+  readonly itens: readonly ItemEscrito[];
+} {
+  const { livro, itens } = JSON.parse(pacote) as { livro: string; itens: readonly ItemEscrito[] };
+  return { titulo: livro, itens };
+}
+
+async function iniciarRegras(
+  pacotes: ReadonlyMap<string, string>,
+  pacotesDoAplicativo: readonly string[],
+): Promise<ModuloDeRegras> {
+  // Só o que importar um Pacote usa; qualquer outra coisa é um defeito, e falha.
+  const armazenamento: Partial<Armazenamento> = {
+    lerTexto: async () => null,
+    listarDados: async () => [],
+    gravarTexto: async () => undefined,
+    lerPacote: async (origem) => pacotes.get(origem)!,
+  };
+  const regras = criarModuloDeRegras({
+    armazenamento: armazenamento as Armazenamento,
+    relogio: { agora: () => new Date(0) },
+    ids: { novo: () => "novo" },
+    pacotesDoAplicativo,
+  });
+  const inicio = await regras.acoes.iniciar();
+  if (!inicio.ok) throw new ErroDeConversao(inicio.erro.mensagem);
+  return regras;
+}

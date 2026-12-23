@@ -53,6 +53,35 @@ const VERSAO_DO_PACOTE = 1;
 
 /** Um Pacote com qualquer problema é recusado inteiro. O que é aceito não muda mais. */
 export function lerPacote(conteudo: string): PacoteLido {
+  const aberto = abrirPacote(conteudo);
+  if (!aberto.ok) return aberto;
+  const { dados } = aberto;
+  const problemas = problemasDe(regraDoPacote, dados);
+  if (problemas.length > 0) return recusar(dados, problemas);
+  return { ok: true, pacote: congelar(dados) as unknown as Pacote };
+}
+
+export interface ProblemaDoPacote {
+  /** A posição do item, a partir de 0; `null` se o problema não é de um deles. */
+  readonly item: number | null;
+  readonly texto: string;
+}
+
+/**
+ * Todos os problemas pelos quais `lerPacote` recusaria o Pacote; vazio se ele serve. É para quem o
+ * produz: a mensagem de `lerPacote` precisa caber na tela e só traz os primeiros.
+ */
+export function problemasDoPacote(conteudo: string): readonly ProblemaDoPacote[] {
+  const aberto = abrirPacote(conteudo);
+  if (!aberto.ok) return [{ item: null, texto: aberto.erro.mensagem }];
+  return problemasDe(regraDoPacote, aberto.dados).map((problema) => {
+    const { indice, resto } = separarItem(problema.lugar);
+    return { item: indice, texto: escreverProblema({ lugar: resto, texto: problema.texto }) };
+  });
+}
+
+/** O conteúdo do arquivo, ainda sem conferir os campos. */
+function abrirPacote(conteudo: string): { readonly ok: true; readonly dados: Dados } | Falha {
   const lido = interpretar(conteudo, VERSAO_DO_PACOTE);
   if (lido.situacao === "danificado") {
     return falha("pacote-invalido", "Um Pacote não foi carregado: o arquivo não é um Pacote ou está danificado.");
@@ -72,9 +101,7 @@ export function lerPacote(conteudo: string): PacoteLido {
   }
 
   const { versaoDoFormato: _, ...dados } = lido.conteudo;
-  const problemas = problemasDe(regraDoPacote, dados);
-  if (problemas.length > 0) return recusar(dados, problemas);
-  return { ok: true, pacote: congelar(dados) as unknown as Pacote };
+  return { ok: true, dados };
 }
 
 /** O identificador nomeia o arquivo do Pacote importado. */
@@ -184,9 +211,17 @@ function cortar(texto: string): string {
 
 /** Diz também qual é o item, pela posição e pelo nome. */
 function escreverNoPacote({ lugar, texto }: Problema, itens: unknown): string {
-  const [campo, indice, ...resto] = lugar;
-  if (campo !== "itens" || typeof indice !== "number") return escreverProblema({ lugar, texto });
+  const { indice, resto } = separarItem(lugar);
+  if (indice === null) return escreverProblema({ lugar, texto });
   const item: unknown = Array.isArray(itens) ? itens[indice] : undefined;
   const nome = ehObjeto(item) && typeof item.nome === "string" ? ` (${cortar(item.nome)})` : "";
   return `item ${indice + 1}${nome}: ${escreverProblema({ lugar: resto, texto })}`;
+}
+
+/** O item em que está o lugar, se for o de um, e o resto do caminho dentro dele. */
+function separarItem(lugar: Lugar): { readonly indice: number | null; readonly resto: Lugar } {
+  const [campo, indice, ...resto] = lugar;
+  return campo === "itens" && typeof indice === "number"
+    ? { indice, resto }
+    : { indice: null, resto: lugar };
 }
