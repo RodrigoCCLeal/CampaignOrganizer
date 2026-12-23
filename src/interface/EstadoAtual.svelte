@@ -2,6 +2,7 @@
   import type { Condicao, EstadoDescrito, UsosDaFicha } from "../regras";
   import CampoDeNumero from "./CampoDeNumero.svelte";
   import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
+  import Descanso from "./Descanso.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import UsosDoEstado from "./UsosDoEstado.svelte";
@@ -18,6 +19,8 @@
 
   const { acoes, ler } = obterRegras();
   const condicoes = $derived(ler((consultas) => consultas.condicoes()));
+  /** A exaustão tem nível, em um campo próprio. */
+  const semNivel = $derived(condicoes.filter(({ valor }) => valor !== "exausto"));
   const marcadas = $derived(condicoes.filter(({ valor }) => estado.condicoes.includes(valor)));
   const golpe = obterNavegacao().lembrar<{ quantidade: number | null }>("dano-ou-cura", {
     quantidade: null,
@@ -70,6 +73,10 @@
     com os novos.
   </p>
 
+  {#if usos}<Descanso ids={[id]} />{/if}
+  {#if usos?.dadosDeVida}
+    <UsosDoEstado {id} titulo="Dados de vida" usos={[usos.dadosDeVida]} />
+  {/if}
   {#if usos && usos.espacos.length > 0}
     <UsosDoEstado {id} titulo="Espaços de magia" usos={usos.espacos} />
   {/if}
@@ -79,7 +86,7 @@
 
   <fieldset>
     <legend>Condições</legend>
-    {#each condicoes as { valor, rotulo } (valor)}
+    {#each semNivel as { valor, rotulo } (valor)}
       <label>
         <input
           type="checkbox"
@@ -90,6 +97,14 @@
       </label>
     {/each}
   </fieldset>
+  <div class="exaustao">
+    <CampoDeNumero
+      rotulo="Nível de exaustão, de 0 a 6"
+      valor={estado.exaustao}
+      maximo={6}
+      aoMudar={(exaustao) => acoes.alterarEstado(id, { exaustao: exaustao ?? Number.NaN })}
+    />
+  </div>
   {#if marcadas.length > 0}
     <div>
       {#each marcadas as { valor, rotulo, texto } (valor)}
@@ -142,6 +157,10 @@
 
   label {
     white-space: nowrap;
+  }
+
+  .exaustao {
+    max-width: 14rem;
   }
 
   p {

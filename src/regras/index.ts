@@ -37,6 +37,7 @@ import {
   type NovoEncontro,
 } from "./encontros";
 import type { EncontroDescrito } from "./descricao-do-encontro";
+import type { PedidoDeDescanso, ResultadoDoDescanso } from "./descanso";
 import type { MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
@@ -122,7 +123,7 @@ export type { Campanha, Evolucao } from "./campanha";
 export type { AvisoDaAbertura, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
-export type { Atributo, Condicao } from "./dnd5e";
+export type { Atributo, Condicao, Descanso } from "./dnd5e";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
@@ -180,7 +181,14 @@ export type {
 } from "./personagens";
 export type { CondicaoDescrita } from "./condicoes";
 export type { EstadoDescrito, MudancaDoEstado } from "./estado-atual";
-export type { UsosDaFicha, UsosDescritos } from "./usos";
+export type {
+  DadosDeVidaNoDescanso,
+  DescansoDescrito,
+  MudancaNoDescanso,
+  PedidoDeDescanso,
+  ResultadoDoDescanso,
+} from "./descanso";
+export type { DadosDeVidaDescritos, UsosDaFicha, UsosDescritos } from "./usos";
 export type {
   AtributoDaFicha,
   Calculo,
@@ -384,12 +392,17 @@ export interface Acoes {
   ): Resultado;
   /** Volta a estar pendente. O que já está no inventário continua. */
   reabrirEquipamentoInicial(id: string, origem: string): Resultado;
-  /** PV atuais, PV temporários e condições da Ficha em uso. Só o que for dado muda. */
+  /** PV atuais, PV temporários, condições e nível de exaustão da Ficha em uso. Só o que for dado muda. */
   alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado;
   /** Tira o `dano`, já com resistências e metades, dos PV temporários e, depois, dos atuais. */
   receberDano(id: string, dano: number): Resultado;
   /** Soma a `cura` aos PV atuais, até o máximo. Os temporários não mudam. */
   receberCura(id: string, cura: number): Resultado;
+  /**
+   * Aplica o descanso a todos os do pedido de uma vez, ou a nenhum se algo estiver errado. Quem tem um
+   * impedimento fica como estava. Antes, mostre `consultas.descanso` ao Mestre.
+   */
+  descansar(pedido: PedidoDeDescanso): Resultado;
   /**
    * Rola os dados no app ou, com `digitados`, só soma o bônus ao que os dados físicos deram. Nada é
    * guardado: o resultado só existe no que é devolvido.
@@ -549,6 +562,8 @@ export interface Consultas {
   rascunhoDaFicha(id: string): Rascunho | null;
   /** Todas as que podem ser marcadas em uma Ficha, com o texto de cada uma. */
   condicoes(): readonly CondicaoDescrita[];
+  /** O que `acoes.descansar` faria com o mesmo pedido, na ordem dele, sem mudar nada. */
+  descanso(pedido: PedidoDeDescanso): ResultadoDoDescanso;
   /** O que `acoes.rolar` vai rolar e o que pedir ao Mestre se ele digitar os dados. */
   rolagemPreparada(alvo: AlvoDaRolagem, modo?: ModoDaRolagem): ResultadoDoPreparo;
   /** Os da Campanha aberta, em ordem alfabética. */
@@ -778,6 +793,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarEstado: (id, mudanca) => personagens.alterarEstado(id, mudanca),
       receberDano: (id, dano) => personagens.receberDano(id, dano),
       receberCura: (id, cura) => personagens.receberCura(id, cura),
+      descansar: (pedido) => personagens.descansar(pedido),
       rolar: (alvo, opcoes = {}) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? rolar(achada.pronta, opcoes, portas.acaso) : achada;
@@ -838,6 +854,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       formularioDaFicha: () => camposDaFichaSimples,
       rascunhoDaFicha: (id) => personagens.rascunhoDaFicha(id),
       condicoes: () => condicoesDescritas,
+      descanso: (pedido) => personagens.preverDescanso(pedido),
       rolagemPreparada: (alvo, modo) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? { ok: true, preparada: preparar(achada.pronta, modo) } : achada;

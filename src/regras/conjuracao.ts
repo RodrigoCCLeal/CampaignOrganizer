@@ -1,6 +1,6 @@
 import type { Contas, Termo, ValorDaFicha } from "./calculo-da-ficha";
 import type { Conjuracao } from "./classe";
-import { atributos, comSinal, descansos, NIVEL_MAXIMO, type Atributo } from "./dnd5e";
+import { atributos, comSinal, descansos, NIVEL_MAXIMO, type Atributo, type Descanso } from "./dnd5e";
 import type { EfeitoDaFicha } from "./efeitos-da-ficha";
 import { semRepetir } from "./escrita";
 import type { ItensDaFicha } from "./ficha-completa";
@@ -13,7 +13,9 @@ export interface ConjuracaoDaFicha {
   readonly espacos: readonly EspacosDaFicha[];
   /** Só os que a classe tem. */
   readonly limites: readonly LimiteDeMagias[];
-  /** Quando os espaços voltam, como "descanso longo"; `null` se a classe não conjura. */
+  /** O menor descanso em que os espaços voltam; `null` se a classe não conjura. */
+  readonly descanso: Descanso | null;
+  /** O mesmo por escrito, como "descanso longo". */
   readonly recupera: string | null;
 }
 
@@ -123,6 +125,7 @@ export function calcularConjuracao(
     ),
     espacos: fonte && nivel !== null ? calcularEspacos(fonte, nivel) : [],
     limites: fonte ? calcularLimites(fonte) : [],
+    descanso: fonte && fonte.conjuracao.recupera,
     recupera: fonte && descansos[fonte.conjuracao.recupera],
   };
 

@@ -13,13 +13,19 @@ export interface EstadoAtual {
    */
   readonly pvAtuais: number | null;
   readonly pvTemporarios: number;
+  /** Sem a exaustão, que tem nível. */
   readonly condicoes: readonly Condicao[];
+  /** De 0, sem exaustão, a 6. */
+  readonly exaustao: number;
 }
 
 export interface MudancaDoEstado {
   readonly pvAtuais?: number;
   readonly pvTemporarios?: number;
+  /** Com "exausto", quem não tinha exaustão passa ao 1º nível; sem ele, ela acaba. */
   readonly condicoes?: readonly Condicao[];
+  /** O nível, de 0 a 6. Vale mais do que "exausto" em `condicoes`. */
+  readonly exaustao?: number;
   /** Só em uma Ficha completa: quantos já foram usados, pela `chave` em `FichaCompletaDescrita.usos`. */
   readonly gastos?: Gastos;
 }
@@ -30,13 +36,16 @@ export interface EstadoDescrito {
   /** `null` se ainda não dá para calculá-lo, em uma Ficha completa com escolhas faltando. */
   readonly pvMaximos: number | null;
   readonly pvTemporarios: number;
-  /** Os nomes estão em `consultas.condicoes`. */
+  /** Os nomes estão em `consultas.condicoes`. Com "exausto", se houver exaustão. */
   readonly condicoes: readonly Condicao[];
+  readonly exaustao: number;
 }
 
-export const estadoInicial: EstadoAtual = { pvAtuais: null, pvTemporarios: 0, condicoes: [] };
+export const estadoInicial: EstadoAtual = { pvAtuais: null, pvTemporarios: 0, condicoes: [], exaustao: 0 };
+export const MAXIMO_DE_EXAUSTAO = 6;
 
 const pv = inteiro(0);
+const nivelDeExaustao = inteiro(0, MAXIMO_DE_EXAUSTAO);
 const semRepeticao = comCondicao<readonly Condicao[]>(lista(umaChaveDe(condicoes)), (marcadas) =>
   new Set(marcadas).size === marcadas.length ? [] : ["não pode repetir uma condição"],
 );
@@ -46,7 +55,10 @@ export const camposDoEstado: Campos = {
     if (valor !== null) pv(valor, lugar, problemas);
   },
   pvTemporarios: pv,
-  condicoes: semRepeticao,
+  condicoes: comCondicao<readonly Condicao[]>(semRepeticao, (marcadas) =>
+    marcadas.includes("exausto") ? ["não pode ter a exaustão, que tem nível"] : [],
+  ),
+  exaustao: nivelDeExaustao,
 };
 export const regraDoEstado = objeto(camposDoEstado);
 
@@ -56,7 +68,7 @@ export type EstadoMudado<Estado> = { readonly ok: true; readonly estado: Estado 
 export function mudarEstado<Estado extends EstadoAtual>(
   estado: Estado,
   pvMaximos: number | null,
-  { pvAtuais, pvTemporarios, condicoes }: Omit<MudancaDoEstado, "gastos">,
+  { pvAtuais, pvTemporarios, condicoes, exaustao }: Omit<MudancaDoEstado, "gastos">,
 ): EstadoMudado<Estado> {
   if (pvAtuais !== undefined && !serve(inteiro(0, pvMaximos ?? undefined), pvAtuais)) {
     const limite = pvMaximos === null ? "a partir de 0" : `de 0 a ${pvMaximos}`;
@@ -68,6 +80,13 @@ export function mudarEstado<Estado extends EstadoAtual>(
   if (condicoes !== undefined && !serve(semRepeticao, condicoes)) {
     return falha("dados-invalidos", "Há uma condição repetida ou que não existe.");
   }
+  if (exaustao !== undefined && !serve(nivelDeExaustao, exaustao)) {
+    return falha(
+      "dados-invalidos",
+      `O nível de exaustão deve ser um número inteiro de 0 a ${MAXIMO_DE_EXAUSTAO}.`,
+    );
+  }
+  const pelaCondicao = condicoes?.includes("exausto") === false ? 0 : Math.max(1, estado.exaustao);
   const novos = pvAtuais === pvMaximos ? null : pvAtuais;
   return {
     ok: true,
@@ -75,7 +94,8 @@ export function mudarEstado<Estado extends EstadoAtual>(
       ...estado,
       pvAtuais: novos === undefined ? estado.pvAtuais : novos,
       pvTemporarios: pvTemporarios ?? estado.pvTemporarios,
-      condicoes: condicoes ?? estado.condicoes,
+      condicoes: condicoes?.filter((condicao) => condicao !== "exausto") ?? estado.condicoes,
+      exaustao: exaustao ?? (condicoes ? pelaCondicao : estado.exaustao),
     },
   };
 }
@@ -129,8 +149,10 @@ export function escreverEstado(
   pvMaximos: number | null,
   observacao?: string,
 ): readonly DadoDoResumo[] {
-  const { pvAtuais, pvTemporarios, condicoes: marcadas } = descreverEstado(estado, pvMaximos);
-  const nomes = marcadas.map((condicao) => condicoes[condicao]).join(", ");
+  const { pvAtuais, pvTemporarios, condicoes: marcadas, exaustao } = descreverEstado(estado, pvMaximos);
+  const nomes = marcadas
+    .map((qual) => comObservacao(condicoes[qual], qual === "exausto" ? `nível ${exaustao}` : undefined))
+    .join(", ");
   const pv = pvMaximos === null ? pvAtuais : `${pvAtuais} de ${pvMaximos}`;
   return [
     ...(pv === null ? [] : [{ rotulo: "PV", valor: comObservacao(String(pv), observacao) }]),
@@ -140,9 +162,15 @@ export function escreverEstado(
 }
 
 export function descreverEstado(
-  { pvAtuais, pvTemporarios, condicoes }: EstadoAtual,
+  { pvAtuais, pvTemporarios, condicoes, exaustao }: EstadoAtual,
   pvMaximos: number | null,
 ): EstadoDescrito {
   const atuais = pvMaximos === null ? pvAtuais : Math.min(pvAtuais ?? pvMaximos, pvMaximos);
-  return { pvAtuais: atuais, pvMaximos, pvTemporarios, condicoes };
+  return {
+    pvAtuais: atuais,
+    pvMaximos,
+    pvTemporarios,
+    condicoes: exaustao > 0 ? [...condicoes, "exausto"] : condicoes,
+    exaustao,
+  };
 }

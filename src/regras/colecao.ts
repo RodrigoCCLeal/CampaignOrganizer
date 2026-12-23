@@ -252,10 +252,10 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
     return { ok: true, id };
   }
 
-  /** Substitui o item de mesmo identificador. */
-  trocar(novo: T): Resultado {
+  /** Substitui os itens de mesmo identificador, todos de uma vez. */
+  trocar(...novos: readonly T[]): Resultado {
     if (!this.#pasta) return nenhumaCampanhaAberta;
-    this.#gravar(this.#pasta, this.#lista.map((item) => (item.id === novo.id ? novo : item)));
+    this.#gravar(this.#pasta, this.#lista.map((item) => novos.find(({ id }) => id === item.id) ?? item));
     return sucesso;
   }
 

@@ -524,6 +524,7 @@ describe("estado atual", () => {
       pvMaximos: 13,
       pvTemporarios: 0,
       condicoes: [],
+      exaustao: 0,
     });
     const recusa = regras.acoes.alterarEstado(id, { pvAtuais: 14 });
     expect(mensagem(recusa)).toContain("de 0 a 13");
@@ -531,7 +532,7 @@ describe("estado atual", () => {
     expect(completa(id).estado).toMatchObject({ pvAtuais: 22, pvMaximos: 22 });
     regras.acoes.alterarEstado(id, { pvAtuais: 5, pvTemporarios: 3, condicoes: ["cego"] });
     await reabrir();
-    const ferido = { pvAtuais: 5, pvMaximos: 22, pvTemporarios: 3, condicoes: ["cego"] };
+    const ferido = { pvAtuais: 5, pvMaximos: 22, pvTemporarios: 3, condicoes: ["cego"], exaustao: 0 };
     expect(completa(id).estado).toEqual(ferido);
   });
 
@@ -553,7 +554,7 @@ describe("guardar", () => {
   test("o arquivo só tem as escolhas e o estado atual", async () => {
     criar(bruenor);
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(12);
+    expect(arquivo().versaoDoFormato).toBe(13);
     expect(arquivo().personagens[0].fichaCompleta).toEqual({
       raca: "raca:dwarf",
       subRaca: "sub-raca:test-dwarf",
@@ -568,7 +569,7 @@ describe("guardar", () => {
       equipamentosRecebidos: [],
       fixados: {},
       atributos: { for: 15, des: 10, con: 14, int: 8, sab: 13, car: 12 },
-      estado: { pvAtuais: null, pvTemporarios: 0, condicoes: [], gastos: {} },
+      estado: { pvAtuais: null, pvTemporarios: 0, condicoes: [], exaustao: 0, gastos: {} },
     });
   });
 
@@ -724,7 +725,7 @@ describe("abrir o que está no disco", () => {
     regras.acoes.restaurar("x");
     await reabrir();
     expect(completa("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(12);
+    expect(arquivo().versaoDoFormato).toBe(13);
   });
 
   const decisao = { origem: "classe:fighter", chave: "skills", nivel: 1, vez: 1, opcoes: ["atletismo"] };

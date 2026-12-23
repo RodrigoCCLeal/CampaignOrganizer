@@ -11,6 +11,13 @@ import {
   type FiltroDeMagias,
   type MagiaParaAFicha,
 } from "./descricao-das-magias";
+import {
+  descansar,
+  ninguemDescansa,
+  type DescansoDescrito,
+  type PedidoDeDescanso,
+  type ResultadoDoDescanso,
+} from "./descanso";
 import type { Atributo } from "./dnd5e";
 import { reabrirEquipamentoInicial, receberEquipamentoInicial } from "./equipamento-recebido";
 import {
@@ -387,6 +394,52 @@ export class Personagens {
     const mudado = mudar({ ...completa.estado, gastos: gastou.gastos }, pv.valor);
     if (!mudado.ok) return mudado;
     return this.#colecao.trocar({ ...item, fichaCompleta: { ...completa, estado: mudado.estado } });
+  }
+
+  /** O que `descansar` faria com o mesmo pedido. */
+  preverDescanso(pedido: PedidoDeDescanso): ResultadoDoDescanso {
+    const calculado = this.#calcularDescanso(pedido);
+    if (!calculado.ok) return calculado;
+    return { ok: true, descansos: calculado.descansos.map(({ descricao }) => descricao) };
+  }
+
+  /** Quem está impedido fica como estava; se todos estão, a ação é recusada. */
+  descansar(pedido: PedidoDeDescanso): Resultado {
+    const calculado = this.#calcularDescanso(pedido);
+    if (!calculado.ok) return calculado;
+    const { descansos } = calculado;
+    const descansados = descansos.filter(({ descricao }) => descricao.impedimento === null);
+    if (descansados.length === 0) {
+      const motivos = descansos.map(({ descricao: { nome, impedimento } }) => `${nome}: ${impedimento}`);
+      return falha("dados-invalidos", motivos.join(" "));
+    }
+    return this.#colecao.trocar(...descansados.map(({ item }) => item));
+  }
+
+  /** Cada um como fica depois do descanso, sem gravar nada. */
+  #calcularDescanso({ tipo, de, dadosDeVida = {} }: PedidoDeDescanso):
+    | {
+        readonly ok: true;
+        readonly descansos: readonly { readonly item: Personagem; readonly descricao: DescansoDescrito }[];
+      }
+    | Falha {
+    if (de.length === 0) return ninguemDescansa;
+    const descansos = [];
+    for (const id of new Set(de)) {
+      const achado = this.#comFichaCompleta(id);
+      if (!achado.ok) return achado;
+      const { item, ficha } = achado;
+      const { nome } = item;
+      const descrita = descreverFichaCompleta(ficha, this.#biblioteca, false);
+      const valores = dadosDeVida[id] ?? [];
+      const descansado = descansar(nome, ficha.estado, descrita, { tipo, valores });
+      if (!descansado.ok) return descansado;
+      descansos.push({
+        item: { ...item, fichaCompleta: { ...ficha, estado: descansado.estado } },
+        descricao: { id, nome, ...descansado.descricao },
+      });
+    }
+    return { ok: true, descansos };
   }
 
   /** Para as ações que mudam a Ficha completa, que precisa ser a que está em uso. */

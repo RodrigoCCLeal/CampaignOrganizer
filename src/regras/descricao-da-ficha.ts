@@ -96,7 +96,7 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   /** O que a classe e o antecedente de agora dão a um Personagem novo, recebido ou não. */
   readonly equipamentoInicial: readonly EquipamentoInicialDescrito[];
   readonly estado: EstadoDescrito;
-  /** Os espaços de magia e os recursos, com o que já foi gasto. */
+  /** Os espaços de magia, os recursos e os dados de vida, com o que já foi gasto. */
   readonly usos: UsosDaFicha;
 }
 
@@ -268,7 +268,11 @@ export function descreverFichaCompleta(
     equipamentoInicial,
     inventario: descreverInventario(ficha, montada, valores, sabeAsProficiencias, biblioteca),
     estado: descreverEstado(estado, valores.pv.valor),
-    usos: descreverUsos(estado.gastos, valores),
+    usos: descreverUsos(
+      estado.gastos,
+      valores,
+      itens.classe && { faces: itens.classe.dados.dadoDeVida, total: nivel },
+    ),
   };
 }
 

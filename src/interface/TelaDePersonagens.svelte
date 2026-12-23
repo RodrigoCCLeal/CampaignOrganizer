@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { TipoDePersonagem } from "../regras";
   import { lerEscolha, type FichaEscolhida } from "./escolha-da-ficha";
+  import Descanso from "./Descanso.svelte";
   import EscolhaDaFicha from "./EscolhaDaFicha.svelte";
   import { abrirCriacaoGuiada } from "./guia-da-criacao";
   import ListaDeItens from "./ListaDeItens.svelte";
@@ -30,6 +31,9 @@
     return ler((consultas) => consultas.personagens(tipo ? { tipo, nome } : { nome }));
   });
   const temAlgum = $derived(ler((consultas) => consultas.personagens()).length > 0);
+  const pcs = $derived(
+    ler((consultas) => consultas.personagens({ tipo: "pc" })).map(({ id }) => id),
+  );
   const itens = $derived(
     personagens.map(({ id, nome, tipo }) => ({
       id,
@@ -71,6 +75,8 @@
     <button type="submit" class="principal">Criar Personagem</button>
   </form>
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
+
+  {#if pcs.length > 0}<Descanso ids={pcs} grupo />{/if}
 
   {#if temAlgum}
     <div class="filtros" role="group" aria-label="Filtros">

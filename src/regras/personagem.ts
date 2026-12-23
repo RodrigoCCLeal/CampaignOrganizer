@@ -48,6 +48,15 @@ function comGastos(estado: unknown): unknown {
   return ehObjeto(estado) ? { ...estado, gastos: {} } : estado;
 }
 
+/** Quem só tinha a condição marcada passa ao 1º nível de exaustão. */
+function comExaustao(ficha: unknown): unknown {
+  if (!ehObjeto(ficha) || !ehObjeto(ficha.estado) || !Array.isArray(ficha.estado.condicoes)) return ficha;
+  const { condicoes } = ficha.estado;
+  const outras = condicoes.filter((condicao) => condicao !== "exausto");
+  const exaustao = outras.length < condicoes.length ? 1 : 0;
+  return { ...ficha, estado: { ...ficha.estado, condicoes: outras, exaustao } };
+}
+
 /**
  * Quem já tem algo no inventário não pode passar a dever o equipamento inicial: o da classe e o do
  * antecedente ficam dispensados.
@@ -65,7 +74,7 @@ function jaRecebidos({ classe, antecedente, inventario, moedas }: Record<string,
 export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 12,
+  versao: 13,
   campo: "personagens",
   ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta }) =>
     ehTipoDePersonagem(tipo) &&
@@ -79,27 +88,35 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca; até a 5, a
   // Ficha completa não tinha conteúdo; na 6, ela não tinha subclasse, antecedente nem outras escolhas;
   // até a 7, nem Valores fixados; até a 8, nem inventário; até a 9, nem magias; até a 10, nem o
-  // que foi gasto dos espaços de magia e dos recursos; até a 11, nem de quem recebeu o equipamento.
-  migrar: (personagem, versao) => ({
-    ...personagem,
-    ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
-    ...(versao <= 3 && { tipoDeFicha: "completa", fichaSimples: null }),
-    ...(versao <= 5 && { fichaCompleta: null }),
-    // Com limites: o que uma versão já traz não pode ser esvaziado.
-    ...(versao >= 6 &&
-      versao <= 11 &&
-      ehObjeto(personagem.fichaCompleta) && {
-        fichaCompleta: {
-          ...personagem.fichaCompleta,
-          ...(versao === 6 && { subclasses: {}, antecedente: null, decisoes: [] }),
-          ...(versao <= 7 && { fixados: {} }),
-          ...(versao <= 8 && { inventario: [], moedas: semMoedas }),
-          ...(versao <= 9 && { magias: [] }),
-          ...(versao <= 10 && { estado: comGastos(personagem.fichaCompleta.estado) }),
-          equipamentosRecebidos: jaRecebidos(personagem.fichaCompleta),
-        },
-      }),
-  }),
+  // que foi gasto dos espaços de magia e dos recursos; até a 11, nem de quem recebeu o equipamento;
+  // até a 12, a exaustão era só uma condição, sem nível, nas duas Fichas.
+  migrar: (original, versao) => {
+    const personagem: Readonly<Record<string, unknown>> = {
+      ...original,
+      fichaSimples: comExaustao(original.fichaSimples),
+      fichaCompleta: comExaustao(original.fichaCompleta),
+    };
+    return {
+      ...personagem,
+      ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
+      ...(versao <= 3 && { tipoDeFicha: "completa", fichaSimples: null }),
+      ...(versao <= 5 && { fichaCompleta: null }),
+      // Com limites: o que uma versão já traz não pode ser esvaziado.
+      ...(versao >= 6 &&
+        versao <= 11 &&
+        ehObjeto(personagem.fichaCompleta) && {
+          fichaCompleta: {
+            ...personagem.fichaCompleta,
+            ...(versao === 6 && { subclasses: {}, antecedente: null, decisoes: [] }),
+            ...(versao <= 7 && { fixados: {} }),
+            ...(versao <= 8 && { inventario: [], moedas: semMoedas }),
+            ...(versao <= 9 && { magias: [] }),
+            ...(versao <= 10 && { estado: comGastos(personagem.fichaCompleta.estado) }),
+            equipamentosRecebidos: jaRecebidos(personagem.fichaCompleta),
+          },
+        }),
+    };
+  },
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,
   distinguir: ({ tipo }) => nomeDoTipoDePersonagem(tipo),

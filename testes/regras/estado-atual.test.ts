@@ -260,7 +260,7 @@ describe("espaços de magia e recursos", () => {
     regras.acoes.receberCura(id, 2);
     regras.acoes.alterarEstado(id, { condicoes: ["cego"] });
     gastar(id, { "recurso:action-surge": 1 });
-    expect(estado(id)).toEqual({ pvAtuais: 26, pvMaximos: 34, pvTemporarios: 0, condicoes: ["cego"] });
+    expect(estado(id)).toEqual({ pvAtuais: 26, pvMaximos: 34, pvTemporarios: 0, condicoes: ["cego"], exaustao: 0 });
     expect(ficha(id).usos.recursos.map(({ gastos }) => gastos)).toEqual([1, 1]);
   });
 });
@@ -283,11 +283,12 @@ describe("guardar o estado", () => {
     await reabrir(...itensDeTeste);
     expect(ficha(id)).toEqual(antes);
     // Clérigo de 3º nível com Constituição 10: 8 + 2 × 5 = 18 PV.
-    expect(estado(id)).toEqual({ pvAtuais: 14, pvMaximos: 18, pvTemporarios: 0, condicoes: ["cego", "caido"] });
+    expect(estado(id)).toEqual({ pvAtuais: 14, pvMaximos: 18, pvTemporarios: 0, condicoes: ["cego", "caido"], exaustao: 0 });
     expect(arquivo().personagens[0].fichaCompleta.estado).toEqual({
       pvAtuais: 14,
       pvTemporarios: 0,
       condicoes: ["cego", "caido"],
+      exaustao: 0,
       gastos: { "espacos:1": 3, "recurso:breath-weapon": 1 },
     });
   });
@@ -323,7 +324,7 @@ describe("guardar o estado", () => {
     gastar("x", { "espacos:1": 1 });
     await reabrir(...itensDeTeste);
     expect(usos("x")[0]).toBe("Espaços de 1º nível: 3 de 4, usados 1");
-    expect(arquivo().versaoDoFormato).toBe(12);
+    expect(arquivo().versaoDoFormato).toBe(13);
   });
 
   test.each<[string, unknown]>([

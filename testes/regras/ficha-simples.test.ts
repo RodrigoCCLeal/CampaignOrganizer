@@ -149,7 +149,7 @@ describe("PV e condições", () => {
   const estado = () => simples(id).estado;
 
   test("começa com todos os PV, sem PV temporários nem condições", () => {
-    expect(estado()).toEqual({ pvAtuais: 7, pvMaximos: 7, pvTemporarios: 0, condicoes: [] });
+    expect(estado()).toEqual({ pvAtuais: 7, pvMaximos: 7, pvTemporarios: 0, condicoes: [], exaustao: 0 });
   });
 
   test("cada um muda sem mexer nos outros nem nos dados, e continua ao reabrir", async () => {
@@ -164,6 +164,7 @@ describe("PV e condições", () => {
       pvMaximos: 7,
       pvTemporarios: 5,
       condicoes: ["envenenado", "caido"],
+      exaustao: 0,
     };
     expect(estado()).toEqual(esperado);
     expect(simples(id).dados).toEqual(dados);

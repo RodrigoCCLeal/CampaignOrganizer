@@ -14,6 +14,7 @@ import {
   proficienciaPorNivel,
   tiposDeDano,
   type Atributo,
+  type Descanso,
   type ModoDeDeslocamento,
   type Pericia,
 } from "./dnd5e";
@@ -104,7 +105,9 @@ export interface RecursoDaFicha {
   readonly chave: string;
   readonly nome: string;
   readonly usos: ValorDaFicha;
-  /** Como "descanso longo". */
+  /** O menor descanso em que os usos voltam. */
+  readonly descanso: Descanso;
+  /** O mesmo por escrito, como "descanso curto ou longo". */
   readonly recupera: string;
 }
 
@@ -516,6 +519,7 @@ export function calcularFicha(
           chave,
           nome,
           usos: somar(`recurso:${chave}`, `Usos de ${nome}`, String, [{ ...quantos, valor }]),
+          descanso: recupera,
           recupera: descansos[recupera],
         },
       ];

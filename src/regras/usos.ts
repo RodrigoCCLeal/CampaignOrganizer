@@ -1,13 +1,18 @@
 import type { ValoresDaFicha } from "./calculo-da-ficha";
+import { descansos, type Descanso } from "./dnd5e";
 import { chavesDe } from "./escrita";
 import { anotar, inteiro, problemasDe, type Regra } from "./esquema";
 import { ehObjeto } from "./formato";
 import { falha, type Falha } from "./resultado";
 import { ehChaveDeValor } from "./valor-fixado";
 
+/** A chave deles em `Gastos`. O total é o nível, que não é um valor da Ficha a fixar. */
+export const DADOS_DE_VIDA = "dados-de-vida";
+
 /**
- * Quantos foram gastos de cada um, pela `chave` do valor que diz o total, como `espacos:1`. Também
- * os do que o Personagem não tem mais, porque voltam com ele. Sem nenhum gasto, a chave não aparece.
+ * Quantos foram gastos de cada um, pela `chave` do valor que diz o total, como `espacos:1`, ou por
+ * `DADOS_DE_VIDA`. Também os do que o Personagem não tem mais, porque voltam com ele. Sem nenhum
+ * gasto, a chave não aparece.
  */
 export type Gastos = Readonly<Record<string, number>>;
 
@@ -22,14 +27,22 @@ export interface UsosDescritos {
   readonly gastos: number;
   /** `null` sem o total. */
   readonly disponiveis: number | null;
-  /** Como "descanso longo". */
+  /** O menor descanso em que voltam. */
+  readonly descanso: Descanso;
+  /** O mesmo por escrito, como "descanso curto ou longo". */
   readonly recupera: string;
+}
+
+export interface DadosDeVidaDescritos extends UsosDescritos {
+  readonly faces: number;
 }
 
 /** Cada lista na ordem da que lhe corresponde em `ValoresDaFicha`. */
 export interface UsosDaFicha {
   readonly espacos: readonly UsosDescritos[];
   readonly recursos: readonly UsosDescritos[];
+  /** `null` sem a classe, que diz qual é o dado. */
+  readonly dadosDeVida: DadosDeVidaDescritos | null;
 }
 
 const aPartirDeZero = inteiro(0);
@@ -37,7 +50,8 @@ const aPartirDeZero = inteiro(0);
 export const regraDosGastos: Regra = (valor, lugar, problemas) => {
   if (!ehObjeto(valor)) return anotar(problemas, lugar, "deve ser um objeto");
   for (const [chave, gastos] of Object.entries(valor)) {
-    const temUsos = /^(espacos|recurso):/.test(chave) && ehChaveDeValor(chave);
+    const temUsos =
+      chave === DADOS_DE_VIDA || (/^(espacos|recurso):/.test(chave) && ehChaveDeValor(chave));
     if (temUsos) aPartirDeZero(gastos, [...lugar, chave], problemas);
     else anotar(problemas, [...lugar, chave], "não é algo que se gasta");
   }
@@ -46,32 +60,44 @@ export const regraDosGastos: Regra = (valor, lugar, problemas) => {
 export function descreverUsos(
   todos: Gastos,
   { conjuracao, recursos }: Pick<ValoresDaFicha, "conjuracao" | "recursos">,
+  dadosDeVida: Pick<DadosDeVidaDescritos, "faces" | "total"> | null,
 ): UsosDaFicha {
   const descrever = (
     { chave, valor: total }: { readonly chave: string; readonly valor: number | null },
     nome: string,
-    recupera: string,
+    descanso: Descanso,
+    recupera: string = descansos[descanso],
   ): UsosDescritos => {
     // O total pode ter diminuído depois.
     const gastos = Math.min(todos[chave] ?? 0, total ?? Infinity);
-    return { chave, nome, total, gastos, disponiveis: total === null ? null : total - gastos, recupera };
+    const disponiveis = total === null ? null : total - gastos;
+    return { chave, nome, total, gastos, disponiveis, descanso, recupera };
   };
   return {
     espacos: conjuracao.espacos.map(({ total }) =>
-      descrever(total, total.rotulo, conjuracao.recupera ?? ""),
+      descrever(total, total.rotulo, conjuracao.descanso ?? "longo"),
     ),
-    recursos: recursos.map(({ nome, usos, recupera }) => descrever(usos, nome, recupera)),
+    recursos: recursos.map(({ nome, usos, descanso }) => descrever(usos, nome, descanso)),
+    dadosDeVida: dadosDeVida && {
+      ...descrever(
+        { chave: DADOS_DE_VIDA, valor: dadosDeVida.total },
+        `Dados de vida (d${dadosDeVida.faces})`,
+        "longo",
+        "metade no descanso longo",
+      ),
+      faces: dadosDeVida.faces,
+    },
   };
 }
 
 export function mudarGastos(
   gastos: Gastos,
   mudanca: Gastos,
-  { espacos, recursos }: UsosDaFicha,
+  { espacos, recursos, dadosDeVida }: UsosDaFicha,
 ): { readonly ok: true; readonly gastos: Gastos } | Falha {
   const novos: Record<string, number> = { ...gastos };
   for (const chave of chavesDe(mudanca)) {
-    const daFicha = [...espacos, ...recursos].find((outro) => outro.chave === chave);
+    const daFicha = [...espacos, ...recursos, dadosDeVida].find((outro) => outro?.chave === chave);
     if (!daFicha) return semEssesUsos;
     const quantos = mudanca[chave]!;
     const [problema] = problemasDe(inteiro(0, daFicha.total ?? undefined), quantos);
