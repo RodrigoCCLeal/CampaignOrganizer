@@ -1,5 +1,10 @@
 import { ARQUIVO_DA_EXPORTACAO, imagensDosItens, serializarExportacao } from "./arquivo-exportado";
-import { interpretarArquivos, lerArquivos, type Itens, type Textos } from "./arquivos-da-campanha";
+import {
+  interpretarArquivos,
+  lerArquivos,
+  type ConteudoDaCampanha,
+  type Textos,
+} from "./arquivos-da-campanha";
 import type { Biblioteca } from "./biblioteca";
 import type { Campanha } from "./campanha";
 import { ordemAlfabetica } from "./colecao";
@@ -46,16 +51,16 @@ export class Exportador {
         `A Campanha não foi exportada: os arquivos dela em "${campanha.pasta}" foram alterados por outro programa e não abrem mais.`,
       );
     }
-    const { itens } = interpretados.conteudo;
+    const { conteudo } = interpretados;
     const textos: Textos = {
       [ARQUIVO_DA_EXPORTACAO]: serializarExportacao({
         exportadaEm: this.#portas.relogio.agora().toISOString(),
-        ...this.#necessarios(itens),
+        ...this.#necessarios(conteudo),
       }),
       ...lidos.textos,
     };
     // As outras foram escritas por fora, e quem importa as recusaria.
-    const imagens = imagensDosItens(itens);
+    const imagens = imagensDosItens(conteudo.itens);
     const levaveis = imagens.filter(ehImagemSegura);
     try {
       const { armazenamento } = this.#portas;
@@ -85,16 +90,16 @@ export class Exportador {
   }
 
   /**
-   * O que os itens citam da Biblioteca, em qualquer campo e também na Lixeira. O que um item
-   * de Conteúdo próprio cita também é necessário.
+   * O que o Combate e os itens, também os da Lixeira, citam da Biblioteca em qualquer campo. O que um
+   * item de Conteúdo próprio cita também é necessário.
    */
-  #necessarios(itens: Itens): {
+  #necessarios({ itens, combate }: ConteudoDaCampanha): {
     readonly pacotes: readonly PacoteDoItem[];
     readonly conteudoProprio: readonly ItemProprio[];
   } {
     const pacotes = new Map<string, PacoteDoItem>();
     // Os que não estão neste computador só aparecem aqui.
-    for (const { citados } of Object.values(itens)) {
+    for (const { citados } of [...Object.values(itens), combate]) {
       for (const { pacote } of citados) if (pacote) pacotes.set(pacote.id, pacote);
     }
     const proprios = new Set<ItemProprio>();
@@ -106,7 +111,7 @@ export class Exportador {
       proprios.add(proprio);
       this.#biblioteca.citadosPor(proprio).forEach(usar);
     };
-    for (const texto of textosEm(itens)) usar(texto);
+    for (const texto of textosEm([itens, combate])) usar(texto);
     return {
       pacotes: [...pacotes.values()]
         .map(({ id, nome }) => ({ id, nome }))

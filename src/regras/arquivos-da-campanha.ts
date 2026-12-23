@@ -7,6 +7,12 @@ import {
   type ItensGuardados,
 } from "./colecao";
 import { formatoDosEncontros, type Encontro } from "./encontro";
+import {
+  ARQUIVO_DO_COMBATE,
+  interpretarCombate,
+  semCombate,
+  type CombateGuardado,
+} from "./combate";
 import type { Lido } from "./formato";
 import { formatoDosMapas, type Mapa } from "./mapa";
 import { formatoDasNotas, type Nota } from "./nota";
@@ -23,6 +29,7 @@ export interface Itens {
 export interface ConteudoDaCampanha {
   readonly campanha: Campanha;
   readonly itens: Itens;
+  readonly combate: CombateGuardado;
 }
 
 export const semItens: Itens = {
@@ -32,16 +39,16 @@ export const semItens: Itens = {
   encontros: nadaGuardado,
 };
 
-/** Só existem depois do primeiro item do tipo. */
-export const arquivosDeItens: readonly string[] = [
-  formatoDasNotas,
-  formatoDosPersonagens,
-  formatoDosMapas,
-  formatoDosEncontros,
-].map(({ arquivo }) => arquivo);
+/** Só existem depois do primeiro item do tipo ou do primeiro Combate. */
+export const arquivosOpcionais: readonly string[] = [
+  ...[formatoDasNotas, formatoDosPersonagens, formatoDosMapas, formatoDosEncontros].map(
+    ({ arquivo }) => arquivo,
+  ),
+  ARQUIVO_DO_COMBATE,
+];
 
 /** Todos os JSON de uma Campanha, os mesmos que uma cópia de segurança leva. */
-export const arquivosDaCampanha: readonly string[] = [ARQUIVO_DA_CAMPANHA, ...arquivosDeItens];
+export const arquivosDaCampanha: readonly string[] = [ARQUIVO_DA_CAMPANHA, ...arquivosOpcionais];
 
 /** O texto de cada arquivo, como está em disco. O que não existe não aparece. */
 export type Textos = Readonly<Record<string, string>>;
@@ -106,9 +113,10 @@ export function interpretarArquivos(
     mapas: itensDe(formatoDosMapas),
     encontros: itensDe(formatoDosEncontros),
   };
+  const combate = ler(ARQUIVO_DO_COMBATE, interpretarCombate) ?? semCombate;
   if (problema) return problema;
   if (!campanha) return { situacao: "sem-campanha" };
-  return { situacao: "valido", conteudo: { campanha, itens } };
+  return { situacao: "valido", conteudo: { campanha, itens, combate } };
 }
 
 export function mesmosTextos(uns: Textos, outros: Textos): boolean {

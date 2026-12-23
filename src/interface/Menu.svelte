@@ -19,6 +19,7 @@
     { tela: "mapas", rotulo: "Mapas" },
     { tela: "notas", rotulo: "Notas" },
     { tela: "encontros", rotulo: "Encontros" },
+    { tela: "combate", rotulo: "Combate" },
     { tela: "biblioteca", rotulo: "Biblioteca", semCampanha: true },
   ];
 </script>
@@ -40,7 +41,7 @@
     {/each}
   </ul>
   {#if !temCampanha}
-    <p>Abra ou crie uma Campanha para usar Personagens, Mapas, Notas e Encontros.</p>
+    <p>Abra ou crie uma Campanha para usar Personagens, Mapas, Notas, Encontros e Combate.</p>
   {/if}
   {#if temCampanha}
     <button

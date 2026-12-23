@@ -1,11 +1,10 @@
 import {
-  arquivosDeItens,
+  arquivosOpcionais,
   interpretarArquivos,
   lerArquivos,
   semItens,
   type ArquivosLidos,
   type ConteudoDaCampanha,
-  type Itens,
   type Textos,
 } from "./arquivos-da-campanha";
 import {
@@ -15,6 +14,8 @@ import {
   type Campanha,
   type Evolucao,
 } from "./campanha";
+import { semCombate } from "./combate";
+import type { Combates } from "./combates";
 import {
   restauracaoDeCopia,
   substituicao,
@@ -66,6 +67,7 @@ export class CampanhaAberta {
   readonly #personagens: Personagens;
   readonly #mapas: Mapas;
   readonly #encontros: Encontros;
+  readonly #combates: Combates;
   readonly #copias: Copias;
   readonly #aoMudar: () => void;
   #atual: Campanha | null = null;
@@ -81,6 +83,7 @@ export class CampanhaAberta {
       readonly personagens: Personagens;
       readonly mapas: Mapas;
       readonly encontros: Encontros;
+      readonly combates: Combates;
     },
     aoMudar: () => void,
   ) {
@@ -91,6 +94,7 @@ export class CampanhaAberta {
     this.#personagens = itens.personagens;
     this.#mapas = itens.mapas;
     this.#encontros = itens.encontros;
+    this.#combates = itens.combates;
     this.#aoMudar = aoMudar;
   }
 
@@ -135,7 +139,7 @@ export class CampanhaAberta {
     } catch (erro) {
       return naoFoiPossivel("falha-de-gravacao", "criar", erro, pasta);
     }
-    this.#trocar(campanha, semItens);
+    this.#trocar({ campanha, ...nadaNela });
     return sucesso;
   }
 
@@ -150,7 +154,7 @@ export class CampanhaAberta {
         );
       }
       // Sobrou de uma Campanha sem o arquivo principal: o primeiro item novo o substituiria.
-      for (const arquivo of arquivosDeItens) {
+      for (const arquivo of arquivosOpcionais) {
         if (!(await this.#existe(pasta, arquivo))) continue;
         return falha(
           "campanha-ja-existe",
@@ -186,7 +190,7 @@ export class CampanhaAberta {
     if (!pendencias.ok) return pendencias;
     // Antes de qualquer mudança desta sessão, e com os textos do disco, não os migrados.
     const copia = await this.#copias.guardarSeMudou(caminho, lida.lidos.textos);
-    this.#trocar(lida.conteudo.campanha, lida.conteudo.itens);
+    this.#trocar(lida.conteudo);
     if (retomada.situacao === "desfeita") this.#avisar("problema", retomada.falha.erro.mensagem);
     else if (!copia.ok) this.#avisar("problema", copia.erro.mensagem);
     else if (retomada.situacao === "concluida") {
@@ -249,12 +253,12 @@ export class CampanhaAberta {
       this.#gravador.descartar(pasta);
       if (fim.situacao === "pela-metade") {
         if (this.#atual?.pasta === caminho) {
-          this.#trocar(null, semItens);
+          this.#trocar(null);
           this.#avisar("problema", fim.falha.erro.mensagem);
         }
         return { ...fim.falha, pelaMetade: true };
       }
-      this.#trocar(conteudo.campanha, conteudo.itens);
+      this.#trocar(conteudo);
       return { ok: true, guardadosEm: fim.guardadosEm };
     } finally {
       this.#gravador.soltar();
@@ -286,7 +290,7 @@ export class CampanhaAberta {
       if (!descartarNaoSalvo || !this.#atual) return pendencias;
       this.#gravador.descartar(pastaDeCampanha(this.#atual.pasta));
     }
-    this.#trocar(null, semItens);
+    this.#trocar(null);
     return sucesso;
   }
 
@@ -342,7 +346,8 @@ export class CampanhaAberta {
     this.#aoMudar();
   }
 
-  #trocar(campanha: Campanha | null, itens: Itens): void {
+  #trocar(conteudo: ConteudoDaCampanha | null): void {
+    const { campanha, itens, combate } = conteudo ?? { campanha: null, ...nadaNela };
     const pasta = campanha && pastaDeCampanha(campanha.pasta);
     this.#atual = campanha;
     this.#abertura += 1;
@@ -351,6 +356,7 @@ export class CampanhaAberta {
     this.#personagens.trocarCampanha(pasta, itens.personagens);
     this.#mapas.trocarCampanha(pasta, itens.mapas);
     this.#encontros.trocarCampanha(pasta, itens.encontros);
+    this.#combates.trocarCampanha(pasta, combate);
     this.#aoMudar();
   }
 
@@ -365,6 +371,7 @@ export class CampanhaAberta {
   }
 }
 
+const nadaNela = { itens: semItens, combate: semCombate };
 const nomeObrigatorio = falha("dados-invalidos", "Dê um nome à Campanha.");
 const evolucaoObrigatoria = falha("dados-invalidos", "Escolha se a evolução é por XP ou por marco.");
 

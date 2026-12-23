@@ -65,6 +65,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 | Pasta da Campanha | `personagens.json` | Todos os Personagens, também os da Lixeira; só existe depois do primeiro |
 | Pasta da Campanha | `mapas.json` | Todos os Mapas, também os da Lixeira, cada um com os seus Marcadores; só existe depois do primeiro |
 | Pasta da Campanha | `encontros.json` | Todos os Encontros, também os da Lixeira; só existe depois do primeiro |
+| Pasta da Campanha | `combate.json` | O Combate em andamento, com `combate: null` se nenhum; só existe depois do primeiro |
 | Pasta da Campanha | `imagens/<id>.<extensão>` | Cópias das imagens escolhidas pelo Mestre |
 | Pasta da Campanha | `pedacos/<id da imagem>/` | Imagens dos Mapas divididas para a tela; derivadas, podem ser apagadas |
 | Pasta da Campanha | `copias/<número>.json` | Cópias de segurança; o número maior é o da última |
@@ -187,6 +188,18 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - A conta está em `src/regras/dificuldade.ts`, com os números das Basic Rules de 2014. A tradução do Guia do Mestre em `livros/` traz dois diferentes (dificuldade média no 11º nível e mortal no 15º), que não foram seguidos. `xpAjustado` só mede a dificuldade; o XP que os adversários valem é `xp`.
 - Todos contam no multiplicador até o Mestre dizer que não (`contaNoMultiplicador`), e o XP de quem não conta ainda é somado. A regra manda não contar quem tem ND bem abaixo da média dos outros, salvo se pesar na luta, sem dar um número: o aplicativo só aponta (`sugestao`) quem tem menos da metade da média ou não soma XP.
 - `CampoDeItens.svelte` é a busca que acrescenta um item, a mesma no Marcador, no Encontro, no inventário e nos campos `item` e `itens` de um formulário. `sugestoes` de `Links` aceita `serve`, para oferecer só alguns itens.
+
+## Combate
+
+- Há no máximo um em andamento por Campanha, em `combate.json`. Ele não é um item: não tem Lixeira, links nem lugar na busca. `src/regras/combate.ts` tem o que é guardado e a conta; `combates.ts`, as ações; `descricao-do-combate.ts`, o que a tela mostra.
+- O arquivo guarda `inicio` (os Participantes) e `acoes`, em sequência. A ordem, a rodada, o turno e o estado de cada exemplar nunca são gravados: `estadoDo` refaz tudo das ações. Uma ação guarda resultados, como o total de uma iniciativa, e nunca o que sortear ou consultar, para refazê-la dar sempre no mesmo. O que não muda nada não vira ação.
+- Um tipo novo de ação entra em `AcaoDoCombate` e em `tiposDeAcao`, com a `regra` de leitura e o `aplicar`. Suba a versão de `combate.json`, para uma versão anterior do app não o dar como danificado.
+- Um exemplar de Inimigo só existe no Combate: tem `id`, nome distinto, `pvMaximos` copiados ao entrar e um `EstadoAtual`, o mesmo tipo das Fichas. Os PV e as condições de um Personagem são os da Ficha, em `personagens.json`. O `id` dele como Participante é o do Personagem, que entra uma vez só.
+- Um item excluído ou ausente da Biblioteca não tira ninguém do Combate: valem o nome guardado e um `aviso`.
+- `consultas.preparoDoCombate(encontro?)` dá de onde partir, e `acoes.iniciarCombate(novo)` começa a luta com o que o Mestre tiver mudado; o Encontro fica como está. Do Marcador, parte-se de um dos `consultas.encontrosDoMarcador(id)`.
+- A iniciativa é o total. Quem a recebe entra antes do primeiro com uma menor e, no empate, depois de quem já a tinha; o Mestre decide com `moverNoCombate`, que não muda o número. Mudar a ordem não tira o turno de quem está agindo.
+- A chave `iniciativa` de `acoes.rolar` serve a Personagens, Inimigos e Participantes, e o resultado traz o nome do exemplar. Na tela, `BotaoDeRolagem` recebe `aoRolar`, que leva o total a `definirIniciativa`.
+- `acoes.encerrarCombate()` só descarta o Combate, sem resumo nem XP.
 
 ## Busca geral
 

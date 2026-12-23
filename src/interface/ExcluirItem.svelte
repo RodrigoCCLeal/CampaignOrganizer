@@ -15,6 +15,10 @@
   const barra = obterBarra();
   const item = $derived(ler((consultas) => consultas.item(id)));
 
+  const noCombate = $derived(
+    ler((consultas) => consultas.combate())?.participantes.some((quem) => quem.item === id) ?? false,
+  );
+
   let confirmacao = $state<Confirmacao>();
   let erro = $state("");
 
@@ -54,6 +58,9 @@
     aoConfirmar={excluir}
   >
     <QuemCita {id} />
+    {#if noCombate}
+      <p>Está no Combate em andamento: continua na ordem dos turnos, mas sem os PV à vista.</p>
+    {/if}
     <p>O item vai para a Lixeira, de onde pode ser restaurado com todos os links.</p>
   </Confirmacao>
 {/if}

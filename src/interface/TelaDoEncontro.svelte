@@ -4,6 +4,7 @@
   import DificuldadeDoEncontro from "./DificuldadeDoEncontro.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
   import ExcluirItem from "./ExcluirItem.svelte";
+  import IniciarCombate from "./IniciarCombate.svelte";
   import PcsDoEncontro from "./PcsDoEncontro.svelte";
   import QuemEstaNoEncontro from "./QuemEstaNoEncontro.svelte";
   import { obterRegras } from "./regras";
@@ -19,6 +20,7 @@
   <div class="tela">
     <header>
       <h1>{encontro.nome}</h1>
+      <IniciarCombate encontros={[encontro]} />
       <ExcluirItem {id} />
     </header>
     <CampoDeNome

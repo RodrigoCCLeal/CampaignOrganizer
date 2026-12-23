@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { AlvoDaRolagem } from "../regras";
+  import type { AlvoDaRolagem, Rolagem } from "../regras";
   import Icone from "./Icone.svelte";
   import { obterRolador } from "./rolador.svelte";
 
@@ -9,11 +9,13 @@
     alvo: AlvoDaRolagem;
     /** Como "Rolar Furtividade". */
     rotulo: string;
+    /** O que fazer com o resultado, também se a mesma for rolada de novo. */
+    aoRolar?: (rolagem: Rolagem) => void;
     /** O que mostrar ao lado do dado. */
     children?: Snippet;
   }
 
-  let { alvo, rotulo, children }: Props = $props();
+  let { alvo, rotulo, aoRolar, children }: Props = $props();
 
   const rolador = obterRolador();
 </script>
@@ -23,7 +25,7 @@
   class={{ "so-icone": !children }}
   aria-label={rotulo}
   title={rotulo}
-  onclick={(evento) => rolador.pedir(alvo, evento.currentTarget)}
+  onclick={(evento) => rolador.pedir(alvo, evento.currentTarget, aoRolar)}
 >
   <Icone nome="dado" />
   {@render children?.()}

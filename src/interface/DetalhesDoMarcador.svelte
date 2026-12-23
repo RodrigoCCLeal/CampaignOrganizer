@@ -14,6 +14,7 @@
   import Confirmacao from "./Confirmacao.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
   import Icone from "./Icone.svelte";
+  import IniciarCombate from "./IniciarCombate.svelte";
   import LinksDoMarcador from "./LinksDoMarcador.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
@@ -84,6 +85,7 @@
       aoAbrirLink={(link) => consultarItem(barra, link)}
     />
     <LinksDoMarcador {id} links={marcador.links} />
+    <IniciarCombate encontros={ler((consultas) => consultas.encontrosDoMarcador(id))} comNome />
     <label>
       Tipo de marcador
       <select

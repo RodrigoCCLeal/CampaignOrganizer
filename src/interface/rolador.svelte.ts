@@ -1,5 +1,5 @@
 import { createContext, tick } from "svelte";
-import type { AlvoDaRolagem, ModoDaRolagem, ResultadoDaRolagem } from "../regras";
+import type { AlvoDaRolagem, ModoDaRolagem, ResultadoDaRolagem, Rolagem } from "../regras";
 import type { RegrasNaTela } from "./regras";
 
 export const ID_DA_BANDEJA = "bandeja-de-rolagens";
@@ -13,6 +13,7 @@ export class Rolador {
   #modo = $state<ModoDaRolagem>("normal");
   #digitar = $state(false);
   #origemDoFoco: HTMLElement | null = null;
+  #aoRolar: ((rolagem: Rolagem) => void) | undefined;
 
   constructor(regras: RegrasNaTela) {
     this.#regras = regras;
@@ -57,18 +58,24 @@ export class Rolador {
     this.#aberta = true;
   }
 
-  /** Rola na hora ou, com dados físicos, pede os valores deles. `origem` é o botão clicado. */
-  pedir(alvo: AlvoDaRolagem, origem: HTMLElement): void {
+  /**
+   * Rola na hora ou, com dados físicos, pede os valores deles. `origem` é o botão clicado, e
+   * `aoRolar` recebe cada resultado, para o que não é só para ver.
+   */
+  pedir(alvo: AlvoDaRolagem, origem: HTMLElement, aoRolar?: (rolagem: Rolagem) => void): void {
     // O foco que já está na bandeja não é origem: ela precisa devolvê-lo à tela.
     if (!origem.closest(`#${ID_DA_BANDEJA}`)) this.#origemDoFoco = origem;
     this.#aberta = true;
     this.#alvo = alvo;
+    this.#aoRolar = aoRolar;
     this.#resultado = null;
     if (!this.#digitar) this.rolar();
     void tick().then(() => {
       // A bandeja tira altura da tela e poderia esconder o botão.
       origem.scrollIntoView({ block: "nearest" });
       if (this.#digitar) document.querySelector<HTMLElement>(`#${ID_DA_BANDEJA} .digitados input`)?.focus();
+      // O resultado pode ter mudado o botão de lugar na lista.
+      else if (document.activeElement === document.body) origem.focus({ preventScroll: true });
     });
   }
 
@@ -80,6 +87,7 @@ export class Rolador {
     // O modo escolhido fica para a próxima que o aceitar: um dano não tem vantagem.
     const modo = preparo.ok && preparo.preparada.aceitaVantagem ? this.#modo : "normal";
     this.#resultado = this.#regras.acoes.rolar(alvo, { modo, ...(digitados && { digitados }) });
+    if (this.#resultado.ok) this.#aoRolar?.(this.#resultado.rolagem);
   }
 
   /** Volta ao modo normal, para uma vantagem esquecida não valer depois, fora da vista. */

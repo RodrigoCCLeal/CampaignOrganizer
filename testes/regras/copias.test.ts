@@ -11,6 +11,7 @@ const ARQUIVOS = [
   "personagens.json",
   "mapas.json",
   "encontros.json",
+  "combate.json",
 ];
 
 const barovia = {

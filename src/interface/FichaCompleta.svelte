@@ -155,7 +155,7 @@
   <p class="discreto">Abra um valor para ver de onde ele vem ou alterá-lo à mão.</p>
   <div class="colunas">
     {#each [ficha.pv, ficha.ca, ficha.iniciativa, ficha.proficiencia, ...ficha.deslocamentos] as valor (valor.chave)}
-      <ValorCalculado {id} {valor} />
+      <ValorCalculado {id} {valor} rola={valor === ficha.iniciativa} />
     {/each}
   </div>
 </section>

@@ -36,6 +36,8 @@ import {
   type MudancaNoEncontro,
   type NovoEncontro,
 } from "./encontros";
+import { Combates, type NovoCombate, type PreparoDoCombate } from "./combates";
+import type { CombateDescrito } from "./descricao-do-combate";
 import type { EncontroDescrito } from "./descricao-do-encontro";
 import type { PedidoDeDescanso, ResultadoDoDescanso } from "./descanso";
 import type { EscolhasDaSubida, ResultadoDaPreviaDaSubida } from "./subida-de-nivel";
@@ -106,7 +108,7 @@ import {
   type RolagemAchada,
 } from "./rolagens";
 import { sistemas, type Sistema } from "./sistemas";
-import type { TextoFormatado } from "./texto-formatado";
+import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
 
 export type {
@@ -125,6 +127,13 @@ export type { AvisoDaAbertura, MudancaDeCampanha, NovaCampanha } from "./campanh
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
 export type { Atributo, Condicao, Descanso } from "./dnd5e";
+export type {
+  InimigoParaOCombate,
+  NovoCombate,
+  NpcParaOCombate,
+  PreparoDoCombate,
+} from "./combates";
+export type { CombateDescrito, ParticipanteDescrito } from "./descricao-do-combate";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
@@ -460,6 +469,29 @@ export interface Acoes {
   /** Todos os PCs da Campanha participam até que se diga que não. Vale só para este Encontro. */
   escolherPcDoEncontro(id: string, pc: string, participa: boolean): Resultado;
   /**
+   * Começa a luta, antes do primeiro turno. O `novo` parte de `consultas.preparoDoCombate`. Recusa
+   * se já houver um Combate em andamento na Campanha.
+   */
+  iniciarCombate(novo: NovoCombate): Resultado;
+  /**
+   * O total, já com o bônus, digitado ou de `acoes.rolar` com a chave "iniciativa". Põe o
+   * Participante na ordem, depois de quem já tem a mesma; `null` o deixa sem e no fim.
+   */
+  definirIniciativa(participante: string, iniciativa: number | null): Resultado;
+  /**
+   * Rola no app, de uma vez, para os Inimigos e NPCs ainda sem iniciativa. Quem não puder ser rolado,
+   * porque a Ficha está incompleta ou não existe mais, continua sem.
+   */
+  rolarIniciativas(): Resultado;
+  /** Para empates e exceções: `posicao` é a nova na ordem, a partir de 0. A iniciativa não muda. */
+  moverNoCombate(participante: string, posicao: number): Resultado;
+  /** O primeiro começa a 1ª rodada. Depois do último, vem o primeiro da rodada seguinte. */
+  avancarTurno(): Resultado;
+  /** Recusa no primeiro turno da 1ª rodada. */
+  voltarTurno(): Resultado;
+  /** Peça confirmação antes. Os exemplares de Inimigo deixam de existir; as Fichas ficam como estão. */
+  encerrarCombate(): Resultado;
+  /**
    * Leva um item de qualquer tipo para a Lixeira. Os links para ele continuam nos
    * textos e nos Marcadores. Antes, mostre `consultas.citacoes` ao Mestre.
    */
@@ -596,6 +628,17 @@ export interface Consultas {
   encontroDescrito(id: string): EncontroDescrito | null;
   /** Como `sugestoesDeLink`, só com os Inimigos e NPCs que ainda não estão no Encontro. */
   sugestoesParaEncontro(id: string, busca: string): readonly ItemParaLigar[];
+  /** O que está em andamento na Campanha aberta, pronto para a tela; `null` se nenhum. */
+  combate(): CombateDescrito | null;
+  /**
+   * De onde partir em `acoes.iniciarCombate`: quem está no Encontro ou, sem ele, só os PCs da
+   * Campanha. `null` se o Encontro não existir ou sem Campanha aberta.
+   */
+  preparoDoCombate(encontro?: string): PreparoDoCombate | null;
+  /** Os Encontros a que o Marcador está ligado e os citados nas anotações dele, sem os excluídos. */
+  encontrosDoMarcador(id: string): readonly ItemParaLigar[];
+  /** Como `sugestoesDeLink`, só com Inimigos e NPCs, sem os que já foram escolhidos, em `exceto`. */
+  sugestoesParaCombate(busca: string, exceto?: readonly string[]): readonly ItemParaLigar[];
   /** Qualquer item, da Campanha ou da Biblioteca, para abrir um link; `null` se ele não existir. */
   item(id: string): ItemParaLigar | null;
   /** O que mostrar de qualquer item sem sair de onde o Mestre está; `null` se ele não existir. */
@@ -689,6 +732,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const gravador = new Gravador(portas.armazenamento, avisar);
   const biblioteca = new Biblioteca(portas, gravador, () => {
     links.atualizarCitados();
+    combates.atualizarCitados();
     avisar();
   });
   const citados = new ItensCitados((id) => biblioteca.citar(id));
@@ -720,6 +764,22 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     },
     avisar,
   );
+  const combates = new Combates(
+    portas,
+    gravador,
+    citados,
+    {
+      personagem: (id) => personagens.achar(id),
+      pcs: () => personagens.listar({ tipo: "pc" }),
+      estadoDaFicha: (id) => personagens.ficha(id)?.estado ?? null,
+      encontro: (id) => encontros.achar(id),
+      conteudo: (id) => biblioteca.conteudo(id),
+      nomeDoLink: (id): string => links.nomeDoLink(id),
+      avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
+      rolagem: rolagemDoItem,
+    },
+    avisar,
+  );
   const fontes = {
     nota: notas.fonte,
     personagem: personagens.fonte,
@@ -729,7 +789,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const links = new Links(fontes, biblioteca, citados);
   const buscaGeral = new BuscaGeral(fontes, biblioteca, (texto) => links.textoPuro(texto));
   const copias = new Copias(portas);
-  const itens = { notas, personagens, mapas, encontros };
+  const itens = { notas, personagens, mapas, encontros, combates };
   const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar);
   const lixeira = new Lixeira(
     fontes,
@@ -766,11 +826,12 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
 
   function acharRolagem(alvo: AlvoDaRolagem): RolagemAchada {
     if ("formula" in alvo) return prepararLivre(alvo.formula);
-    return (
-      personagens.rolagem(alvo.de, alvo.chave) ??
-      biblioteca.rolagem(alvo.de, alvo.chave) ??
-      itemNaoEncontrado
-    );
+    const { de, chave } = alvo;
+    return combates.rolagem(de, chave) ?? rolagemDoItem(de, chave) ?? itemNaoEncontrado;
+  }
+
+  function rolagemDoItem(id: string, chave: string): RolagemAchada | null {
+    return personagens.rolagem(id, chave) ?? biblioteca.rolagem(id, chave);
   }
 
   return {
@@ -831,6 +892,13 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarNoEncontro: (id, item, mudanca) => encontros.mudarQuemEsta(id, item, mudanca),
       retirarDoEncontro: (id, item) => encontros.retirar(id, item),
       escolherPcDoEncontro: (id, pc, participa) => encontros.escolherPc(id, pc, participa),
+      iniciarCombate: (novo) => combates.iniciar(novo),
+      definirIniciativa: (participante, iniciativa) => combates.definirIniciativa(participante, iniciativa),
+      rolarIniciativas: () => combates.rolarIniciativas(),
+      moverNoCombate: (participante, posicao) => combates.mover(participante, posicao),
+      avancarTurno: () => combates.avancar(),
+      voltarTurno: () => combates.voltar(),
+      encerrarCombate: () => combates.encerrar(),
       excluir: (id) => lixeira.excluir(id),
       restaurar: (id) => lixeira.restaurar(id),
       apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
@@ -892,6 +960,19 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
         if (!encontro) return [];
         return links.sugestoes(busca, { exceto: quemEstaEm(encontro), serve: encontros.aceita });
       },
+      combate: () => combates.descrever(),
+      preparoDoCombate: (encontro) => combates.preparar(encontro),
+      encontrosDoMarcador: (id) => {
+        const marcador = mapas.marcadores.achar(id)?.marcador;
+        if (!marcador) return [];
+        const citados = new Set([...marcador.links, ...linksDoTexto(marcador.anotacoes)]);
+        return [...citados].flatMap((link) => {
+          const item = links.item(link);
+          return item?.tipo === "encontro" ? [item] : [];
+        });
+      },
+      sugestoesParaCombate: (busca, exceto = []) =>
+        links.sugestoes(busca, { exceto, serve: encontros.aceita }),
       item: (id) => links.item(id),
       resumo: (id) => links.resumo(id),
       lixeira: () => lixeira.lista,

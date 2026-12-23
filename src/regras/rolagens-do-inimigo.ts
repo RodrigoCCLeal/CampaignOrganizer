@@ -21,6 +21,9 @@ import {
   type RolagemDisponivel,
 } from "./rolagens";
 
+/** A `chave` da rolagem de iniciativa, a mesma na Ficha completa. */
+export const INICIATIVA = "iniciativa";
+
 /** Onde um Inimigo tem características. Faz parte da chave das rolagens delas. */
 export type LugarDaCaracteristica = "tracos" | "acoes" | "acoesBonus" | "reacoes" | "acoesLendarias";
 
@@ -73,6 +76,7 @@ export function rolagemDoInimigo(inimigo: DadosDeInimigo, de: string, chave: str
     acoesLendarias: inimigo.acoesLendarias?.opcoes,
   };
   const achada = [
+    teste(INICIATIVA, "Iniciativa", "Iniciativa", modificador(inimigo.atributos.des)),
     ...salvaguardasDe(inimigo),
     ...periciasDe(inimigo),
     ...chavesDe(lugares).flatMap((lugar) =>

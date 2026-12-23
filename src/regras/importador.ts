@@ -1,8 +1,8 @@
-import { arquivosDeItens, type Textos } from "./arquivos-da-campanha";
+import { arquivosOpcionais, type Textos } from "./arquivos-da-campanha";
 import type { Biblioteca } from "./biblioteca";
 import { ARQUIVO_DA_CAMPANHA, interpretarCampanha, type Campanha } from "./campanha";
 import type { CampanhaAberta, Substituida } from "./campanha-aberta";
-import { ordemAlfabetica, type Item, type ItensGuardados } from "./colecao";
+import { ordemAlfabetica } from "./colecao";
 import {
   conteudoDiferente,
   resolverConteudo,
@@ -13,6 +13,7 @@ import {
 import { maiuscula } from "./escrita";
 import type { Gravador } from "./gravador";
 import { extensaoDe } from "./imagens";
+import type { ItemCitado } from "./itens-citados";
 import { trocarTextos } from "./json";
 import { lerExportado, type Exportado } from "./leitor-do-exportado";
 import { explicarFalha } from "./mensagens";
@@ -193,7 +194,7 @@ export class Importador {
         return await this.#campanha.substituir(caminho, finais);
       }
       // O arquivo principal por último: sem ele, a pasta ainda não é uma Campanha.
-      for (const arquivo of [...arquivosDeItens, ARQUIVO_DA_CAMPANHA]) {
+      for (const arquivo of [...arquivosOpcionais, ARQUIVO_DA_CAMPANHA]) {
         const texto = finais[arquivo];
         if (texto === undefined) continue;
         await armazenamento.gravarTexto(pasta, arquivo, texto);
@@ -270,7 +271,10 @@ export class Importador {
 
   /** Também os que só os itens citam: o arquivo pode ter sido feito por outro programa. */
   #pacotesAusentes({ exportacao, conteudo }: Exportado): readonly string[] {
-    const guardados: readonly ItensGuardados<Item>[] = Object.values(conteudo.itens);
+    const guardados: readonly { readonly citados: readonly ItemCitado[] }[] = [
+      ...Object.values(conteudo.itens),
+      conteudo.combate,
+    ];
     const citados = guardados.flatMap(({ citados }) => citados.flatMap(({ pacote }) => pacote ?? []));
     const ausentes = [...exportacao.pacotes, ...citados].filter(
       ({ id }) => !this.#biblioteca.temPacote(id),

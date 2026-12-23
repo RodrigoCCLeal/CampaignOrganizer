@@ -1,0 +1,102 @@
+import {
+  podeVoltar,
+  type EstadoDoCombate,
+  type Participante,
+  type ParticipanteNaLuta,
+} from "./combate";
+import { descreverEstado, type EstadoDescrito } from "./estado-atual";
+import type { AvisoDoLink } from "./links";
+import { nomeDoTipoDePersonagem, type Personagem } from "./personagem";
+
+/** O que descrever um Combate usa do resto do aplicativo. */
+export interface FontesDaDescricaoDoCombate {
+  personagem(id: string): Personagem | null;
+  /** O da Ficha em uso; `null` se o Personagem não existir. */
+  estadoDaFicha(id: string): EstadoDescrito | null;
+  avisoDoLink(id: string): AvisoDoLink | null;
+}
+
+export interface ParticipanteDescrito {
+  /** Dele no Combate, para as ações e, em `AlvoDaRolagem`, para rolar em nome dele. */
+  readonly id: string;
+  readonly tipo: Participante["tipo"];
+  readonly nome: string;
+  /** Como "NPC, aliado". */
+  readonly detalhe: string;
+  /** O que consultar dele: o Personagem ou o Inimigo da Biblioteca. */
+  readonly item: string;
+  readonly iniciativa: number | null;
+  /** Se outro tem a mesma iniciativa, e o Mestre precisa decidir quem age antes. */
+  readonly empatado: boolean;
+  /** `null` se o Personagem não existe mais. */
+  readonly estado: EstadoDescrito | null;
+  /** Por que não dá para consultá-lo: foi excluído ou não está na Biblioteca deste computador. */
+  readonly aviso: string | null;
+}
+
+/** Pronto para a tela. */
+export interface CombateDescrito {
+  /** O do Encontro de onde partiu; `null` se de nenhum. */
+  readonly nome: string | null;
+  /** 0 antes do primeiro turno. */
+  readonly rodada: number;
+  /** O `id` de quem está no turno; `null` antes do primeiro. */
+  readonly atual: string | null;
+  /** `false` no primeiro turno e antes dele. */
+  readonly podeVoltar: boolean;
+  /** Na ordem dos turnos. */
+  readonly participantes: readonly ParticipanteDescrito[];
+}
+
+export function descreverCombate(
+  nome: string | null,
+  estado: EstadoDoCombate,
+  fontes: FontesDaDescricaoDoCombate,
+): CombateDescrito {
+  const { rodada, atual, participantes } = estado;
+  return {
+    nome,
+    rodada,
+    atual,
+    podeVoltar: podeVoltar(estado),
+    participantes: participantes.map((quem) => ({
+      ...descreverParticipante(quem, fontes),
+      empatado:
+        quem.iniciativa !== null &&
+        participantes.some((outro) => outro !== quem && outro.iniciativa === quem.iniciativa),
+    })),
+  };
+}
+
+function descreverParticipante(
+  { participante, iniciativa, estado }: ParticipanteNaLuta,
+  fontes: FontesDaDescricaoDoCombate,
+): Omit<ParticipanteDescrito, "empatado"> {
+  const { id } = participante;
+  if (participante.tipo === "inimigo") {
+    const { tipo, nome, inimigo, pvMaximos } = participante;
+    return {
+      id,
+      tipo,
+      nome,
+      detalhe: "Inimigo",
+      item: inimigo,
+      iniciativa,
+      estado: estado && descreverEstado(estado, pvMaximos),
+      aviso: fontes.avisoDoLink(inimigo)?.mensagem ?? null,
+    };
+  }
+  // O nome e o tipo podem ter mudado desde que ele entrou.
+  const { tipo, nome } = fontes.personagem(id) ?? participante;
+  const aliado = tipo === "npc" && participante.aliado;
+  return {
+    id,
+    tipo,
+    nome,
+    detalhe: nomeDoTipoDePersonagem(tipo) + (aliado ? ", aliado" : ""),
+    item: id,
+    iniciativa,
+    estado: fontes.estadoDaFicha(id),
+    aviso: fontes.avisoDoLink(id)?.mensagem ?? null,
+  };
+}

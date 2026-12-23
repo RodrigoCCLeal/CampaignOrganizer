@@ -6,6 +6,8 @@ export type Tela =
   | "mapas"
   | "notas"
   | "encontros"
+  /** O que está em andamento ou, sem nenhum, a preparação de um. O `item` é o Encontro de onde parte. */
+  | "combate"
   | "biblioteca"
   /** Um item novo da Biblioteca. O `item` é o tipo dele. */
   | "cadastro"

@@ -1,0 +1,349 @@
+import {
+  acharNaLuta,
+  ARQUIVO_DO_COMBATE,
+  ehIniciativa,
+  estadoDo,
+  LIMITES_DA_INICIATIVA,
+  podeVoltar,
+  semCombate,
+  serializarCombate,
+  type AcaoDoCombate,
+  type Combate,
+  type CombateGuardado,
+  type EstadoDoCombate,
+  type ExemplarDeInimigo,
+  type Participante,
+  type PersonagemNoCombate,
+} from "./combate";
+import {
+  descreverCombate,
+  type CombateDescrito,
+  type FontesDaDescricaoDoCombate,
+} from "./descricao-do-combate";
+import { ehQuantidade, quantidadeInvalida, type Encontro } from "./encontro";
+import type { Gravador } from "./gravador";
+import type { ItensCitados } from "./itens-citados";
+import { nomeDoTipoDePersonagem, type Personagem, type TipoDePersonagem } from "./personagem";
+import type { Pasta, Portas } from "./portas";
+import { falha, itemNaoEncontrado, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
+import { rolar, type RolagemAchada } from "./rolagens";
+import { INICIATIVA } from "./rolagens-do-inimigo";
+import { simplificar } from "./texto";
+import type { ItemGuardado } from "./tipos-da-biblioteca";
+
+/** Quem vai lutar. Parte de `consultas.preparoDoCombate`, e o Mestre muda o que quiser. */
+export interface NovoCombate {
+  /** O Encontro que dá nome ao Combate, se houver. Ele não muda. */
+  readonly encontro: string | null;
+  readonly pcs: readonly string[];
+  readonly npcs: readonly NpcParaOCombate[];
+  readonly inimigos: readonly InimigoParaOCombate[];
+}
+
+export interface NpcParaOCombate {
+  readonly npc: string;
+  /** Se luta ao lado dos PCs. */
+  readonly aliado: boolean;
+}
+
+export interface InimigoParaOCombate {
+  /** O identificador na Biblioteca. */
+  readonly inimigo: string;
+  /** Cada um é um Participante. */
+  readonly quantidade: number;
+}
+
+export interface PreparoDoCombate {
+  readonly novo: NovoCombate;
+  /** Quem está no Encontro e não pode lutar, porque foi excluído ou não está neste computador. */
+  readonly deFora: readonly { readonly id: string; readonly nome: string; readonly motivo: string }[];
+}
+
+/** O que o Combate usa do resto do aplicativo. */
+export interface FontesDoCombate extends FontesDaDescricaoDoCombate {
+  /** Em ordem alfabética. */
+  pcs(): readonly Personagem[];
+  encontro(id: string): Encontro | null;
+  /** Os dados de um item da Biblioteca. */
+  conteudo(id: string): ItemGuardado | null;
+  nomeDoLink(id: string): string;
+  /** De um Personagem ou de um Inimigo; `null` se ele não existir. */
+  rolagem(id: string, chave: string): RolagemAchada | null;
+}
+
+/** O Combate em andamento na Campanha aberta. Há no máximo um. */
+export class Combates {
+  readonly #portas: Portas;
+  readonly #gravador: Gravador;
+  readonly #citados: ItensCitados;
+  readonly #fontes: FontesDoCombate;
+  readonly #aoMudar: () => void;
+  #pasta: Pasta | null = null;
+  /** O que está no arquivo ou a caminho dele. */
+  #guardado: CombateGuardado = semCombate;
+  /** Refeito das ações a cada mudança; `null` sem Combate. */
+  #estado: EstadoDoCombate | null = null;
+
+  constructor(
+    portas: Portas,
+    gravador: Gravador,
+    citados: ItensCitados,
+    fontes: FontesDoCombate,
+    aoMudar: () => void,
+  ) {
+    this.#portas = portas;
+    this.#gravador = gravador;
+    this.#citados = citados;
+    this.#fontes = fontes;
+    this.#aoMudar = aoMudar;
+  }
+
+  /** Passa a cuidar do Combate de outra Campanha; `null` quando nenhuma fica aberta. */
+  trocarCampanha(pasta: Pasta | null, guardado: CombateGuardado): void {
+    this.#pasta = pasta;
+    this.#citados.lembrar(guardado.citados);
+    this.#substituir(guardado);
+    this.atualizarCitados();
+  }
+
+  /** A Biblioteca mudou: grava de novo o que se guarda dos Inimigos, se for outro. */
+  atualizarCitados(): void {
+    const { combate, citados } = this.#guardado;
+    if (!this.#pasta || JSON.stringify(this.#citar(combate)) === JSON.stringify(citados)) return;
+    this.#gravar(this.#pasta, combate);
+  }
+
+  descrever(): CombateDescrito | null {
+    const { combate } = this.#guardado;
+    return combate && this.#estado && descreverCombate(combate.nome, this.#estado, this.#fontes);
+  }
+
+  /** Sem `encontro`, só os PCs. `null` se o Encontro não existir ou sem Campanha aberta. */
+  preparar(id?: string): PreparoDoCombate | null {
+    if (!this.#pasta) return null;
+    const pcs = this.#fontes.pcs().map((pc) => pc.id);
+    if (id === undefined) return { novo: { encontro: null, pcs, npcs: [], inimigos: [] }, deFora: [] };
+    const encontro = this.#fontes.encontro(id);
+    if (!encontro) return null;
+    const existe = (item: string) => this.#fontes.avisoDoLink(item) === null;
+    const quem = [...encontro.inimigos.map(({ inimigo }) => inimigo), ...encontro.npcs.map(({ npc }) => npc)];
+    return {
+      novo: {
+        encontro: id,
+        pcs: pcs.filter((pc) => !encontro.pcsDeFora.includes(pc)),
+        // Quem virou PC já está entre eles.
+        npcs: encontro.npcs
+          .filter(({ npc }) => this.#fontes.personagem(npc)?.tipo === "npc")
+          .map(({ npc, aliado }) => ({ npc, aliado })),
+        inimigos: encontro.inimigos
+          .filter(({ inimigo }) => existe(inimigo))
+          .map(({ inimigo, quantidade }) => ({ inimigo, quantidade })),
+      },
+      deFora: quem.flatMap((item) => {
+        const aviso = this.#fontes.avisoDoLink(item);
+        return aviso ? [{ id: item, nome: this.#fontes.nomeDoLink(item), motivo: aviso.mensagem }] : [];
+      }),
+    };
+  }
+
+  iniciar(novo: NovoCombate): Resultado {
+    if (!this.#pasta) return nenhumaCampanhaAberta;
+    if (this.#guardado.combate) return jaHaUm;
+    const inicio = this.#reunir(novo);
+    if ("erro" in inicio) return inicio;
+    if (inicio.length === 0) return semParticipantes;
+    const nome = novo.encontro === null ? null : (this.#fontes.encontro(novo.encontro)?.nome ?? null);
+    this.#gravar(this.#pasta, { nome, inicio, acoes: [] });
+    return sucesso;
+  }
+
+  encerrar(): Resultado {
+    const andamento = this.#emAndamento();
+    if (!andamento.ok) return andamento;
+    this.#gravar(andamento.pasta, null);
+    return sucesso;
+  }
+
+  definirIniciativa(participante: string, iniciativa: number | null): Resultado {
+    if (!ehIniciativa(iniciativa)) return iniciativaInvalida;
+    return this.#registrar((estado) => {
+      const quem = acharNaLuta(estado, participante);
+      if (!quem) return foraDoCombate;
+      // Definir de novo a mesma o tiraria do lugar em que o Mestre o pôs.
+      if (quem.iniciativa === iniciativa) return null;
+      return { tipo: "iniciativa", valores: [{ participante, iniciativa }] };
+    });
+  }
+
+  /** De uma vez, para todos os do Mestre que ainda não têm: os dos PCs são dos jogadores. */
+  rolarIniciativas(): Resultado {
+    return this.#registrar((estado) => {
+      const faltam = estado.participantes.filter(
+        ({ participante, iniciativa }) =>
+          iniciativa === null && (this.#fontes.personagem(participante.id) ?? participante).tipo !== "pc",
+      );
+      let recusa: Falha | null = null;
+      const valores = faltam.flatMap(({ participante: { id } }) => {
+        const achada = this.rolagem(id, INICIATIVA) ?? itemNaoEncontrado;
+        const rolada = achada.ok ? rolar(achada.pronta, {}, this.#portas.acaso) : achada;
+        const total = rolada.ok ? rolada.rolagem.total : null;
+        // Um Valor fixado pode levar a um total que não serve, e o arquivo não seria lido de novo.
+        if (total !== null && ehIniciativa(total)) return [{ participante: id, iniciativa: total }];
+        recusa ??= rolada.ok ? iniciativaInvalida : rolada;
+        return [];
+      });
+      // Quem não pode ser rolado continua sem, à vista do Mestre.
+      return valores.length > 0 ? { tipo: "iniciativa", valores } : recusa;
+    });
+  }
+
+  mover(participante: string, posicao: number): Resultado {
+    return this.#registrar((estado) => {
+      const quem = acharNaLuta(estado, participante);
+      if (!quem) return foraDoCombate;
+      if (!Number.isInteger(posicao) || posicao < 0 || posicao >= estado.participantes.length) {
+        return posicaoInvalida;
+      }
+      if (estado.participantes[posicao] === quem) return null;
+      return { tipo: "mover", participante, posicao };
+    });
+  }
+
+  avancar(): Resultado {
+    return this.#registrar(() => ({ tipo: "avancar" }));
+  }
+
+  voltar(): Resultado {
+    return this.#registrar((estado) => (podeVoltar(estado) ? { tipo: "voltar" } : primeiroTurno));
+  }
+
+  /** A de um Participante, com o nome dele no Combate; `null` se ele não estiver nele. */
+  rolagem(id: string, chave: string): RolagemAchada | null {
+    const participante = this.#estado && acharNaLuta(this.#estado, id)?.participante;
+    if (!participante) return null;
+    if (participante.tipo !== "inimigo") return this.#fontes.rolagem(id, chave);
+    const achada = this.#fontes.rolagem(participante.inimigo, chave);
+    if (!achada?.ok) return achada;
+    return { ok: true, pronta: { ...achada.pronta, de: participante.nome } };
+  }
+
+  /** Acrescenta o que `decidir` devolver às ações; `null` se não há o que mudar. */
+  #registrar(decidir: (estado: EstadoDoCombate) => AcaoDoCombate | Falha | null): Resultado {
+    const andamento = this.#emAndamento();
+    if (!andamento.ok) return andamento;
+    const { pasta, combate, estado } = andamento;
+    const acao = decidir(estado);
+    if (acao === null) return sucesso;
+    if ("erro" in acao) return acao;
+    this.#gravar(pasta, { ...combate, acoes: [...combate.acoes, acao] });
+    return sucesso;
+  }
+
+  #emAndamento():
+    | { readonly ok: true; readonly pasta: Pasta; readonly combate: Combate; readonly estado: EstadoDoCombate }
+    | Falha {
+    if (!this.#pasta) return nenhumaCampanhaAberta;
+    const { combate } = this.#guardado;
+    if (!combate || !this.#estado) return nenhumEmAndamento;
+    return { ok: true, pasta: this.#pasta, combate, estado: this.#estado };
+  }
+
+  /** Os PCs, os NPCs e um exemplar de cada Inimigo, nesta ordem. */
+  #reunir({ pcs, npcs, inimigos }: NovoCombate): readonly Participante[] | Falha {
+    const personagens: PersonagemNoCombate[] = [];
+    const pedidos = [
+      ...pcs.map((id) => ({ id, tipo: "pc" as const, aliado: false })),
+      ...npcs.map(({ npc, aliado }) => ({ id: npc, tipo: "npc" as const, aliado })),
+    ];
+    for (const { id, tipo, aliado } of pedidos) {
+      const personagem = this.#fontes.personagem(id);
+      if (!personagem) return personagemInexistente;
+      if (personagem.tipo !== tipo) return outroTipo(personagem.nome, tipo);
+      if (personagens.some((outro) => outro.id === id)) continue;
+      personagens.push({ tipo, id, nome: personagem.nome, aliado });
+    }
+
+    const nomes = personagens.map(({ nome }) => nome);
+    const exemplares: ExemplarDeInimigo[] = [];
+    for (const { inimigo, quantidade } of inimigos) {
+      const conteudo = this.#fontes.conteudo(inimigo);
+      if (conteudo?.tipo !== "inimigo") return inimigoInexistente;
+      if (!ehQuantidade(quantidade)) return quantidadeInvalida;
+      const novos = nomearExemplares(this.#fontes.nomeDoLink(inimigo), quantidade, nomes);
+      nomes.push(...novos);
+      const pvMaximos = conteudo.dados.pv.media;
+      for (const nome of novos) {
+        exemplares.push({ tipo: "inimigo", id: this.#portas.ids.novo(), inimigo, nome, pvMaximos });
+      }
+    }
+    return [...personagens, ...exemplares];
+  }
+
+  #citar(combate: Combate | null): CombateGuardado["citados"] {
+    const inimigos = combate?.inicio.flatMap((quem) => (quem.tipo === "inimigo" ? [quem.inimigo] : []));
+    return this.#citados.entre(inimigos ?? []);
+  }
+
+  #gravar(pasta: Pasta, combate: Combate | null): void {
+    const guardado = { combate, citados: this.#citar(combate) };
+    this.#substituir(guardado);
+    this.#gravador.agendar({
+      pasta,
+      arquivo: ARQUIVO_DO_COMBATE,
+      conteudo: serializarCombate(guardado),
+      descricao: "o Combate",
+    });
+  }
+
+  #substituir(guardado: CombateGuardado): void {
+    this.#guardado = guardado;
+    this.#estado = guardado.combate && estadoDo(guardado.combate);
+    this.#aoMudar();
+  }
+}
+
+/**
+ * "Goblin" se é o único; senão, "Goblin 1", "Goblin 2"… Nenhum repete um dos `usados`, e um só que
+ * chega onde já há numerados também recebe número.
+ */
+function nomearExemplares(nome: string, quantidade: number, usados: readonly string[]): readonly string[] {
+  const ocupados = new Set(usados.map(simplificar));
+  const base = simplificar(nome);
+  const livre = !ocupados.has(base);
+  const haNumerados = [...ocupados].some(
+    (usado) => usado.startsWith(`${base} `) && /^\d+$/.test(usado.slice(base.length + 1)),
+  );
+  if (quantidade === 1 && livre && !haNumerados) return [nome];
+  const nomes: string[] = [];
+  for (let numero = livre ? 1 : 2; nomes.length < quantidade; numero++) {
+    const candidato = `${nome} ${numero}`;
+    if (!ocupados.has(`${base} ${numero}`)) nomes.push(candidato);
+  }
+  return nomes;
+}
+
+const jaHaUm = falha(
+  "dados-invalidos",
+  "Já há um Combate em andamento nesta Campanha. Encerre-o antes de iniciar outro.",
+);
+const nenhumEmAndamento = falha("item-nao-encontrado", "Não há um Combate em andamento.");
+const semParticipantes = falha("dados-invalidos", "Escolha ao menos um Participante para o Combate.");
+const foraDoCombate = falha("item-nao-encontrado", "Este Participante não está mais no Combate.");
+const personagemInexistente = falha(
+  "item-nao-encontrado",
+  "Um dos Personagens escolhidos não existe mais na Campanha. Retire-o e tente de novo.",
+);
+const inimigoInexistente = falha(
+  "item-nao-encontrado",
+  "Um dos Inimigos escolhidos não está mais na Biblioteca. Retire-o e tente de novo.",
+);
+const iniciativaInvalida = falha(
+  "dados-invalidos",
+  `A iniciativa deve ser um número inteiro ${LIMITES_DA_INICIATIVA}.`,
+);
+const posicaoInvalida = falha("dados-invalidos", "Esta posição não existe na ordem do Combate.");
+const primeiroTurno = falha("dados-invalidos", "Não há um turno antes deste para voltar.");
+
+function outroTipo(nome: string, tipo: TipoDePersonagem): Falha {
+  return falha("dados-invalidos", `“${nome}” não é um ${nomeDoTipoDePersonagem(tipo)}.`);
+}

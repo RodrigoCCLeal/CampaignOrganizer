@@ -16,6 +16,7 @@
   import TelaDaLixeira from "./TelaDaLixeira.svelte";
   import TelaDaNota from "./TelaDaNota.svelte";
   import TelaDeCadastro from "./TelaDeCadastro.svelte";
+  import TelaDeCombate from "./TelaDeCombate.svelte";
   import TelaDeEncontros from "./TelaDeEncontros.svelte";
   import TelaDeMapas from "./TelaDeMapas.svelte";
   import TelaDeNotas from "./TelaDeNotas.svelte";
@@ -113,6 +114,8 @@
           {:else}
             <TelaDeEncontros />
           {/if}
+        {:else if navegacao.atual.tela === "combate"}
+          <TelaDeCombate encontro={navegacao.atual.item} />
         {:else if navegacao.atual.tela === "lixeira"}
           <TelaDaLixeira />
         {:else if navegacao.atual.tela === "cadastro"}

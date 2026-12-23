@@ -6,7 +6,10 @@ export type ModoDaRolagem = "normal" | "vantagem" | "desvantagem";
 
 /** O que rolar. */
 export type AlvoDaRolagem =
-  /** O que um Personagem ou um Inimigo tem para rolar, pela `chave` que veio com ele. */
+  /**
+   * O que um Personagem, um Inimigo ou um Participante do Combate tem para rolar, pela `chave` que
+   * veio com ele. "iniciativa" serve a todos.
+   */
   | { readonly de: string; readonly chave: string }
   /** Rolagem livre, como "2d6+3". */
   | { readonly formula: string };

@@ -113,7 +113,7 @@ export class Encontros {
     });
   }
 
-  /** Se o item pode entrar em um Encontro. */
+  /** Se o item pode entrar em um Encontro, ou em um Combate além dos PCs. */
   readonly aceita = (item: ItemParaLigar): boolean =>
     item.tipo === "inimigo" ||
     (item.tipo === "personagem" && this.#fontes.personagem(item.id)?.tipo === "npc");
