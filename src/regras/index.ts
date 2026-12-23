@@ -245,6 +245,7 @@ export type {
   MagiasDescritas,
 } from "./descricao-das-magias";
 export type { MudancaDasMagias } from "./magias-da-ficha";
+export type { MudancaDasOpcionais, OpcionalDaFicha } from "./opcionais-da-ficha";
 export type { InventarioDescrito, LinhaDescrita } from "./descricao-do-inventario";
 export type { FichaSimplesDescrita } from "./ficha-simples";
 export type {

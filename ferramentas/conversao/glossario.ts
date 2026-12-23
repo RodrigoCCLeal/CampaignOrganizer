@@ -14,6 +14,8 @@ interface Termo {
   readonly pagina?: number;
   /** Outras traduções do termo, que os livros usam e o app não. */
   readonly evitar?: readonly string[];
+  /** Só estes livros usam as de `evitar` para o termo; nos outros, são outra coisa. */
+  readonly livros?: readonly string[];
   readonly obs?: string;
 }
 
@@ -52,7 +54,7 @@ export class Glossario {
       arquivos,
       "glossario.json",
       { ingles: "texto", portugues: "texto", categoria: "texto" },
-      { tipo: "texto", pagina: "número", evitar: "lista de textos", obs: "texto" },
+      { tipo: "texto", pagina: "número", evitar: "lista de textos", livros: "lista de textos", obs: "texto" },
     );
     const vistos = new Map<string, Termo>();
     for (const termo of this.#termos) {
@@ -75,7 +77,7 @@ export class Glossario {
   /** Os que aparecem no texto, com os nomes que os outros livros já dão aos itens. */
   termosEm(texto: string, livro: Livro): readonly TermoDoLote[] {
     const vistos = new Set<string>();
-    return [...this.#termos, ...this.#nomesAntesDe(livro)]
+    return [...this.#termosPara(livro), ...this.#nomesAntesDe(livro)]
       .filter((termo) => {
         const chave = identidade(termo);
         if (vistos.has(chave)) return false;
@@ -110,7 +112,7 @@ export class Glossario {
   /** O que há de errado com os termos de um texto. O livro de referência é a própria regra. */
   termosDivergentes(texto: string, livro: Livro): readonly string[] {
     if (livro.id === this.#referencia) return [];
-    const evitados = this.#termos.flatMap(({ ingles, portugues, evitar }) => {
+    const evitados = this.#termosPara(livro).flatMap(({ ingles, portugues, evitar }) => {
       const achado = evitar && palavras(evitar).exec(texto)?.[0];
       return achado ? [`“${achado}”; o glossário usa “${portugues}” para “${ingles}”`] : [];
     });
@@ -120,17 +122,26 @@ export class Glossario {
   }
 
   /**
-   * Troca os termos a evitar pelos do glossário, sem o artigo, que pode mudar de gênero. Assim o
-   * texto de um livro e o convertido dele, que já usa os termos certos, ficam iguais.
+   * Troca os termos a evitar pelos do glossário, sem as palavras antes dele que concordam com ele,
+   * porque o gênero pode mudar. Assim o texto de um livro e o convertido dele, que já usa os
+   * termos certos, ficam iguais.
    */
   uniformizador(livro: Livro): (texto: string) => string {
     if (livro.id === this.#referencia) return (texto) => texto;
-    const trocas = this.#termos.flatMap(({ portugues, evitar }) =>
+    const trocas = this.#termosPara(livro).flatMap(({ portugues, evitar }) =>
       evitar && evitar.length > 0
-        ? [[new RegExp(`${ARTIGO}${palavras([portugues, ...evitar]).source}`, "giu"), portugues] as const]
+        ? [[new RegExp(`${CONCORDAM}${palavras([portugues, ...evitar]).source}`, "giu"), portugues] as const]
         : [],
     );
     return (texto) => trocas.reduce((lido, [termo, certo]) => lido.replace(termo, () => certo), texto);
+  }
+
+  /** Sem o que só outros livros devem evitar. */
+  #termosPara(livro: Livro): readonly Termo[] {
+    return this.#termos.map((termo) => {
+      const { evitar, ...semEvitar } = termo;
+      return !termo.livros || termo.livros.includes(livro.id) ? termo : semEvitar;
+    });
   }
 
   /** Só os livros que vêm antes na ordem, para dois livros não se apontarem um ao outro. */
@@ -151,7 +162,11 @@ export class Glossario {
   }
 }
 
-const ARTIGO = String.raw`(?:(?<!\p{L})(?:[oa]s?|uma?|uns|umas|n[oa]s?|d[oa]s?|num|numa|aos?|às?|pel[oa]s?)\s+)?`;
+/** O que vem antes de um termo e concorda com ele, como em "essa mesma". */
+const CONCORDAM = String.raw`(?:(?<!\p{L})(?:${[
+  "[oa]s?|uma?|uns|umas|n[oa]s?|d[oa]s?|numa?|aos?|às?|pel[oa]s?",
+  "[nd]?es[st][ea]s?|seus?|suas?|mesm[oa]s?|próxim[oa]s?|primeir[oa]s?|outr[oa]s?|tod[oa]s?",
+].join("|")})\s+)*`;
 
 function identidade({ ingles, tipo }: Pick<Termo, "ingles" | "tipo">): string {
   return `${tipo ?? ""}:${ingles.toLowerCase().replaceAll("’", "'")}`;

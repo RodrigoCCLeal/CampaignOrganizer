@@ -26,6 +26,7 @@ import { descreverMagias, type MagiasDescritas } from "./descricao-das-magias";
 import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
 import { descreverEquipamentoInicial, type EquipamentoInicialDescrito } from "./equipamento-recebido";
 import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
+import { donoDaOutraEscolha } from "./efeitos";
 import {
   escreverAlvo,
   decisoesSoltas,
@@ -37,6 +38,7 @@ import {
   type EfeitoDaFicha,
   type EfeitoDireto,
   type EscolhaDaFicha,
+  type Fonte,
   type GrupoDeTextos,
 } from "./efeitos-da-ficha";
 import {
@@ -65,6 +67,7 @@ import type { Opcao } from "./formulario";
 import type { ConteudoDoResumo, DadoDoResumo } from "./links";
 import { ehChaveGerada } from "./pacote";
 import type { ItemGuardado } from "./tipos-da-biblioteca";
+import { descreverOpcionais, opcionaisAusentes, type OpcionalDaFicha } from "./opcionais-da-ficha";
 import { descreverUsos, type UsosDaFicha, type UsosDescritos } from "./usos";
 import { DESARMADO, rotulosDaLinha } from "./valor-fixado";
 
@@ -79,6 +82,8 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   readonly escolhas: EscolhasFeitas;
   /** O que a raça, a classe e o resto pedem para escolher até o nível atual, feito ou não. */
   readonly decisoes: readonly DecisaoDescrita[];
+  /** As que a classe e a subclasse podem ter até o nível atual, ligadas ou não. Nunca são pendência. */
+  readonly caracteristicasOpcionais: readonly OpcionalDaFicha[];
   /** Os textos do que ele recebeu até o nível atual, por item. É onde está o que é situacional. */
   readonly caracteristicas: readonly GrupoDeTextos[];
   /** O que falta escolher. A Ficha funciona assim mesmo. */
@@ -181,7 +186,7 @@ export function descreverFichaCompleta(
       texto: `Falta escolher: ${escolha.origem}.`,
       muda:
         escolha.raiz && conta(escolha, montada.emUso)
-          ? valoresQueMuda(escolha.raiz.entre, escolha.alvo.linha)
+          ? valoresQueMuda(escolha.raiz, montada.acharRaiz, escolha.alvo.linha)
           : [],
     })),
   ]);
@@ -232,6 +237,7 @@ export function descreverFichaCompleta(
       atributos: digitados,
     },
     decisoes,
+    caracteristicasOpcionais: descreverOpcionais(ficha, itens, biblioteca),
     pendencias: pendencias.map(({ texto }) => texto),
     passos: montarPassos({
       ficha,
@@ -373,10 +379,17 @@ function acharFaltas(
   ];
 }
 
+const nomesDosAusentes: Readonly<Record<Fonte["de"], string>> = {
+  opcoes: "A opção escolhida",
+  pericias: "A perícia escolhida",
+  magias: "A magia escolhida",
+  talentos: "O talento escolhido",
+};
+
 /** O que foi escolhido e não está na Biblioteca. Não se sabe o que mudaria. */
 function acharAusentes(
   ficha: FichaCompleta,
-  { itens: { classe }, escolhas, emUso }: FichaMontada,
+  { itens: { classe }, escolhas, emUso, acharRaiz }: FichaMontada,
   biblioteca: BibliotecaDaFicha,
 ): { readonly qual: string; readonly nome: string; readonly muda: readonly string[] }[] {
   const itens = [
@@ -389,20 +402,29 @@ function acharAusentes(
       muda: valoresDaSubclasse,
     },
     { qual: "O antecedente escolhido", id: ficha.antecedente, muda: todosOsValores },
+    ...opcionaisAusentes(ficha, biblioteca).map((id) => ({
+      qual: "A característica opcional ligada",
+      id,
+      muda: todosOsValores,
+    })),
   ].flatMap(({ qual, id, muda }) =>
     id !== null && estaAusente(id, biblioteca)
       ? [{ qual, nome: biblioteca.nomeDoLink(id), muda }]
       : [],
   );
   const dasEscolhas = escolhas.flatMap((escolha) => {
-    const { raiz, lugares } = escolha;
+    const { raiz, lugares, alvo } = escolha;
+    if (!raiz) return [];
+    // As outras opções não dizem o que esta daria.
+    const podeMudar = () =>
+      raiz.entre.de === "opcoes" ? todosOsValores : valoresQueMuda(raiz, acharRaiz, alvo.linha);
     return lugares.flatMap(({ situacao, nome }) =>
-      raiz && situacao === "ausente"
+      situacao === "ausente"
         ? [
             {
-              qual: raiz.entre.de === "talentos" ? "O talento escolhido" : "A magia escolhida",
+              qual: nomesDosAusentes[raiz.entre.de],
               nome: nome ?? "",
-              muda: conta(escolha, emUso) ? valoresQueMuda(raiz.entre, escolha.alvo.linha) : [],
+              muda: conta(escolha, emUso) ? podeMudar() : [],
             },
           ]
         : [],
@@ -449,10 +471,13 @@ function descreverDecisao(daFicha: EscolhaDaFicha, efeitos: readonly EfeitoDaFic
 }
 
 function avisosDaEscolha(
-  { raiz, lugares }: EscolhaDaFicha,
+  { escolha, raiz, lugares }: EscolhaDaFicha,
   efeitos: readonly EfeitoDaFicha[],
 ): string[] {
-  if (!raiz) return ["As opções são as de outra escolha, que este Personagem não tem."];
+  if (!raiz) {
+    const falta = donoDaOutraEscolha(escolha.entre) ? "não está na Biblioteca" : "este Personagem não tem";
+    return [`As opções são as de outra escolha, que ${falta}.`];
+  }
   const outrasOrigens = (pericia: Pericia, exceto: EfeitoDireto) =>
     efeitos.flatMap(({ efeito, origem }) =>
       efeito !== exceto && efeito.tipo === "proficiencia" && efeito.pericias?.includes(pericia)

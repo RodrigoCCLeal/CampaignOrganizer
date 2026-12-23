@@ -6,6 +6,14 @@ import {
   type DadosDeAntecedente,
 } from "./antecedente";
 import {
+  camposDaCaracteristicaOpcional,
+  descreverCaracteristicaOpcional,
+  donosDe,
+  regraDaCaracteristicaOpcional,
+  resumirCaracteristicaOpcional,
+  type DadosDeCaracteristicaOpcional,
+} from "./caracteristica-opcional";
+import {
   camposDaClasse,
   descreverClasse,
   destacarClasse,
@@ -73,6 +81,7 @@ import {
 import { maiuscula } from "./escrita";
 import type { GrupoDeRolagens, RolagemDisponivel } from "./rolagens";
 import type { Campo, Opcao } from "./formulario";
+import type { ReferenciasDosDonos } from "./formulario-dos-efeitos";
 import { camposDoTalento, descreverTalento, regraDoTalento, type DadosDeTalento } from "./talento";
 import { temConteudo, type TextoFormatado } from "./texto-formatado";
 
@@ -82,6 +91,7 @@ interface DadosPorTipo {
   readonly "sub-raca": DadosDeSubRaca;
   readonly classe: DadosDeClasse;
   readonly subclasse: DadosDeSubclasse;
+  readonly "caracteristica-opcional": DadosDeCaracteristicaOpcional;
   readonly antecedente: DadosDeAntecedente;
   readonly talento: DadosDeTalento;
   readonly magia: DadosDeMagia;
@@ -169,7 +179,7 @@ interface Tipo<Dados> {
   /** O que mostrar na barra lateral. Ausente, os `dados` e as `secoes` de `descrever`. */
   readonly destacar?: (dados: Dados, nomear: Nomear) => DestaquesDoItem;
   /** Para preencher `dados`. `efeitos` é o campo deles, para onde o tipo os aceita. */
-  readonly campos: (citar: ItensParaCitar, efeitos: Campo) => readonly Campo[];
+  readonly campos: (citar: ItensParaCitar, efeitos: Campo, dosDonos: ReferenciasDosDonos) => readonly Campo[];
   /** Se há texto do item também em `dados`, e o campo `texto` pode ficar vazio. */
   readonly temTexto: (dados: Dados) => boolean;
   readonly filtros: readonly FiltroProprio<Dados>[];
@@ -291,6 +301,33 @@ const tipos: { readonly [Nome in TipoDaBiblioteca]: Tipo<DadosPorTipo[Nome]> } =
       },
     ],
   },
+  "caracteristica-opcional": {
+    singular: "Característica opcional",
+    plural: "Características opcionais",
+    regra: regraDaCaracteristicaOpcional,
+    resumir: resumirCaracteristicaOpcional,
+    descrever: descreverCaracteristicaOpcional,
+    campos: camposDaCaracteristicaOpcional,
+    temTexto: () => false,
+    filtros: [
+      {
+        chave: "donoDaOpcional",
+        rotulo: "Classe ou subclasse",
+        valores: (dados) => donosDe(dados).map(idNaBiblioteca),
+        escrever: (dono, nomear) => {
+          const [tipo, chave] = String(dono).split(":") as [TipoDaBiblioteca, string];
+          return nomear(tipo, chave);
+        },
+      },
+      filtroSimOuNao(
+        "usoDaOpcional",
+        "Na Ficha",
+        "Opção de uma escolha",
+        "Ligada pelo Mestre",
+        ({ escolha }) => escolha !== undefined,
+      ),
+    ],
+  },
   antecedente: {
     singular: "Antecedente",
     plural: "Antecedentes",
@@ -408,8 +445,11 @@ const camposQueCitam: Readonly<Record<string, TipoDaBiblioteca>> = {
   raca: "raca",
   classe: "classe",
   classes: "classe",
+  subclasse: "subclasse",
+  subclasses: "subclasse",
   lista: "classe",
   magia: "magia",
+  magias: "magia",
   equipamento: "equipamento",
   armas: "equipamento",
   ferramentas: "equipamento",
@@ -440,8 +480,9 @@ export function camposDosDados(
   tipo: TipoDaBiblioteca,
   citar: ItensParaCitar,
   efeitos: Campo,
+  dosDonos: ReferenciasDosDonos,
 ): readonly Campo[] {
-  return tipos[tipo].campos(citar, efeitos);
+  return tipos[tipo].campos(citar, efeitos, dosDonos);
 }
 
 export function regraDosDados(tipo: TipoDaBiblioteca): Regra {

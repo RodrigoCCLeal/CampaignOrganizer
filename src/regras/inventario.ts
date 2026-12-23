@@ -61,7 +61,10 @@ export interface MudancaNoInventario {
   readonly peso?: number | null;
 }
 
-/** Com quantos itens um Personagem pode se sintonizar. Passar dele só é avisado. */
+/**
+ * Com quantos itens um Personagem pode se sintonizar, sem os Efeitos que o aumentam. Passar dele só é
+ * avisado.
+ */
 export const LIMITE_DE_SINTONIZACAO = 3;
 
 const QUANTIDADE_MAXIMA = 99_999;

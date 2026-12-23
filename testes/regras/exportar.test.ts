@@ -16,6 +16,9 @@ const classes = pacote("classes", "Livro das Classes", "2014-08-19", [
 const talentos = pacote("talentos", "Livro dos Talentos", "2014-08-19", [
   item("talento", "atento", "Atento", {}),
 ]);
+const subclasses = pacote("subclasses", "Livro das Subclasses", "2014-08-19", [
+  item("subclasse", "farol", "Farol", { classe: "vigia", caracteristicas: [] }),
+]);
 
 let disco: ArmazenamentoEmMemoria;
 let regras: ModuloDeRegras;
@@ -24,7 +27,8 @@ beforeEach(async () => {
   disco = new ArmazenamentoEmMemoria();
   disco.criarPasta(PASTA);
   disco.colocarImagemNoComputador(VALE, "bytes do vale", { largura: 800, altura: 600 });
-  regras = montarApp(disco, undefined, [srd, classes, talentos].map((dados) => JSON.stringify(dados)));
+  const pacotes = [srd, classes, talentos, subclasses];
+  regras = montarApp(disco, undefined, pacotes.map((dados) => JSON.stringify(dados)));
   await regras.acoes.iniciar();
   await regras.acoes.criarCampanha({
     nome: "Barovia",
@@ -213,6 +217,30 @@ describe("o Conteúdo próprio e os Pacotes", () => {
       { id: srd.id, nome: srd.nome },
     ]);
     expect(texto("exportacao.json")).not.toContain("Vigia");
+  });
+
+  test("a característica opcional ligada em uma Ficha também vai", async () => {
+    const opcional = cadastrar("caracteristica-opcional", "Facho", { classes: ["vigia"] });
+    const pc = idDe(regras.acoes.criarPersonagem({ tipo: "pc", nome: "Ana" }));
+    const ligada = { classe: "classe:vigia", caracteristicasOpcionais: { [opcional]: true } };
+    expect(regras.acoes.alterarFichaCompleta(pc, ligada)).toEqual({ ok: true });
+    expect(doMestre(await exportar())).toEqual(["Facho"]);
+  });
+
+  test.each<[string, TipoDaBiblioteca, Objeto]>([
+    ["de uma característica opcional", "caracteristica-opcional", { subclasses: ["farol"] }],
+    [
+      "que tem as opções de uma escolha",
+      "talento",
+      {
+        efeitos: [
+          { tipo: "escolha", nome: "Lição", quantidade: 1, entre: { de: "escolha", escolha: "x", subclasse: "farol" } },
+        ],
+      },
+    ],
+  ])("o Pacote da subclasse %s é dos necessários", async (_caso, tipo, dados) => {
+    regras.acoes.criarNota({ titulo: "Cita", texto: citando(cadastrar(tipo, "Facho", dados)) });
+    expect((await exportar()).pacotes).toEqual([{ id: "subclasses", nome: "Livro das Subclasses" }]);
   });
 });
 

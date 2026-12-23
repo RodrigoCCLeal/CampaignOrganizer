@@ -1,4 +1,4 @@
-import type { Decisao } from "../regras";
+import type { Decisao, MudancaDasOpcionais } from "../regras";
 import type { Navegacao } from "./navegacao.svelte";
 
 /** O que o Mestre já escolheu para subir um Personagem de nível, e que só vale depois de confirmado. */
@@ -9,6 +9,7 @@ export interface SubidaEmAndamento {
   dado: number | null;
   /** `undefined` enquanto ele não mexeu nela. */
   subclasse: string | null | undefined;
+  caracteristicasOpcionais: MudancaDasOpcionais;
   decisoes: readonly Decisao[];
   magias: readonly string[];
 }
@@ -18,6 +19,7 @@ const nova: Readonly<SubidaEmAndamento> = {
   usaMedia: true,
   dado: null,
   subclasse: undefined,
+  caracteristicasOpcionais: {},
   decisoes: [],
   magias: [],
 };

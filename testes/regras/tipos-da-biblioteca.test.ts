@@ -60,6 +60,36 @@ const pactoSemClasse = item("subclasse", "fiend", "O Corruptor", {
   caracteristicas: [{ nome: "Bênção", nivel: 1, texto }],
 });
 
+const lutador = item("classe", "fighter", "Guerreiro", {
+  dadoDeVida: 10,
+  caracteristicas: [
+    {
+      nome: "Estilo",
+      nivel: 1,
+      texto,
+      efeitos: [
+        {
+          tipo: "escolha",
+          chave: "style",
+          nome: "Estilo de Combate",
+          quantidade: 1,
+          entre: { de: "opcoes", opcoes: [{ chave: "calm", nome: "Calmo" }] },
+        },
+      ],
+    },
+  ],
+});
+const finta = item("caracteristica-opcional", "feint", "Finta", {
+  classes: ["fighter", "warlock"],
+  escolha: "style",
+});
+const firmeza = item("caracteristica-opcional", "grit", "Firmeza", {
+  subclasses: ["evocation"],
+  nivel: 6,
+  substitui: ["Esculpir Magias"],
+  efeitos: [bonusNaCA],
+});
+
 const acolito = item("antecedente", "acolyte", "Acólito", {
   efeitos: [{ tipo: "proficiencia", pericias: ["intuicao", "religiao"] }],
   idiomas: "dois à sua escolha",
@@ -208,6 +238,38 @@ describe("consultar cada tipo", () => {
     expect(outra.tabela).toBeUndefined();
   });
 
+  test("característica opcional: a opção de uma escolha e a que o Mestre liga", async () => {
+    expect(await consultar(finta, lutador)).toMatchObject({
+      detalhe: "Opção de Estilo de Combate (Guerreiro, Bruxo)",
+      descricao: "Opção de Estilo de Combate (Guerreiro, Bruxo)",
+      dados: [
+        { rotulo: "Classes", valor: "Guerreiro, Bruxo" },
+        { rotulo: "Mais uma opção de", valor: "Estilo de Combate" },
+      ],
+      secoes: [],
+    });
+    expect(await consultar(firmeza, evocacao)).toMatchObject({
+      detalhe: "Característica opcional de Escola de Evocação, 6º nível",
+      dados: [
+        { rotulo: "Subclasse", valor: "Escola de Evocação" },
+        { rotulo: "Pode ser ligada", valor: "a partir do 6º nível" },
+        { rotulo: "No lugar de", valor: "Esculpir Magias" },
+      ],
+      secoes: [{ titulo: "Efeitos", efeitos: [{ texto: "+1 na CA" }] }],
+    });
+  });
+
+  test("a opção de uma escolha que não está na Biblioteca não mostra a chave dela", async () => {
+    const opcao = await consultar({ ...finta, dados: { classes: ["warlock"], escolha: "style" } });
+    expect(opcao).toMatchObject({
+      detalhe: "Opção de uma escolha que não está na Biblioteca (Bruxo)",
+      dados: [
+        { rotulo: "Classe", valor: "Bruxo" },
+        { rotulo: "Mais uma opção de", valor: "uma escolha que não está na Biblioteca" },
+      ],
+    });
+  });
+
   test("antecedente e talento", async () => {
     expect(await consultar(acolito)).toMatchObject({
       detalhe: "Antecedente",
@@ -280,7 +342,7 @@ describe("consultar cada tipo", () => {
 
 describe("filtrar cada tipo", () => {
   const todos = [
-    anao, halfling, anaoDaColina, mago, guerreiro, evocacao, pactoSemClasse, acolito,
+    anao, halfling, anaoDaColina, mago, guerreiro, evocacao, pactoSemClasse, finta, firmeza, acolito,
     imobilizador, alerta, adaga, armadura("cota", "pesada", 16), anel, espadaMagica,
   ];
 
@@ -296,6 +358,11 @@ describe("filtrar cada tipo", () => {
       ["Sub-raças", "Raça: Anão"],
       ["Classes", "Conjuração: Conjura magias, Não conjura magias"],
       ["Subclasses", "Classe: Bruxo, Mago"],
+      [
+        "Características opcionais",
+        "Classe ou subclasse: Bruxo, Escola de Evocação, Guerreiro",
+        "Na Ficha: Opção de uma escolha, Ligada pelo Mestre",
+      ],
       ["Antecedentes", "Perícia: Intuição, Religião"],
       ["Talentos", "Pré-requisito: Tem, Não tem"],
       ["Equipamentos", "Categoria: Arma, Armadura e escudo"],
@@ -327,6 +394,11 @@ describe("filtrar cada tipo", () => {
       ["Não conjura magias", "Guerreiro"],
       ["Bruxo", "O Corruptor"],
       ["Mago", "Escola de Evocação"],
+      ["Bruxo", "Finta"],
+      ["Escola de Evocação", "Firmeza"],
+      ["Guerreiro", "Finta"],
+      ["Opção de uma escolha", "Finta"],
+      ["Ligada pelo Mestre", "Firmeza"],
       ["Intuição", "Acólito"],
       ["Religião", "Acólito"],
       ["Tem", "Imobilizador"],
@@ -406,6 +478,14 @@ describe("validar cada tipo", () => {
         })),
       }),
       'duas escolhas com a chave "x"',
+    ],
+    ["característica opcional de ninguém", com(finta, { classes: undefined }), "dados.classes: deve ser de ao menos uma"],
+    ["opção de uma escolha com nível", com(finta, { nivel: 3 }), "dados.nivel: só vale para a que o Mestre liga"],
+    ["opção que substitui outra", com(finta, { substitui: ["X"] }), "dados.substitui: só vale para a que o Mestre liga"],
+    [
+      "característica opcional com Efeito anterior a ela",
+      com(firmeza, { efeitos: [{ ...bonusNaCA, nivel: 5 }] }),
+      "dados.efeitos, 1º: nivel: é antes do nível da característica",
     ],
     ["antecedente com campo desconhecido", com(acolito, { pericias: ["religiao"] }), "dados.pericias: este campo não existe"],
     ["talento sem texto", { ...alerta, texto: [] }, "não tem nenhum texto"],

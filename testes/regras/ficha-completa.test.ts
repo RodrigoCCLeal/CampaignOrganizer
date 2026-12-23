@@ -554,7 +554,7 @@ describe("guardar", () => {
   test("o arquivo só tem as escolhas e o estado atual", async () => {
     criar(bruenor);
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(14);
+    expect(arquivo().versaoDoFormato).toBe(15);
     expect(arquivo().personagens[0].fichaCompleta).toEqual({
       raca: "raca:dwarf",
       subRaca: "sub-raca:test-dwarf",
@@ -563,6 +563,7 @@ describe("guardar", () => {
       antecedente: "antecedente:acolyte",
       nivel: 1,
       pvDigitados: [],
+      caracteristicasOpcionais: [],
       decisoes: [],
       magias: [],
       inventario: [],
@@ -726,7 +727,7 @@ describe("abrir o que está no disco", () => {
     regras.acoes.restaurar("x");
     await reabrir();
     expect(completa("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(14);
+    expect(arquivo().versaoDoFormato).toBe(15);
   });
 
   const decisao = { origem: "classe:fighter", chave: "skills", nivel: 1, vez: 1, opcoes: ["atletismo"] };

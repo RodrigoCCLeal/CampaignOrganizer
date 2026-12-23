@@ -27,7 +27,7 @@ const dadosDe = ({ dados }: DetalhesDoItem) =>
 
 test("há formulário para todos os tipos da Biblioteca", () => {
   expect(regras.consultas.tiposDaBiblioteca().map(({ rotulo }) => rotulo)).toEqual([
-    "Inimigo", "Raça", "Sub-raça", "Classe", "Subclasse",
+    "Inimigo", "Raça", "Sub-raça", "Classe", "Subclasse", "Característica opcional",
     "Antecedente", "Talento", "Magia", "Equipamento", "Item mágico",
   ]);
   for (const { valor } of regras.consultas.tiposDaBiblioteca()) {

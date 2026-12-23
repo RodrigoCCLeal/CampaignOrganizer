@@ -4,6 +4,7 @@
   import { obterBarra } from "./barra.svelte";
   import CampoDeOpcao from "./CampoDeOpcao.svelte";
   import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
+  import CaracteristicasOpcionais from "./CaracteristicasOpcionais.svelte";
   import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import Icone from "./Icone.svelte";
   import { obterRegras } from "./regras";
@@ -35,7 +36,11 @@
   const subida = $derived(pedida.ok ? pedida.subida : null);
   const prevista = $derived(ler((consultas) => consultas.subidaDeNivel(id, comPv)));
   const semEscolhas = $derived(
-    subida !== null && !subida.subclasse && subida.decisoes.length === 0 && subida.magias.length === 0,
+    subida !== null &&
+      !subida.subclasse &&
+      subida.caracteristicasOpcionais.length === 0 &&
+      subida.decisoes.length === 0 &&
+      subida.magias.length === 0,
   );
   /** O que foi escolhido e está na Biblioteca, para consultar na barra lateral. */
   const escolhidos = $derived.by(() => {
@@ -51,8 +56,9 @@
     });
   });
 
-  function montar({ subclasse, decisoes, magias }: SubidaEmAndamento): EscolhasDaSubida {
-    return { ...(subclasse !== undefined && { subclasse }), decisoes, magias };
+  function montar(feitas: SubidaEmAndamento): EscolhasDaSubida {
+    const { subclasse, caracteristicasOpcionais, decisoes, magias } = feitas;
+    return { ...(subclasse !== undefined && { subclasse }), caracteristicasOpcionais, decisoes, magias };
   }
 
   /** No lugar da anterior: a que faz surgir outra continua antes dela. */
@@ -157,6 +163,17 @@
           />
         </div>
         {#if subclasse.opcoes.length === 0}{@render semOpcoes()}{/if}
+      {/if}
+      {#if subida.caracteristicasOpcionais.length > 0}
+        <fieldset>
+          <legend>Características opcionais</legend>
+          <CaracteristicasOpcionais
+            opcionais={subida.caracteristicasOpcionais}
+            aoLigar={(mudanca) => {
+              andamento.caracteristicasOpcionais = { ...andamento.caracteristicasOpcionais, ...mudanca };
+            }}
+          />
+        </fieldset>
       {/if}
       {#if subida.decisoes.length > 0}
         <DecisoesDaFicha decisoes={subida.decisoes} opcoes={subida.opcoes} aoDecidir={decidir} />

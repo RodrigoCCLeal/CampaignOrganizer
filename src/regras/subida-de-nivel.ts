@@ -20,6 +20,7 @@ import {
 } from "./ficha-completa";
 import { inteiro, problemasDe } from "./esquema";
 import type { Opcao } from "./formulario";
+import { descreverOpcionais, type MudancaDasOpcionais, type OpcionalDaFicha } from "./opcionais-da-ficha";
 import type { MudancaPrevista } from "./previa";
 import { anotarPv } from "./pv-digitados";
 import { falha, type Falha } from "./resultado";
@@ -32,6 +33,7 @@ export interface EscolhasDaSubida {
   /** O que o dado de vida deu, sem o modificador de Constituição. Ausente, vale a média. */
   readonly pv?: number;
   readonly subclasse?: string | null;
+  readonly caracteristicasOpcionais?: MudancaDasOpcionais;
   /** Na ordem dada: uma pode ser a que faz surgir a seguinte. */
   readonly decisoes?: readonly Decisao[];
   /** Os identificadores das novas. */
@@ -54,6 +56,8 @@ export interface SubidaDescrita {
     readonly escolhida: string | null;
     readonly opcoes: readonly Opcao<string>[];
   } | null;
+  /** As que o Mestre passa a poder ligar. Desligadas, não são pendência. */
+  readonly caracteristicasOpcionais: readonly OpcionalDaFicha[];
   readonly decisoes: readonly DecisaoDescrita[];
   /** O que oferecer em cada uma, como em `OpcoesDaFicha.decisoes`. */
   readonly opcoes: OpcoesDaFicha["decisoes"];
@@ -97,7 +101,7 @@ export interface MagiasDoNivel {
 /** A Ficha no próximo nível, com o que muda nela. */
 export function subirDeNivel(
   ficha: FichaCompleta,
-  { pv, subclasse, decisoes = [], magias = [] }: EscolhasDaSubida = {},
+  { pv, subclasse, caracteristicasOpcionais = {}, decisoes = [], magias = [] }: EscolhasDaSubida = {},
   biblioteca: BibliotecaDaFicha,
 ): { readonly ok: true; readonly ficha: FichaCompleta; readonly subida: SubidaDescrita } | Falha {
   if (ficha.classe === null || ficha.nivel === null) return faltaClasseOuNivel;
@@ -119,6 +123,17 @@ export function subirDeNivel(
     { nivel, ...(escolheSubclasse && subclasse !== undefined && { subclasse }) },
     biblioteca,
   );
+  if (!mudada.ok) return mudada;
+  const antes = descreverFichaCompleta(ficha, biblioteca, false);
+  const acharNovas = (opcionais: readonly OpcionalDaFicha[]) =>
+    opcionais.filter(({ id }) => !antes.caracteristicasOpcionais.some((outra) => outra.id === id));
+  const novasOpcionais = acharNovas(
+    descreverOpcionais(mudada.ficha, acharItens(mudada.ficha, biblioteca), biblioteca),
+  );
+  const ligadas = Object.fromEntries(
+    novasOpcionais.map(({ id, ligada }) => [id, caracteristicasOpcionais[id] ?? ligada]),
+  );
+  mudada = mudarFichaCompleta(mudada.ficha, { caracteristicasOpcionais: ligadas }, biblioteca);
   for (const decisao of decisoes) {
     if (!mudada.ok) return mudada;
     const { escolhas } = reunirEfeitos(mudada.ficha, acharItens(mudada.ficha, biblioteca), biblioteca);
@@ -126,7 +141,6 @@ export function subirDeNivel(
     mudada = mudarFichaCompleta(mudada.ficha, { decisoes: [decisao] }, biblioteca);
   }
   if (!mudada.ok) return mudada;
-  const antes = descreverFichaCompleta(ficha, biblioteca, false);
   const semMagias = mudada.ficha;
   const doNivel = acharMagias(antes, descreverFichaCompleta(semMagias, biblioteca, false), semMagias, magias, biblioteca);
   const novas = Object.fromEntries(doNivel.flatMap(({ escolhidas }) => escolhidas.map((magia) => [magia, {}])));
@@ -158,6 +172,7 @@ export function subirDeNivel(
         bonusEscrito: constituicao === null ? NADA : comSinal(constituicao),
       },
       subclasse: daSubclasse,
+      caracteristicasOpcionais: acharNovas(depois.caracteristicasOpcionais),
       decisoes: doProprioNivel,
       opcoes: opcoes.decisoes,
       magias: doNivel,

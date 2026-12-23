@@ -4,6 +4,7 @@
   import CampoDeNumero from "./CampoDeNumero.svelte";
   import CampoDeOpcao from "./CampoDeOpcao.svelte";
   import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
+  import CaracteristicasOpcionais from "./CaracteristicasOpcionais.svelte";
   import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import EstadoAtual from "./EstadoAtual.svelte";
   import { abrirCriacaoGuiada } from "./guia-da-criacao";
@@ -144,6 +145,16 @@
       {decisoes}
       opcoes={opcoes.decisoes}
       aoDecidir={(decisao) => acoes.alterarFichaCompleta(id, { decisoes: [decisao] })}
+    />
+  </section>
+{/if}
+
+{#if ficha.caracteristicasOpcionais.length > 0}
+  <section aria-labelledby={`${base}-opcionais`}>
+    <h3 id={`${base}-opcionais`}>Características opcionais</h3>
+    <CaracteristicasOpcionais
+      opcionais={ficha.caracteristicasOpcionais}
+      aoLigar={(caracteristicasOpcionais) => mudar({ caracteristicasOpcionais })}
     />
   </section>
 {/if}

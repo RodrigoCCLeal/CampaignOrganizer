@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import srd from "../../pacotes/srd-5.1.json";
 import type { Decisao, EscolhasDaSubida, ModuloDeRegras, MudancaDaFichaCompleta, SubidaDescrita } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
-import { pacote, type Objeto } from "./apoio-da-biblioteca";
+import { item, pacote, type Objeto } from "./apoio-da-biblioteca";
 import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
 import { bruxo, clerigo, magia, runico } from "./conjuradores";
 
@@ -121,7 +121,7 @@ describe("os PV do novo nível", () => {
     ]);
     await reabrir();
     expect(valor(id, "pv").escrito).toBe("42");
-    expect(arquivo().versaoDoFormato).toBe(14);
+    expect(arquivo().versaoDoFormato).toBe(15);
     expect(arquivo().personagens[0].fichaCompleta.pvDigitados).toEqual([
       { classe: "classe:fighter", nivel: 3, valor: 9 },
       { classe: "classe:fighter", nivel: 5, valor: 1 },
@@ -206,7 +206,7 @@ describe("os PV do novo nível", () => {
     expect(regras.consultas.personagem("s")!.fichaCompleta).toBeNull();
     subir("x");
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(14);
+    expect(arquivo().versaoDoFormato).toBe(15);
   });
 
   const digitado = { classe: "classe:fighter", nivel: 3, valor: 9 };
@@ -382,6 +382,67 @@ describe("as magias do novo nível", () => {
     const subida = prever(id, { subclasse: "subclasse:runic-knight" });
     expect(nomes(subida)).toEqual(["Truques conhecidos: 2", "Magias conhecidas: 3"]);
     expect(mudancas(subida)).toEqual(expect.arrayContaining(["CD de magia (Inteligência): — → 13"]));
+  });
+});
+
+describe("as características opcionais do novo nível", () => {
+  const opcional = (chave: string, nome: string, dados: Objeto) =>
+    item("caracteristica-opcional", chave, nome, dados);
+  const iniciativa = { tipo: "bonus", em: "iniciativa", valor: 3 };
+  const treino = {
+    tipo: "escolha",
+    chave: "drill",
+    nome: "Treino",
+    quantidade: 1,
+    entre: { de: "pericias", efeito: "proficiencia" },
+  };
+  const ligar = (...chaves: string[]) => ({
+    caracteristicasOpcionais: Object.fromEntries(chaves.map((chave) => [`caracteristica-opcional:${chave}`, true])),
+  });
+  const nomes = ({ caracteristicasOpcionais }: SubidaDescrita) =>
+    caracteristicasOpcionais.map(({ nome, ligada }) => `${nome}: ${ligada ? "ligada" : "desligada"}`);
+
+  test("podem ser ligadas na mesma hora, com as escolhas delas, e não ficam pendentes", async () => {
+    await reabrir(
+      opcional("drill", "Treino Duro", {
+        classes: ["fighter"],
+        nivel: 5,
+        substitui: ["Ataque Extra"],
+        efeitos: [iniciativa, treino],
+      }),
+      opcional("old", "De Antes", { classes: ["fighter"], efeitos: [iniciativa] }),
+      opcional("later", "De Depois", { classes: ["fighter"], nivel: 6 }),
+    );
+    const id = criar("fighter", 4);
+    const antes = prever(id);
+    expect([nomes(antes), antes.pendencias]).toEqual([["Treino Duro: desligada"], []]);
+    expect(antes.caracteristicasOpcionais[0]).toMatchObject({ nivel: 5, substitui: ["Ataque Extra"] });
+
+    // As que não são deste nível não contam.
+    const pedidas = ligar("drill", "old", "later", "sumida");
+    const subida = prever(id, pedidas);
+    expect(nomes(subida)).toEqual(["Treino Duro: ligada"]);
+    expect(mudancas(subida)).toContain("Iniciativa: +1 → +4");
+    expect(subida.novidades).toMatchObject([
+      { titulo: "Opcionais", itens: [{ nome: "Treino Duro" }] },
+    ]);
+    expect(subida.pendencias).toEqual(["Treino Duro, Treino: falta escolher 1."]);
+    subir(id, { ...pedidas, decisoes: [decidir(subida, "Treino", "acrobacia")] });
+    expect(ficha(id).caracteristicasOpcionais.map(({ nome, ligada }) => [nome, ligada])).toEqual([
+      ["De Antes", false],
+      ["Treino Duro", true],
+    ]);
+    expect(valor(id, "pericia:acrobacia").escrito).toBe("+4"); // 1 + 3
+  });
+
+  test("a de uma subclasse aparece ao escolhê-la", async () => {
+    await reabrir(opcional("feint", "Finta", { subclasses: ["champion"], nivel: 3, efeitos: [iniciativa] }));
+    const id = criar("fighter", 2);
+    expect(nomes(prever(id, ligar("feint")))).toEqual([]);
+    const subclasse = "subclasse:champion";
+    expect(nomes(prever(id, { subclasse, ...ligar("feint") }))).toEqual(["Finta: ligada"]);
+    subir(id, { subclasse, ...ligar("feint") });
+    expect(valor(id, "iniciativa").escrito).toBe("+4");
   });
 });
 

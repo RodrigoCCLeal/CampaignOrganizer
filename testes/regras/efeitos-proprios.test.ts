@@ -98,6 +98,11 @@ describe("o formulário oferece todos os Efeitos, com os campos de cada um", () 
       "+ bônus de proficiência na iniciativa",
     ],
     [
+      "bônus no limite de sintonização",
+      { tipo: "bonus", em: "sintonizacao", valor: { numero: 1 } },
+      "+1 no limite de itens sintonizados",
+    ],
+    [
       "bônus no ataque",
       { tipo: "bonus", em: "ataque", com: "armas-a-distancia", valor: { numero: 2 } },
       "+2 nas jogadas de ataque com armas à distância",
@@ -165,6 +170,11 @@ describe("o formulário oferece todos os Efeitos, com os campos de cada um", () 
         preparada: true,
       },
       "Magia concedida: Raio de Fogo, 2 usos por descanso curto ou longo sem gastar espaço, sempre preparada",
+    ],
+    [
+      "magias a mais na lista da classe",
+      { tipo: "lista-de-magias", magias: ["fire-bolt", "magic-missile"] },
+      "Magias acrescentadas à lista da classe: Raio de Fogo, Mísseis Mágicos",
     ],
     [
       "recurso",
@@ -254,6 +264,7 @@ describe("o formulário oferece todos os Efeitos, com os campos de cada um", () 
 
   test.each<[TipoDaBiblioteca, string]>([
     ["subclasse", "Vale a partir do nível da classe"],
+    ["caracteristica-opcional", "Vale a partir do nível da classe"],
     ["raca", "Vale a partir do nível do Personagem"],
   ])("o nível é o que vale para %s", (tipo, rotulo) => {
     expect(campoDoEfeito(tipo, "nivel").rotulo).toBe(rotulo);
@@ -502,6 +513,32 @@ describe("um Efeito que se refere a outro", () => {
       "Perícias (Guerreiro, Mago)": "skills",
     });
     expect(oferecidas("raca", regras.consultas.rascunhoDaBiblioteca("raca"), "escolha")).toEqual({});
+  });
+
+  test("um item pode dizer de qual classe é a escolha, e então oferece as dela", () => {
+    const daClasse = (escolha: string) => ({
+      tipo: "escolha",
+      nome: "Estilo",
+      quantidade: 1,
+      entre: { de: "escolha", classe: "fighter", escolha },
+    });
+    const { id } = cadastrado(regras, "raca", {
+      nome: "Vistani",
+      texto,
+      dados: {
+        tamanho: "medio",
+        deslocamento: [{ modo: "caminhada", metros: 9 }],
+        caracteristicas: [{ nome: "Treino", texto }],
+      },
+    });
+    const comEfeito = (efeito: Objeto) => (rascunho: Rascunho) => naCaracteristica(rascunho, () => [efeito]);
+    const rascunho = comEfeito(daClasse(""))(regras.consultas.rascunhoDoItem(id)!);
+    expect(oferecidas("raca", rascunho, "escolha")).toMatchObject({
+      "Estilo de Luta (Guerreiro)": "fighting-style",
+    });
+    editar(regras, id, comEfeito(daClasse("fighting-style")));
+    const secoes = regras.consultas.itemDaBiblioteca(id)!.secoes;
+    expect(JSON.stringify(secoes)).toContain("Estilo: escolha 1 entre as opções de Estilo de Luta (Guerreiro)");
   });
 });
 

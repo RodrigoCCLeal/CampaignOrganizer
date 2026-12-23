@@ -26,8 +26,8 @@ export type Campo = {
   readonly ajuda?: string;
   /** Pode ficar em branco. Em um `grupo` ou `por-nivel`, `null` diz que não há nenhum. */
   readonly opcional?: true;
-  /** Só existe se outro campo do mesmo grupo tem um destes valores. */
-  readonly quando?: { readonly campo: string; readonly valores: readonly ValorDeOpcao[] };
+  /** Só existe se outro campo do mesmo grupo tem um destes valores; `null` é ele em branco. */
+  readonly quando?: { readonly campo: string; readonly valores: readonly (ValorDeOpcao | null)[] };
   /** O valor de um campo obrigatório novo. Ausente, em branco. */
   readonly inicial?: unknown;
 } & (
@@ -104,7 +104,7 @@ function estaEmUso({ quando }: Campo, campos: readonly Campo[], valores: Rascunh
   // O que depende de um campo escondido também se esconde.
   const outro = campos.find(({ chave }) => chave === quando.campo);
   if (!outro || !estaEmUso(outro, campos, valores)) return false;
-  const valor = valores[quando.campo];
+  const valor = valores[quando.campo] ?? null;
   const escolhidos: readonly unknown[] = Array.isArray(valor) ? valor : [valor];
   return quando.valores.some((aceito) => escolhidos.includes(aceito));
 }

@@ -62,6 +62,7 @@ export type Efeito = {
   | ({ readonly tipo: "especializacao" } & Pick<Proficiencias, "pericias" | "ferramentas">)
   | Defesa
   | MagiaConcedida
+  | ListaDeMagias
   | Recurso
   | Escolha
 );
@@ -87,6 +88,8 @@ export type Bonus = { readonly tipo: "bonus"; readonly valor: Quantidade } & (
   /** Em metros. */
   | { readonly em: "deslocamento"; readonly modo: ModoDeDeslocamento; readonly quando?: SituacaoDaArmadura }
   | { readonly em: "iniciativa" }
+  /** Quantos itens mágicos podem estar sintonizados, além dos de todo Personagem. */
+  | { readonly em: "sintonizacao" }
   | { readonly em: "ataque" | "dano"; readonly com: AlvoDoBonus }
   | { readonly em: "pericia"; readonly pericia: Pericia | "todas" }
   | { readonly em: "salvaguarda"; readonly atributo: Atributo | "todas" }
@@ -163,6 +166,16 @@ type MagiaConcedida = {
   readonly magia: string;
 } & FormaDeConjurar;
 
+/**
+ * Magias que contam como da lista da classe com que o Personagem conjura, mesmo sem dizerem isso.
+ * As de uma classe são da lista dela para qualquer um.
+ */
+interface ListaDeMagias {
+  readonly tipo: "lista-de-magias";
+  /** As chaves delas. */
+  readonly magias: readonly string[];
+}
+
 interface Recurso {
   readonly tipo: "recurso";
   readonly chave: string;
@@ -191,8 +204,18 @@ export interface Escolha {
     /** As magias da lista de uma classe. */
     | ({ readonly de: "magias"; readonly classe: string; readonly nivelDaMagia: number } & FormaDeConjurar)
     | { readonly de: "talentos" }
-    /** As opções de outra escolha do Personagem, talvez de outro item, sem as já escolhidas. */
-    | { readonly de: "escolha"; readonly escolha: string };
+    /** As opções de outra escolha, talvez de outro item, sem as que o Personagem já escolheu nela. */
+    | OutraEscolha;
+}
+
+/** Sem `classe` nem `subclasse`, é uma das que o Personagem tem. */
+interface OutraEscolha {
+  readonly de: "escolha";
+  readonly escolha: string;
+  /** A chave da classe que a tem, mesmo que não seja a do Personagem. */
+  readonly classe?: string;
+  /** O mesmo de uma subclasse. Só uma das duas. */
+  readonly subclasse?: string;
 }
 
 interface Opcao {
@@ -202,8 +225,13 @@ interface Opcao {
   readonly efeitos?: readonly Efeito[];
 }
 
-/** O nome de um item da Biblioteca pela chave; a própria chave, se ele não estiver nela. */
-export type Nomear = (tipo: TipoDaBiblioteca, chave: string) => string;
+/**
+ * O nome de um item da Biblioteca pela chave; a própria chave, se ele não estiver nela. Com `escolha`,
+ * o da escolha dele que tem essa chave, ou `ESCOLHA_SEM_NOME`.
+ */
+export type Nomear = (tipo: TipoDaBiblioteca, chave: string, escolha?: string) => string;
+
+export const ESCOLHA_SEM_NOME = "uma escolha que não está na Biblioteca";
 
 /** Um Efeito como a tela o mostra. */
 export interface EfeitoDescrito {
@@ -257,6 +285,7 @@ const regraDosBonus = variante("em", {
   pv: regraDoBonus({}),
   deslocamento: regraDoBonus({ modo: umaChaveDe(deslocamentos) }, quando, quantidade(-30, 60, 0.5)),
   iniciativa: regraDoBonus({}),
+  sintonizacao: regraDoBonus({}),
   ataque: regraDoBonus(com),
   dano: regraDoBonus(com),
   pericia: regraDoBonus({ pericia: umDe([...Object.keys(pericias), "todas"]) }),
@@ -333,6 +362,7 @@ const regraDoEfeito = variante("tipo", {
   magia: comoEConjurada(
     objeto({ tipo: jaConferido, magia: chave }, { ...opcionais, ...formaDeConjurar }),
   ),
+  "lista-de-magias": objeto({ tipo: jaConferido, magias: lista(chave, { minimo: 1 }) }, opcionais),
   recurso: objeto(
     {
       tipo: jaConferido,
@@ -369,7 +399,11 @@ const regraDoEfeito = variante("tipo", {
             objeto({ de: jaConferido, classe: chave, nivelDaMagia: inteiro(0, 9) }, formaDeConjurar),
           ),
           talentos: objeto({ de: jaConferido }),
-          escolha: objeto({ de: jaConferido, escolha: chave }),
+          escolha: comCondicao<OutraEscolha>(
+            objeto({ de: jaConferido, escolha: chave }, { classe: chave, subclasse: chave }),
+            ({ classe, subclasse }) =>
+              classe && subclasse ? ["a outra escolha é de uma classe ou de uma subclasse, e não das duas"] : [],
+          ),
         }),
       },
       { ...opcionais, repetir: umDe([true]) },
@@ -405,6 +439,19 @@ function problemasDaEscolha({ nome, quantidade, repetir, entre }: Escolha): stri
     ),
     ...(poucas ? [`a escolha “${nome}” tem menos opções do que pede`] : []),
   ];
+}
+
+/** De quem é a escolha que dá as opções a outra. */
+export interface DonoDaEscolha {
+  readonly tipo: "classe" | "subclasse";
+  readonly chave: string;
+}
+
+/** `null` se `entre` não o diz: as opções estão ali mesmo ou são de uma escolha do Personagem. */
+export function donoDaOutraEscolha(entre: Escolha["entre"]): DonoDaEscolha | null {
+  if (entre.de !== "escolha") return null;
+  if (entre.classe) return { tipo: "classe", chave: entre.classe };
+  return entre.subclasse ? { tipo: "subclasse", chave: entre.subclasse } : null;
 }
 
 /** As de uma opção vêm logo depois da escolha em que ela está. */
@@ -473,6 +520,10 @@ export function escreverEfeito(efeito: Efeito, nomear: Nomear): string {
         `Magia concedida: ${nomear("magia", efeito.magia)}`,
         ...escreverFormaDeConjurar(efeito),
       ].join(", ");
+    case "lista-de-magias":
+      return `Magias acrescentadas à lista da classe: ${efeito.magias
+        .map((magia) => nomear("magia", magia))
+        .join(", ")}`;
     case "recurso":
       return `Recurso: ${efeito.nome}, ${escreverUsos(efeito)}`;
     case "escolha":
@@ -495,6 +546,8 @@ function escreverBonus(bonus: Bonus): string {
       return `${valor} m no deslocamento de ${deslocamentos[bonus.modo]}${escreverSituacao(bonus.quando)}`;
     case "iniciativa":
       return `${valor} na iniciativa`;
+    case "sintonizacao":
+      return `${valor} no limite de itens sintonizados`;
     case "ataque":
     case "dano":
       return `${valor} nas jogadas de ${bonus.em} com ${alvosDoBonus[bonus.com]}`;
@@ -590,7 +643,11 @@ function escreverEscolha({ quantidade, repetir, entre }: Escolha, nomear: Nomear
     }
     case "talentos":
       return `escolha ${quantidade} entre os talentos${repeticao}`;
-    case "escolha":
-      return `escolha mais ${quantidade}, diferente das que já tem${repeticao}`;
+    case "escolha": {
+      const dono = donoDaOutraEscolha(entre);
+      if (!dono) return `escolha mais ${quantidade}, diferente das que já tem${repeticao}`;
+      const outra = comObservacao(nomear(dono.tipo, dono.chave, entre.escolha), nomear(dono.tipo, dono.chave));
+      return `escolha ${quantidade} entre as opções de ${outra}${repeticao}`;
+    }
   }
 }

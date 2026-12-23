@@ -44,6 +44,11 @@ describe("descrever cada tipo da lista fechada", () => {
     ],
     ["bônus na iniciativa", { tipo: "bonus", em: "iniciativa", valor: 5 }, "+5 na iniciativa"],
     [
+      "bônus no limite de sintonização",
+      { tipo: "bonus", em: "sintonizacao", valor: 1 },
+      "+1 no limite de itens sintonizados",
+    ],
+    [
       "bônus no ataque",
       { tipo: "bonus", em: "ataque", com: "armas-a-distancia", valor: 2 },
       "+2 nas jogadas de ataque com armas à distância",
@@ -106,6 +111,11 @@ describe("descrever cada tipo da lista fechada", () => {
       "magia concedida sempre preparada e com usos",
       { tipo: "magia", magia: "light", usos: { quantidade: 1, recupera: "longo" }, preparada: true },
       "Magia concedida: Luz, 1 uso por descanso longo sem gastar espaço, sempre preparada",
+    ],
+    [
+      "magias a mais na lista da classe",
+      { tipo: "lista-de-magias", magias: ["light", "sem-item"] },
+      "Magias acrescentadas à lista da classe: Luz, sem-item",
     ],
     [
       "recurso",
@@ -211,6 +221,30 @@ describe("descrever cada tipo da lista fechada", () => {
   ])("escolha entre %s", async (_caso, efeito, texto) => {
     expect(await descrever([efeito])).toEqual([{ texto, opcoes: [] }]);
   });
+
+  test("escolha entre as opções da escolha de uma classe ou subclasse, pelo nome", async () => {
+    const mestre = item("subclasse", "blade-master", "Mestre das Lâminas", {
+      classe: "fighter",
+      caracteristicas: [
+        {
+          nome: "Golpes",
+          nivel: 3,
+          texto: [paragrafo("Um texto.")],
+          efeitos: [
+            { ...escolha({ de: "opcoes", opcoes: [{ chave: "a", nome: "A" }] }), chave: "strikes", nome: "Golpe" },
+          ],
+        },
+      ],
+    });
+    const efeitos = [
+      escolha({ de: "escolha", escolha: "strikes", subclasse: "blade-master" }),
+      { ...escolha({ de: "escolha", escolha: "strikes", classe: "wizard" }), chave: "outro" },
+    ];
+    expect((await descrever(efeitos, mestre)).map(({ texto }) => texto)).toEqual([
+      "Estilo: escolha 1 entre as opções de Golpe (Mestre das Lâminas)",
+      "Estilo: escolha 1 entre as opções de uma escolha que não está na Biblioteca (Mago)",
+    ]);
+  });
 });
 
 describe("validar os Efeitos", () => {
@@ -235,6 +269,7 @@ describe("validar os Efeitos", () => {
     ["com resistência a um dano desconhecido", { tipo: "resistencia", danos: ["arcano"] }, "danos, 1º: "],
     ["com imunidade a nada", { tipo: "imunidade" }, "1º: não diz a quê"],
     ["com magia concedida sem dizer como é conjurada", { tipo: "magia", magia: "light" }, "1º: não diz como é conjurada"],
+    ["com uma lista sem magias", { tipo: "lista-de-magias", magias: [] }, "magias: não pode ser uma lista vazia"],
     [
       "com recurso que volta em um descanso desconhecido",
       { tipo: "recurso", chave: "x", nome: "X", usos: 1, recupera: "amanhecer" },
@@ -243,6 +278,11 @@ describe("validar os Efeitos", () => {
     ["com recurso sem usos", { tipo: "recurso", chave: "x", nome: "X", usos: 0, recupera: "curto" }, "usos: "],
     ["com escolha entre algo desconhecido", escolha({ de: "racas" }), "entre.de: deve ser um destes: "],
     ["com escolha sem opções", escolha({ de: "opcoes", opcoes: [] }), "entre.opcoes: não pode ser uma lista vazia"],
+    [
+      "com as opções de uma classe e de uma subclasse",
+      escolha({ de: "escolha", escolha: "x", classe: "wizard", subclasse: "y" }),
+      "entre: a outra escolha é de uma classe ou de uma subclasse, e não das duas",
+    ],
     [
       "com Efeito desconhecido dentro de uma opção",
       escolha({ de: "opcoes", opcoes: [opcao("a", [{ tipo: "teleporte" }])] }),

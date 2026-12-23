@@ -39,7 +39,7 @@ Em `livros/conversao/`. Os escritos à mão são conferidos: um campo faltando o
 
 | Arquivo | Quem escreve | Conteúdo |
 | --- | --- | --- |
-| `glossario.json` | agente | `ingles`, `portugues`, `categoria` e, se houver, `tipo`, `pagina`, `evitar`, `obs` |
+| `glossario.json` | agente | `ingles`, `portugues`, `categoria` e, se houver, `tipo`, `pagina`, `evitar`, `livros`, `obs` |
 | `<livro>/texto.json` | ferramenta | O texto extraído, por página do PDF |
 | `<livro>/esperados.json` | agente | `grupo`, `tipo`, `nome`, `nomeOriginal`, `pagina` e, se houver, `ate`, `tambem`, `confere` |
 | `<livro>/correcoes.json` | agente | `pagina`, `trecho`, `correto`, `motivo` |
@@ -67,6 +67,7 @@ O formato é o do Pacote (veja [Biblioteca e Pacotes](desenvolvimento.md#bibliot
 - **Tabelas**: o app não as tem. Viram um título e uma lista ("Segunda coluna: valor"). O que a tabela da classe diz e não é característica entra na característica a que se refere.
 - **Efeitos**: só o que vale sempre. O que depende de uma situação, como estar em fúria, fica no texto. Usos que aumentam com o nível são o mesmo `recurso` repetido com `nivel`.
 - **Opções dentro de uma característica** são uma `escolha`, mesmo sem Efeitos: a Ficha guarda qual foi feita.
+- **O que um livro acrescenta à classe de outro** (um estilo de luta, uma invocação, uma característica opcional) é um item `caracteristica-opcional`, e nunca uma mudança no Pacote do outro. Com `escolha`, é mais uma opção daquela escolha; sem ela, é o Mestre que a liga em cada Personagem. As magias que um livro põe na lista de uma classe entram pelo Efeito `lista-de-magias`, pela chave, mesmo que sejam de outro livro.
 - O texto dos itens de um livro em português pode ser copiado de `texto.json` por um script seu, em vez de digitado: sai mais fiel e muito mais rápido. Guarde o script em `livros/conversao/`; o da prova, `livro-do-jogador/converter.py`, é só para ler como exemplo: rodá-lo troca `esperados.json` pela lista dele.
 
 ## Problemas e suspeitas
@@ -97,7 +98,8 @@ A ferramenta **não** percebe tudo, e por isso a amostra é conferida por uma pe
 
 `glossario.json` vale para todos os livros e segue o Livro do Jogador; `pagina` é onde ele traz o termo. Acrescente os termos novos com a tradução de lá. Os do Manual dos Monstros e do Guia do Mestre só entram se o Livro do Jogador não os tiver.
 
-- `evitar` lista as outras traduções que os livros usam. O Caldeirão de Tasha, por exemplo, diz "salvaguarda" e "contundente". Troque-as pelas do glossário: a comparação com o livro já conta com a troca e com a do artigo.
+- `evitar` lista as outras traduções que os livros usam. O Caldeirão de Tasha, por exemplo, diz "salvaguarda" e "contundente". Troque-as pelas do glossário: a comparação com o livro já conta com a troca e com a das palavras antes do termo que concordam com ele, como em "essa mesma". As trocas seguem a ordem do arquivo: o termo que contém outro vem antes dele ("jogada de salvaguarda", e depois "salvaguarda").
+- `livros` diz em quais livros vale o `evitar` do termo, quando a palavra é outra coisa nos demais: "Guardião" só é o patrulheiro no Caldeirão de Tasha.
 - `tipo` é para nomes de itens: a mesma palavra pode ser uma magia e um equipamento.
 - Os nomes de itens não precisam ser repetidos nele. A ferramenta usa os de `esperados.json` do Livro do Jogador e, depois, os dos livros mais antigos.
 

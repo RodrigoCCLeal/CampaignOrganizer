@@ -592,6 +592,26 @@ describe("itens mágicos e sintonização", () => {
     });
   });
 
+  test("um Efeito aumenta o limite de sintonizados", async () => {
+    await reabrir(
+      item("item-magico", "knot-of-many-bonds", "Nó dos Muitos Laços", {
+        tipoDeItem: "maravilhoso", raridade: "raro",
+        efeitos: [{ tipo: "bonus", em: "sintonizacao", valor: 1 }],
+      }),
+    );
+    const id = criar();
+    const sintonia = () => ficha(id).inventario.sintonizacao;
+    const laco = por(id, "item-magico:knot-of-many-bonds");
+    for (const qual of [manto, cinto, "item-magico:bracers-of-defense", "item-magico:ring-of-resistance"]) {
+      equipar(id, qual, { sintonizado: true });
+    }
+    expect(sintonia()).toMatchObject({ usados: 4, limite: 3 });
+    alterar(id, laco, { equipado: true });
+    expect(sintonia()).toEqual({ usados: 4, limite: 4, aviso: null });
+    equipar(id, manto, { sintonizado: true });
+    expect(sintonia().aviso).toBe("São 5 itens sintonizados, e o limite é 4.");
+  });
+
   test("duas cópias do mesmo item sintonizadas são avisadas", () => {
     const id = criar();
     const [um, outro] = [
@@ -917,7 +937,7 @@ describe("o arquivo", () => {
     equipar("x", "equipamento:dagger");
     await reabrir();
     expect(linhas("x")).toHaveLength(1);
-    expect(arquivo().versaoDoFormato).toBe(14);
+    expect(arquivo().versaoDoFormato).toBe(15);
   });
 
   const espada = {

@@ -86,6 +86,25 @@ describe("um livro em português traduzido com outros termos", () => {
   test("o termo do livro é apontado", () => {
     expect(suspeitas("O alvo faz uma salvaguarda e cai.")).toEqual(["traducao-divergente"]);
   });
+
+  test("a palavra que concorda com o termo também pode mudar", () => {
+    abrir(arquivos).guardarTexto(
+      "traduzido",
+      paginas("capa", `${paginaDeMagia("Faísca")}\nO alvo repete essa mesma salvaguarda e cai.`),
+    );
+    expect(suspeitas("O alvo repete esse mesmo teste de resistência e cai.")).toEqual([]);
+    expect(suspeitas("O alvo repete esse mesmo teste de resistência e voa.")).toEqual(["texto-diferente"]);
+  });
+
+  test("uma tradução que só um livro usa é evitada só nele: nos outros, a palavra tem outro sentido", () => {
+    arquivos.escrever("glossario.json", [
+      { ingles: "Ranger", portugues: "Patrulheiro", categoria: "classe", evitar: ["vigia"], livros: ["traduzido"] },
+    ]);
+    abrir(arquivos).guardarTexto("traduzido", paginas("capa", `${paginaDeMagia("Faísca")}\nO alvo é um vigia.`));
+    expect(suspeitas("O alvo é um patrulheiro.")).toEqual([]);
+    expect(suspeitas("O alvo é um vigia.")).toEqual(["traducao-divergente"]);
+    expect(divergencias("suplemento", magia("spark", "Faísca", { texto: "O alvo é um vigia." }))).toEqual([]);
+  });
 });
 
 test("os termos de um lote são os que aparecem nele, com os nomes das listas dos outros livros", () => {

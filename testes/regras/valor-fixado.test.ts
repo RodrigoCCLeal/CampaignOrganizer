@@ -398,7 +398,7 @@ describe("guardar", () => {
     const antes = ficha(id);
     await reabrir();
     expect(ficha(id)).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(14);
+    expect(arquivo().versaoDoFormato).toBe(15);
     expect(arquivo().personagens[0].fichaCompleta.fixados).toEqual({ ca: 17, "modificador:des": -1 });
     fixar(id, { ca: null });
     await reabrir();
@@ -422,7 +422,7 @@ describe("guardar", () => {
     expect(regras.acoes.restaurar("x")).toEqual({ ok: true });
     await reabrir();
     expect(ficha("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(14);
+    expect(arquivo().versaoDoFormato).toBe(15);
   });
 
   test.each<[string, unknown]>([

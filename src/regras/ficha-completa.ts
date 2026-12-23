@@ -48,6 +48,7 @@ import {
 } from "./esquema";
 import { regraDosRecebidos, type EquipamentoRecebido } from "./equipamento-recebido";
 import { ehObjeto } from "./formato";
+import { ligarOpcionais, regraDasOpcionais, type MudancaDasOpcionais } from "./opcionais-da-ficha";
 import { regraDosPvDigitados, type PvDigitado } from "./pv-digitados";
 import { falha, type Falha } from "./resultado";
 import {
@@ -79,6 +80,11 @@ export interface FichaCompleta {
   readonly pvDigitados: readonly PvDigitado[];
   /** Como foram rolados ou distribuídos, antes do que a raça e a classe aumentam. */
   readonly atributos: Readonly<Record<Atributo, number | null>>;
+  /**
+   * Os identificadores das que o Mestre ligou, também das que são de outra classe ou de um nível que
+   * ele não tem agora.
+   */
+  readonly caracteristicasOpcionais: readonly string[];
   /** Também as que o Personagem não tem mais, porque voltam a valer com o nível ou a classe. */
   readonly decisoes: readonly Decisao[];
   /** Também as que não são da classe ou do nível de agora. Na ordem em que foram postas. */
@@ -106,6 +112,7 @@ export const fichaEmBranco: FichaCompleta = {
   nivel: null,
   pvDigitados: [],
   atributos: { for: null, des: null, con: null, int: null, sab: null, car: null },
+  caracteristicasOpcionais: [],
   decisoes: [],
   magias: [],
   inventario: [],
@@ -121,6 +128,7 @@ export interface MudancaDaFichaCompleta
   /** A da classe atual ou da que vier na mesma mudança. */
   readonly subclasse?: string | null;
   readonly atributos?: Partial<FichaCompleta["atributos"]>;
+  readonly caracteristicasOpcionais?: MudancaDasOpcionais;
   readonly moedas?: Partial<Moedas>;
   /**
    * Trocam só as de mesmo alvo, na ordem dada e depois do resto da mudança: uma pode ser a que
@@ -169,6 +177,7 @@ const regraDaFichaCompleta = objeto({
   atributos: objeto(
     Object.fromEntries(chavesDe(atributos).map((atributo) => [atributo, ouNada(valorDeAtributo)])),
   ),
+  caracteristicasOpcionais: regraDasOpcionais,
   decisoes: comCondicao<readonly Decisao[]>(
     lista(
       objeto(
@@ -303,6 +312,7 @@ export function linksDaFicha(ficha: FichaCompleta): string[] {
     .filter((opcao) => opcao !== null && ehDaBiblioteca(opcao));
   return [
     ...[raca, subRaca, classe, antecedente, ...Object.values(subclasses), ...escolhidos],
+    ...ficha.caracteristicasOpcionais,
     ...magias.map(({ magia }) => magia),
     ...linksDoInventario(inventario),
   ].filter((id) => id !== null);
@@ -317,6 +327,7 @@ export function mudarFichaCompleta(
 ): FichaMudada {
   const {
     subclasse,
+    caracteristicasOpcionais = {},
     decisoes = [],
     atributos: digitados,
     magias = {},
@@ -363,6 +374,10 @@ export function mudarFichaCompleta(
     subclasse === undefined
       ? { ok: true, ficha: nova }
       : escolherSubclasse(nova, subclasse, biblioteca);
+  if (mudada.ok) {
+    const itens = acharItens(mudada.ficha, biblioteca);
+    mudada = ligarOpcionais(mudada.ficha, caracteristicasOpcionais, itens, biblioteca);
+  }
   for (const decisao of decisoes) {
     if (!mudada.ok) break;
     mudada = decidir(mudada.ficha, decisao, biblioteca);

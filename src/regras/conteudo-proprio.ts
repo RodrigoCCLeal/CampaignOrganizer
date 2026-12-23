@@ -148,7 +148,7 @@ const SEM_ALTERAR =
 
 /** O formulário de um item inteiro. */
 export function camposDoItem(contexto: ContextoDosEfeitos): readonly Campo[] {
-  const { tipo, citar } = contexto;
+  const { tipo, citar, referencias } = contexto;
   return [
     { tipo: "texto", chave: "nome", rotulo: "Nome" },
     {
@@ -162,7 +162,7 @@ export function camposDoItem(contexto: ContextoDosEfeitos): readonly Campo[] {
       tipo: "grupo",
       chave: "dados",
       rotulo: "",
-      campos: camposDosDados(tipo, citar, campoDosEfeitos(contexto)),
+      campos: camposDosDados(tipo, citar, campoDosEfeitos(contexto), referencias.dosDonos),
     },
     { tipo: "texto-formatado", chave: "texto", rotulo: "Texto" },
     {

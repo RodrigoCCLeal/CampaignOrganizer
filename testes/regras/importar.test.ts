@@ -8,6 +8,7 @@ import type {
   NovoItemDoInventario,
   Resultado,
   ResultadoDaCriacao,
+  TipoDaBiblioteca,
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp, type EntradaDeTeste } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
@@ -48,7 +49,10 @@ function idDe(criacao: ResultadoDaCriacao): string {
   return criacao.id;
 }
 
-type TipoCadastrado = "talento" | "classe" | "subclasse" | "equipamento" | "item-magico" | "magia";
+type TipoCadastrado = Extract<
+  TipoDaBiblioteca,
+  "talento" | "classe" | "subclasse" | "caracteristica-opcional" | "equipamento" | "item-magico" | "magia"
+>;
 
 function preencher(regras: ModuloDeRegras, tipo: TipoCadastrado, nome: string, dados: Objeto) {
   const emBranco = regras.consultas.rascunhoDaBiblioteca(tipo);
@@ -891,6 +895,59 @@ describe("as magias de um Personagem", () => {
     const regras = await abrir(disco, [srd, talentos]);
     const rascunho = { ...regras.consultas.rascunhoDoItem(propria)!, texto: [paragrafo("Mudou.")] };
     expect(regras.acoes.alterarNaBiblioteca(propria, rascunho)).toEqual({ ok: true });
+    expect(await importar(regras, { ...paraNova, conteudoDiferente: "manter-os-dois" })).toEqual({ ok: true });
+    conferir(regras, " (cópia)");
+  });
+});
+
+describe("as características opcionais de um Personagem", () => {
+  const iniciativa = (numero: number) => [{ tipo: "bonus", em: "iniciativa", valor: { de: "fixo", numero } }];
+  let pc: string;
+  let proprias: { estilo: string; ligada: string };
+
+  beforeEach(async () => {
+    const [estilo, ligada] = [
+      { nome: "Olho Vivo", dados: { escolha: "fighting-style", efeitos: iniciativa(3) } },
+      { nome: "Passo Leve", dados: { efeitos: iniciativa(5) } },
+    ].map(({ nome, dados }) =>
+      cadastrar(feita, "caracteristica-opcional", nome, { classes: ["fighter"], ...dados }),
+    ) as [string, string];
+    proprias = { estilo, ligada };
+    pc = idDe(feita.acoes.criarPersonagem({ tipo: "pc", nome: "Ismark" }));
+    const { alterarFichaCompleta } = feita.acoes;
+    const mudanca = { classe: "classe:fighter", nivel: 1, caracteristicasOpcionais: { [ligada]: true } };
+    expect(alterarFichaCompleta(pc, { ...mudanca, atributos: { des: 10 } })).toEqual({ ok: true });
+    const { alvo } = fichaCompletaDe(feita, pc).decisoes.find(({ alvo }) => alvo.chave === "fighting-style")!;
+    expect(alterarFichaCompleta(pc, { decisoes: [{ ...alvo, opcoes: [estilo] }] })).toEqual({ ok: true });
+    await exportar();
+  });
+
+  /** O que a tela mostra e depende delas. */
+  function conferir(regras: ModuloDeRegras, copia = ""): void {
+    const { iniciativa, caracteristicasOpcionais, decisoes } = fichaCompletaDe(regras, pc);
+    expect(iniciativa.escrito).toBe("+8");
+    expect(caracteristicasOpcionais.filter(({ ligada }) => ligada).map(({ nome }) => nome)).toEqual([
+      `Passo Leve${copia}`,
+    ]);
+    const estilo = decisoes.find(({ alvo }) => alvo.chave === "fighting-style")!;
+    expect(estilo.lugares.map(({ nome }) => nome)).toEqual([`Olho Vivo${copia}`]);
+  }
+
+  test("chegam a outro computador, a ligada e a escolhida, com o Conteúdo próprio", async () => {
+    conferir(feita);
+    const regras = await abrir(disco, [srd, talentos]);
+    expect(await importar(regras, paraNova)).toEqual({ ok: true });
+    conferir(regras);
+    expect(regras.consultas.personagem(pc)).toEqual(feita.consultas.personagem(pc));
+  });
+
+  test("ao ficar com os dois Conteúdos próprios, a Ficha leva às do arquivo", async () => {
+    disco.colocar("dados", PROPRIO, origem.conteudo("dados", PROPRIO)!);
+    const regras = await abrir(disco, [srd, talentos]);
+    for (const id of Object.values(proprias)) {
+      const rascunho = { ...regras.consultas.rascunhoDoItem(id)!, texto: [paragrafo("Mudou.")] };
+      expect(regras.acoes.alterarNaBiblioteca(id, rascunho)).toEqual({ ok: true });
+    }
     expect(await importar(regras, { ...paraNova, conteudoDiferente: "manter-os-dois" })).toEqual({ ok: true });
     conferir(regras, " (cópia)");
   });

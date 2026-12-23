@@ -4,6 +4,7 @@ import type { ModuloDeRegras, MudancaDaFichaCompleta, Resultado } from "../../sr
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
 import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
+import { editar } from "./apoio-do-formulario";
 import { bruxo, clerigo, magia, paladino, runico } from "./conjuradores";
 
 const PASTA = "D:\\Mesas\\Barovia";
@@ -634,7 +635,7 @@ describe("as magias no resto do app e no arquivo", () => {
     await reabrir(...itensDeTeste);
     expect(magias("x")).toHaveLength(1);
     expect(ficha("x").inventario).toEqual(antes.inventario);
-    expect(arquivo().versaoDoFormato).toBe(14);
+    expect(arquivo().versaoDoFormato).toBe(15);
   });
 
   const luzDoArquivo = { magia: "magia:light", preparada: false };
@@ -752,4 +753,107 @@ describe("o que não se sabe e o que muda depois", () => {
     expect(limites(id)[1]).toBe("Magias conhecidas: 0 de 2");
     expect(ficha(id).fixadosSemUso.map(({ rotulo }) => rotulo)).toEqual(["Magias no grimório"]);
   });
+});
+
+describe("uma classe que traz magias de outros livros para a lista dela", () => {
+  /** De um livro novo: as magias dos outros não dizem que são dela. */
+  const artesao = item("classe", "tinker", "Artesão", {
+    ...(clerigo.dados as Objeto),
+    conjuracao: { ...(clerigo.dados as { conjuracao: Objeto }).conjuracao, lista: "tinker" },
+    caracteristicas: [
+      {
+        nome: "Conjuração",
+        nivel: 1,
+        texto: [paragrafo("Um texto.")],
+        efeitos: [{ tipo: "lista-de-magias", magias: ["aid", "light", "uma-que-ninguem-tem"] }],
+      },
+    ],
+  });
+  const faisca = magia("spark", "Faísca", 1, ["tinker"]);
+  const comArtesao = [...itensDeTeste, artesao, faisca];
+
+  test("a Ficha oferece as que dizem que são dela e as que ela traz, sem avisos", async () => {
+    await reabrir(...comArtesao);
+    const id = criar("tinker", 3);
+    expect(regras.consultas.magiasParaAFicha(id).map(({ nome }) => nome)).toEqual(["Luz", "Faísca", "Auxílio"]);
+    escolher(id, "light", "spark", "aid", "bless");
+    expect(magias(id).map(({ nome, avisos }) => [nome, avisos])).toEqual([
+      ["Luz", []],
+      ["Bênção", ["Não está na lista de magias de Artesão."]],
+      ["Faísca", []],
+      ["Auxílio", []],
+    ]);
+  });
+
+  test("são da lista dela também na escolha de outro item e no que a Biblioteca diz da magia", async () => {
+    const aprendiz = item("antecedente", "apprentice", "Aprendiz de Artesão", {
+      caracteristicas: [],
+      efeitos: [
+        {
+          tipo: "escolha",
+          chave: "trick",
+          nome: "Truque",
+          quantidade: 1,
+          entre: { de: "magias", classe: "tinker", nivelDaMagia: 0, usos: "a-vontade" },
+        },
+      ],
+    });
+    await reabrir(...comArtesao, aprendiz);
+    const id = criar("cleric", 1, { antecedente: "antecedente:apprentice" });
+    const truque = ficha(id).decisoes.find(({ nome }) => nome === "Truque")!;
+    const oferecidos = regras.consultas.opcoesDaFichaCompleta(id)!.decisoes[truque.id]![0]!;
+    expect(oferecidos).toEqual([{ valor: "magia:light", rotulo: "Luz" }]);
+
+    expect(regras.consultas.itemDaBiblioteca("magia:light")!.dados.at(-1)).toEqual({
+      rotulo: "Classes",
+      valor: "Clérigo, Mago, Artesão",
+    });
+  });
+
+  test("uma de Conteúdo próprio continua como o Mestre a escreveu", async () => {
+    await reabrir(...itensDeTeste);
+    const copia = regras.acoes.duplicarNaBiblioteca("magia:light");
+    if (!copia.ok) throw new Error(copia.erro.mensagem);
+    const escrita = regras.consultas.rascunhoDoItem(copia.id)!;
+    const chave = copia.id.replace("magia:", "");
+    const outra = regras.acoes.duplicarNaBiblioteca("classe:cleric");
+    if (!outra.ok) throw new Error(outra.erro.mensagem);
+    editar(regras, outra.id, (rascunho) => ({
+      ...rascunho,
+      dados: { ...(rascunho.dados as Objeto), efeitos: [{ tipo: "lista-de-magias", magias: [chave] }] },
+    }));
+    const { nome } = regras.consultas.itemDaBiblioteca(outra.id)!;
+    expect(regras.consultas.itemDaBiblioteca(copia.id)!.dados.at(-1)!.valor).toBe(`Clérigo, Mago, ${nome}`);
+    expect(regras.consultas.rascunhoDoItem(copia.id)).toEqual(escrita);
+  });
+});
+
+test("as que um Efeito acrescenta à lista só contam para quem o tem, na classe com que conjura", async () => {
+  const listaMaior = item("caracteristica-opcional", "longer-list", "Lista Maior", {
+    classes: ["cleric"],
+    efeitos: [
+      { tipo: "lista-de-magias", magias: ["hex"] },
+      { tipo: "lista-de-magias", nivel: 3, magias: ["misty-step"] },
+    ],
+  });
+  await reabrir(...itensDeTeste, listaMaior);
+  const [id, outro] = [criar("cleric", 1), criar("cleric", 3)];
+  const oferecidas = (de: string) => regras.consultas.magiasParaAFicha(de).map(({ nome }) => nome);
+  const doClerigo = oferecidas(id);
+  expect(doClerigo).not.toContain("Maldição");
+  for (const qual of [id, outro]) escolher(qual, "hex");
+  const ligar = (ligada: boolean) =>
+    expect(mudar(id, { caracteristicasOpcionais: { "caracteristica-opcional:longer-list": ligada } })).toEqual({ ok: true });
+  const avisos = (de: string) => escolhida(de, "hex").avisos;
+
+  ligar(true);
+  expect(oferecidas(id)).toEqual([...doClerigo, "Maldição"]);
+  expect([avisos(id), avisos(outro)]).toEqual([[], ["Não está na lista de magias de Clérigo."]]);
+  mudar(id, { nivel: 3 });
+  expect(oferecidas(id)).toContain("Passo Nebuloso");
+  expect(oferecidas(outro)).not.toContain("Passo Nebuloso");
+  mudar(id, { nivel: 1 });
+  ligar(false);
+  expect(oferecidas(id)).toEqual(doClerigo);
+  expect(avisos(id)).toEqual(["Não está na lista de magias de Clérigo."]);
 });

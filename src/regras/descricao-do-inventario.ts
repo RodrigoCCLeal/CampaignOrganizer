@@ -15,7 +15,7 @@ import {
   type Peca,
 } from "./equipados";
 import type { BibliotecaDaFicha, FichaCompleta, FichaMontada } from "./ficha-completa";
-import { LIMITE_DE_SINTONIZACAO, type LinhaDoInventario } from "./inventario";
+import type { LinhaDoInventario } from "./inventario";
 
 export interface LinhaDescrita {
   readonly id: string;
@@ -66,6 +66,7 @@ export function descreverInventario(
   biblioteca: BibliotecaDaFicha,
 ): InventarioDescrito {
   const usados = inventario.filter((linha) => ocupaSintonizacao(linha, biblioteca)).length;
+  const limite = valores.limiteDeSintonizacao;
   const moedasGuardadas = chavesDe(moedas).map((moeda) => ({
     moeda,
     nome: maiuscula(moedas[moeda]),
@@ -81,11 +82,8 @@ export function descreverInventario(
     itens: pesos.map(({ linha, gramas }) => descreverLinha(linha, gramas)),
     sintonizacao: {
       usados,
-      limite: LIMITE_DE_SINTONIZACAO,
-      aviso:
-        usados > LIMITE_DE_SINTONIZACAO
-          ? `São ${usados} itens sintonizados, e o limite é ${LIMITE_DE_SINTONIZACAO}.`
-          : null,
+      limite,
+      aviso: usados > limite ? `São ${usados} itens sintonizados, e o limite é ${limite}.` : null,
     },
     moedas: moedasGuardadas,
     peso: {

@@ -1,7 +1,8 @@
 import type { FonteDaBusca, Procuravel } from "./busca";
+import { todosOsEfeitosEm } from "./caracteristicas";
 import { ordemAlfabetica } from "./colecao";
 import { classesConjuradoras } from "./dnd5e";
-import type { Nomear } from "./efeitos";
+import { ESCOLHA_SEM_NOME, type Nomear } from "./efeitos";
 import {
   camposDoItem,
   ConteudoProprio,
@@ -10,6 +11,7 @@ import {
   montarItem,
   type ItemProprio,
 } from "./conteudo-proprio";
+import { semRepetir } from "./escrita";
 import { estadoInicial } from "./estado-atual";
 import type { FichaSimples } from "./ficha-simples";
 import { completarChaves, emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
@@ -17,10 +19,13 @@ import { ehObjeto } from "./formato";
 import {
   acharReferencias,
   comChavesNovas,
+  donosDasEscolhas,
   escolhasDeOutros,
+  nomeDaEscolhaEm,
   temEscolha,
 } from "./formulario-dos-efeitos";
 import type { Gravador } from "./gravador";
+import { congelar } from "./imutavel";
 import type { ItemCitado, PacoteDoItem } from "./itens-citados";
 import { textosEm } from "./json";
 import { MAXIMO_DE_SUGESTOES, type CondicoesDasSugestoes, type Resumo } from "./links";
@@ -151,8 +156,8 @@ export class Biblioteca implements FonteDaBusca {
   #procuraveis: readonly Procuravel[] = [];
   /** O que um formulário oferece para citar, por tipo. Ele o pede a cada mudança do Mestre. */
   readonly #paraCitar = new Map<TipoDaBiblioteca, readonly Opcao<string>[]>();
-  /** Pelo identificador. */
-  #nomes: ReadonlyMap<string, string> = new Map();
+  /** Os que um item pode citar, pelo identificador, já antes de haver `#porId`. */
+  #citaveis: ReadonlyMap<string, ItemGuardado> = new Map();
 
   constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
     this.#portas = portas;
@@ -188,13 +193,13 @@ export class Biblioteca implements FonteDaBusca {
       }
     }
     const base = [...porId.values()];
-    this.#nomear(base);
+    this.#juntarCitaveis(base);
     this.#base = base.map((origem) => this.#entrar(origem)).sort(porNome);
     this.#juntarProprio();
   }
 
-  #nomear(origens: readonly Origem[]): void {
-    this.#nomes = new Map(origens.map(({ conteudo }) => [idNaBiblioteca(conteudo), conteudo.nome]));
+  #juntarCitaveis(origens: readonly Origem[]): void {
+    this.#citaveis = new Map(origens.map(({ conteudo }) => [idNaBiblioteca(conteudo), conteudo]));
   }
 
   /** Refaz o que depende do Conteúdo próprio. */
@@ -209,12 +214,12 @@ export class Biblioteca implements FonteDaBusca {
         proprio,
       }),
     );
-    this.#nomear([...this.#base, ...proprias]);
-    // Só depois dos nomes: o resumo de um item pode citar outro.
-    this.#entradas = [
+    this.#juntarCitaveis([...this.#base, ...proprias]);
+    // Só depois deles: o resumo de um item pode citar outro.
+    this.#entradas = comAsListasDasClasses([
       ...this.#base,
       ...proprias.map((origem) => this.#entrar(origem)).sort(porNome),
-    ].sort(porNome);
+    ]).sort(porNome);
     this.#porId = new Map(this.#entradas.map((entrada) => [entrada.item.id, entrada]));
     this.#procuraveis = this.#entradas.map(({ item, nomesParaBusca }) => ({
       achado: item,
@@ -242,12 +247,17 @@ export class Biblioteca implements FonteDaBusca {
   }
 
   /** O nome de um item pela chave; a própria chave, se ele não estiver aqui e ela disser algo. */
-  readonly nomear: Nomear = (tipo, chave) =>
-    this.#nomes.get(idNaBiblioteca({ tipo, chave })) ??
-    (tipo === "classe" && Object.hasOwn(classesConjuradoras, chave)
-      ? classesConjuradoras[chave]
-      : undefined) ??
-    (ehChaveGerada(chave) ? "Item de Conteúdo próprio" : chave);
+  readonly nomear: Nomear = (tipo, chave, escolha) => {
+    const item = this.#citaveis.get(idNaBiblioteca({ tipo, chave }));
+    if (escolha !== undefined) return nomeDaEscolhaEm(item?.dados, escolha) ?? ESCOLHA_SEM_NOME;
+    return (
+      item?.nome ??
+      (tipo === "classe" && Object.hasOwn(classesConjuradoras, chave)
+        ? classesConjuradoras[chave]
+        : undefined) ??
+      (ehChaveGerada(chave) ? "Item de Conteúdo próprio" : chave)
+    );
+  };
 
   rascunhoNovo(tipo: TipoDaBiblioteca): Rascunho {
     return emBranco(this.formulario(tipo));
@@ -354,30 +364,35 @@ export class Biblioteca implements FonteDaBusca {
 
   /** Com um `rascunho`, os Efeitos também podem citar o que já está nele. */
   formulario(tipo: TipoDaBiblioteca, rascunho?: Rascunho): readonly Campo[] {
-    const pai = this.#itemDeQueFazParte(tipo, rascunho?.dados);
+    const dados = rascunho?.dados;
+    const donos = this.#donosDe(tipo, dados);
+    const alheios = donosDasEscolhas(dados).flatMap((dono) => this.conteudo(idNaBiblioteca(dono)) ?? []);
     return camposDoItem({
       tipo,
       citar: (citado) => this.#opcoesPara(citado),
       nomear: this.nomear,
-      referencias: acharReferencias(rascunho?.dados, {
-        comRecursos: pai,
-        comEscolhas: tiposDeQualquerPersonagem.includes(tipo) ? this.#itensComEscolhas() : pai,
+      referencias: acharReferencias(dados, {
+        donos,
+        comEscolhas: tiposDeQualquerPersonagem.includes(tipo)
+          ? this.#itensComEscolhas()
+          : [...new Set([...donos, ...alheios])],
       }),
     });
   }
 
-  /** A classe de uma subclasse ou a raça de uma sub-raça: o Personagem tem os dois. */
-  #itemDeQueFazParte(tipo: TipoDaBiblioteca, dados: unknown): readonly ItemGuardado[] {
-    const doPai = tipo === "subclasse" ? "classe" : tipo === "sub-raca" ? "raca" : null;
-    const chave = doPai && ehObjeto(dados) ? dados[doPai] : undefined;
-    if (!doPai || typeof chave !== "string") return [];
-    const pai = this.conteudo(idNaBiblioteca({ tipo: doPai, chave }));
-    return pai ? [pai] : [];
+  /** Os itens de que este faz parte, como a classe de uma subclasse: o Personagem tem os dois. */
+  #donosDe(tipo: TipoDaBiblioteca, dados: unknown): readonly ItemGuardado[] {
+    if (!ehObjeto(dados)) return [];
+    return Object.entries(camposDosDonos[tipo] ?? {}).flatMap(([campo, doDono]) =>
+      [dados[campo]].flat().flatMap((chave) => {
+        const dono = typeof chave === "string" && this.conteudo(idNaBiblioteca({ tipo: doDono, chave }));
+        return dono ? [dono] : [];
+      }),
+    );
   }
 
-  /** Os dados do item de que este faz parte. */
   #herdadosPor({ tipo, dados }: ItemGuardado): readonly unknown[] {
-    return this.#itemDeQueFazParte(tipo, dados).map((pai) => pai.dados);
+    return this.#donosDe(tipo, dados).map((dono) => dono.dados);
   }
 
   #itensComEscolhas(): readonly ItemGuardado[] {
@@ -584,6 +599,13 @@ export interface NomeCitado {
   readonly ausente: boolean;
 }
 
+/** Dos tipos que fazem parte de outro item, os campos que dizem de qual, com o tipo dele. */
+const camposDosDonos: Partial<Record<TipoDaBiblioteca, Readonly<Record<string, TipoDaBiblioteca>>>> = {
+  subclasse: { classe: "classe" },
+  "sub-raca": { raca: "raca" },
+  "caracteristica-opcional": { classes: "classe", subclasses: "subclasse" },
+};
+
 /** Podem estar com um Personagem de qualquer raça e classe. */
 const tiposDeQualquerPersonagem: readonly TipoDaBiblioteca[] = ["antecedente", "talento", "item-magico"];
 /** Onde a Ficha procura as opções que um item toma de outro. */
@@ -609,6 +631,31 @@ function comparador(ordem: readonly ValorDeFiltro[] | undefined) {
     if (typeof a.valor === "number" && typeof b.valor === "number") return a.valor - b.valor;
     return ordemAlfabetica.compare(a.rotulo, b.rotulo);
   };
+}
+
+/**
+ * As magias com todas as classes que as têm na lista, também as que as trazem de outro livro. O
+ * `proprio` continua como o Mestre o escreveu.
+ */
+function comAsListasDasClasses(entradas: readonly Entrada[]): Entrada[] {
+  const classesPorMagia = new Map<string, readonly string[]>();
+  for (const { conteudo } of entradas) {
+    if (conteudo.tipo !== "classe") continue;
+    for (const efeito of todosOsEfeitosEm(conteudo.dados)) {
+      if (efeito.tipo !== "lista-de-magias") continue;
+      for (const magia of efeito.magias) {
+        classesPorMagia.set(magia, [...(classesPorMagia.get(magia) ?? []), conteudo.chave]);
+      }
+    }
+  }
+  return entradas.map((entrada) => {
+    const { conteudo } = entrada;
+    if (conteudo.tipo !== "magia") return entrada;
+    const outras = classesPorMagia.get(conteudo.chave);
+    if (!outras) return entrada;
+    const classes = semRepetir([...conteudo.dados.classes, ...outras]);
+    return { ...entrada, conteudo: congelar({ ...conteudo, dados: { ...conteudo.dados, classes } }) };
+  });
 }
 
 function porNome(a: Entrada, b: Entrada): number {

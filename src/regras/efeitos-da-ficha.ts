@@ -1,14 +1,23 @@
+import { ehOpcionalDe } from "./caracteristica-opcional";
 import {
   escreverNiveis,
+  todosOsEfeitosEm,
   type CaracteristicaComEfeitos,
   type CaracteristicaPorNivel,
 } from "./caracteristicas";
 import { pericias, type Pericia } from "./dnd5e";
-import { escolhasDe, type Efeito, type Escolha, type Proficiencias } from "./efeitos";
+import {
+  donoDaOutraEscolha,
+  escolhasDe,
+  type Efeito,
+  type Escolha,
+  type Proficiencias,
+} from "./efeitos";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
 import { acharDaLinha, estaAtivo, nomeDaLinha } from "./equipados";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
 import type { Opcao } from "./formulario";
+import { nivelDaOpcional, opcionaisLigadas, type CaracteristicaOpcional } from "./opcionais-da-ficha";
 import { ehChaveGerada, ehDeConteudoProprio } from "./pacote";
 import type { TextoFormatado } from "./texto-formatado";
 import { chaveNaBiblioteca, idNaBiblioteca, type ItemGuardado } from "./tipos-da-biblioteca";
@@ -56,7 +65,7 @@ export interface EscolhaDaFicha {
   readonly escolha: Escolha;
   /** De que parte da Ficha ela veio, mesmo que por um talento ou uma opção. */
   readonly dono: TipoDeDono;
-  /** De onde saem as opções; `null` se são as de outra escolha, que ele não tem. */
+  /** De onde saem as opções; `null` se são as de outra escolha, que não foi achada. */
   readonly raiz: Raiz | null;
   /** De onde vem, como "Guerreiro, Perícias". */
   readonly origem: string;
@@ -71,13 +80,23 @@ export interface EscolhaDaFicha {
 export type TipoDeDono = NonNullable<ItensDaFicha[keyof ItensDaFicha]>["tipo"] | "item-magico";
 
 /** A escolha de onde saem as opções; quase sempre, a própria. */
-interface Raiz {
+export interface Raiz {
   readonly item: ItemComEfeitos;
   readonly chave: string;
   readonly entre: Fonte;
 }
 
-export type Fonte = Exclude<Escolha["entre"], { readonly de: "escolha" }>;
+type EntreOpcoes = Extract<Escolha["entre"], { readonly de: "opcoes" }>;
+
+export type Fonte =
+  | Exclude<Escolha["entre"], { readonly de: "escolha" | "opcoes" }>
+  /** As do próprio item e as que outros acrescentam a elas. */
+  | { readonly de: "opcoes"; readonly opcoes: readonly OpcaoDaFonte[] };
+
+type OpcaoDaFonte = EntreOpcoes["opcoes"][number] & {
+  /** O item que a acrescenta; a `chave` é o identificador dele. */
+  readonly item?: CaracteristicaOpcional;
+};
 
 export interface Lugar {
   readonly opcao: string | null;
@@ -112,6 +131,8 @@ export interface Reunido {
   readonly efeitos: readonly EfeitoDaFicha[];
   readonly escolhas: readonly EscolhaDaFicha[];
   readonly caracteristicas: readonly GrupoDeTextos[];
+  /** A de uma escolha que o Personagem ainda não tem, por estar dentro de uma opção do `item`. */
+  readonly acharRaiz: (escolha: Escolha, item: ItemComEfeitos) => Raiz | null;
 }
 
 type Caracteristica = CaracteristicaComEfeitos | CaracteristicaPorNivel;
@@ -119,7 +140,8 @@ type Caracteristica = CaracteristicaComEfeitos | CaracteristicaPorNivel;
 /** Um item que dá Efeitos à Ficha. */
 type ItemComEfeitos =
   | NonNullable<ItensDaFicha[keyof ItensDaFicha]>
-  | Extract<ItemGuardado, { tipo: "talento" | "item-magico" }>;
+  | Extract<ItemGuardado, { tipo: "talento" | "item-magico" }>
+  | CaracteristicaOpcional;
 
 /** De onde sai o que se recebe em um ponto do percurso. */
 interface Contexto {
@@ -138,14 +160,25 @@ interface Contexto {
   readonly ativo?: boolean;
 }
 
+/** Da Ficha, o que diz quais Efeitos o Personagem recebe. */
+type FichaQueReune = Pick<
+  FichaCompleta,
+  "nivel" | "decisoes" | "inventario" | "caracteristicasOpcionais"
+>;
+
 /** O que os itens do Personagem dão a ele até o nível atual, com o que o Mestre escolheu. */
 export function reunirEfeitos(
-  { nivel, decisoes, inventario }: Pick<FichaCompleta, "nivel" | "decisoes" | "inventario">,
-  { raca, subRaca, classe, subclasse, antecedente }: ItensDaFicha,
+  ficha: FichaQueReune,
+  itens: ItensDaFicha,
   biblioteca: BibliotecaDaFicha,
 ): Reunido {
+  const { nivel, decisoes, inventario } = ficha;
+  const { raca, subRaca, classe, subclasse, antecedente } = itens;
   const nivelAtual = nivel ?? 1;
   const principais = [raca, subRaca, classe, subclasse, antecedente].filter((item) => item !== null);
+  const opcionais = biblioteca.doTipo("caracteristica-opcional");
+  const ligadas = opcionaisLigadas(ficha, itens, biblioteca);
+  const substituidas = new Set(ligadas.flatMap(({ dados }) => dados.substitui ?? []));
   const efeitos: EfeitoDaFicha[] = [];
   const escolhas: EscolhaDaFicha[] = [];
   const tomadas = new Tomadas();
@@ -161,6 +194,9 @@ export function reunirEfeitos(
     receberItem(item, 1, itens);
     return { titulo: item.nome, itens };
   });
+  const dasOpcionais: TextoDaFicha[] = [];
+  dono = "classe";
+  for (const item of ligadas) receberItem(item, nivelDaOpcional(item), dasOpcionais);
   const dosItensMagicos: TextoDaFicha[] = [];
   dono = "item-magico";
   for (const linha of inventario) {
@@ -186,9 +222,11 @@ export function reunirEfeitos(
     escolhas,
     caracteristicas: [
       ...caracteristicas,
+      { titulo: "Opcionais", itens: dasOpcionais },
       { titulo: "Talentos", itens: dosTalentos },
       { titulo: "Itens mágicos", itens: dosItensMagicos },
     ].filter(({ itens }) => itens.length > 0),
+    acharRaiz,
   };
 
   function receberItem(
@@ -201,14 +239,18 @@ export function reunirEfeitos(
     // Um talento repetível pode vir duas vezes: o nível diz qual é qual.
     const repetivel = item.tipo === "talento" && item.dados.repetivel;
     const nome = comObservacao(item.nome, repetivel ? escreverNiveis([desde]) : undefined);
-    if (item.tipo === "talento") textos.push({ nome, texto: item.texto });
+    if (item.tipo === "talento" || item.tipo === "caracteristica-opcional") {
+      textos.push({ nome, texto: item.texto });
+    }
     if (item.tipo === "antecedente" && item.dados.idiomas !== undefined) {
       const trechos = [{ texto: item.dados.idiomas }];
       textos.push({ nome: "Idiomas", texto: [{ tipo: "paragrafo", trechos }] });
     }
     receber(dados.efeitos, { item, de: "item", origem: nome, base: nome, textos, desde, ...doInventario });
     if (!("caracteristicas" in dados)) return;
+    const daClasse = item.tipo === "classe" || item.tipo === "subclasse";
     for (const caracteristica of dados.caracteristicas as readonly Caracteristica[]) {
+      if (daClasse && substituidas.has(caracteristica.nome)) continue;
       const niveis = niveisDe(caracteristica);
       const recebida = niveis.filter((nivel) => nivel <= nivelAtual);
       if (recebida.length === 0) continue;
@@ -303,7 +345,7 @@ export function reunirEfeitos(
         const daOpcao = de === "opcao" ? base : origem;
         receber(achada.efeitos, {
           ...contexto,
-          item: raiz.item,
+          item: achada.item ?? raiz.item,
           de: "opcao",
           origem: `${daOpcao}, ${achada.nome}`,
           base: daOpcao,
@@ -312,25 +354,49 @@ export function reunirEfeitos(
     }
   }
 
-  /** Segue de uma escolha à outra até a que tem as opções. Procura primeiro no próprio item. */
+  /** Segue de uma escolha à outra até a que tem as opções. */
   function acharRaiz(escolha: Escolha, item: ItemComEfeitos): Raiz | null {
     let atual = escolha;
     let dono = item;
-    const vistas = new Set<string>();
+    const vistas = new Set<Escolha>();
     while (atual.entre.de === "escolha") {
-      const { escolha: chave } = atual.entre;
-      if (vistas.has(chave)) return null;
-      vistas.add(chave);
-      const achada = [dono, ...principais].flatMap((candidato) =>
-        escolhasDe(todosOsEfeitosDe(candidato))
-          .filter((outra) => outra.chave === chave)
+      const { entre } = atual;
+      if (vistas.has(atual)) return null;
+      vistas.add(atual);
+      const achada = ondeProcurar(entre, dono).flatMap((candidato) =>
+        escolhasDe(todosOsEfeitosEm(candidato.dados))
+          .filter((outra) => outra.chave === entre.escolha)
           .map((outra) => ({ outra, candidato })),
       )[0];
       if (!achada) return null;
       atual = achada.outra;
       dono = achada.candidato;
     }
-    return { item: dono, chave: atual.chave, entre: atual.entre };
+    const { chave, entre } = atual;
+    return { item: dono, chave, entre: entre.de === "opcoes" ? comAsOpcionais(entre, chave, dono) : entre };
+  }
+
+  /** Os itens que podem ter a outra escolha. Sem dizer de quem ela é, primeiro o próprio item. */
+  function ondeProcurar(entre: Escolha["entre"], item: ItemComEfeitos): readonly ItemComEfeitos[] {
+    const alheio = donoDaOutraEscolha(entre);
+    if (!alheio) return [item, ...principais];
+    const achado = biblioteca.conteudo(idNaBiblioteca(alheio));
+    return achado?.tipo === "classe" || achado?.tipo === "subclasse" ? [achado] : [];
+  }
+
+  function comAsOpcionais({ de, opcoes }: EntreOpcoes, chave: string, dono: ItemComEfeitos): Fonte {
+    const outras = opcionais.filter(({ dados }) => dados.escolha === chave && ehOpcionalDe(dados, dono));
+    return {
+      de,
+      opcoes: [
+        ...opcoes,
+        ...outras.map((item) => {
+          const { nome, texto, dados } = item;
+          const comEfeitos = dados.efeitos && { efeitos: dados.efeitos };
+          return { chave: idNaBiblioteca(item), nome, texto, item, ...comEfeitos };
+        }),
+      ],
+    };
   }
 }
 
@@ -341,6 +407,8 @@ interface OpcaoAchada {
   /** No lugar de `efeitos`, quando o que ela dá é um só. */
   readonly efeito?: EfeitoDireto;
   readonly talento?: Extract<ItemGuardado, { tipo: "talento" }>;
+  /** De quem são os Efeitos, se não são do item da escolha. */
+  readonly item?: CaracteristicaOpcional;
 }
 
 /** `null` se ela não está entre as opções. */
@@ -352,9 +420,9 @@ function acharOpcao(
   switch (entre.de) {
     case "opcoes": {
       const achada = entre.opcoes.find(({ chave }) => chave === opcao);
-      if (!achada) return null;
-      const { nome, texto, efeitos = [] } = achada;
-      return { nome, efeitos, ...(texto && { texto }) };
+      if (!achada) return ehDaBiblioteca(opcao) && !biblioteca.conteudo(opcao) ? "ausente" : null;
+      const { nome, texto, efeitos = [], item } = achada;
+      return { nome, efeitos, ...(texto && { texto }), ...(item && { item }) };
     }
     case "pericias": {
       if (!(periciasEntre(entre) as readonly string[]).includes(opcao)) return null;
@@ -422,12 +490,14 @@ export interface DecisaoSolta {
  * que só esperam por uma opção, um nível ou um item trocado não entram.
  */
 export function decisoesSoltas(
-  { decisoes, inventario }: Pick<FichaCompleta, "decisoes" | "inventario">,
+  ficha: FichaQueReune,
   itens: ItensDaFicha,
   biblioteca: BibliotecaDaFicha,
 ): readonly DecisaoSolta[] {
+  const { decisoes, inventario } = ficha;
   const emUso = new Set<unknown>([
     ...Object.values(itens).flatMap((item: ItemGuardado | null) => (item ? [idNaBiblioteca(item)] : [])),
+    ...opcionaisLigadas(ficha, itens, biblioteca).map(idNaBiblioteca),
     ...decisoes.flatMap(({ opcoes }) => opcoes),
   ]);
   return decisoes.flatMap((decisao): DecisaoSolta[] => {
@@ -436,8 +506,9 @@ export function decisoesSoltas(
     if (!item) return [];
     if (linha === undefined ? !emUso.has(origem) : !inventario.some(({ id }) => id === linha)) return [];
     const pedidas = escolhasPorNivel(item as ItemComEfeitos).filter(({ escolha }) => escolha.chave === chave);
-    // As de um talento são do nível em que o Personagem o recebe.
-    if (pedidas.some(({ niveis }) => item.tipo === "talento" || niveis.includes(nivel))) return [];
+    // As do que é escolhido são do nível em que o Personagem o recebe.
+    const eEscolhido = item.tipo === "talento" || (item.tipo === "caracteristica-opcional" && item.dados.escolha);
+    if (pedidas.some(({ niveis }) => eEscolhido || niveis.includes(nivel))) return [];
     const { entre, nome = null } = pedidas[0]?.escolha ?? {};
     const daEscolha = entre?.de === "opcoes" ? entre.opcoes : [];
     return [
@@ -456,9 +527,10 @@ export function decisoesSoltas(
 }
 
 /** Todas as escolhas de um item, também as de dentro das opções, com os níveis em que são feitas. */
-function escolhasPorNivel({
-  dados,
-}: ItemComEfeitos): readonly { readonly escolha: Escolha; readonly niveis: readonly number[] }[] {
+function escolhasPorNivel(
+  item: ItemComEfeitos,
+): readonly { readonly escolha: Escolha; readonly niveis: readonly number[] }[] {
+  const { dados } = item;
   const juntar = (
     efeitos: readonly Efeito[] = [],
     niveis: readonly number[],
@@ -474,7 +546,7 @@ function escolhasPorNivel({
     });
   const caracteristicas: readonly Caracteristica[] = "caracteristicas" in dados ? dados.caracteristicas : [];
   return [
-    ...juntar(dados.efeitos, [1]),
+    ...juntar(dados.efeitos, [item.tipo === "caracteristica-opcional" ? nivelDaOpcional(item) : 1]),
     ...caracteristicas.flatMap((uma) => juntar(uma.efeitos, niveisDe(uma))),
   ];
 }
@@ -576,7 +648,9 @@ function opcoesDaFonte(
 ): readonly (Opcao<string> & { readonly repetivel?: true | undefined })[] {
   switch (entre.de) {
     case "opcoes":
-      return entre.opcoes.map(({ chave, nome }) => ({ valor: chave, rotulo: nome }));
+      return entre.opcoes.map(({ chave, nome, item }) =>
+        item ? opcaoDoItem(item) : { valor: chave, rotulo: nome },
+      );
     case "pericias":
       return periciasEntre(entre).map((pericia) => ({ valor: pericia, rotulo: pericias[pericia].nome }));
     case "magias":
@@ -623,6 +697,7 @@ const tiposComEfeitos = [
   "sub-raca",
   "classe",
   "subclasse",
+  "caracteristica-opcional",
   "antecedente",
   "talento",
   "item-magico",
@@ -632,7 +707,7 @@ const tiposComEfeitos = [
 export function nomeDoRecurso(chave: string, biblioteca: BibliotecaDaFicha): string | null {
   for (const tipo of tiposComEfeitos) {
     for (const item of biblioteca.doTipo(tipo)) {
-      const efeitos = todosOsEfeitosDe(item);
+      const efeitos = todosOsEfeitosEm(item.dados);
       const dasOpcoes = escolhasDe(efeitos).flatMap(({ entre }) =>
         entre.de === "opcoes" ? entre.opcoes.flatMap((opcao) => opcao.efeitos ?? []) : [],
       );
@@ -642,9 +717,4 @@ export function nomeDoRecurso(chave: string, biblioteca: BibliotecaDaFicha): str
     }
   }
   return null;
-}
-
-function todosOsEfeitosDe({ dados }: ItemComEfeitos): readonly Efeito[] {
-  const caracteristicas: readonly Caracteristica[] = "caracteristicas" in dados ? dados.caracteristicas : [];
-  return [...(dados.efeitos ?? []), ...caracteristicas.flatMap(({ efeitos = [] }) => efeitos)];
 }

@@ -30,9 +30,16 @@ import {
   type Quantidade,
   type SituacaoDaArmadura,
 } from "./efeitos";
-import { origensDe, type EfeitoDaFicha, type EfeitoDireto, type Fonte } from "./efeitos-da-ficha";
+import {
+  origensDe,
+  type EfeitoDaFicha,
+  type EfeitoDireto,
+  type Raiz,
+  type Reunido,
+} from "./efeitos-da-ficha";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
+import { LIMITE_DE_SINTONIZACAO } from "./inventario";
 import type { PvDigitado } from "./pv-digitados";
 import { idNaBiblioteca } from "./tipos-da-biblioteca";
 
@@ -91,6 +98,8 @@ export interface ValoresDaFicha {
   /** Com a armadura e o escudo que ele usa. */
   readonly ca: ValorDaFicha;
   readonly iniciativa: ValorDaFicha;
+  /** Quantos itens mágicos podem estar sintonizados. */
+  readonly limiteDeSintonizacao: number;
   /** Um por modo que o Personagem tem. O de caminhada vem sempre, e é o primeiro. */
   readonly deslocamentos: readonly ValorDaFicha[];
   readonly recursos: readonly RecursoDaFicha[];
@@ -400,6 +409,10 @@ export function calcularFicha(
       [modificadorDe("des"), ...somarBonus(({ em }) => em === "iniciativa")],
       ressalvasDe("iniciativa"),
     ),
+    limiteDeSintonizacao: somarBonus(({ em }) => em === "sintonizacao").reduce(
+      (limite, { valor }) => limite + (valor ?? 0),
+      LIMITE_DE_SINTONIZACAO,
+    ),
     deslocamentos: calcularDeslocamentos(),
     recursos: calcularRecursos(),
     ataques: calcularAtaques(emUso, efeitos, contas),
@@ -615,14 +628,25 @@ function listar(
   ];
 }
 
-/** As chaves dos valores que uma escolha ainda por fazer pode mudar. `linha` é a do item que a pede. */
-export function valoresQueMuda(entre: Fonte, linha?: string): readonly string[] {
+/**
+ * As chaves dos valores que uma escolha ainda por fazer pode mudar. `linha` é a do item que a pede, e
+ * `vistas` são as escolhas em que esta já está dentro.
+ */
+export function valoresQueMuda(
+  { item, chave, entre }: Raiz,
+  acharRaiz: Reunido["acharRaiz"],
+  linha?: string,
+  vistas: readonly string[] = [],
+): readonly string[] {
+  const esta = `${idNaBiblioteca(item)}|${chave}`;
+  if (vistas.includes(esta)) return [];
   switch (entre.de) {
     case "opcoes":
-      return entre.opcoes.flatMap(({ efeitos = [] }) =>
+      return entre.opcoes.flatMap(({ efeitos = [], item: deOutro = item }) =>
         efeitos.flatMap((efeito) => {
           if (efeito.tipo !== "escolha") return valoresDoEfeito(efeito, linha);
-          return efeito.entre.de === "escolha" ? todosOsValores : valoresQueMuda(efeito.entre, linha);
+          const dentro = acharRaiz(efeito, deOutro);
+          return dentro ? valoresQueMuda(dentro, acharRaiz, linha, [...vistas, esta]) : [];
         }),
       );
     case "pericias":
@@ -670,6 +694,8 @@ function valoresDoBonus(bonus: Bonus, linha: string | undefined): readonly strin
     case "pv":
     case "iniciativa":
       return [bonus.em];
+    case "sintonizacao":
+      return []; // um limite, e não um valor da Ficha
     case "ataque":
     case "dano":
       return [bonus.com === "esta-arma" ? `${bonus.em}:${linha}` : `${bonus.em}/${bonus.com}`];

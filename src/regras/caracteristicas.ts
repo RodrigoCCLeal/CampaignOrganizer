@@ -73,7 +73,10 @@ export function niveisEmOrdem(): Regra {
   );
 }
 
-function problemasDosNiveis({ nivel = 1, efeitos = [] }: CaracteristicaComEfeitos): Problema[] {
+export function problemasDosNiveis({
+  nivel = 1,
+  efeitos = [],
+}: Pick<CaracteristicaComEfeitos, "nivel" | "efeitos">): Problema[] {
   return efeitos.flatMap((efeito, indice) =>
     efeito.nivel !== undefined && efeito.nivel < nivel
       ? [{ lugar: ["efeitos", indice, "nivel"], texto: "é antes do nível da característica" }]
@@ -91,12 +94,16 @@ export function objetoComEfeitos(
 ): Regra {
   return comCondicao<Partial<ComCaracteristicas>>(
     objeto(obrigatorios, { efeitos: regraDosEfeitos, ...opcionais }),
-    ({ efeitos = [], caracteristicas = [] }) =>
-      problemasDasEscolhas([
-        ...efeitos,
-        ...caracteristicas.flatMap((caracteristica) => caracteristica.efeitos ?? []),
-      ]),
+    (dados) => problemasDasEscolhas(todosOsEfeitosEm(dados)),
   );
+}
+
+/** Os de um item, também os das características dele. Os de dentro das escolhas ficam nelas. */
+export function todosOsEfeitosEm({
+  efeitos = [],
+  caracteristicas = [],
+}: Partial<ComCaracteristicas>): readonly Efeito[] {
+  return [...efeitos, ...caracteristicas.flatMap((caracteristica) => caracteristica.efeitos ?? [])];
 }
 
 const textoDaCaracteristica: Campo = { tipo: "texto-formatado", chave: "texto", rotulo: "Texto" };

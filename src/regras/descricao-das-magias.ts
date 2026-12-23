@@ -10,10 +10,11 @@ import {
   type LimiteDeMagias,
 } from "./conjuracao";
 import { escolasDeMagia, NIVEL_MAXIMO } from "./dnd5e";
+import type { EfeitoDaFicha } from "./efeitos-da-ficha";
 import { maiuscula, semRepetir } from "./escrita";
 import {
-  acharItens,
   jaEscolheSubclasse,
+  montarFicha,
   subclasseEscolhida,
   type BibliotecaDaFicha,
   type FichaCompleta,
@@ -81,16 +82,17 @@ export function procurarMagias(
   { busca = "", nivel, deQualquerLista = false }: FiltroDeMagias,
   biblioteca: BibliotecaDaFicha,
 ): readonly MagiaParaAFicha[] {
-  const fonte = acharConjuracao(acharItens(ficha, biblioteca), ficha.nivel);
-  const lista = deQualquerLista ? undefined : fonte?.conjuracao.lista;
+  const { itens, efeitos } = montarFicha(ficha, biblioteca);
+  const fonte = acharConjuracao(itens, ficha.nivel);
+  const serve = fonte && !deQualquerLista ? ehDaLista(fonte.conjuracao.lista, efeitos) : () => true;
   const ate = fonte && jaConjura(fonte, ficha.nivel) ? maiorNivelDeMagia(fonte.conjuracao, ficha.nivel) || null : null;
   const daFicha = new Set(ficha.magias.map(({ magia }) => magia));
   return biblioteca
     .doTipo("magia")
     .filter(
-      ({ nome, nomeOriginal, dados }) =>
+      ({ nome, nomeOriginal, chave, dados }) =>
         (nivel === undefined ? ate === null || dados.nivel <= ate : dados.nivel === nivel) &&
-        (lista === undefined || dados.classes.includes(lista)) &&
+        serve(chave, dados) &&
         (contem(nome, busca) || contem(nomeOriginal, busca)),
     )
     .sort((a, b) => a.dados.nivel - b.dados.nivel)
@@ -102,10 +104,20 @@ export function procurarMagias(
     });
 }
 
+/** Se uma magia é da lista, por ela mesma ou por um Efeito que o Personagem tem. */
+function ehDaLista(lista: string, efeitos: readonly EfeitoDaFicha[]) {
+  const acrescentadas = new Set(
+    efeitos.flatMap(({ efeito }) => (efeito.tipo === "lista-de-magias" ? efeito.magias : [])),
+  );
+  return (chave: string, { classes }: DadosDeMagia) => classes.includes(lista) || acrescentadas.has(chave);
+}
+
 /** Uma da Ficha, com o que a Biblioteca diz dela. */
 interface Escolhida extends Pick<MagiaDescrita, "id" | "nome"> {
   /** `null` se ela não está na Biblioteca. */
   readonly dados: DadosDeMagia | null;
+  /** Se é da lista com que o Personagem conjura. */
+  readonly daLista: boolean;
   readonly preparada: boolean;
   /** Os Efeitos que também a dão. `sempre` é a que está sempre preparada. */
   readonly concedidas: readonly { readonly origem: string; readonly sempre: boolean }[];
@@ -123,16 +135,17 @@ export function descreverMagias(
   const fonte = acharConjuracao(itens, ficha.nivel);
   const emVigor = fonte && jaConjura(fonte, ficha.nivel) ? fonte.conjuracao : null;
   const sePrepara = emVigor?.preparadas !== undefined;
+  const serve = emVigor && ehDaLista(emVigor.lista, efeitos);
   const escolhidas = ficha.magias.map(({ magia: id, preparada }): Escolhida => {
     const item = biblioteca.conteudo(id);
     if (item?.tipo !== "magia") {
-      return { id, nome: biblioteca.nomeDoLink(id), dados: null, preparada, concedidas: [] };
+      return { id, nome: biblioteca.nomeDoLink(id), dados: null, daLista: false, preparada, concedidas: [] };
     }
     const { nome, chave, dados } = item;
     const concedidas = efeitos.flatMap(({ efeito, origem }) =>
       efeito.tipo === "magia" && efeito.magia === chave ? [{ origem, sempre: efeito.preparada === true }] : [],
     );
-    return { id, nome, dados, preparada, concedidas };
+    return { id, nome, dados, daLista: serve !== null && serve(chave, dados), preparada, concedidas };
   });
   const usadasEm = contar(escolhidas, sePrepara);
   const ausentes = escolhidas.filter(({ dados }) => !dados).length;
@@ -179,7 +192,7 @@ export function descreverMagias(
   }
 
   function descreverEscolhida(escolhida: Escolhida): MagiaDescrita {
-    const { id, nome, dados, preparada } = escolhida;
+    const { id, nome, dados, daLista, preparada } = escolhida;
     const sempre = estaSemprePreparada(escolhida);
     if (!dados) {
       const aviso = "Não está na Biblioteca deste computador: não entra nas contas até voltar a ela.";
@@ -192,17 +205,18 @@ export function descreverMagias(
       preparada: sePrepara && dados.nivel > 0 && !sempre ? preparada : null,
       // A sempre preparada vale mesmo fora da lista da classe e acima dos espaços.
       avisos: [
-        ...(emVigor && !sempre ? avisosDaClasse(dados, emVigor) : []),
+        ...(emVigor && !sempre ? avisosDaClasse(dados.nivel, daLista, emVigor) : []),
         ...avisosDasConcedidas(dados, escolhida),
       ],
     };
   }
 
-  function avisosDaClasse({ nivel, classes }: DadosDeMagia, conjuracao: Conjuracao): string[] {
-    const { lista } = conjuracao;
+  function avisosDaClasse(nivel: number, daLista: boolean, conjuracao: Conjuracao): string[] {
     const maiorNivel = maiorNivelDeMagia(conjuracao, ficha.nivel);
     return [
-      ...(classes.includes(lista) ? [] : [`Não está na lista de magias de ${biblioteca.nomear("classe", lista)}.`]),
+      ...(daLista
+        ? []
+        : [`Não está na lista de magias de ${biblioteca.nomear("classe", conjuracao.lista)}.`]),
       ...(maiorNivel !== null && nivel > maiorNivel
         ? [`O Personagem ainda não tem espaços de magia de ${escreverNivelDaMagia(nivel)}.`]
         : []),

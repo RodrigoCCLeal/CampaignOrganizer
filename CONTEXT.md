@@ -111,3 +111,7 @@ _Avoid_: Monstro, NPC
 **Efeito**:
 Consequência mecânica de um item da Biblioteca que o aplicativo sabe calcular na Ficha, como um bônus, uma proficiência ou um recurso com usos por descanso.
 _Avoid_: Fórmula, script, modificador
+
+**Característica opcional**:
+Item da Biblioteca que acrescenta algo a uma classe ou subclasse sem mudar o item dela: mais uma opção em uma escolha, ou uma característica que o Mestre liga em um Personagem.
+_Avoid_: Variante, regra opcional, remendo

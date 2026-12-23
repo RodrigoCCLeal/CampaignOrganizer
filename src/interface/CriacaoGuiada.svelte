@@ -4,6 +4,7 @@
   import AtributosDaCriacao from "./AtributosDaCriacao.svelte";
   import { obterBarra } from "./barra.svelte";
   import CampoDeOpcao from "./CampoDeOpcao.svelte";
+  import CaracteristicasOpcionais from "./CaracteristicasOpcionais.svelte";
   import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import EquipamentoInicial from "./EquipamentoInicial.svelte";
   import type { GuiaDaCriacao } from "./guia-da-criacao";
@@ -167,6 +168,13 @@
       </div>
     {/if}
 
+    {#if atual.passo === "classe" && ficha.caracteristicasOpcionais.length > 0}
+      <h4>Características opcionais</h4>
+      <CaracteristicasOpcionais
+        opcionais={ficha.caracteristicasOpcionais}
+        aoLigar={(caracteristicasOpcionais) => mudar({ caracteristicasOpcionais })}
+      />
+    {/if}
     {#if atual.passo === "equipamento"}
       {#each ficha.equipamentoInicial as equipamento (equipamento.origem)}
         <EquipamentoInicial {id} {equipamento} />

@@ -18,12 +18,15 @@ import { opcoesDeNivel } from "./caracteristicas";
 import {
   alvosDoBonus,
   descreverEfeitos,
+  donoDaOutraEscolha,
   ehListaDeEfeitos,
   situacoesDaArmadura,
+  type DonoDaEscolha,
   type Efeito,
+  type Escolha,
   type Nomear,
 } from "./efeitos";
-import { comObservacao, maiuscula } from "./escrita";
+import { comObservacao, maiuscula, semRepetir } from "./escrita";
 import type { Lugar, Problema } from "./esquema";
 import { ehObjeto } from "./formato";
 import { arrumar, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
@@ -44,6 +47,15 @@ export interface ContextoDosEfeitos {
 export interface Referencias {
   readonly recursos: readonly Opcao<string>[];
   readonly escolhas: readonly Opcao<string>[];
+  readonly dosDonos: ReferenciasDosDonos;
+}
+
+/** O que há nos itens de que este faz parte, para os campos dele que não são Efeitos. */
+export interface ReferenciasDosDonos {
+  /** Só as que têm as opções escritas no item, a que outro pode acrescentar uma. */
+  readonly escolhas: readonly Opcao<string>[];
+  /** Os nomes delas. */
+  readonly caracteristicas: readonly Opcao<string>[];
 }
 
 const tiposDeEfeito: Readonly<Record<Efeito["tipo"], string>> = {
@@ -55,6 +67,7 @@ const tiposDeEfeito: Readonly<Record<Efeito["tipo"], string>> = {
   vulnerabilidade: "Vulnerabilidade a dano",
   imunidade: "Imunidade",
   magia: "Magia concedida",
+  "lista-de-magias": "Magias a mais na lista da classe",
   recurso: "Recurso com usos por descanso",
   escolha: "Escolha",
 };
@@ -65,6 +78,7 @@ const ondeOBonusEntra: Readonly<Record<Extract<Efeito, { tipo: "bonus" }>["em"],
   pv: "PV máximos",
   deslocamento: "Deslocamento",
   iniciativa: "Iniciativa",
+  sintonizacao: "Limite de itens sintonizados",
   ataque: "Jogadas de ataque",
   dano: "Jogadas de dano",
   pericia: "Perícia",
@@ -173,7 +187,8 @@ const formaDeConjurar: readonly Campo[] = [
 ];
 
 export function campoDosEfeitos({ tipo, citar, nomear, referencias }: ContextoDosEfeitos): Campo {
-  const nivelDe = tipo === "classe" || tipo === "subclasse" ? "da classe" : "do Personagem";
+  const daClasse = tipo === "classe" || tipo === "subclasse" || tipo === "caracteristica-opcional";
+  const nivelDe = daClasse ? "da classe" : "do Personagem";
   const alvos = opcoesDe(alvosDoBonus, maiuscula).filter(
     ({ valor }) => valor !== "esta-arma" || tipo === "item-magico",
   );
@@ -230,6 +245,23 @@ export function campoDosEfeitos({ tipo, citar, nomear, referencias }: ContextoDo
     ...formaDeConjurar.map((campo): Campo => ({ ...campo, ...daFonte("magias") })),
     {
       tipo: "opcao",
+      chave: "classe",
+      rotulo: "De qual classe",
+      ajuda: "Em branco, a escolha é uma das que o Personagem tem.",
+      opcional: true,
+      opcoes: citar("classe"),
+      ...daFonte("escolha"),
+    },
+    {
+      tipo: "item",
+      chave: "subclasse",
+      rotulo: "Ou de qual subclasse",
+      de: "subclasse",
+      opcional: true,
+      ...daFonte("escolha"),
+    },
+    {
+      tipo: "opcao",
       chave: "escolha",
       rotulo: "Qual escolha",
       ajuda: "Oferece o que ainda não foi escolhido nela.",
@@ -281,7 +313,7 @@ export function campoDosEfeitos({ tipo, citar, nomear, referencias }: ContextoDo
       chave: "valor",
       rotulo: "Valor",
       campos: camposDaQuantidade(false),
-      ...doBonus("atributo", "ca", "pv", "iniciativa", "ataque", "dano", "pericia", "salvaguarda"),
+      ...doBonus("atributo", "ca", "pv", "iniciativa", "sintonizacao", "ataque", "dano", "pericia", "salvaguarda"),
     },
     {
       tipo: "grupo",
@@ -403,6 +435,7 @@ export function campoDosEfeitos({ tipo, citar, nomear, referencias }: ContextoDo
 
     { tipo: "item", chave: "magia", rotulo: "Magia", de: "magia", ...doTipo("magia") },
     ...formaDeConjurar.map((campo): Campo => ({ ...campo, ...doTipo("magia") })),
+    { tipo: "itens", chave: "magias", rotulo: "Magias", de: "magia", ...doTipo("lista-de-magias") },
 
     {
       tipo: "grupo",
@@ -557,16 +590,31 @@ export function problemasDosSubstitutos(dados: unknown): readonly Problema[] {
 /** As chaves das escolhas de outros itens cujas opções os Efeitos de `dados` usam. */
 export function escolhasDeOutros(dados: unknown): readonly string[] {
   const daqui = escolhasEm(dados);
-  const usadas: string[] = [];
+  return asQueUsamOutra(dados).flatMap(({ escolha }) => (daqui.has(String(escolha)) ? [] : [String(escolha)]));
+}
+
+/** De quem são as outras escolhas, quando os Efeitos de `dados` o dizem. */
+export function donosDasEscolhas(dados: unknown): readonly DonoDaEscolha[] {
+  return asQueUsamOutra(dados).flatMap((entre) => donoDaOutraEscolha(entre as unknown as Escolha["entre"]) ?? []);
+}
+
+/** O `entre` de cada escolha cujas opções são as de outra. */
+function asQueUsamOutra(dados: unknown): readonly Rascunho[] {
+  const achadas: Rascunho[] = [];
   percorrer(dados, ({ tipo, entre }) => {
-    if (tipo !== "escolha" || !ehObjeto(entre) || entre.de !== "escolha") return;
-    if (!daqui.has(String(entre.escolha))) usadas.push(String(entre.escolha));
+    if (tipo === "escolha" && ehObjeto(entre) && entre.de === "escolha") achadas.push(entre);
   });
-  return usadas;
+  return achadas;
 }
 
 export function temEscolha(dados: unknown, chave: string): boolean {
   return escolhasEm(dados).has(chave);
+}
+
+/** `null` se os Efeitos de `dados` não têm essa escolha, com opções próprias. */
+export function nomeDaEscolhaEm(dados: unknown, chave: string): string | null {
+  const achada = escolhasEm(dados).get(chave);
+  return achada ? nomeDe(achada.efeito) : null;
 }
 
 /**
@@ -624,33 +672,50 @@ function escolhasEm(dados: unknown): ReadonlyMap<string, Recebido> {
   return escolhas;
 }
 
+function escolhasComOpcoesEm(dados: unknown): ReadonlyMap<string, Recebido> {
+  return new Map(
+    [...escolhasEm(dados)].filter(([, { efeito }]) => ehObjeto(efeito.entre) && efeito.entre.de === "opcoes"),
+  );
+}
+
 interface ItemComNome {
   readonly nome: string;
   readonly dados: unknown;
 }
 
 /**
- * O que os Efeitos de `dados`, na forma do formulário, podem citar: o que há neles e nos outros
- * itens. O que já citam e não existe mais também entra, para o Mestre ver que falta algo.
+ * O que `dados`, na forma do formulário, podem citar: o que há neles, nos `donos`, que são os itens
+ * de que este faz parte, e nos `comEscolhas`. O que já citam e não existe mais também entra, para o
+ * Mestre ver que falta algo.
  */
 export function acharReferencias(
   dados: unknown,
-  {
-    comRecursos,
-    comEscolhas,
-  }: { readonly comRecursos: readonly ItemComNome[]; readonly comEscolhas: readonly ItemComNome[] },
+  { donos, comEscolhas }: { readonly donos: readonly ItemComNome[]; readonly comEscolhas: readonly ItemComNome[] },
 ): Referencias {
-  const citados = { recursos: new Set<unknown>(), escolhas: new Set<unknown>() };
-  percorrer(dados, ({ tipo, substitui, entre }) => {
-    if (tipo === "recurso" && substitui) citados.recursos.add(substitui);
-    const usaOutra = tipo === "escolha" && ehObjeto(entre) && entre.de === "escolha";
-    if (usaOutra && entre.escolha) citados.escolhas.add(entre.escolha);
+  const recursos = new Set<unknown>();
+  percorrer(dados, ({ tipo, substitui }) => {
+    if (tipo === "recurso" && substitui) recursos.add(substitui);
   });
+  const escolhas = new Set(asQueUsamOutra(dados).flatMap(({ escolha }) => (escolha ? [escolha] : [])));
   return {
-    recursos: oferecer(primeirosRecursos, dados, comRecursos, citados.recursos, "Um recurso que não está mais aqui"),
-    escolhas: oferecer(escolhasEm, dados, comEscolhas, citados.escolhas, "Uma escolha que não está mais aqui"),
+    recursos: oferecer(primeirosRecursos, dados, donos, recursos, "Um recurso que não está mais aqui"),
+    escolhas: oferecer(escolhasEm, dados, comEscolhas, escolhas, ESCOLHA_PERDIDA),
+    dosDonos: acharNosDonos(ehObjeto(dados) ? dados : {}, donos),
   };
 }
+
+function acharNosDonos({ escolha, substitui }: Rascunho, donos: readonly ItemComNome[]): ReferenciasDosDonos {
+  const citadas = Array.isArray(substitui) ? substitui.map(String) : [];
+  const nomes = donos.flatMap(({ dados }) =>
+    objetosEm(ehObjeto(dados) && dados.caracteristicas).map(({ nome }) => String(nome)),
+  );
+  return {
+    escolhas: oferecer(escolhasComOpcoesEm, undefined, donos, new Set(escolha ? [escolha] : []), ESCOLHA_PERDIDA),
+    caracteristicas: semRepetir([...nomes, ...citadas]).map((nome) => ({ valor: nome, rotulo: nome })),
+  };
+}
+
+const ESCOLHA_PERDIDA = "Uma escolha que não está mais aqui";
 
 function oferecer(
   achar: (dados: unknown) => ReadonlyMap<string, Recebido>,

@@ -60,3 +60,10 @@ Para as próximas issues:
 - Issue 56 (Tasha): também traz opções para classes de outro livro. Convém decidir antes se o app passa a aceitar opções novas em escolha já existente; com isso, as invocações deste livro também entrariam.
 - Issue 63 (Costa da Espada): `swashbuckler`, `mastermind`, `storm-sorcery` e `way-of-the-sun-soul` já existem aqui, na versão mais recente.
 - Em `fichas-*.mjs`, `niveis`, `sempreEm` e `escolhasEm` conferem a subclasse em cada nível, e não só no 20º.
+
+Depois, na issue 56:
+
+- As 14 invocações místicas (páginas 20 e 21) entraram neste Pacote, no lote `bruxo-02`, como características opcionais da escolha de invocações do bruxo: o app passou a aceitar opções novas na escolha de um item de outro Pacote. As 14 foram comparadas com a imagem da página.
+- O Pacote tem agora 203 itens, na versão 3. Os 189 anteriores ficaram idênticos à cópia feita antes, em `livros/conversao/backup/issue-56/`.
+- São 16 correções novas, nas páginas 20 e 21, e 14 suspeitas aceitas, todas do mesmo tipo: o livro imprime a linha do pré-requisito sem ponto final.
+- `corrigir.py` refaz a página 20: depois dele, rode `corrigir_3.py`.
