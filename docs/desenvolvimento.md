@@ -162,6 +162,17 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - Todos contam no multiplicador até o Mestre dizer que não (`contaNoMultiplicador`), e o XP de quem não conta ainda é somado. A regra manda não contar quem tem ND bem abaixo da média dos outros, salvo se pesar na luta, sem dar um número: o aplicativo só aponta (`sugestao`) quem tem menos da metade da média ou não soma XP.
 - `CampoDeItens.svelte` é a busca que acrescenta um item, a mesma no Marcador, no Encontro, no inventário e nos campos `item` e `itens` de um formulário. `sugestoes` de `Links` aceita `serve`, para oferecer só alguns itens.
 
+## Busca geral
+
+- `consultas.buscaGeral(busca)` (`src/regras/busca.ts`) procura pelo nome tudo o que há na Campanha aberta, também os Marcadores, e na Biblioteca, em português ou em inglês. Devolve até 50 `achados` e o `total`. Sem nada digitado, nenhum; sem Campanha aberta, só a Biblioteca.
+- A ordem: nome igual, começo do nome, começo de outra palavra (também depois de hífen ou parêntese) e meio de uma palavra. Entre iguais nisso, a Campanha antes da Biblioteca e, em cada uma, a ordem alfabética. A proximidade vem de `acharPelosNomes` (`src/regras/texto.ts`), a mesma das sugestões de links.
+- Um achado tem a forma de uma `Citacao` (se for um Marcador, o item é o Mapa) ou de um `ItemDaBiblioteca`, mais a `distincao`: o que o separa de outro de mesmo nome. Se dois ainda parecerem iguais, entram a descrição e o começo do texto e, por fim, "1 de 2".
+- Cada fonte dá a lista `procuraveis()`, com os nomes já simplificados. `Colecao` a refaz na primeira busca depois de uma mudança, e a Biblioteca, quando ela muda. Uma fonte precisa devolver outra lista se algo mudou e a mesma se nada mudou: é assim que o índice se atualiza.
+- Um tipo novo de item da Campanha entra na busca por estar em `fontes`; só precisa dizer `distinguir` no `Formato` dele, sem contas demoradas. O que ele tiver dentro de si, como os Marcadores, entra por `marcadoresDe`.
+- `BuscaGeral.svelte` é o diálogo, uma vez em `Estrutura.svelte`. `Ctrl+K` é tratado na janela antes de qualquer campo, e o padrão do WebView é sempre evitado. Com outro diálogo aberto, a busca não abre: a pergunta precisa ser respondida antes.
+- Escolher um resultado troca de tela como o menu. Por isso, o que o Mestre digitou e ainda não vale (um cadastro, uma edição recusada, uma etiqueta por acrescentar) deve ficar em `navegacao.lembrar`, e não em um `$state` do componente. Um nome ou número recusado continua no campo enquanto a busca está aberta (`foiParaUmDialogo`); ao sair da tela, vale o que está salvo, como em qualquer outra saída. O texto de um campo que só procura não é lembrado.
+- Os números de desempenho estão nos comentários da issue 41.
+
 ## Lixeira
 
 - Cada arquivo de itens tem duas listas: a do tipo (`notas`, por exemplo) e `lixeira`, com `{ excluidoEm, item }`. Excluir e restaurar passam o item de uma para a outra em uma única gravação: se ela falhar ou o app cair, o item continua em uma das duas, nunca em ambas nem em nenhuma. Um arquivo com o mesmo identificador nas duas é dado como danificado.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Campanha, Evolucao, MudancaDeCampanha } from "../regras";
   import CopiasDeSeguranca from "./CopiasDeSeguranca.svelte";
+  import { foiParaUmDialogo } from "./foco";
   import { escolherDestinoDaExportacao } from "./nativo";
   import { obterRegras } from "./regras";
 
@@ -23,7 +24,8 @@
     erro = resultado.ok ? "" : resultado.erro.mensagem;
   }
 
-  function sairDoNome(): void {
+  function sairDoNome(evento: FocusEvent): void {
+    if (foiParaUmDialogo(evento)) return;
     nome = campanha.nome;
     erro = "";
   }

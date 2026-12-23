@@ -94,7 +94,9 @@ export function interpretarArquivos(
     problema = { situacao: lido.situacao, arquivo };
     return null;
   }
-  const itensDe = <T extends Item>(formato: Omit<Formato<T>, "resumir">): ItensGuardados<T> =>
+  const itensDe = <T extends Item>(
+    formato: Pick<Formato<T>, "arquivo" | "versao" | "campo" | "ehValido" | "migrar">,
+  ): ItensGuardados<T> =>
     ler(formato.arquivo, (texto) => interpretarItens(formato, texto)) ?? nadaGuardado;
 
   const campanha = ler(ARQUIVO_DA_CAMPANHA, (texto) => interpretarCampanha(texto, caminho));

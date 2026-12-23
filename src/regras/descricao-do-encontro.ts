@@ -174,7 +174,7 @@ export function resumirEncontro(encontro: Encontro, fontes: FontesDoEncontro): C
     secoes: [
       ...listar("Adversários", [
         ...inimigos.map(({ id, quantidade }) =>
-          quantidade > 1 ? [{ texto: `${quantidade} × ` }, { link: id }] : [{ link: id }],
+          quantidade > 1 ? [{ texto: escreverQuantos(quantidade) }, { link: id }] : [{ link: id }],
         ),
         ...soNpcs.filter(({ aliado }) => !aliado).map(({ id }) => [{ link: id }]),
       ]),
@@ -193,6 +193,24 @@ export function resumirEncontro(encontro: Encontro, fontes: FontesDoEncontro): C
     texto: encontro.anotacoes,
     tituloDoTexto: "Anotações",
   };
+}
+
+/** Como "3 × Goblin, Strahd". */
+export function nomearAdversarios(
+  { inimigos, npcs }: Encontro,
+  { nomeDoLink, personagem }: FontesDoEncontro,
+): string {
+  return [
+    ...inimigos.map(({ inimigo, quantidade }) => escreverQuantos(quantidade) + nomeDoLink(inimigo)),
+    // Como em `resumirEncontro`, sem quem virou PC.
+    ...npcs
+      .filter(({ npc, aliado }) => !aliado && personagem(npc)?.tipo !== "pc")
+      .map(({ npc }) => nomeDoLink(npc)),
+  ].join(", ");
+}
+
+function escreverQuantos(quantidade: number): string {
+  return quantidade > 1 ? `${quantidade} × ` : "";
 }
 
 /** Uma lista só com o título não aparece. */

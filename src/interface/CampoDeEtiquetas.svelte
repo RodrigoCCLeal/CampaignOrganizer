@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icone from "./Icone.svelte";
+  import { obterNavegacao } from "./navegacao.svelte";
 
   interface Props {
     etiquetas: readonly string[];
@@ -11,13 +12,14 @@
   let { etiquetas, sugestoes, aoMudar }: Props = $props();
 
   const id = $props.id();
-  let nova = $state("");
+  /** O que ainda não foi acrescentado continua aqui se o Mestre sair e voltar. */
+  const digitada = obterNavegacao().lembrar("etiqueta", { nova: "" });
   let campo: HTMLInputElement;
 
   function acrescentar(evento: SubmitEvent): void {
     evento.preventDefault();
-    aoMudar([...etiquetas, nova]);
-    nova = "";
+    aoMudar([...etiquetas, digitada.nova]);
+    digitada.nova = "";
   }
 
   function retirar(etiqueta: string): void {
@@ -31,7 +33,7 @@
   <form onsubmit={acrescentar}>
     <label>
       Etiquetas
-      <input type="text" list={id} bind:value={nova} bind:this={campo} />
+      <input type="text" list={id} bind:value={digitada.nova} bind:this={campo} />
     </label>
     <button type="submit">Acrescentar</button>
   </form>

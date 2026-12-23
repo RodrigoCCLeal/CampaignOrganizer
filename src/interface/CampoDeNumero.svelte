@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Resultado } from "../regras";
+  import { foiParaUmDialogo } from "./foco";
 
   /** Salva a cada mudança que serve. Ao sair, um valor recusado volta ao que está salvo. */
   interface Props {
@@ -26,7 +27,8 @@
     erro = resultado.ok ? "" : resultado.erro.mensagem;
   }
 
-  function sair(): void {
+  function sair(evento: FocusEvent): void {
+    if (foiParaUmDialogo(evento)) return;
     digitado = undefined;
     erro = "";
   }

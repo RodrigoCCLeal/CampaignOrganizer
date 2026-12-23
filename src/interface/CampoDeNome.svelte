@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Resultado } from "../regras";
+  import { foiParaUmDialogo } from "./foco";
 
   interface Props {
     rotulo: string;
@@ -19,7 +20,8 @@
     erro = resultado.ok ? "" : resultado.erro.mensagem;
   }
 
-  function sair(): void {
+  function sair(evento: FocusEvent): void {
+    if (foiParaUmDialogo(evento)) return;
     digitado = valor;
     erro = "";
   }

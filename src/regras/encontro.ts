@@ -78,8 +78,8 @@ export function quemEstaEm({ inimigos, npcs }: Encontro): readonly string[] {
   return [...inimigos.map(({ inimigo }) => inimigo), ...npcs.map(({ npc }) => npc)];
 }
 
-/** Sem `resumir`, que depende dos Personagens e da Biblioteca: veja `Encontros`. */
-export const formatoDosEncontros: Omit<Formato<Encontro>, "resumir"> = {
+/** Sem o que depende dos Personagens e da Biblioteca: veja `Encontros`. */
+export const formatoDosEncontros: Omit<Formato<Encontro>, "distinguir" | "resumir"> = {
   tipo: "encontro",
   arquivo: "encontros.json",
   versao: 1,

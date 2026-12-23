@@ -1,6 +1,7 @@
 import { Colecao, type Formato, type ItensGuardados } from "./colecao";
 import {
   descreverEncontro,
+  nomearAdversarios,
   resumirEncontro,
   type EncontroDescrito,
   type FontesDoEncontro,
@@ -59,6 +60,7 @@ export class Encontros {
     this.#fontes = fontes;
     const formato: Formato<Encontro> = {
       ...formatoDosEncontros,
+      distinguir: (encontro) => nomearAdversarios(encontro, this.#fontes),
       resumir: (encontro) => resumirEncontro(encontro, this.#fontes),
     };
     this.#colecao = new Colecao(formato, portas, gravador, citados, aoMudar);

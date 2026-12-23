@@ -1,3 +1,4 @@
+import type { Procuravel } from "./busca";
 import { ehObjeto, interpretar, serializar, type Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { copiarParaCampanha, mesmaImagem } from "./imagens";
@@ -7,6 +8,7 @@ import type {
   ConteudoDoResumo,
   FonteDeItens,
   ItemDaCampanha,
+  MarcadorDoLink,
   OrigemDeLinks,
   Resumo,
   TipoDeItem,
@@ -22,6 +24,8 @@ import {
   type Resultado,
   type ResultadoDaCriacao,
 } from "./resultado";
+import { simplificar } from "./texto";
+import type { TextoFormatado } from "./texto-formatado";
 
 /** O que os itens da Campanha têm em comum. */
 export interface Item {
@@ -71,6 +75,12 @@ export interface Formato<T extends Item> {
   readonly nomeDe: (item: T) => string;
   /** Os links de todos os textos do item, separados pelo lugar em que estão. */
   readonly linksDe: (item: T) => readonly OrigemDeLinks[];
+  /** O que o separa de outro de mesmo nome na busca geral; vazio se nada. Não pode ser demorado. */
+  readonly distinguir: (item: T) => string;
+  /** Os Marcadores do item, que a busca geral também encontra. Ausente se o tipo não os tem. */
+  readonly marcadoresDe?: (
+    item: T,
+  ) => readonly { readonly marcador: MarcadorDoLink; readonly texto: TextoFormatado }[];
   /** O que mostrar do item na barra lateral. */
   readonly resumir: (item: T) => ConteudoDoResumo;
   readonly naoEncontrado: Falha;
@@ -125,6 +135,8 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
   /** Os itens da Biblioteca citados, como estão no arquivo ou a caminho dele. */
   #citadosGravados = "[]";
   #lista: readonly T[] = [];
+  /** Refeito na primeira busca depois de uma mudança. */
+  #procuraveis: readonly Procuravel[] | null = null;
   #lixeira: readonly Excluido<T>[] = [];
   /** Ainda está na Lixeira, mas já não vai para o disco. */
   #apagando: Excluido<T> | null = null;
@@ -193,6 +205,28 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
   resumo(id: string): Resumo | null {
     const item = this.achar(id);
     return item && { ...this.#identificar(item), ...this.#formato.resumir(item) };
+  }
+
+  procuraveis(): readonly Procuravel[] {
+    const { distinguir, resumir, marcadoresDe = () => [] } = this.#formato;
+    this.#procuraveis ??= this.#lista.flatMap((item) => {
+      const achado = this.#identificar(item);
+      return [
+        {
+          achado,
+          nomesParaBusca: [simplificar(achado.nome)],
+          distinguir: () => distinguir(item),
+          detalhar: () => resumir(item),
+        },
+        ...marcadoresDe(item).map(({ marcador, texto }) => ({
+          achado: { ...achado, marcador },
+          nomesParaBusca: [simplificar(marcador.titulo)],
+          distinguir: () => "",
+          detalhar: () => ({ texto }),
+        })),
+      ];
+    });
+    return this.#procuraveis;
   }
 
   queCitam(id: string): readonly Citacao[] {
@@ -347,6 +381,7 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
 
   #substituir(lista: readonly T[], lixeira: readonly Excluido<T>[]): void {
     this.#lixeira = lixeira;
+    this.#procuraveis = null;
     const { nomeDe } = this.#formato;
     this.#lista = [...lista].sort((a, b) => ordemAlfabetica.compare(nomeDe(a), nomeDe(b)));
     this.#aoMudar();

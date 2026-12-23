@@ -1,3 +1,4 @@
+import type { FonteDaBusca, Procuravel } from "./busca";
 import { ordemAlfabetica } from "./colecao";
 import { classesConjuradoras } from "./dnd5e";
 import type { Nomear } from "./efeitos";
@@ -37,7 +38,7 @@ import {
   type ResultadoComMensagem,
 } from "./resultado";
 import { sistemas } from "./sistemas";
-import { contem, proximidadeSimples, simplificar, type Proximidade } from "./texto";
+import { acharPelosNomes, contem, simplificar } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import {
   descrever,
@@ -136,7 +137,7 @@ const SISTEMA = sistemas[0]!.id;
  * O conteúdo do Sistema, comum a todas as Campanhas. O Conteúdo base só muda ao importar um
  * Pacote; o próprio, só quando o Mestre o altera.
  */
-export class Biblioteca {
+export class Biblioteca implements FonteDaBusca {
   readonly #portas: Portas;
   readonly #aoMudar: () => void;
   readonly #proprio: ConteudoProprio;
@@ -145,6 +146,7 @@ export class Biblioteca {
   #base: readonly Entrada[] = [];
   #entradas: readonly Entrada[] = [];
   #porId: ReadonlyMap<string, Entrada> = new Map();
+  #procuraveis: readonly Procuravel[] = [];
   /** O que um formulário oferece para citar, por tipo. Ele o pede a cada mudança do Mestre. */
   readonly #paraCitar = new Map<TipoDaBiblioteca, readonly Opcao<string>[]>();
   /** Pelo identificador. */
@@ -212,6 +214,13 @@ export class Biblioteca {
       ...proprias.map((origem) => this.#entrar(origem)).sort(porNome),
     ].sort(porNome);
     this.#porId = new Map(this.#entradas.map((entrada) => [entrada.item.id, entrada]));
+    this.#procuraveis = this.#entradas.map(({ item, nomesParaBusca }) => ({
+      achado: item,
+      nomesParaBusca,
+      distinguir: () =>
+        [item.proprio && "Conteúdo próprio", item.livro].filter(Boolean).join(", "),
+      detalhar: () => this.resumo(item.id)!,
+    }));
     this.#aoMudar();
   }
 
@@ -454,18 +463,15 @@ export class Biblioteca {
     { exceto = [], serve = () => true }: CondicoesDasSugestoes,
     maximo: number,
   ): readonly ItemDaBiblioteca[] {
-    const procurado = simplificar(busca.trim());
-    // As entradas já estão em ordem alfabética: basta separá-las pela proximidade.
-    const porProximidade: Record<Proximidade, ItemDaBiblioteca[]> = { 0: [], 1: [], 2: [] };
-    for (const { item, nomesParaBusca } of this.#entradas) {
-      if (!serve(item)) continue;
-      const [melhor] = nomesParaBusca
-        .map((nome) => proximidadeSimples(nome, procurado))
-        .filter((proximidade) => proximidade !== null)
-        .sort();
-      if (melhor !== undefined && !exceto.includes(item.id)) porProximidade[melhor].push(item);
-    }
-    return [...porProximidade[0], ...porProximidade[1], ...porProximidade[2]].slice(0, maximo);
+    // As entradas já estão em ordem alfabética.
+    return acharPelosNomes(this.#entradas, busca)
+      .map(({ item }) => item)
+      .filter((item) => serve(item) && !exceto.includes(item.id))
+      .slice(0, maximo);
+  }
+
+  procuraveis(): readonly Procuravel[] {
+    return this.#procuraveis;
   }
 
   /** Para a barra lateral. */

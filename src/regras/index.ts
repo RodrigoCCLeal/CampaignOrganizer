@@ -12,6 +12,7 @@ import {
   type NomeCitado,
   type OpcoesDeFiltro,
 } from "./biblioteca";
+import { BuscaGeral, type ResultadoDaBusca } from "./busca";
 import type { Campanha } from "./campanha";
 import {
   CampanhaAberta,
@@ -97,6 +98,7 @@ export type {
   OpcoesDeFiltro,
   TipoNoFiltro,
 } from "./biblioteca";
+export type { AchadoNaBusca, ResultadoDaBusca } from "./busca";
 export type { Campanha, Evolucao } from "./campanha";
 export type { AvisoDaAbertura, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
@@ -493,6 +495,13 @@ export interface Consultas {
   avisoDoLink(id: string): AvisoDoLink | null;
   /** Poucos itens com a busca no nome, do mais provável para o menos. */
   sugestoesDeLink(busca: string): readonly ItemParaLigar[];
+  /**
+   * Tudo o que há na Campanha aberta, também os Marcadores, e na Biblioteca com a busca no nome,
+   * em português ou em inglês: primeiro o nome igual, depois o que começa por ela, o que tem uma
+   * palavra que começa e o que só a contém. Entre iguais nisso, a Campanha vem antes. Só os
+   * primeiros são devolvidos, com o total; sem nada digitado, nenhum.
+   */
+  buscaGeral(busca: string): ResultadoDaBusca;
   /** Como `sugestoesDeLink`, só com os itens a que o Marcador ainda pode ser ligado. */
   sugestoesParaMarcador(id: string, busca: string): readonly ItemParaLigar[];
   /**
@@ -602,6 +611,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     encontro: encontros.fonte,
   };
   const links = new Links(fontes, biblioteca, citados);
+  const buscaGeral = new BuscaGeral(fontes, biblioteca, (texto) => links.textoPuro(texto));
   const copias = new Copias(portas);
   const itens = { notas, personagens, mapas, encontros };
   const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar);
@@ -742,6 +752,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       nomeDoLink: (id) => links.nomeDoLink(id),
       avisoDoLink: (id) => links.avisoDoLink(id),
       sugestoesDeLink: (busca) => links.sugestoes(busca),
+      buscaGeral: (busca) => buscaGeral.procurar(busca),
       sugestoesParaMarcador: (id, busca) => {
         const achado = mapas.marcadores.achar(id);
         if (!achado) return [];

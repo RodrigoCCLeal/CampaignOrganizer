@@ -4,6 +4,7 @@
   import AreaCentral from "./AreaCentral.svelte";
   import { Barra, fornecerBarra, ID_DA_BARRA } from "./barra.svelte";
   import BarraLateral from "./BarraLateral.svelte";
+  import BuscaGeral from "./BuscaGeral.svelte";
   import Icone from "./Icone.svelte";
   import Menu from "./Menu.svelte";
   import { fornecerNavegacao, Navegacao } from "./navegacao.svelte";
@@ -29,6 +30,7 @@
   const barra = fornecerBarra(new Barra());
 
   let alternador: HTMLButtonElement;
+  let busca: BuscaGeral;
 
   /** Fecha a partir da própria barra: o foco não pode sumir com ela. */
   async function sairDaBarra(): Promise<void> {
@@ -52,6 +54,11 @@
       >
         <Icone nome="voltar" />
         Voltar
+      </button>
+      <button type="button" aria-keyshortcuts="Control+K" onclick={() => busca.abrir()}>
+        <Icone nome="buscar" />
+        Buscar
+        <kbd>Ctrl+K</kbd>
       </button>
       <button
         type="button"
@@ -109,6 +116,8 @@
   {/if}
 </div>
 
+<BuscaGeral bind:this={busca} />
+
 <style>
   .estrutura {
     display: grid;
@@ -134,6 +143,12 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+  }
+
+  kbd {
+    color: var(--texto-discreto);
+    font: inherit;
+    font-size: 0.875rem;
   }
 
   [aria-expanded="true"] {

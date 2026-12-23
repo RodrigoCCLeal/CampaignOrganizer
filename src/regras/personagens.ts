@@ -46,6 +46,7 @@ import {
   ehTipoDePersonagem,
   fichaSimplesEmUso,
   formatoDosPersonagens,
+  nomeDoTipoDePersonagem,
   type Personagem,
   type TipoDePersonagem,
 } from "./personagem";
@@ -156,7 +157,7 @@ export class Personagens {
       : resumirFichaCompleta(fichaCompleta ?? fichaEmBranco, this.#biblioteca);
     return {
       ...daFicha,
-      dados: [{ rotulo: "Tipo", valor: tipo === "pc" ? "PC" : "NPC" }, ...(dados ?? [])],
+      dados: [{ rotulo: "Tipo", valor: nomeDoTipoDePersonagem(tipo) }, ...(dados ?? [])],
       imagem,
       ...(secoes && { secoes, tituloDoTexto: "Anotações" }),
       texto: anotacoes,

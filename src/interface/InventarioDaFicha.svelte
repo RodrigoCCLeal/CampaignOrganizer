@@ -12,6 +12,7 @@
   import CampoDeNumero from "./CampoDeNumero.svelte";
   import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import Icone from "./Icone.svelte";
+  import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import ResumoDoItem from "./ResumoDoItem.svelte";
 
@@ -27,7 +28,8 @@
   const barra = obterBarra();
   const inventario = $derived(ficha.inventario);
   let campo: CampoDeItens;
-  let foraDaBiblioteca = $state("");
+  /** O que ainda não foi acrescentado continua aqui se o Mestre sair e voltar. */
+  const digitado = obterNavegacao().lembrar("item fora da Biblioteca", { nome: "" });
   let erro = $state("");
   let recusa = $state<{ linha: string; mensagem: string }>();
 
@@ -42,9 +44,9 @@
 
   function acrescentar(evento: SubmitEvent): void {
     evento.preventDefault();
-    const resultado = acoes.acrescentarAoInventario(id, { nome: foraDaBiblioteca });
+    const resultado = acoes.acrescentarAoInventario(id, { nome: digitado.nome });
     erro = resultado.ok ? "" : resultado.erro.mensagem;
-    if (resultado.ok) foraDaBiblioteca = "";
+    if (resultado.ok) digitado.nome = "";
   }
 
   function retirar(linha: LinhaDescrita): void {
@@ -164,7 +166,7 @@
     type="text"
     aria-label="Item fora da Biblioteca"
     placeholder="Item fora da Biblioteca…"
-    bind:value={foraDaBiblioteca}
+    bind:value={digitado.nome}
     oninput={() => (erro = "")}
   />
   <button type="submit">Acrescentar</button>

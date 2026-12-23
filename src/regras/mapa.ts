@@ -37,11 +37,15 @@ export const formatoDosMapas: Formato<Mapa> = {
   },
   descricao: "os Mapas",
   nomeDe: ({ nome }) => nome,
+  distinguir: ({ marcadores: { length } }) =>
+    length === 1 ? "1 Marcador" : `${length} Marcadores`,
   linksDe: ({ marcadores }) =>
     marcadores.map(({ id, titulo, anotacoes, links }) => ({
       marcador: { id, titulo },
       links: [...links, ...linksDoTexto(anotacoes)],
     })),
+  marcadoresDe: ({ marcadores }) =>
+    marcadores.map(({ id, titulo, anotacoes }) => ({ marcador: { id, titulo }, texto: anotacoes })),
   // O original pode ter 16000 px: nunca vai para a tela inteiro.
   resumir: ({ marcadores }) => ({
     dados: [{ rotulo: "Marcadores", valor: String(marcadores.length) }],

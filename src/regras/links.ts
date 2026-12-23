@@ -1,4 +1,5 @@
 import type { ItemDaBiblioteca } from "./biblioteca";
+import type { FonteDaBusca } from "./busca";
 import { ordemAlfabetica } from "./colecao";
 import type { ItensCitados, PacoteDoItem } from "./itens-citados";
 import { ehDeConteudoProprio } from "./pacote";
@@ -62,7 +63,7 @@ export interface Citacao extends ItemDaCampanha {
 }
 
 /** De onde vêm os itens de um tipo. `Colecao` é uma. */
-export interface FonteDeItens {
+export interface FonteDeItens extends FonteDaBusca {
   itens(): readonly ItemDaCampanha[];
   item(id: string): ItemDaCampanha | null;
   resumo(id: string): Resumo | null;
@@ -217,7 +218,7 @@ export class Links {
     return this.#fontes
       .flatMap((fonte) => fonte.queCitam(id))
       .filter((item) => item.id !== id)
-      .sort((a, b) => ordemAlfabetica.compare(tituloDe(a), tituloDe(b)));
+      .sort((a, b) => ordemAlfabetica.compare(nomeDaCitacao(a), nomeDaCitacao(b)));
   }
 
   /** Quando a Biblioteca muda. */
@@ -256,8 +257,8 @@ export class Links {
   }
 }
 
-/** O que identifica a citação para o Mestre. */
-function tituloDe({ nome, marcador }: Citacao): string {
+/** O que a identifica para o Mestre. */
+export function nomeDaCitacao({ nome, marcador }: Pick<Citacao, "nome" | "marcador">): string {
   return marcador?.titulo ?? nome;
 }
 

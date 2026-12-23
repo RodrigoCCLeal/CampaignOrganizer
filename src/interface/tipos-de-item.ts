@@ -1,4 +1,4 @@
-import type { Citacao, ItemParaLigar, TipoDeItem } from "../regras";
+import type { AchadoNaBusca, Citacao, ItemParaLigar, TipoDeItem } from "../regras";
 import type { Tela } from "./navegacao.svelte";
 
 /** Como cada tipo de item da Campanha aparece em links e citações, e a tela que o abre. */
@@ -19,4 +19,12 @@ export function descreverCitacao({ tipo, id, nome, marcador }: Citacao) {
   return marcador
     ? { id: marcador.id, nome: marcador.titulo, detalhe: `Marcador no Mapa ${nome}` }
     : { id, nome, detalhe: tiposDeItem[tipo].rotulo };
+}
+
+/** Como um resultado da busca geral aparece. O `id` é o do Marcador, se for um. */
+export function descreverAchado(achado: AchadoNaBusca) {
+  const { id, nome, detalhe } = "detalhe" in achado ? achado : descreverCitacao(achado);
+  const original = "nomeOriginal" in achado && achado.nomeOriginal !== nome && achado.nomeOriginal;
+  const detalhes = [detalhe, original, achado.distincao].filter(Boolean);
+  return { id, nome, detalhe: detalhes.join(" · ") };
 }

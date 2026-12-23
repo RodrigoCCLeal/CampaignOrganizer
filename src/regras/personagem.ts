@@ -35,6 +35,10 @@ export function fichaSimplesEmUso(personagem: Personagem): FichaSimples | null {
   return tipo === "npc" && tipoDeFicha === "simples" ? fichaSimples : null;
 }
 
+export function nomeDoTipoDePersonagem(tipo: TipoDePersonagem): string {
+  return tipo === "pc" ? "PC" : "NPC";
+}
+
 export function ehTipoDePersonagem(valor: unknown): valor is TipoDePersonagem {
   return valor === "pc" || valor === "npc";
 }
@@ -77,6 +81,7 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   }),
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,
+  distinguir: ({ tipo }) => nomeDoTipoDePersonagem(tipo),
   linksDe: ({ anotacoes, fichaCompleta }) => [
     { links: [...linksDoTexto(anotacoes), ...(fichaCompleta ? linksDaFicha(fichaCompleta) : [])] },
   ],

@@ -30,6 +30,7 @@ export const formatoDasNotas: Formato<Nota> = {
     versao === 1 ? { ...nota, texto: migrarTexto(nota.texto) } : nota,
   descricao: "as Notas",
   nomeDe: ({ titulo }) => titulo,
+  distinguir: ({ etiquetas }) => etiquetas.join(", "),
   linksDe: ({ texto }) => [{ links: linksDoTexto(texto) }],
   resumir: ({ etiquetas, imagem, texto }) => ({
     dados: etiquetas.length > 0 ? [{ rotulo: "Etiquetas", valor: etiquetas.join(", ") }] : [],
