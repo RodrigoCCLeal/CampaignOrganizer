@@ -106,7 +106,7 @@ interface ItemAusente {
 }
 
 const ITEM_EXCLUIDO = "item excluído";
-const MAXIMO_DE_SUGESTOES = 8;
+export const MAXIMO_DE_SUGESTOES = 8;
 /** Lugares que a Campanha deixa à Biblioteca quando as duas têm muitos itens com o nome. */
 const RESERVA_DA_BIBLIOTECA = 3;
 

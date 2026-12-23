@@ -241,12 +241,12 @@ describe("validar os Efeitos", () => {
     [
       "com opções de mesma chave",
       escolha({ de: "opcoes", opcoes: [opcao("a"), opcao("a")] }),
-      'a escolha "estilo" tem duas opções com a chave "a"',
+      'a escolha “Estilo” tem duas opções com a chave "a"',
     ],
     [
       "com menos opções do que é preciso escolher",
       escolha({ de: "opcoes", opcoes: [opcao("a")] }, { quantidade: 2 }),
-      'a escolha "estilo" tem menos opções do que pede',
+      'a escolha “Estilo” tem menos opções do que pede',
     ],
   ])("recusa um Pacote com Efeito %s", async (_caso, efeito, problema) => {
     const { regras, inicio } = await abrirItens(talento(efeito));

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { camposVisiveis, type Campo, type Rascunho } from "../regras";
+  import { camposVisiveis, mudarCampo, type Campo, type Rascunho } from "../regras";
   import CampoDoFormulario from "./CampoDoFormulario.svelte";
 
   interface Props {
@@ -19,7 +19,7 @@
     <CampoDoFormulario
       {campo}
       valor={valores[campo.chave]}
-      aoMudar={(valor) => aoMudar({ ...valores, [campo.chave]: valor })}
+      aoMudar={(valor) => aoMudar(mudarCampo(campos, valores, campo.chave, valor))}
     />
   {/each}
 </div>
@@ -27,7 +27,7 @@
 <style>
   .campos {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
     align-items: start;
     gap: 0.75rem 1rem;
     min-width: 0;

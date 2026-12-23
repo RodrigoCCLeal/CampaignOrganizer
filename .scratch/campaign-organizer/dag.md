@@ -149,6 +149,6 @@ graph TD
 
     classDef pronta fill:#2e7d32,stroke:#1b5e20,color:#ffffff
     classDef fronteira fill:#f9a825,stroke:#e65100,color:#000000,stroke-width:3px
-    class T01,T02,T03,T04,T05,T06,T07,T08,T09,T10,T11,T12,T13,T14,T15,T16,T17,T18,T19,T20,T21,T22,T23,T24,T32,T42 pronta
-    class T25,T27,T30,T31,T41,T43,T44 fronteira
+    class T01,T02,T03,T04,T05,T06,T07,T08,T09,T10,T11,T12,T13,T14,T15,T16,T17,T18,T19,T20,T21,T22,T23,T24,T30,T32,T42 pronta
+    class T25,T27,T31,T41,T43,T44 fronteira
 ```

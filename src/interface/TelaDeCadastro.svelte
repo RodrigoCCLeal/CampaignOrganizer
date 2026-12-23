@@ -13,10 +13,10 @@
   const navegacao = obterNavegacao();
   const rascunho = navegacao.lembrar("rascunho", new RascunhoNaTela());
 
-  const campos = $derived(ler((consultas) => consultas.formularioDaBiblioteca(tipo)));
   const valores = $derived(
     rascunho.valor ?? ler((consultas) => consultas.rascunhoDaBiblioteca(tipo)),
   );
+  const campos = $derived(ler((consultas) => consultas.formularioDaBiblioteca(tipo, valores)));
   const rotulo = $derived(
     ler((consultas) => consultas.tiposDaBiblioteca()).find(({ valor }) => valor === tipo)?.rotulo,
   );
@@ -42,7 +42,11 @@
     Vira Conteúdo próprio e aparece em todas as Campanhas do mesmo Sistema. O que não couber em um
     campo pode ir para o texto.
   </p>
-  <CamposDoFormulario {campos} {valores} aoMudar={(novos) => (rascunho.valor = novos)} />
+  <CamposDoFormulario
+    {campos}
+    {valores}
+    aoMudar={(novos) => (rascunho.valor = acoes.completarRascunho(tipo, novos))}
+  />
   <RodapeDoFormulario {erro}>
     <button type="submit" class="principal">Cadastrar</button>
   </RodapeDoFormulario>

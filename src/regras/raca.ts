@@ -1,6 +1,5 @@
 import {
   campoDasCaracteristicas,
-  campoDosEfeitos,
   camposDasCaracteristicas,
   objetoComEfeitos,
   secaoDasCaracteristicas,
@@ -38,9 +37,9 @@ export const regraDaRaca = objetoComEfeitos({
 
 export const regraDaSubRaca = objetoComEfeitos({ raca: chave, ...camposDasCaracteristicas });
 
-const tracosRaciais = campoDasCaracteristicas("Traços raciais", "Traço");
+const tracosRaciais = (efeitos: Campo) => campoDasCaracteristicas("Traços raciais", "Traço", efeitos);
 
-export const camposDaRaca = (): readonly Campo[] => [
+export const camposDaRaca = (_: ItensParaCitar, efeitos: Campo): readonly Campo[] => [
   {
     tipo: "opcao",
     chave: "tamanho",
@@ -48,14 +47,14 @@ export const camposDaRaca = (): readonly Campo[] => [
     opcoes: opcoesDe(tamanhos, ([nome]) => nome),
   },
   campoDoDeslocamento,
-  tracosRaciais,
-  campoDosEfeitos,
+  tracosRaciais(efeitos),
+  efeitos,
 ];
 
-export const camposDaSubRaca = (citar: ItensParaCitar): readonly Campo[] => [
+export const camposDaSubRaca = (citar: ItensParaCitar, efeitos: Campo): readonly Campo[] => [
   { tipo: "opcao", chave: "raca", rotulo: "Raça", opcoes: citar("raca") },
-  tracosRaciais,
-  campoDosEfeitos,
+  tracosRaciais(efeitos),
+  efeitos,
 ];
 
 export function descreverRaca(raca: DadosDeRaca, nomear: Nomear): ConteudoDoItem {

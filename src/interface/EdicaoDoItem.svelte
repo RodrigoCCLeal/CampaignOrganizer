@@ -11,14 +11,17 @@
    * no resto do aplicativo.
    */
   interface Props {
-    campos: readonly Campo[];
+    /** Alguns oferecem o que já está no formulário, por isso dependem do que há nele. */
+    campos: (rascunho: Rascunho) => readonly Campo[];
     /** Os valores de agora. Só contam ao abrir o formulário. */
     salvo: Rascunho | null;
+    /** O que o aplicativo acrescenta ao que o Mestre preencheu. */
+    completar?: (rascunho: Rascunho) => Rascunho;
     aoSalvar: (rascunho: Rascunho) => Resultado;
     aoConcluir: () => void;
   }
 
-  let { campos, salvo, aoSalvar, aoConcluir }: Props = $props();
+  let { campos, salvo, completar = (novos) => novos, aoSalvar, aoConcluir }: Props = $props();
 
   /** Só tem valor enquanto o formulário está aberto ou o que está nele não serve. */
   const rascunho = obterNavegacao().lembrar("rascunho", new RascunhoNaTela());
@@ -35,7 +38,7 @@
   });
 
   function mudar(novos: Rascunho): void {
-    rascunho.valor = novos;
+    rascunho.valor = completar(novos);
     salvar();
   }
 
@@ -60,7 +63,7 @@
 
 <div class="edicao">
   {#if rascunho.valor}
-    <CamposDoFormulario {campos} valores={rascunho.valor} aoMudar={mudar} />
+    <CamposDoFormulario campos={campos(rascunho.valor)} valores={rascunho.valor} aoMudar={mudar} />
   {/if}
   <RodapeDoFormulario erro={erro && `A última mudança ainda não foi salva. ${erro}`}>
     {#if erro}

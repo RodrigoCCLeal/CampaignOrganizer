@@ -2,6 +2,13 @@ import { ArquivoDeDados } from "./arquivo-de-dados";
 import { escreverProblema, inteiro, juntarProblemas, objeto, problemasDe, texto } from "./esquema";
 import { ehObjeto } from "./formato";
 import { preencher, type Campo, type Rascunho } from "./formulario";
+import {
+  abrirEfeitos,
+  campoDosEfeitos,
+  fecharEfeitos,
+  problemasDosSubstitutos,
+  type ContextoDosEfeitos,
+} from "./formulario-dos-efeitos";
 import type { Gravador } from "./gravador";
 import { congelar } from "./imutavel";
 import { PREFIXO_DO_PROPRIO, regraDoItem } from "./pacote";
@@ -12,8 +19,6 @@ import {
   camposDosDados,
   idNaBiblioteca,
   type ItemGuardado,
-  type ItensParaCitar,
-  type TipoDaBiblioteca,
 } from "./tipos-da-biblioteca";
 
 /**
@@ -142,7 +147,8 @@ const SEM_ALTERAR =
   "Ele não será alterado: os itens dele não aparecem na Biblioteca, e nada pode ser cadastrado até ele poder ser lido.";
 
 /** O formulário de um item inteiro. */
-export function camposDoItem(tipo: TipoDaBiblioteca, citar: ItensParaCitar): readonly Campo[] {
+export function camposDoItem(contexto: ContextoDosEfeitos): readonly Campo[] {
+  const { tipo, citar } = contexto;
   return [
     { tipo: "texto", chave: "nome", rotulo: "Nome" },
     {
@@ -152,7 +158,12 @@ export function camposDoItem(tipo: TipoDaBiblioteca, citar: ItensParaCitar): rea
       ajuda: "Também serve para achar o item.",
       opcional: true,
     },
-    { tipo: "grupo", chave: "dados", rotulo: "", campos: camposDosDados(tipo, citar) },
+    {
+      tipo: "grupo",
+      chave: "dados",
+      rotulo: "",
+      campos: camposDosDados(tipo, citar, campoDosEfeitos(contexto)),
+    },
     { tipo: "texto-formatado", chave: "texto", rotulo: "Texto" },
     {
       tipo: "grupo",
@@ -190,11 +201,17 @@ export function copiarItem(
 }
 
 /** O contrário de `montarItem`, para editar. */
-export function desmontarItem(campos: readonly Campo[], item: ItemProprio): Rascunho {
+export function desmontarItem(
+  campos: readonly Campo[],
+  item: ItemProprio,
+  /** Os dados do item de que este faz parte, como a classe de uma subclasse. */
+  herdados: readonly unknown[],
+): Rascunho {
   const { tipo: _, chave: __, atribuicao: ___, nomeOriginal, ...editaveis } = item;
   // Quando é igual ao nome, foi o aplicativo que o preencheu.
   return preencher(campos, {
     ...editaveis,
+    dados: abrirEfeitos(item.dados as unknown as Rascunho, herdados),
     ...(nomeOriginal !== item.nome && { nomeOriginal }),
   });
 }
@@ -209,7 +226,16 @@ export function montarItem(
     campos,
     rascunho,
     regraDoItemProprio,
-    (arrumado) => ({ nomeOriginal: arrumado.nome, ...arrumado, tipo, chave, atribuicao }),
+    (arrumado) => ({
+      nomeOriginal: arrumado.nome,
+      ...arrumado,
+      dados: ehObjeto(arrumado.dados) ? fecharEfeitos(arrumado.dados) : arrumado.dados,
+      tipo,
+      chave,
+      atribuicao,
+    }),
+    ({ dados }) =>
+      problemasDosSubstitutos(dados).map(({ lugar, texto }) => ({ lugar: ["dados", ...lugar], texto })),
   );
   return montado.ok ? { ok: true, item: montado.dados } : montado;
 }

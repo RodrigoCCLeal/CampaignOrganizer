@@ -5,9 +5,11 @@
 import {
   Biblioteca,
   type AtribuicaoDePacote,
+  type CampoQueCita,
   type DetalhesDoItem,
   type FiltroDaBiblioteca,
   type ItemDaBiblioteca,
+  type NomeCitado,
   type OpcoesDeFiltro,
 } from "./biblioteca";
 import type { Campanha } from "./campanha";
@@ -26,7 +28,6 @@ import {
 import { Gravador, type Gravacao } from "./gravador";
 import type { Campo, Opcao, Rascunho } from "./formulario";
 import type { Condicao } from "./dnd5e";
-import type { EfeitoDescrito } from "./efeitos";
 import { quemEstaEm, type Encontro } from "./encontro";
 import {
   Encontros,
@@ -88,9 +89,11 @@ import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da
 
 export type {
   AtribuicaoDePacote,
+  CampoQueCita,
   DetalhesDoItem,
   FiltroDaBiblioteca,
   ItemDaBiblioteca,
+  NomeCitado,
   OpcoesDeFiltro,
   TipoNoFiltro,
 } from "./biblioteca";
@@ -122,6 +125,8 @@ export {
 export {
   camposVisiveis,
   emBranco,
+  mudarCampo,
+  temOQuePerder,
   valorInicial,
   type Campo,
   type Opcao,
@@ -165,6 +170,7 @@ export type {
 } from "./calculo-da-ficha";
 export type {
   DecisaoDescrita,
+  DecisaoSemUso,
   EscolhasFeitas,
   FichaCompletaDescrita,
   FixadoSemUso,
@@ -226,6 +232,7 @@ export {
   type TipoDeBloco,
   type Trecho,
 } from "./texto-formatado";
+export { chaveNaBiblioteca } from "./tipos-da-biblioteca";
 export type {
   AtributoDoItem,
   CaracteristicaDescrita,
@@ -364,6 +371,12 @@ export interface Acoes {
   cadastrarNaBiblioteca(tipo: TipoDaBiblioteca, rascunho: Rascunho): ResultadoDaCriacao;
   /** Só Conteúdo próprio. O `rascunho` parte de `consultas.rascunhoDoItem`. */
   alterarNaBiblioteca(id: string, rascunho: Rascunho): Resultado;
+  /**
+   * O mesmo rascunho com a identidade do que o Mestre acaba de acrescentar a ele, pela qual as
+   * Fichas guardam as escolhas e os Valores fixados. Não salva nada. Chame a cada mudança enquanto
+   * o rascunho fica aberto: sem isso, cada gravação daria outra identidade aos mesmos Efeitos.
+   */
+  completarRascunho(tipo: TipoDaBiblioteca, rascunho: Rascunho): Rascunho;
   /** De Conteúdo base ou próprio. Cria Conteúdo próprio, independente do original. */
   duplicarNaBiblioteca(id: string): ResultadoDaCriacao;
   /**
@@ -433,6 +446,17 @@ export interface Consultas {
   magiasParaAFicha(id: string, filtro?: FiltroDeMagias): readonly MagiaParaAFicha[];
   /** Como `sugestoesDeLink`, só com os equipamentos e os itens mágicos da Biblioteca. */
   sugestoesParaInventario(busca: string): readonly ItemParaLigar[];
+  /**
+   * Para um campo que cita itens da Biblioteca: poucos, com a busca no nome, sem os que ele já
+   * tem, em `exceto`. O campo guarda a chave de cada um, que `chaveNaBiblioteca` tira do `id`.
+   */
+  sugestoesParaCitar(
+    campo: CampoQueCita,
+    busca: string,
+    exceto?: readonly string[],
+  ): readonly ItemDaBiblioteca[];
+  /** O que mostrar de um item que um desses campos já tem. */
+  itemCitado(tipo: TipoDaBiblioteca, chave: string): NomeCitado;
   /** O que pedir em uma Ficha simples, como `formularioDaBiblioteca`. */
   formularioDaFicha(): readonly Campo[];
   /** Os valores do formulário; `null` se o Personagem não usa uma Ficha simples. */
@@ -501,15 +525,14 @@ export interface Consultas {
   tiposDaBiblioteca(): readonly Opcao<TipoDaBiblioteca>[];
   /**
    * O que pedir em cada tipo de item. Os valores ficam em um `Rascunho`, pela chave de
-   * cada campo; `camposVisiveis` diz quais mostrar com os valores de agora.
+   * cada campo; `camposVisiveis` diz quais mostrar com os valores de agora, e `mudarCampo` os
+   * muda. Dê o `rascunho` de agora para um Efeito poder citar outro que está nele.
    */
-  formularioDaBiblioteca(tipo: TipoDaBiblioteca): readonly Campo[];
+  formularioDaBiblioteca(tipo: TipoDaBiblioteca, rascunho?: Rascunho): readonly Campo[];
   /** Os valores do formulário de um item novo, em branco. */
   rascunhoDaBiblioteca(tipo: TipoDaBiblioteca): Rascunho;
   /** Os valores do formulário para editar um item; `null` se não for Conteúdo próprio. */
   rascunhoDoItem(id: string): Rascunho | null;
-  /** O que há em um campo `efeitos` de um rascunho; vazio se não há nenhum. */
-  efeitosDescritos(efeitos: unknown): readonly EfeitoDescrito[];
   /**
    * Por que nada pode ser cadastrado na Biblioteca, porque o arquivo do Conteúdo próprio
    * não pôde ser lido; `null` se pode.
@@ -665,6 +688,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
       cadastrarNaBiblioteca: (tipo, rascunho) => biblioteca.cadastrar(tipo, rascunho),
       alterarNaBiblioteca: (id, rascunho) => biblioteca.alterar(id, rascunho),
+      completarRascunho: (tipo, rascunho) => biblioteca.completar(tipo, rascunho),
       duplicarNaBiblioteca: (id) => biblioteca.duplicar(id),
       importarPacote: (origem) => naFila(() => biblioteca.importar(origem)),
       exportarCampanha: (destino) =>
@@ -704,6 +728,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       encontros: () => encontros.lista,
       encontro: (id) => encontros.achar(id),
       encontroDescrito: (id) => encontros.descrever(id),
+      sugestoesParaCitar: (campo, busca, exceto = []) => biblioteca.sugestoesParaCitar(campo, busca, exceto),
+      itemCitado: (tipo, chave) => biblioteca.itemCitado(tipo, chave),
       sugestoesParaInventario: (busca) => links.sugestoes(busca, { serve: vaiNoInventario }),
       sugestoesParaEncontro: (id, busca) => {
         const encontro = encontros.achar(id);
@@ -732,10 +758,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       itemDaBiblioteca: (id) => biblioteca.achar(id),
       tiposDaBiblioteca: () =>
         tiposDaBiblioteca.map((tipo) => ({ valor: tipo, rotulo: singularDe(tipo) })),
-      formularioDaBiblioteca: (tipo) => biblioteca.formulario(tipo),
+      formularioDaBiblioteca: (tipo, rascunho) => biblioteca.formulario(tipo, rascunho),
       rascunhoDaBiblioteca: (tipo) => biblioteca.rascunhoNovo(tipo),
       rascunhoDoItem: (id) => biblioteca.rascunhoDe(id),
-      efeitosDescritos: (efeitos) => biblioteca.descreverEfeitos(efeitos),
       impedimentoDaBiblioteca: () => biblioteca.impedimento,
       atribuicoesDaBiblioteca: () => biblioteca.atribuicoes(),
       filtrosDaBiblioteca: () => biblioteca.opcoes(),

@@ -122,7 +122,15 @@ export const PREFIXO_DO_PROPRIO = "proprio-";
 
 /** Pelo identificador, mesmo que o item não esteja na Biblioteca. */
 export function ehDeConteudoProprio(id: string): boolean {
-  return chaveNaBiblioteca(id)?.startsWith(PREFIXO_DO_PROPRIO) ?? false;
+  return ehChaveGerada(chaveNaBiblioteca(id) ?? "");
+}
+
+/**
+ * Se foi o aplicativo que a criou, para um item ou para algo dentro dele. A de um Pacote é o nome
+ * em inglês, que ainda diz algo a quem a lê; esta, não.
+ */
+export function ehChaveGerada(chave: string): boolean {
+  return chave.startsWith(PREFIXO_DO_PROPRIO);
 }
 
 function chaveDeConteudoBase(valor: unknown, lugar: Lugar, problemas: Problema[]): void {

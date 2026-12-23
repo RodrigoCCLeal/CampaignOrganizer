@@ -41,8 +41,10 @@
 
     {#if edicao.aberta}
       <EdicaoDoItem
-        campos={ler((consultas) => consultas.formularioDaBiblioteca(item.tipo))}
+        campos={(rascunho) =>
+          ler((consultas) => consultas.formularioDaBiblioteca(item.tipo, rascunho))}
         salvo={ler((consultas) => consultas.rascunhoDoItem(id))}
+        completar={(rascunho) => acoes.completarRascunho(item.tipo, rascunho)}
         aoSalvar={(rascunho) => acoes.alterarNaBiblioteca(id, rascunho)}
         aoConcluir={() => (edicao.aberta = false)}
       />

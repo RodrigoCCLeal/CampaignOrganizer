@@ -372,7 +372,7 @@ describe("validar cada tipo", () => {
     [
       "característica com Efeito anterior a ela",
       com(guerreiro, { caracteristicas: [{ ...traco, nivel: 5, efeitos: [{ ...bonusNaCA, nivel: 2 }] }] }),
-      "caracteristicas, 1º: tem um Efeito que vale antes",
+      "caracteristicas, 1º: efeitos, 1º: nivel: é antes do nível da característica",
     ],
     [
       "característica repetida antes do primeiro nível dela",

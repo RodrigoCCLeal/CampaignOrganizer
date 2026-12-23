@@ -19,6 +19,7 @@ import { descreverInventario, type InventarioDescrito } from "./descricao-do-inv
 import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
 import {
   escreverAlvo,
+  decisoesSoltas,
   nomeDoRecurso,
   opcaoDoItem,
   opcoesDasEscolhas,
@@ -53,6 +54,7 @@ import {
 } from "./equipados";
 import type { Opcao } from "./formulario";
 import type { ConteudoDoResumo, DadoDoResumo } from "./links";
+import { ehChaveGerada } from "./pacote";
 import type { ItemGuardado } from "./tipos-da-biblioteca";
 import { DESARMADO, rotulosDaLinha } from "./valor-fixado";
 
@@ -75,6 +77,8 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   readonly ausentes: readonly string[];
   /** Os guardados de valores que ele não tem agora, como os usos de um recurso que perdeu. */
   readonly fixadosSemUso: readonly FixadoSemUso[];
+  /** As escolhas que um item dele não pede mais, porque o item mudou. */
+  readonly decisoesSemUso: readonly DecisaoSemUso[];
   readonly magias: MagiasDescritas;
   readonly inventario: InventarioDescrito;
   readonly estado: EstadoDescrito;
@@ -83,6 +87,13 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
 /** Volta a valer se o Personagem tiver o valor de novo. */
 export interface FixadoSemUso {
   readonly chave: string;
+  readonly rotulo: string;
+  readonly escrito: string;
+}
+
+/** Não vale mais. Para retirá-la, mude a decisão de `alvo` para nenhuma opção. */
+export interface DecisaoSemUso {
+  readonly alvo: AlvoDaDecisao;
   readonly rotulo: string;
   readonly escrito: string;
 }
@@ -195,6 +206,13 @@ export function descreverFichaCompleta(
     ...valores,
     caracteristicas,
     fixadosSemUso: descreverFixadosSemUso(ficha, valores, biblioteca),
+    decisoesSemUso: decisoesSoltas(ficha, itens, biblioteca).map(
+      ({ decisao: { opcoes: _, ...alvo }, origem, nome, opcoes }) => {
+        const quando = alvo.linha === undefined ? `${alvo.nivel}º nível` : undefined;
+        const rotulo = `${origem}, ${nome ?? "uma escolha que não existe mais"}`;
+        return { alvo, rotulo: comObservacao(rotulo, quando), escrito: opcoes.join(", ") };
+      },
+    ),
     magias,
     inventario: descreverInventario(ficha, montada, valores, sabeAsProficiencias, biblioteca),
     estado: descreverEstado(estado, valores.pv.valor),
@@ -228,7 +246,9 @@ function descreverFixadosSemUso(
         const escrito = familia === "ataque-de-magia" ? comSinal(valor) : String(valor);
         return { chave, rotulo: daConjuracao, escrito };
       }
-      return { chave, rotulo: `Usos de ${nomeDoRecurso(nome, biblioteca) ?? nome}`, escrito: String(valor) };
+      const semNome = ehChaveGerada(nome) ? "um recurso que não existe mais" : nome;
+      const recurso = nomeDoRecurso(nome, biblioteca) ?? semNome;
+      return { chave, rotulo: `Usos de ${recurso}`, escrito: String(valor) };
     });
 }
 
@@ -329,7 +349,7 @@ function quantasFaltam({ lugares }: EscolhaDaFicha): number {
 }
 
 function descreverDecisao(daFicha: EscolhaDaFicha, efeitos: readonly EfeitoDaFicha[]): DecisaoDescrita {
-  const { alvo, escolha, origem, lugares } = daFicha;
+  const { alvo, escolha, origem, lugares, sobras } = daFicha;
   return {
     id: escreverAlvo(alvo),
     alvo,
@@ -338,7 +358,12 @@ function descreverDecisao(daFicha: EscolhaDaFicha, efeitos: readonly EfeitoDaFic
     nivel: alvo.nivel,
     lugares: lugares.map(({ opcao, nome }) => ({ opcao, nome })),
     faltam: quantasFaltam(daFicha),
-    avisos: semRepetir(avisosDaEscolha(daFicha, efeitos)),
+    avisos: semRepetir([
+      ...avisosDaEscolha(daFicha, efeitos),
+      ...(sobras.length > 0
+        ? [`Não conta mais, porque a escolha agora pede menos: ${sobras.join(", ")}.`]
+        : []),
+    ]),
   };
 }
 
@@ -355,7 +380,11 @@ function avisosDaEscolha(
     );
   return lugares.flatMap(({ opcao, nome, situacao, efeito }) => {
     if (situacao === "repetida") return [`${nome} já foi escolhido e não conta de novo.`];
-    if (situacao === "retirada") return [`A opção “${nome}” não está mais entre as desta escolha.`];
+    if (situacao === "retirada") {
+      return nome === null
+        ? ["A opção escolhida não existe mais nesta escolha."]
+        : [`A opção “${nome}” não está mais entre as desta escolha.`];
+    }
     if (!efeito || raiz.entre.de !== "pericias") return [];
     const proficiente = outrasOrigens(opcao as Pericia, efeito);
     if (efeito.tipo === "especializacao") {

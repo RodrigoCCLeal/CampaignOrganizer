@@ -1,6 +1,5 @@
 import {
   campoDasCaracteristicas,
-  campoDosEfeitos,
   camposDasCaracteristicas,
   objetoComEfeitos,
   secaoDasCaracteristicas,
@@ -30,7 +29,7 @@ export const regraDoAntecedente = objetoComEfeitos(camposDasCaracteristicas, {
   equipamentoInicial: regraDoEquipamentoInicial,
 });
 
-export const camposDoAntecedente = (citar: ItensParaCitar): readonly Campo[] => [
+export const camposDoAntecedente = (citar: ItensParaCitar, efeitos: Campo): readonly Campo[] => [
   {
     tipo: "texto",
     chave: "idiomas",
@@ -38,9 +37,9 @@ export const camposDoAntecedente = (citar: ItensParaCitar): readonly Campo[] => 
     ajuda: "Como “dois à sua escolha”.",
     opcional: true,
   },
-  campoDasCaracteristicas("Características", "Característica"),
+  campoDasCaracteristicas("Características", "Característica", efeitos),
   campoDoEquipamentoInicial(citar),
-  campoDosEfeitos,
+  efeitos,
 ];
 
 /** As que dá sempre, sem contar as que o Mestre escolhe. */

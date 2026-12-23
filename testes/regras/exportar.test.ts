@@ -3,6 +3,7 @@ import srd from "../../pacotes/srd-5.1.json";
 import type { ModuloDeRegras, Resultado, ResultadoDaCriacao, TipoDaBiblioteca } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
+import { cadastrado } from "./apoio-do-formulario";
 
 const PASTA = "D:\\Mesas\\Barovia";
 const DESTINO = "D:\\Barovia.zip";
@@ -116,6 +117,79 @@ describe("o Conteúdo próprio e os Pacotes", () => {
       "Da Nota",
       "Ferreiro",
     ]);
+  });
+
+  test("o que os Efeitos citam também vai, até dentro das opções de uma escolha", async () => {
+    const chaveDe = (id: string) => id.split(":")[1]!;
+    const magia = chaveDe(
+      cadastrado(regras, "magia", {
+        nome: "Névoa",
+        texto: [paragrafo("Cobre o vale.")],
+        dados: {
+          nivel: 1,
+          escola: "ilusao",
+          tempoDeConjuracao: "1 ação",
+          alcance: "9 m",
+          duracao: "1 hora",
+          componentes: { verbal: true },
+          classes: ["wizard"],
+        },
+      }).id,
+    );
+    const ferramenta = chaveDe(
+      cadastrado(regras, "equipamento", {
+        nome: "Kit de Barovia",
+        texto: [paragrafo("Alho e estacas.")],
+        dados: { categoria: "ferramenta" },
+      }).id,
+    );
+    const classe = chaveDe(cadastrar("classe", "Ferreiro", { dadoDeVida: 8 }));
+    const nome = "Guarda";
+    const talento = cadastrado(regras, "talento", {
+      nome,
+      texto: [paragrafo("Tudo.")],
+      dados: {
+        efeitos: [
+          { tipo: "magia", magia, usos: { forma: "a-vontade" } },
+          {
+            tipo: "escolha",
+            nome,
+            entre: {
+              de: "opcoes",
+              opcoes: [
+                { nome: "Kit", efeitos: [{ tipo: "proficiencia", ferramentas: [ferramenta] }] },
+                {
+                  nome: "Truque",
+                  efeitos: [
+                    { tipo: "escolha", nome, entre: { de: "magias", classe, nivelDaMagia: 0, preparada: true } },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }).id;
+    regras.acoes.criarNota({ titulo: "Cita", texto: citando(talento) });
+    expect(doMestre(await exportar())).toEqual(["Ferreiro", "Guarda", "Kit de Barovia", "Névoa"]);
+  });
+
+  test("a classe de que um talento usa as opções de uma escolha também vai", async () => {
+    const classe = cadastrado(regras, "classe", {
+      nome: "Ferreiro",
+      texto: [paragrafo("Tudo.")],
+      dados: {
+        dadoDeVida: 8,
+        efeitos: [{ tipo: "escolha", nome: "Têmpera", entre: { de: "pericias" } }],
+      },
+    });
+    const { efeitos } = regras.consultas.rascunhoDoItem(classe.id)!.dados as { efeitos: Objeto[] };
+    const entre = { de: "escolha", escolha: efeitos[0]!.chave };
+    const talento = cadastrar("talento", "Aprendiz", {
+      efeitos: [{ tipo: "escolha", nome: "Lição", quantidade: 1, entre }],
+    });
+    regras.acoes.criarNota({ titulo: "Cita", texto: citando(talento) });
+    expect(doMestre(await exportar())).toEqual(["Aprendiz", "Ferreiro"]);
   });
 
   test("a classe de que só ficou a subclasse guardada também vai", async () => {

@@ -1,8 +1,8 @@
-import { campoDosEfeitos, objetoComEfeitos, secaoDosEfeitos } from "./caracteristicas";
+import { objetoComEfeitos, secaoDosEfeitos } from "./caracteristicas";
 import type { Efeito, Nomear } from "./efeitos";
 import { texto, umDe } from "./esquema";
 import type { Campo } from "./formulario";
-import type { ConteudoDoItem } from "./tipos-da-biblioteca";
+import type { ConteudoDoItem, ItensParaCitar } from "./tipos-da-biblioteca";
 
 export interface DadosDeTalento {
   /** Como "Força 13 ou maior". O aplicativo mostra, mas não confere. */
@@ -14,7 +14,7 @@ export interface DadosDeTalento {
 
 export const regraDoTalento = objetoComEfeitos({}, { preRequisito: texto, repetivel: umDe([true]) });
 
-export const camposDoTalento = (): readonly Campo[] => [
+export const camposDoTalento = (_: ItensParaCitar, efeitos: Campo): readonly Campo[] => [
   {
     tipo: "texto",
     chave: "preRequisito",
@@ -28,7 +28,7 @@ export const camposDoTalento = (): readonly Campo[] => [
     rotulo: "Pode ser escolhido mais de uma vez",
     opcional: true,
   },
-  campoDosEfeitos,
+  efeitos,
 ];
 
 export function descreverTalento(

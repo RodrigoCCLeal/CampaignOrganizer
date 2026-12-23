@@ -109,13 +109,22 @@ export function variante(campo: string, formas: Readonly<Record<string, Regra>>)
   };
 }
 
-/** Confere também o que depende de mais de um campo, se cada um já estiver certo. */
-export function comCondicao<T>(regra: Regra, conferir: (valor: T) => readonly string[]): Regra {
+/**
+ * Confere também o que depende de mais de um campo, se cada um já estiver certo. O problema que é
+ * de um lugar dentro do valor diz qual, a partir dele.
+ */
+export function comCondicao<T>(
+  regra: Regra,
+  conferir: (valor: T) => readonly (string | Problema)[],
+): Regra {
   return (valor, lugar, problemas) => {
     const antes = problemas.length;
     regra(valor, lugar, problemas);
     if (problemas.length > antes) return;
-    for (const problema of conferir(valor as T)) anotar(problemas, lugar, problema);
+    for (const problema of conferir(valor as T)) {
+      if (typeof problema === "string") anotar(problemas, lugar, problema);
+      else anotar(problemas, [...lugar, ...problema.lugar], problema.texto);
+    }
   };
 }
 

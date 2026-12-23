@@ -1,6 +1,5 @@
 import {
   campoDasCaracteristicasPorNivel,
-  campoDosEfeitos,
   camposDasCaracteristicasPorNivel,
   escreverNiveis,
   niveisEmOrdem,
@@ -183,7 +182,7 @@ function campoDaConjuracao(citar: ItensParaCitar): Campo {
   };
 }
 
-export const camposDaClasse = (citar: ItensParaCitar): readonly Campo[] => [
+export const camposDaClasse = (citar: ItensParaCitar, efeitos: Campo): readonly Campo[] => [
   {
     tipo: "opcao",
     chave: "dadoDeVida",
@@ -211,17 +210,17 @@ export const camposDaClasse = (citar: ItensParaCitar): readonly Campo[] => [
       },
     ],
   },
-  campoDasCaracteristicasPorNivel,
+  campoDasCaracteristicasPorNivel(efeitos),
   campoDaConjuracao(citar),
   campoDoEquipamentoInicial(citar),
-  campoDosEfeitos,
+  efeitos,
 ];
 
-export const camposDaSubclasse = (citar: ItensParaCitar): readonly Campo[] => [
+export const camposDaSubclasse = (citar: ItensParaCitar, efeitos: Campo): readonly Campo[] => [
   { tipo: "opcao", chave: "classe", rotulo: "Classe", opcoes: citar("classe") },
-  campoDasCaracteristicasPorNivel,
+  campoDasCaracteristicasPorNivel(efeitos),
   campoDaConjuracao(citar),
-  campoDosEfeitos,
+  efeitos,
 ];
 
 export function resumirClasse({ dadoDeVida }: DadosDeClasse): string {

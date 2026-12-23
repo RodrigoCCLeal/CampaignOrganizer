@@ -1,11 +1,6 @@
 import { ordemAlfabetica } from "./colecao";
 import { classesConjuradoras } from "./dnd5e";
-import {
-  descreverEfeitos,
-  ehListaDeEfeitos,
-  type EfeitoDescrito,
-  type Nomear,
-} from "./efeitos";
+import type { Nomear } from "./efeitos";
 import {
   camposDoItem,
   ConteudoProprio,
@@ -16,14 +11,21 @@ import {
 } from "./conteudo-proprio";
 import { estadoInicial } from "./estado-atual";
 import type { FichaSimples } from "./ficha-simples";
-import { emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
+import { completarChaves, emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
+import { ehObjeto } from "./formato";
+import {
+  acharReferencias,
+  comChavesNovas,
+  escolhasDeOutros,
+  temEscolha,
+} from "./formulario-dos-efeitos";
 import type { Gravador } from "./gravador";
 import type { ItemCitado, PacoteDoItem } from "./itens-citados";
 import { textosEm } from "./json";
-import type { CondicoesDasSugestoes, Resumo } from "./links";
+import { MAXIMO_DE_SUGESTOES, type CondicoesDasSugestoes, type Resumo } from "./links";
 import type { Portas } from "./portas";
 import { nomeDaCopia } from "./nome-da-copia";
-import { PREFIXO_DO_PROPRIO } from "./pacote";
+import { ehChaveGerada, PREFIXO_DO_PROPRIO } from "./pacote";
 import { Pacotes } from "./pacotes";
 import {
   falha,
@@ -143,6 +145,8 @@ export class Biblioteca {
   #base: readonly Entrada[] = [];
   #entradas: readonly Entrada[] = [];
   #porId: ReadonlyMap<string, Entrada> = new Map();
+  /** O que um formulário oferece para citar, por tipo. Ele o pede a cada mudança do Mestre. */
+  readonly #paraCitar = new Map<TipoDaBiblioteca, readonly Opcao<string>[]>();
   /** Pelo identificador. */
   #nomes: ReadonlyMap<string, string> = new Map();
 
@@ -191,6 +195,7 @@ export class Biblioteca {
 
   /** Refaz o que depende do Conteúdo próprio. */
   #juntarProprio(): void {
+    this.#paraCitar.clear();
     const proprias = this.#proprio.itens.map(
       (proprio): Origem => ({
         conteudo: proprio,
@@ -225,25 +230,26 @@ export class Biblioteca {
     return { ...origem, item, nomesParaBusca: [...nomes] };
   }
 
-  /** O nome de um item pela chave; a própria chave, se ele não estiver aqui. */
+  /** O nome de um item pela chave; a própria chave, se ele não estiver aqui e ela disser algo. */
   readonly nomear: Nomear = (tipo, chave) =>
     this.#nomes.get(idNaBiblioteca({ tipo, chave })) ??
     (tipo === "classe" && Object.hasOwn(classesConjuradoras, chave)
       ? classesConjuradoras[chave]
       : undefined) ??
-    chave;
-
-  /** O valor de um campo `efeitos` de um rascunho, pronto para a tela. */
-  descreverEfeitos(efeitos: unknown): readonly EfeitoDescrito[] {
-    return ehListaDeEfeitos(efeitos) ? descreverEfeitos(efeitos, this.nomear) : [];
-  }
+    (ehChaveGerada(chave) ? "Item de Conteúdo próprio" : chave);
 
   rascunhoNovo(tipo: TipoDaBiblioteca): Rascunho {
     return emBranco(this.formulario(tipo));
   }
 
+  /** Com uma chave no que é novo e precisa de uma. O que já tem não muda. */
+  completar(tipo: TipoDaBiblioteca, rascunho: Rascunho): Rascunho {
+    return completarChaves(this.formulario(tipo), rascunho, () => this.chaveNova());
+  }
+
   cadastrar(tipo: TipoDaBiblioteca, rascunho: Rascunho): ResultadoDaCriacao {
-    const montado = montarItem(this.formulario(tipo), rascunho, { tipo, chave: this.chaveNova() });
+    const completo = this.completar(tipo, rascunho);
+    const montado = montarItem(this.formulario(tipo), completo, { tipo, chave: this.chaveNova() });
     return montado.ok ? this.#acrescentar(montado.item) : montado;
   }
 
@@ -255,14 +261,15 @@ export class Biblioteca {
   /** `null` se o item não é Conteúdo próprio. */
   rascunhoDe(id: string): Rascunho | null {
     const achado = this.#acharProprio(id);
-    return achado.ok ? desmontarItem(this.formulario(achado.item.tipo), achado.item) : null;
+    if (!achado.ok) return null;
+    return desmontarItem(this.formulario(achado.item.tipo), achado.item, this.#herdadosPor(achado.item));
   }
 
   alterar(id: string, rascunho: Rascunho): Resultado {
     const achado = this.#acharProprio(id);
     if (!achado.ok) return achado;
     const { tipo } = achado.item;
-    const montado = montarItem(this.formulario(tipo), rascunho, achado.item);
+    const montado = montarItem(this.formulario(tipo), this.completar(tipo, rascunho), achado.item);
     if (!montado.ok) return montado;
     this.#proprio.trocar(achado.item, montado.item);
     this.#juntarProprio();
@@ -273,8 +280,10 @@ export class Biblioteca {
     const original = this.#porId.get(id);
     if (!original) return foraDaBiblioteca;
     const { conteudo } = original;
+    const dados = comChavesNovas(conteudo.dados, this.#herdadosPor(conteudo), () => this.chaveNova());
     const nome = nomeDaCopia(conteudo.nome, this.nomesDoTipo(conteudo.tipo));
-    return this.#acrescentar(copiarItem(original, this.chaveNova(), nome));
+    const renovado = { ...original, conteudo: { ...conteudo, dados } as ItemGuardado };
+    return this.#acrescentar(copiarItem(renovado, this.chaveNova(), nome));
   }
 
   /** Um item de Conteúdo próprio; `null` se não há ou se é de um Pacote. */
@@ -290,8 +299,15 @@ export class Biblioteca {
   citadosPor({ dados }: ItemProprio): readonly string[] {
     // As chaves de Conteúdo próprio não se repetem nem entre tipos: servem em qualquer campo.
     const proprios = new Set(textosEm(dados));
+    // A de um Pacote pode ser a mesma em várias classes, e o Personagem já traz a dele.
+    const escolhas = escolhasDeOutros(dados).filter(ehChaveGerada);
     return [
-      ...this.#proprio.itens.filter(({ chave }) => proprios.has(chave)).map(idNaBiblioteca),
+      ...this.#proprio.itens
+        .filter(
+          (item) =>
+            proprios.has(item.chave) || escolhas.some((escolha) => temEscolha(item.dados, escolha)),
+        )
+        .map(idNaBiblioteca),
       ...itensCitadosNosDados(dados).filter((id) => this.#porId.has(id)),
     ];
   }
@@ -325,12 +341,48 @@ export class Biblioteca {
     return entrada.proprio ? { ok: true, item: entrada.proprio } : conteudoBase;
   }
 
-  formulario(tipo: TipoDaBiblioteca): readonly Campo[] {
-    return camposDoItem(tipo, (citado) => this.#opcoesPara(citado));
+  /** Com um `rascunho`, os Efeitos também podem citar o que já está nele. */
+  formulario(tipo: TipoDaBiblioteca, rascunho?: Rascunho): readonly Campo[] {
+    const pai = this.#itemDeQueFazParte(tipo, rascunho?.dados);
+    return camposDoItem({
+      tipo,
+      citar: (citado) => this.#opcoesPara(citado),
+      nomear: this.nomear,
+      referencias: acharReferencias(rascunho?.dados, {
+        comRecursos: pai,
+        comEscolhas: tiposDeQualquerPersonagem.includes(tipo) ? this.#itensComEscolhas() : pai,
+      }),
+    });
+  }
+
+  /** A classe de uma subclasse ou a raça de uma sub-raça: o Personagem tem os dois. */
+  #itemDeQueFazParte(tipo: TipoDaBiblioteca, dados: unknown): readonly ItemGuardado[] {
+    const doPai = tipo === "subclasse" ? "classe" : tipo === "sub-raca" ? "raca" : null;
+    const chave = doPai && ehObjeto(dados) ? dados[doPai] : undefined;
+    if (!doPai || typeof chave !== "string") return [];
+    const pai = this.conteudo(idNaBiblioteca({ tipo: doPai, chave }));
+    return pai ? [pai] : [];
+  }
+
+  /** Os dados do item de que este faz parte. */
+  #herdadosPor({ tipo, dados }: ItemGuardado): readonly unknown[] {
+    return this.#itemDeQueFazParte(tipo, dados).map((pai) => pai.dados);
+  }
+
+  #itensComEscolhas(): readonly ItemGuardado[] {
+    return this.#entradas
+      .map(({ conteudo }) => conteudo)
+      .filter(({ tipo }) => tiposComOpcoesParaOutros.includes(tipo));
   }
 
   /** Os itens que outro pode citar, pela chave. */
   #opcoesPara(tipo: TipoDaBiblioteca): readonly Opcao<string>[] {
+    const opcoes = this.#paraCitar.get(tipo) ?? this.#juntarOpcoes(tipo);
+    this.#paraCitar.set(tipo, opcoes);
+    return opcoes;
+  }
+
+  #juntarOpcoes(tipo: TipoDaBiblioteca): readonly Opcao<string>[] {
     const itens = this.#entradas
       .filter(({ item }) => item.tipo === tipo)
       .map(({ conteudo }) => ({ valor: conteudo.chave, rotulo: conteudo.nome }));
@@ -371,6 +423,29 @@ export class Biblioteca {
     if (!entrada) return null;
     const { item, pacote } = entrada;
     return { id, nome: item.nome, ...(pacote && { pacote }) };
+  }
+
+  /** Para um campo que cita itens. `exceto` são as chaves dos que ele já tem. */
+  sugestoesParaCitar(
+    { de, filtros = {} }: CampoQueCita,
+    busca: string,
+    exceto: readonly string[],
+  ): readonly ItemDaBiblioteca[] {
+    const serve = ({ id, tipo }: { readonly id: string; readonly tipo: string }) =>
+      tipo === de &&
+      Object.entries(filtros).every(([filtro, valor]) =>
+        valoresNoFiltro(this.conteudo(id)!, filtro).includes(valor),
+      );
+    const escolhidos = exceto.map((chave) => idNaBiblioteca({ tipo: de, chave }));
+    return this.sugestoes(busca, { serve, exceto: escolhidos }, MAXIMO_DE_SUGESTOES);
+  }
+
+  /** O que um campo que cita itens mostra de um já escolhido. */
+  itemCitado(tipo: TipoDaBiblioteca, chave: string): NomeCitado {
+    return {
+      nome: this.nomear(tipo, chave),
+      ausente: !this.#porId.has(idNaBiblioteca({ tipo, chave })),
+    };
   }
 
   /** Para um link: pelo nome em português ou em inglês. */
@@ -484,6 +559,26 @@ export class Biblioteca {
     };
   }
 }
+
+/** O que um campo que cita itens diz deles: o tipo e os filtros da Biblioteca que devem ter. */
+export type CampoQueCita = Pick<Extract<Campo, { readonly tipo: "item" | "itens" }>, "de" | "filtros">;
+
+export interface NomeCitado {
+  readonly nome: string;
+  /** Não está na Biblioteca deste computador. */
+  readonly ausente: boolean;
+}
+
+/** Podem estar com um Personagem de qualquer raça e classe. */
+const tiposDeQualquerPersonagem: readonly TipoDaBiblioteca[] = ["antecedente", "talento", "item-magico"];
+/** Onde a Ficha procura as opções que um item toma de outro. */
+const tiposComOpcoesParaOutros: readonly TipoDaBiblioteca[] = [
+  "raca",
+  "sub-raca",
+  "classe",
+  "subclasse",
+  "antecedente",
+];
 
 const AVISO_DE_COPIA = "Este item é uma cópia e pode ter sido alterado.";
 

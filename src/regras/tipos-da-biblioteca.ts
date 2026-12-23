@@ -163,8 +163,8 @@ interface Tipo<Dados> {
   readonly descrever: (dados: Dados, nomear: Nomear) => ConteudoDoItem;
   /** O que mostrar na barra lateral. Ausente, os `dados` e as `secoes` de `descrever`. */
   readonly destacar?: (dados: Dados, nomear: Nomear) => DestaquesDoItem;
-  /** Para preencher `dados`. */
-  readonly campos: (citar: ItensParaCitar) => readonly Campo[];
+  /** Para preencher `dados`. `efeitos` é o campo deles, para onde o tipo os aceita. */
+  readonly campos: (citar: ItensParaCitar, efeitos: Campo) => readonly Campo[];
   /** Se há texto do item também em `dados`, e o campo `texto` pode ficar vazio. */
   readonly temTexto: (dados: Dados) => boolean;
   readonly filtros: readonly FiltroProprio<Dados>[];
@@ -431,8 +431,12 @@ export function pluralDe(tipo: TipoDaBiblioteca): string {
   return tipos[tipo].plural;
 }
 
-export function camposDosDados(tipo: TipoDaBiblioteca, citar: ItensParaCitar): readonly Campo[] {
-  return tipos[tipo].campos(citar);
+export function camposDosDados(
+  tipo: TipoDaBiblioteca,
+  citar: ItensParaCitar,
+  efeitos: Campo,
+): readonly Campo[] {
+  return tipos[tipo].campos(citar, efeitos);
 }
 
 export function regraDosDados(tipo: TipoDaBiblioteca): Regra {

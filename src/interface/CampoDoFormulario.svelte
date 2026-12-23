@@ -6,12 +6,11 @@
     type TextoFormatado,
     type ValorDeOpcao,
   } from "../regras";
+  import CampoQueCita from "./CampoQueCita.svelte";
   import CamposDoFormulario from "./CamposDoFormulario.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
-  import EfeitosDoItem from "./EfeitosDoItem.svelte";
   import ListaDoFormulario from "./ListaDoFormulario.svelte";
   import NumerosPorNivel from "./NumerosPorNivel.svelte";
-  import { obterRegras } from "./regras";
 
   /** De qualquer tipo. O que cada um pede vem das regras. */
   interface Props {
@@ -22,7 +21,6 @@
 
   let { campo, valor, aoMudar }: Props = $props();
 
-  const { ler } = obterRegras();
   const id = $props.id();
   const rotulo = $derived(
     campo.opcional && campo.tipo !== "logico" ? `${campo.rotulo} (opcional)` : campo.rotulo,
@@ -140,15 +138,28 @@
     <EditorDeTexto {rotulo} texto={valor as TextoFormatado} semLinks {aoMudar} />
     {@render ajuda()}
   </div>
-{:else if campo.tipo === "efeitos"}
-  {const efeitos = $derived(ler((consultas) => consultas.efeitosDescritos(valor)))}
-  {#if efeitos.length > 0}
-    <div class="largo" role="group" aria-labelledby={`${id}-rotulo`}>
-      <span id={`${id}-rotulo`}>{campo.rotulo}</span>
-      <EfeitosDoItem {efeitos} />
-      <small>São mantidos como estão: este formulário ainda não os altera.</small>
-    </div>
-  {/if}
+{:else if campo.tipo === "item" || campo.tipo === "itens"}
+  <div class="largo" role="group" aria-labelledby={`${id}-rotulo`}>
+    <span id={`${id}-rotulo`}>{rotulo}</span>
+    {#if campo.tipo === "itens"}
+      <CampoQueCita
+        rotulo={campo.rotulo}
+        {campo}
+        varios
+        chaves={(valor ?? []) as readonly string[]}
+        {aoMudar}
+      />
+    {:else}
+      <CampoQueCita
+        rotulo={campo.rotulo}
+        {campo}
+        varios={false}
+        chaves={valor ? [valor as string] : []}
+        aoMudar={([escolhido = null]) => aoMudar(escolhido)}
+      />
+    {/if}
+    {@render ajuda()}
+  </div>
 {:else if campo.tipo === "lista"}
   <div class="largo">
     <ListaDoFormulario

@@ -9,7 +9,7 @@ import { chavesDe, comObservacao, semRepetir } from "./escrita";
 import { acharDaLinha, estaAtivo, nomeDaLinha } from "./equipados";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
 import type { Opcao } from "./formulario";
-import { ehDeConteudoProprio } from "./pacote";
+import { ehChaveGerada, ehDeConteudoProprio } from "./pacote";
 import type { TextoFormatado } from "./texto-formatado";
 import { chaveNaBiblioteca, idNaBiblioteca, type ItemGuardado } from "./tipos-da-biblioteca";
 
@@ -62,6 +62,8 @@ export interface EscolhaDaFicha {
   readonly lugares: readonly Lugar[];
   /** Falso na de um item do inventário que não está em uso: já pode ser feita, mas ainda não conta. */
   readonly ativa: boolean;
+  /** Os nomes das que foram escolhidas quando ela pedia mais. */
+  readonly sobras: readonly string[];
 }
 
 /** A escolha de onde saem as opções; quase sempre, a própria. */
@@ -75,7 +77,7 @@ export type Fonte = Exclude<Escolha["entre"], { readonly de: "escolha" }>;
 
 export interface Lugar {
   readonly opcao: string | null;
-  /** `null` se vazio. */
+  /** `null` se vazio, ou se dela só resta uma chave que nada diz ao Mestre. */
   readonly nome: string | null;
   readonly situacao:
     | "vazio"
@@ -257,8 +259,14 @@ export function reunirEfeitos(
     const raiz = acharRaiz(escolha, item);
     const feitas = decisoes.find((decisao) => ehOAlvo(decisao, alvo))?.opcoes ?? [];
     const lugares: Lugar[] = [];
+    const sobras = feitas.slice(escolha.quantidade).flatMap((opcao) => {
+      if (opcao === null) return [];
+      const achada = raiz && acharOpcao(raiz.entre, opcao, biblioteca);
+      if (achada && achada !== "ausente") return [achada.nome];
+      return [escreverOpcao(opcao, biblioteca) ?? OPCAO_PERDIDA];
+    });
     // Antes do que vem dentro dela, para as escolhas ficarem na ordem em que são feitas.
-    escolhas.push({ alvo, escolha, raiz, origem, lugares, ativa: ativo });
+    escolhas.push({ alvo, escolha, raiz, origem, lugares, ativa: ativo, sobras });
 
     for (let indice = 0; indice < escolha.quantidade; indice++) {
       const opcao = feitas[indice] ?? null;
@@ -391,10 +399,83 @@ function ehMagiaEntre(
   );
 }
 
-/** O nome do que foi escolhido, mesmo que não sirva mais. */
-function escreverOpcao(opcao: string, biblioteca: BibliotecaDaFicha): string {
+const OPCAO_PERDIDA = "Opção que não existe mais";
+
+export interface DecisaoSolta {
+  readonly decisao: Decisao;
+  readonly origem: string;
+  /** O nome da escolha, se o item ainda a pede em outro nível. */
+  readonly nome: string | null;
+  readonly opcoes: readonly string[];
+}
+
+/**
+ * As decisões que um item em uso não pede mais no nível em que foram feitas, porque ele mudou. As
+ * que só esperam por uma opção, um nível ou um item trocado não entram.
+ */
+export function decisoesSoltas(
+  { decisoes, inventario }: Pick<FichaCompleta, "decisoes" | "inventario">,
+  itens: ItensDaFicha,
+  biblioteca: BibliotecaDaFicha,
+): readonly DecisaoSolta[] {
+  const emUso = new Set<unknown>([
+    ...Object.values(itens).flatMap((item: ItemGuardado | null) => (item ? [idNaBiblioteca(item)] : [])),
+    ...decisoes.flatMap(({ opcoes }) => opcoes),
+  ]);
+  return decisoes.flatMap((decisao): DecisaoSolta[] => {
+    const { origem, chave, nivel, linha } = decisao;
+    const item = biblioteca.conteudo(origem);
+    if (!item) return [];
+    if (linha === undefined ? !emUso.has(origem) : !inventario.some(({ id }) => id === linha)) return [];
+    const pedidas = escolhasPorNivel(item as ItemComEfeitos).filter(({ escolha }) => escolha.chave === chave);
+    // As de um talento são do nível em que o Personagem o recebe.
+    if (pedidas.some(({ niveis }) => item.tipo === "talento" || niveis.includes(nivel))) return [];
+    const { entre, nome = null } = pedidas[0]?.escolha ?? {};
+    const daEscolha = entre?.de === "opcoes" ? entre.opcoes : [];
+    return [
+      {
+        decisao,
+        origem: item.nome,
+        nome,
+        opcoes: decisao.opcoes.flatMap((opcao) => {
+          if (opcao === null) return [];
+          const achada = daEscolha.find((outra) => outra.chave === opcao);
+          return [achada?.nome ?? escreverOpcao(opcao, biblioteca) ?? OPCAO_PERDIDA];
+        }),
+      },
+    ];
+  });
+}
+
+/** Todas as escolhas de um item, também as de dentro das opções, com os níveis em que são feitas. */
+function escolhasPorNivel({
+  dados,
+}: ItemComEfeitos): readonly { readonly escolha: Escolha; readonly niveis: readonly number[] }[] {
+  const juntar = (
+    efeitos: readonly Efeito[] = [],
+    niveis: readonly number[],
+  ): { readonly escolha: Escolha; readonly niveis: readonly number[] }[] =>
+    efeitos.flatMap((efeito) => {
+      if (efeito.tipo !== "escolha") return [];
+      const dela = niveis.map((nivel) => Math.max(nivel, efeito.nivel ?? 1));
+      const opcoes = efeito.entre.de === "opcoes" ? efeito.entre.opcoes : [];
+      return [
+        { escolha: efeito, niveis: dela },
+        ...opcoes.flatMap((opcao) => juntar(opcao.efeitos, dela)),
+      ];
+    });
+  const caracteristicas: readonly Caracteristica[] = "caracteristicas" in dados ? dados.caracteristicas : [];
+  return [
+    ...juntar(dados.efeitos, [1]),
+    ...caracteristicas.flatMap((uma) => juntar(uma.efeitos, niveisDe(uma))),
+  ];
+}
+
+/** O nome do que foi escolhido, mesmo que não sirva mais. `null` se não há como saber. */
+function escreverOpcao(opcao: string, biblioteca: BibliotecaDaFicha): string | null {
   if (ehDaBiblioteca(opcao)) return biblioteca.nomeDoLink(opcao);
-  return Object.hasOwn(pericias, opcao) ? pericias[opcao as Pericia].nome : opcao;
+  if (Object.hasOwn(pericias, opcao)) return pericias[opcao as Pericia].nome;
+  return ehChaveGerada(opcao) ? null : opcao;
 }
 
 /** Se é um item, como uma magia, e não a chave de uma opção. */
@@ -465,7 +546,7 @@ export function opcoesDasEscolhas(
       // A que não serve mais continua à vista, para o Mestre saber o que está trocando.
       const fora = atual !== null && !livres.some(({ valor }) => valor === atual);
       return [
-        ...(fora ? [{ valor: atual, rotulo: nome ?? atual }] : []),
+        ...(fora ? [{ valor: atual, rotulo: nome ?? OPCAO_PERDIDA }] : []),
         ...livres.map(({ valor, rotulo }) => ({ valor, rotulo })),
       ];
     });

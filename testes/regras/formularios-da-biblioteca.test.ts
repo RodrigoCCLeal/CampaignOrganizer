@@ -2,18 +2,14 @@ import { beforeEach, describe, expect, test } from "vitest";
 import srd from "../../pacotes/srd-5.1.json";
 import {
   camposVisiveis,
-  emBranco,
-  valorInicial,
   type Campo,
   type DetalhesDoItem,
   type ModuloDeRegras,
-  type Rascunho,
   type TipoDaBiblioteca,
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
-import { paragrafo } from "./apoio-da-biblioteca";
-
-type Objeto = Record<string, unknown>;
+import { paragrafo, type Objeto } from "./apoio-da-biblioteca";
+import { cadastrado as cadastradoEm, cadastrar as cadastrarEm, digitar, editar } from "./apoio-do-formulario";
 
 const texto = [paragrafo("Diz tudo.")];
 let regras: ModuloDeRegras;
@@ -23,37 +19,8 @@ beforeEach(async () => {
   await regras.acoes.iniciar();
 });
 
-/** Preenche como o Mestre: parte do que a tela mostra e só mexe em campos que existem nela. */
-function digitar(campos: readonly Campo[], atual: Rascunho, valores: Objeto): Rascunho {
-  const novo: Objeto = { ...atual };
-  for (const [chave, valor] of Object.entries(valores)) {
-    const campo = campos.find((outro) => outro.chave === chave);
-    if (!campo) throw new Error(`não há o campo ${chave}`);
-    if (campo.tipo === "grupo") {
-      const grupo = (atual[chave] ?? valorInicial(campo)) as Rascunho;
-      novo[chave] = digitar(campo.campos, grupo, valor as Objeto);
-    } else if (campo.tipo === "lista") {
-      novo[chave] = (valor as Objeto[]).map((item) =>
-        digitar(campo.campos, emBranco(campo.campos), item),
-      );
-    } else novo[chave] = valor;
-  }
-  const visiveis = camposVisiveis(campos, novo).map((campo) => campo.chave);
-  for (const chave of Object.keys(valores)) expect(visiveis).toContain(chave);
-  return novo;
-}
-
-function cadastrar(tipo: TipoDaBiblioteca, valores: Objeto) {
-  const { formularioDaBiblioteca, rascunhoDaBiblioteca } = regras.consultas;
-  const rascunho = digitar(formularioDaBiblioteca(tipo), rascunhoDaBiblioteca(tipo), valores);
-  return regras.acoes.cadastrarNaBiblioteca(tipo, rascunho);
-}
-
-function cadastrado(tipo: TipoDaBiblioteca, valores: Objeto): DetalhesDoItem {
-  const resultado = cadastrar(tipo, valores);
-  expect(resultado).toMatchObject({ ok: true });
-  return regras.consultas.itemDaBiblioteca(resultado.ok ? resultado.id : "")!;
-}
+const cadastrar = (tipo: TipoDaBiblioteca, valores: Objeto) => cadastrarEm(regras, tipo, valores);
+const cadastrado = (tipo: TipoDaBiblioteca, valores: Objeto) => cadastradoEm(regras, tipo, valores);
 
 const dadosDe = ({ dados }: DetalhesDoItem) =>
   Object.fromEntries(dados.map(({ rotulo, valor }) => [rotulo, valor]));
@@ -70,26 +37,41 @@ test("há formulário para todos os tipos da Biblioteca", () => {
   }
 });
 
-/** O que está nos dados e o formulário não saberia mostrar. */
-function semCampo(campos: readonly Campo[], valores: Objeto, lugar = ""): string[] {
-  return Object.entries(valores).flatMap(([chave, valor]) => {
+/**
+ * O que está nos dados do item e o formulário não mostra. `valores` é o rascunho dele, que diz
+ * quais campos aparecem e tem os Efeitos na forma que o Mestre preenche.
+ */
+function semCampo(campos: readonly Campo[], dados: Objeto, valores: Objeto, lugar = ""): string[] {
+  const visiveis = camposVisiveis(campos, valores);
+  return Object.entries(dados).flatMap(([chave, valor]) => {
     const aqui = `${lugar}${chave}`;
-    const campo = camposVisiveis(campos, valores).find((outro) => outro.chave === chave);
-    if (!campo) return [aqui];
-    if (campo.tipo === "grupo") return semCampo(campo.campos, valor as Objeto, `${aqui}.`);
+    const campo = visiveis.find((outro) => outro.chave === chave);
+    // A identidade de um recurso, de uma escolha ou de uma opção não é do Mestre.
+    if (!campo) return campos.some((outro) => outro.chave === chave && outro.tipo === "chave") ? [] : [aqui];
+    const dentro = valores[chave];
+    if (campo.tipo === "grupo") {
+      // Uma quantidade ou os usos de uma magia podem ser um valor só nos dados.
+      if (typeof valor !== "object") return camposVisiveis(campo.campos, dentro as Objeto).length > 0 ? [] : [aqui];
+      return semCampo(campo.campos, valor as Objeto, dentro as Objeto, `${aqui}.`);
+    }
     if (campo.tipo === "lista") {
-      return (valor as Objeto[]).flatMap((item) => semCampo(campo.campos, item, `${aqui}.`));
+      return (valor as Objeto[]).flatMap((item, indice) =>
+        semCampo(campo.campos, item, (dentro as Objeto[])[indice]!, `${aqui}.`),
+      );
     }
     if (campo.tipo !== "opcao" && campo.tipo !== "opcoes") return [];
     const aceitos = campo.opcoes.map((opcao): unknown => opcao.valor);
-    return [valor].flat().filter((escolhido) => !aceitos.includes(escolhido)).map((outro) => `${aqui}=${outro}`);
+    return [dentro].flat().filter((escolhido) => !aceitos.includes(escolhido)).map((outro) => `${aqui}=${outro}`);
   });
 }
 
 test("o formulário mostra tudo o que os itens do SRD têm", () => {
-  const faltas = srd.itens.flatMap(({ chave: _, nomeOriginal: __, tipo, ...item }) =>
-    semCampo(regras.consultas.formularioDaBiblioteca(tipo as TipoDaBiblioteca), item, `${tipo}: `),
-  );
+  const faltas = srd.itens.flatMap(({ chave, nomeOriginal: _, tipo, ...item }) => {
+    const copia = regras.acoes.duplicarNaBiblioteca(`${tipo}:${chave}`);
+    const rascunho = regras.consultas.rascunhoDoItem(copia.ok ? copia.id : "")!;
+    const campos = regras.consultas.formularioDaBiblioteca(tipo as TipoDaBiblioteca, rascunho);
+    return semCampo(campos, item, rascunho as Objeto, `${tipo}: `);
+  });
   expect([...new Set(faltas)]).toEqual([]);
 });
 
@@ -336,30 +318,20 @@ describe("cadastrar do zero", () => {
   });
 });
 
-describe("Efeitos", () => {
-  test("o formulário de uma cópia mostra os Efeitos, que não se perdem ao mudar o resto", () => {
-    const copia = regras.acoes.duplicarNaBiblioteca("raca:dwarf");
-    const id = copia.ok ? copia.id : "";
-    const efeitos = () =>
-      regras.consultas.itemDaBiblioteca(id)!.secoes.flatMap((secao) => [
-        ...(secao.efeitos ?? []),
-        ...secao.itens.flatMap((item) => item.efeitos ?? []),
-      ]);
-    const antes = efeitos();
-    expect(antes.length).toBeGreaterThan(0);
-
-    const rascunho = regras.consultas.rascunhoDoItem(id)!;
-    const dados = rascunho.dados as Objeto;
-    const caracteristicas = dados.caracteristicas as Objeto[];
-    const mostrados = [dados, ...caracteristicas].flatMap((onde) =>
-      regras.consultas.efeitosDescritos(onde.efeitos),
-    );
-    expect(mostrados.map((efeito) => efeito.texto).sort()).toEqual(
-      antes.map((efeito) => efeito.texto).sort(),
-    );
-
-    const mudado = { ...rascunho, nome: "Anão do Vale", dados: { ...dados, tamanho: "pequeno" } };
-    expect(regras.acoes.alterarNaBiblioteca(id, mudado)).toEqual({ ok: true });
-    expect(efeitos()).toEqual(antes);
-  });
+test("mudar o resto de uma cópia mantém os Efeitos dela", () => {
+  const copia = regras.acoes.duplicarNaBiblioteca("raca:dwarf");
+  const id = copia.ok ? copia.id : "";
+  const efeitos = () =>
+    regras.consultas.itemDaBiblioteca(id)!.secoes.flatMap((secao) => [
+      ...(secao.efeitos ?? []),
+      ...secao.itens.flatMap((item) => item.efeitos ?? []),
+    ]);
+  const antes = efeitos();
+  expect(antes.length).toBeGreaterThan(0);
+  editar(regras, id, (rascunho) => ({
+    ...rascunho,
+    nome: "Anão do Vale",
+    dados: { ...(rascunho.dados as Objeto), tamanho: "pequeno" },
+  }));
+  expect(efeitos()).toEqual(antes);
 });

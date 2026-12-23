@@ -90,7 +90,7 @@ export type Bonus = { readonly tipo: "bonus"; readonly valor: Quantidade } & (
   | { readonly em: "salvaguarda"; readonly atributo: Atributo | "todas" }
 );
 
-const situacoesDaArmadura = {
+export const situacoesDaArmadura = {
   "com-armadura": "usando armadura",
   "sem-armadura": "sem armadura",
   "sem-armadura-nem-escudo": "sem armadura nem escudo",
@@ -98,7 +98,7 @@ const situacoesDaArmadura = {
 } as const;
 export type SituacaoDaArmadura = keyof typeof situacoesDaArmadura;
 
-const alvosDoBonus = {
+export const alvosDoBonus = {
   armas: "armas",
   "armas-corpo-a-corpo": "armas corpo a corpo",
   "armas-a-distancia": "armas à distância",
@@ -228,7 +228,7 @@ function quantidade(minimo: number, maximo: number, passo = 1): Regra {
       anotar(
         problemas,
         lugar,
-        `deve ser um número ${passo === 1 ? "inteiro" : `múltiplo de ${numero.format(passo)}`} de ${minimo} a ${maximo}, menos 0, ou depender de nivel, proficiencia ou atributo`,
+        `deve ser um número ${passo === 1 ? "inteiro" : `múltiplo de ${numero.format(passo)}`} de ${minimo} a ${maximo}, menos 0, ou depender do nível, da proficiência ou de um atributo`,
       );
     }
   };
@@ -278,7 +278,11 @@ function comAlgum(regra: Regra, campos: readonly string[], problema: string): Re
 }
 
 const comoEConjurada = (regra: Regra) =>
-  comAlgum(regra, ["usos", "preparada"], "não diz como é conjurada: usos ou preparada");
+  comAlgum(
+    regra,
+    ["usos", "preparada"],
+    "não diz como é conjurada: com usos sem gastar espaços ou sempre preparada",
+  );
 
 const camposDeProficiencia = {
   pericias: listaDe(pericias),
@@ -337,35 +341,38 @@ const regraDoEfeito = variante("tipo", {
     },
     opcionais,
   ),
-  escolha: objeto(
-    {
-      tipo: jaConferido,
-      chave,
-      nome: texto,
-      quantidade: inteiro(1, 20),
-      entre: variante("de", {
-        opcoes: objeto({
-          de: jaConferido,
-          opcoes: lista(
-            objeto(
-              { chave, nome: texto },
-              { texto: textoFormatadoComConteudo, efeitos: (...dados) => regraDosEfeitos(...dados) },
+  escolha: comCondicao<Escolha>(
+    objeto(
+      {
+        tipo: jaConferido,
+        chave,
+        nome: texto,
+        quantidade: inteiro(1, 20),
+        entre: variante("de", {
+          opcoes: objeto({
+            de: jaConferido,
+            opcoes: lista(
+              objeto(
+                { chave, nome: texto },
+                { texto: textoFormatadoComConteudo, efeitos: (...dados) => regraDosEfeitos(...dados) },
+              ),
+              { minimo: 1 },
             ),
-            { minimo: 1 },
+          }),
+          pericias: objeto(
+            { de: jaConferido, efeito: umDe(["proficiencia", "especializacao"]) },
+            { pericias: listaDe(pericias) },
           ),
+          magias: comoEConjurada(
+            objeto({ de: jaConferido, classe: chave, nivelDaMagia: inteiro(0, 9) }, formaDeConjurar),
+          ),
+          talentos: objeto({ de: jaConferido }),
+          escolha: objeto({ de: jaConferido, escolha: chave }),
         }),
-        pericias: objeto(
-          { de: jaConferido, efeito: umDe(["proficiencia", "especializacao"]) },
-          { pericias: listaDe(pericias) },
-        ),
-        magias: comoEConjurada(
-          objeto({ de: jaConferido, classe: chave, nivelDaMagia: inteiro(0, 9) }, formaDeConjurar),
-        ),
-        talentos: objeto({ de: jaConferido }),
-        escolha: objeto({ de: jaConferido, escolha: chave }),
-      }),
-    },
-    { ...opcionais, repetir: umDe([true]) },
+      },
+      { ...opcionais, repetir: umDe([true]) },
+    ),
+    problemasDaEscolha,
   ),
 });
 
@@ -377,26 +384,24 @@ export function ehListaDeEfeitos(valor: unknown): valor is readonly Efeito[] {
 
 /** O que só se vê com todos os Efeitos do item: as chaves são o que a Ficha guarda. */
 export function problemasDasEscolhas(efeitos: readonly Efeito[]): string[] {
-  const escolhas = escolhasDe(efeitos);
-  const chaves = escolhas.map((escolha) => escolha.chave);
+  const chaves = escolhasDe(efeitos).map((escolha) => escolha.chave);
+  return repetidos(chaves).map((chave) => `há duas escolhas com a chave "${chave}"`);
+}
+
+function problemasDaEscolha({ nome, quantidade, repetir, entre }: Escolha): string[] {
+  const disponiveis =
+    entre.de === "opcoes"
+      ? entre.opcoes.map((opcao) => opcao.chave)
+      : entre.de === "pericias"
+        ? entre.pericias
+        : undefined;
+  if (!disponiveis) return [];
+  const poucas = !repetir && disponiveis.length < quantidade;
   return [
-    ...repetidos(chaves).map((chave) => `há duas escolhas com a chave "${chave}"`),
-    ...escolhas.flatMap(({ chave, quantidade, repetir, entre }) => {
-      const disponiveis =
-        entre.de === "opcoes"
-          ? entre.opcoes.map((opcao) => opcao.chave)
-          : entre.de === "pericias"
-            ? entre.pericias
-            : undefined;
-      if (!disponiveis) return [];
-      const poucas = !repetir && disponiveis.length < quantidade;
-      return [
-        ...repetidos(disponiveis).map(
-          (opcao) => `a escolha "${chave}" tem duas opções com a chave "${opcao}"`,
-        ),
-        ...(poucas ? [`a escolha "${chave}" tem menos opções do que pede`] : []),
-      ];
-    }),
+    ...repetidos(disponiveis).map(
+      (opcao) => `a escolha “${nome}” tem duas opções com a chave "${opcao}"`,
+    ),
+    ...(poucas ? [`a escolha “${nome}” tem menos opções do que pede`] : []),
   ];
 }
 

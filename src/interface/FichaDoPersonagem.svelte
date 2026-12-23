@@ -46,7 +46,7 @@
       <EstadoAtual {id} estado={ficha.estado} />
       {#if edicao.aberta}
         <EdicaoDoItem
-          campos={ler((consultas) => consultas.formularioDaFicha())}
+          campos={() => ler((consultas) => consultas.formularioDaFicha())}
           salvo={ler((consultas) => consultas.rascunhoDaFicha(id))}
           aoSalvar={(rascunho) => acoes.alterarFichaSimples(id, rascunho)}
           aoConcluir={() => (edicao.aberta = false)}

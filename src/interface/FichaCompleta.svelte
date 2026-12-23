@@ -75,6 +75,26 @@
   </div>
 {/if}
 
+{#if ficha.decisoesSemUso.length > 0}
+  <div class="aviso informacao">
+    <div>
+      <p>Escolhas que não valem mais, porque o item que as pedia mudou:</p>
+      <ul>
+        {#each ficha.decisoesSemUso as { alvo, rotulo, escrito } (alvo)}
+          <li>
+            {rotulo}: <strong>{escrito}</strong>
+            <button
+              type="button"
+              aria-label={`Retirar ${rotulo}`}
+              onclick={() => mudar({ decisoes: [{ ...alvo, opcoes: [] }] })}>Retirar</button
+            >
+          </li>
+        {/each}
+      </ul>
+    </div>
+  </div>
+{/if}
+
 {#if opcoes}
   <div class="escolhas">
     {@render escolha("Raça", opcoes.racas, ficha.escolhas.raca, (raca) => mudar({ raca }))}

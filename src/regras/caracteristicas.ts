@@ -14,6 +14,7 @@ import {
   objeto,
   texto,
   textoFormatadoComConteudo,
+  type Problema,
   type Regra,
 } from "./esquema";
 import type { Campo, Opcao } from "./formulario";
@@ -72,10 +73,12 @@ export function niveisEmOrdem(): Regra {
   );
 }
 
-function problemasDosNiveis({ nivel = 1, efeitos = [] }: CaracteristicaComEfeitos): string[] {
-  return efeitos.some((efeito) => efeito.nivel !== undefined && efeito.nivel < nivel)
-    ? ["tem um Efeito que vale antes do nível dela"]
-    : [];
+function problemasDosNiveis({ nivel = 1, efeitos = [] }: CaracteristicaComEfeitos): Problema[] {
+  return efeitos.flatMap((efeito, indice) =>
+    efeito.nivel !== undefined && efeito.nivel < nivel
+      ? [{ lugar: ["efeitos", indice, "nivel"], texto: "é antes do nível da característica" }]
+      : [],
+  );
 }
 
 export const camposDasCaracteristicas = { caracteristicas: lista(caracteristica) };
@@ -96,17 +99,7 @@ export function objetoComEfeitos(
   );
 }
 
-export const campoDosEfeitos: Campo = {
-  tipo: "efeitos",
-  chave: "efeitos",
-  rotulo: "Efeitos",
-  opcional: true,
-};
-
-const camposDaCaracteristica: readonly Campo[] = [
-  { tipo: "texto-formatado", chave: "texto", rotulo: "Texto" },
-  campoDosEfeitos,
-];
+const textoDaCaracteristica: Campo = { tipo: "texto-formatado", chave: "texto", rotulo: "Texto" };
 const nomeDaCaracteristica: Campo = { tipo: "texto", chave: "nome", rotulo: "Nome" };
 
 export const opcoesDeNivel: readonly Opcao<number>[] = Array.from(
@@ -114,7 +107,7 @@ export const opcoesDeNivel: readonly Opcao<number>[] = Array.from(
   (_, indice) => ({ valor: indice + 1, rotulo: `${indice + 1}º` }),
 );
 
-export function campoDasCaracteristicas(rotulo: string, item: string): Campo {
+export function campoDasCaracteristicas(rotulo: string, item: string, efeitos: Campo): Campo {
   return {
     tipo: "lista",
     chave: "caracteristicas",
@@ -130,13 +123,14 @@ export function campoDasCaracteristicas(rotulo: string, item: string): Campo {
         opcional: true,
         opcoes: opcoesDeNivel,
       },
-      ...camposDaCaracteristica,
+      textoDaCaracteristica,
+      efeitos,
     ],
   };
 }
 
 /** De uma classe ou subclasse. */
-export const campoDasCaracteristicasPorNivel: Campo = {
+export const campoDasCaracteristicasPorNivel = (efeitos: Campo): Campo => ({
   tipo: "lista",
   chave: "caracteristicas",
   rotulo: "Características",
@@ -151,9 +145,10 @@ export const campoDasCaracteristicasPorNivel: Campo = {
       opcional: true,
       opcoes: opcoesDeNivel,
     },
-    ...camposDaCaracteristica,
+    textoDaCaracteristica,
+    efeitos,
   ],
-};
+});
 
 export function secaoDosEfeitos(
   efeitos: readonly Efeito[] | undefined,

@@ -1,4 +1,4 @@
-import { campoDosEfeitos, objetoComEfeitos, secaoDosEfeitos } from "./caracteristicas";
+import { objetoComEfeitos, secaoDosEfeitos } from "./caracteristicas";
 import {
   raridades,
   tiposDeItemMagico,
@@ -41,7 +41,7 @@ export const regraDoItemMagico = objetoComEfeitos(
   },
 );
 
-export const camposDoItemMagico = (citar: ItensParaCitar): readonly Campo[] => [
+export const camposDoItemMagico = (citar: ItensParaCitar, efeitos: Campo): readonly Campo[] => [
   { tipo: "opcao", chave: "tipoDeItem", rotulo: "Tipo", opcoes: opcoesDe(tiposDeItemMagico) },
   {
     tipo: "texto",
@@ -75,7 +75,7 @@ export const camposDoItemMagico = (citar: ItensParaCitar): readonly Campo[] => [
       },
     ],
   },
-  campoDosEfeitos,
+  efeitos,
 ];
 
 export function resumirItemMagico({ tipoDeItem, raridade }: DadosDeItemMagico): string {

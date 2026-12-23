@@ -389,7 +389,12 @@ function decidir(
   const alvo = { origem, chave, nivel, vez, ...(linha !== undefined && { linha }) };
   const { escolhas } = reunirEfeitos(ficha, acharItens(ficha, biblioteca), biblioteca);
   const escolha = escolhas.find((outra) => ehOAlvo(outra.alvo, alvo));
-  if (!escolha) return semEssaEscolha;
+  if (!escolha) {
+    // Uma que nenhum item pede mais só pode ser retirada.
+    const outras = ficha.decisoes.filter((outra) => !ehOAlvo(outra, alvo));
+    const retira = opcoes.length === 0 && outras.length < ficha.decisoes.length;
+    return retira ? { ok: true, ficha: { ...ficha, decisoes: outras } } : semEssaEscolha;
+  }
   const { quantidade, nome } = escolha.escolha;
   if (opcoes.length > quantidade) {
     return falha("dados-invalidos", `A escolha “${nome}” pede ${quantidade}.`);
