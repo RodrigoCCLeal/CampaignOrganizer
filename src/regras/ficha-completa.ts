@@ -14,6 +14,12 @@ import {
   type LinhaDoInventario,
   type Moedas,
 } from "./inventario";
+import {
+  mudarMagias,
+  regraDasMagias,
+  type MagiaEscolhida,
+  type MudancaDasMagias,
+} from "./magias-da-ficha";
 import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "./dnd5e";
 import { estadoInicial, regraDoEstado, type EstadoAtual } from "./estado-atual";
 import type { Nomear } from "./efeitos";
@@ -70,6 +76,8 @@ export interface FichaCompleta {
   readonly atributos: Readonly<Record<Atributo, number | null>>;
   /** Também as que o Personagem não tem mais, porque voltam a valer com o nível ou a classe. */
   readonly decisoes: readonly Decisao[];
+  /** Também as que não são da classe ou do nível de agora. Na ordem em que foram postas. */
+  readonly magias: readonly MagiaEscolhida[];
   /** Na ordem em que foi posto. */
   readonly inventario: readonly LinhaDoInventario[];
   readonly moedas: Moedas;
@@ -87,6 +95,7 @@ export const fichaEmBranco: FichaCompleta = {
   nivel: null,
   atributos: { for: null, des: null, con: null, int: null, sab: null, car: null },
   decisoes: [],
+  magias: [],
   inventario: [],
   moedas: semMoedas,
   fixados: {},
@@ -105,6 +114,7 @@ export interface MudancaDaFichaCompleta
    * faz surgir a seguinte.
    */
   readonly decisoes?: readonly Decisao[];
+  readonly magias?: MudancaDasMagias;
   /** Pela `chave` de cada valor. `null` o volta ao cálculo. */
   readonly fixados?: Readonly<Record<string, number | null>>;
 }
@@ -163,6 +173,7 @@ const regraDaFichaCompleta = objeto({
         ? []
         : ["não pode repetir uma escolha"],
   ),
+  magias: regraDasMagias,
   inventario: regraDoInventario,
   moedas: regraDasMoedas,
   fixados: regraDosFixados,
@@ -271,12 +282,13 @@ export function ehDaRaca({ dados }: ItemDoTipo<"sub-raca">, raca: string | null)
 
 /** Os itens da Biblioteca que a Ficha guarda, também os que só voltam a valer com outra classe. */
 export function linksDaFicha(ficha: FichaCompleta): string[] {
-  const { raca, subRaca, classe, subclasses, antecedente, decisoes, inventario } = ficha;
+  const { raca, subRaca, classe, subclasses, antecedente, decisoes, magias, inventario } = ficha;
   const escolhidos = decisoes
     .flatMap(({ opcoes }) => opcoes)
     .filter((opcao) => opcao !== null && ehDaBiblioteca(opcao));
   return [
     ...[raca, subRaca, classe, antecedente, ...Object.values(subclasses), ...escolhidos],
+    ...magias.map(({ magia }) => magia),
     ...linksDoInventario(inventario),
   ].filter((id) => id !== null);
 }
@@ -288,7 +300,15 @@ export function mudarFichaCompleta(
   mudanca: MudancaDaFichaCompleta,
   biblioteca: BibliotecaDaFicha,
 ): FichaMudada {
-  const { subclasse, decisoes = [], atributos: digitados, moedas, fixados = {}, ...outras } = mudanca;
+  const {
+    subclasse,
+    decisoes = [],
+    atributos: digitados,
+    magias = {},
+    moedas,
+    fixados = {},
+    ...outras
+  } = mudanca;
   const nova = {
     ...ficha,
     ...outras,
@@ -332,6 +352,7 @@ export function mudarFichaCompleta(
     if (!mudada.ok) break;
     mudada = decidir(mudada.ficha, decisao, biblioteca);
   }
+  if (mudada.ok) mudada = mudarMagias(mudada.ficha, magias, biblioteca);
   return mudada.ok ? fixarValores(mudada.ficha, fixados, biblioteca) : mudada;
 }
 

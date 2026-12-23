@@ -37,7 +37,9 @@ import {
 import type { EncontroDescrito } from "./descricao-do-encontro";
 import { opcoesDeCondicao, type MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
+import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
 import type { MudancaDaFichaCompleta } from "./ficha-completa";
+import { opcoesDeNivelDeMagia } from "./magia";
 import {
   vaiNoInventario,
   type MudancaNoInventario,
@@ -172,6 +174,16 @@ export type { AlvoDaDecisao, Decisao, GrupoDeTextos, TextoDaFicha } from "./efei
 export type { MudancaDaFichaCompleta } from "./ficha-completa";
 export type { AtaqueDaFicha, DanoDaFicha } from "./ataques";
 export type { MudancaNoInventario, NovoItemDoInventario } from "./inventario";
+export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./conjuracao";
+export type {
+  FiltroDeMagias,
+  GrupoDeMagias,
+  LimiteDescrito,
+  MagiaDescrita,
+  MagiaParaAFicha,
+  MagiasDescritas,
+} from "./descricao-das-magias";
+export type { MudancaDasMagias } from "./magias-da-ficha";
 export type { InventarioDescrito, LinhaDescrita } from "./descricao-do-inventario";
 export type { FichaSimplesDescrita } from "./ficha-simples";
 export {
@@ -412,6 +424,13 @@ export interface Consultas {
   ficha(id: string): FichaDescrita | null;
   /** O que oferecer em cada escolha; `null` se o Personagem não usa uma Ficha completa. */
   opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null;
+  /** Os níveis para o filtro de `magiasParaAFicha`. */
+  niveisDeMagia(): readonly Opcao<number>[];
+  /**
+   * Só as da lista da classe, a não ser que o filtro peça as outras ou que ele não conjure. Vazia sem uma
+   * Ficha completa.
+   */
+  magiasParaAFicha(id: string, filtro?: FiltroDeMagias): readonly MagiaParaAFicha[];
   /** Como `sugestoesDeLink`, só com os equipamentos e os itens mágicos da Biblioteca. */
   sugestoesParaInventario(busca: string): readonly ItemParaLigar[];
   /** O que pedir em uma Ficha simples, como `formularioDaBiblioteca`. */
@@ -672,6 +691,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagem: (id) => personagens.achar(id),
       ficha: (id) => personagens.ficha(id),
       opcoesDaFichaCompleta: (id) => personagens.opcoesDaFichaCompleta(id),
+      niveisDeMagia: () => opcoesDeNivelDeMagia,
+      magiasParaAFicha: (id, filtro = {}) => personagens.procurarMagias(id, filtro),
       formularioDaFicha: () => camposDaFichaSimples,
       rascunhoDaFicha: (id) => personagens.rascunhoDaFicha(id),
       condicoes: () => opcoesDeCondicao,

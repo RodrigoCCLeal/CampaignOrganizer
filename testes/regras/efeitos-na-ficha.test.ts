@@ -349,9 +349,9 @@ describe("cada tipo de Efeito", () => {
       { tipo: "magia", magia: "ausente", usos: { quantidade: 1, recupera: "longo" }, preparada: true, nivel: 3 },
     ]);
     const luz = { id: "magia:magic-missile", nome: "Mísseis Mágicos", forma: "à vontade, com Sabedoria", origem: "Treino" };
-    expect(ficha(id).magias).toEqual([luz]);
+    expect(ficha(id).magiasConcedidas).toEqual([luz]);
     mudar(id, { nivel: 3 });
-    expect(ficha(id).magias).toEqual([
+    expect(ficha(id).magiasConcedidas).toEqual([
       luz,
       {
         id: null,
@@ -757,7 +757,7 @@ describe("o guerreiro Campeão e a maga elfa", () => {
     expect(oferecidas(id, "cantrip")).toEqual([["Raio de Fogo"]]);
     decidir(id, "cantrip", ["magia:fire-bolt"]);
     decidir(id, "skills", ["arcanismo", "investigacao"]);
-    expect(ficha(id).magias).toEqual([
+    expect(ficha(id).magiasConcedidas).toEqual([
       {
         id: "magia:fire-bolt",
         nome: "Raio de Fogo",
@@ -771,7 +771,10 @@ describe("o guerreiro Campeão e a maga elfa", () => {
     expect(ficha(id).recursos.map(({ nome, recupera }) => `${nome}, ${recupera}`)).toEqual([
       "Recuperação Arcana, descanso longo",
     ]);
-    expect(ficha(id).pendencias).toEqual([]);
+    expect(ficha(id).pendencias).toEqual([
+      "Mago, Truques conhecidos: falta escolher 3.",
+      "Mago, Magias no grimório: falta escolher 6.",
+    ]);
   });
 
   test("no 20º nível: cinco aumentos, magias dominadas e assinaturas", () => {
@@ -788,15 +791,15 @@ describe("o guerreiro Campeão e a maga elfa", () => {
     ]);
     // 6 + 3 no 1º nível e 19 × (4 + 3).
     expect(escrito(id, "pv")).toBe("142");
-    expect(ficha(id).magias.map(({ nome, forma }) => `${nome}, ${forma}`)).toEqual([
+    expect(ficha(id).magiasConcedidas.map(({ nome, forma }) => `${nome}, ${forma}`)).toEqual([
       "Mísseis Mágicos, à vontade",
       "Passo Nebuloso, à vontade",
       "Bola de Fogo, 1 uso por descanso curto ou longo sem gastar espaço, sempre preparada",
     ]);
     mudar(id, { nivel: 17 });
-    expect(ficha(id).magias).toEqual([]);
+    expect(ficha(id).magiasConcedidas).toEqual([]);
     mudar(id, { nivel: 18 });
-    expect(ficha(id).magias).toHaveLength(2);
+    expect(ficha(id).magiasConcedidas).toHaveLength(2);
   });
 });
 

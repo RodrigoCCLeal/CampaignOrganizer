@@ -1,6 +1,6 @@
 # 24: Magias na Ficha
 
-Status: ready-for-agent
+Status: done
 Blocked by: 21
 
 Spec: `.scratch/campaign-organizer/spec.md` (histórias 37)
@@ -15,8 +15,8 @@ O Mestre escolhe as magias do Personagem e vê CD, ataque de magia e espaços.
 
 ## Critérios de aceite
 
-- [ ] CD, ataque de magia e espaços são calculados por classe e nível, inclusive a magia de pacto
-- [ ] Magias conhecidas e preparadas têm o limite indicado, sem bloqueio
-- [ ] Magias concedidas por Efeitos aparecem separadas
-- [ ] Clicar em uma magia mostra o texto na barra lateral
-- [ ] Testes pela interface pública cobrem conjurador completo, meio conjurador e pacto
+- [x] CD, ataque de magia e espaços são calculados por classe e nível, inclusive a magia de pacto
+- [x] Magias conhecidas e preparadas têm o limite indicado, sem bloqueio
+- [x] Magias concedidas por Efeitos aparecem separadas
+- [x] Clicar em uma magia mostra o texto na barra lateral
+- [x] Testes pela interface pública cobrem conjurador completo, meio conjurador e pacto

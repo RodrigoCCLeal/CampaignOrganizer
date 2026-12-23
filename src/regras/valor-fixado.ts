@@ -22,6 +22,10 @@ const unicos: Readonly<Record<string, Regra>> = {
   pv: aPartirDeZero,
   ca: aPartirDeZero,
   iniciativa: comOuSemSinal,
+  truques: aPartirDeZero,
+  "magias-conhecidas": aPartirDeZero,
+  "magias-no-grimorio": aPartirDeZero,
+  "magias-preparadas": aPartirDeZero,
 };
 
 /** Os que são um por atributo, perícia etc., com o nome da família antes de ":" na chave. */
@@ -34,6 +38,9 @@ const familias: Readonly<Record<string, { readonly regra: Regra; readonly tem: (
   ataque: { regra: comOuSemSinal, tem: ehDeUmAtaque },
   dano: { regra: comOuSemSinal, tem: ehDeUmAtaque },
   "dano-duas-maos": { regra: comOuSemSinal, tem: ehIdDeLinha },
+  "cd-de-magia": { regra: aPartirDeZero, tem: entre(atributos) },
+  "ataque-de-magia": { regra: comOuSemSinal, tem: entre(atributos) },
+  espacos: { regra: aPartirDeZero, tem: (nome) => /^[1-9]$/.test(nome) },
   recurso: { regra: aPartirDeZero, tem: (nome) => problemasDe(regraDaChave, nome).length === 0 },
 };
 

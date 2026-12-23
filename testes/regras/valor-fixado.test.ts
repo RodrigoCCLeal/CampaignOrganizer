@@ -398,7 +398,7 @@ describe("guardar", () => {
     const antes = ficha(id);
     await reabrir();
     expect(ficha(id)).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(9);
+    expect(arquivo().versaoDoFormato).toBe(10);
     expect(arquivo().personagens[0].fichaCompleta.fixados).toEqual({ ca: 17, "modificador:des": -1 });
     fixar(id, { ca: null });
     await reabrir();
@@ -412,7 +412,7 @@ describe("guardar", () => {
     const versao7 = arquivo();
     versao7.versaoDoFormato = 7;
     const [personagem] = versao7.personagens;
-    delete personagem.fichaCompleta.fixados;
+    for (const novo of ["fixados", "inventario", "moedas", "magias"]) delete personagem.fichaCompleta[novo];
     versao7.personagens.push({ ...personagem, id: "s", fichaCompleta: null });
     const excluido = { ...personagem, id: "x", nome: "Izek" };
     versao7.lixeira = [{ excluidoEm: "2026-01-02T10:00:00.000Z", item: excluido }];
@@ -422,7 +422,7 @@ describe("guardar", () => {
     expect(regras.acoes.restaurar("x")).toEqual({ ok: true });
     await reabrir();
     expect(ficha("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(9);
+    expect(arquivo().versaoDoFormato).toBe(10);
   });
 
   test.each<[string, unknown]>([

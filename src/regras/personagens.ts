@@ -6,6 +6,11 @@ import {
   type FichaCompletaDescrita,
   type OpcoesDaFicha,
 } from "./descricao-da-ficha";
+import {
+  procurarMagias,
+  type FiltroDeMagias,
+  type MagiaParaAFicha,
+} from "./descricao-das-magias";
 import { mudarEstado, type MudancaDoEstado } from "./estado-atual";
 import {
   fichaEmBranco,
@@ -162,6 +167,11 @@ export class Personagens {
   opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null {
     const achado = this.#comFichaCompleta(id);
     return achado.ok ? opcoesDaFicha(achado.ficha, this.#biblioteca) : null;
+  }
+
+  procurarMagias(id: string, filtro: FiltroDeMagias): readonly MagiaParaAFicha[] {
+    const achado = this.#comFichaCompleta(id);
+    return achado.ok ? procurarMagias(achado.ficha, filtro, this.#biblioteca) : [];
   }
 
   criar({ tipo, nome, anotacoes = [], ficha }: NovoPersonagem): ResultadoDaCriacao {

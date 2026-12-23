@@ -3,6 +3,7 @@ import {
   todasAsPericias,
   todosOsValores,
   valoresDaArmadura,
+  valoresDaSubclasse,
   valoresQueMuda,
   type ValorDaFicha,
   type ValoresDaFicha,
@@ -11,7 +12,9 @@ import type { AtaqueDaFicha } from "./ataques";
 import { opcoesDeNivel } from "./caracteristicas";
 import { escreverMetros } from "./deslocamento";
 import { atributos, comSinal, deslocamentos, type ModoDeDeslocamento, type Pericia } from "./dnd5e";
+import { rotuloDaConjuracao, type EspacosDaFicha } from "./conjuracao";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
+import { descreverMagias, type MagiasDescritas } from "./descricao-das-magias";
 import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
 import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
 import {
@@ -72,6 +75,7 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   readonly ausentes: readonly string[];
   /** Os guardados de valores que ele não tem agora, como os usos de um recurso que perdeu. */
   readonly fixadosSemUso: readonly FixadoSemUso[];
+  readonly magias: MagiasDescritas;
   readonly inventario: InventarioDescrito;
   readonly estado: EstadoDescrito;
 }
@@ -154,9 +158,12 @@ export function descreverFichaCompleta(
           : [],
     })),
   ]);
+  const { magias, pendencias: dasMagias } = descreverMagias(ficha, montada, valores, biblioteca);
   const subclasse = subclasseEscolhida(ficha);
   // Algo ainda por escolher, ou ausente, pode dar uma proficiência que parece faltar.
-  const sabeAsProficiencias = ![...faltas, ...ausentes].some(({ muda }) => muda === todosOsValores);
+  const sabeAsProficiencias = ![...faltas, ...ausentes].some(({ muda }) =>
+    todosOsValores.every((valor) => muda.includes(valor)),
+  );
   return {
     tipo: "completa",
     simplesGuardada,
@@ -177,6 +184,7 @@ export function descreverFichaCompleta(
         ? [`Preencha os atributos: ${semValor.map((atributo) => atributos[atributo]).join(", ")}.`]
         : []),
       ...abertas.map(({ origem, faltam }) => `${origem}: falta escolher ${faltam}.`),
+      ...dasMagias,
     ],
     ausentes: semRepetir(
       ausentes.map(
@@ -187,12 +195,13 @@ export function descreverFichaCompleta(
     ...valores,
     caracteristicas,
     fixadosSemUso: descreverFixadosSemUso(ficha, valores, biblioteca),
+    magias,
     inventario: descreverInventario(ficha, montada, valores, sabeAsProficiencias, biblioteca),
     estado: descreverEstado(estado, valores.pv.valor),
   };
 }
 
-/** Só um deslocamento, um recurso e os de uma arma podem deixar de existir: os outros toda Ficha tem. */
+/** Só os destas famílias podem deixar de existir: os outros toda Ficha tem. */
 function descreverFixadosSemUso(
   { fixados, inventario }: FichaCompleta,
   valores: ValoresDaFicha,
@@ -213,6 +222,11 @@ function descreverFixadosSemUso(
         const arma = linha ? nomeDaLinha(linha, biblioteca) : nome;
         const rotulo = rotulosDaLinha[familia as keyof typeof rotulosDaLinha](arma);
         return { chave, rotulo, escrito: comSinal(valor) };
+      }
+      const daConjuracao = rotuloDaConjuracao(chave);
+      if (daConjuracao !== null) {
+        const escrito = familia === "ataque-de-magia" ? comSinal(valor) : String(valor);
+        return { chave, rotulo: daConjuracao, escrito };
       }
       return { chave, rotulo: `Usos de ${nomeDoRecurso(nome, biblioteca) ?? nome}`, escrito: String(valor) };
     });
@@ -241,11 +255,11 @@ function acharFaltas(
     ...(ficha.raca === null ? ["a raça"] : []),
     ...(faltaSubRaca ? ["a sub-raça"] : []),
     ...(ficha.classe === null ? ["a classe"] : []),
-    ...(faltaSubclasse ? [`a subclasse (${daClasse.nome})`] : []),
     ...(ficha.nivel === null ? ["o nível"] : []),
   ];
   return [
     ...faltas.map((qual) => ({ qual, muda: todosOsValores })),
+    ...(faltaSubclasse ? [{ qual: `a subclasse (${daClasse.nome})`, muda: valoresDaSubclasse }] : []),
     // Nas regras, um antecedente só muda perícias: os outros valores não ficam parciais por ele.
     ...(ficha.antecedente === null ? [{ qual: "o antecedente", muda: todasAsPericias }] : []),
     ...ficha.inventario.flatMap((linha) => {
@@ -265,17 +279,18 @@ function acharAusentes(
   biblioteca: BibliotecaDaFicha,
 ): { readonly qual: string; readonly nome: string; readonly muda: readonly string[] }[] {
   const itens = [
-    { qual: "A raça escolhida", id: ficha.raca },
-    { qual: "A sub-raça escolhida", id: ficha.subRaca },
-    { qual: "A classe escolhida", id: ficha.classe },
+    { qual: "A raça escolhida", id: ficha.raca, muda: todosOsValores },
+    { qual: "A sub-raça escolhida", id: ficha.subRaca, muda: todosOsValores },
+    { qual: "A classe escolhida", id: ficha.classe, muda: todosOsValores },
     {
       qual: "A subclasse escolhida",
       id: jaEscolheSubclasse(ficha, classe) ? subclasseEscolhida(ficha) : null,
+      muda: valoresDaSubclasse,
     },
-    { qual: "O antecedente escolhido", id: ficha.antecedente },
-  ].flatMap(({ qual, id }) =>
+    { qual: "O antecedente escolhido", id: ficha.antecedente, muda: todosOsValores },
+  ].flatMap(({ qual, id, muda }) =>
     id !== null && estaAusente(id, biblioteca)
-      ? [{ qual, nome: biblioteca.nomeDoLink(id), muda: todosOsValores }]
+      ? [{ qual, nome: biblioteca.nomeDoLink(id), muda }]
       : [],
   );
   const dasEscolhas = escolhas.flatMap((escolha) => {
@@ -405,12 +420,20 @@ function resumirAtaque({ nome, ataque, danos }: AtaqueDaFicha): DadoDoResumo[] {
   return [{ rotulo: nome, valor: comObservacao(valor, observacoes.join("; ") || undefined) }];
 }
 
+function resumirEspacos(espacos: readonly EspacosDaFicha[]): DadoDoResumo[] {
+  if (espacos.length === 0) return [];
+  const valor = espacos
+    .map(({ nivel, total }) => `${nivel}º nível, ${comObservacao(total.escrito, observar(total))}`)
+    .join("; ");
+  return [{ rotulo: "Espaços de magia", valor }];
+}
+
 /** O que consultar no meio da mesa. O que ainda não dá para calcular não aparece. */
 export function resumirFichaCompleta(
   ficha: FichaCompleta,
   biblioteca: BibliotecaDaFicha,
 ): Pick<ConteudoDoResumo, "descricao" | "dados"> {
-  const { descricao, ca, pv, iniciativa, ataques } = descreverFichaCompleta(ficha, biblioteca, false);
+  const { descricao, ca, pv, iniciativa, ataques, conjuracao } = descreverFichaCompleta(ficha, biblioteca, false);
   const escrever = (valor: ValorDaFicha) =>
     valor.valor === null
       ? []
@@ -422,6 +445,8 @@ export function resumirFichaCompleta(
       ...escreverEstado(ficha.estado, pv.valor, pv.valor === null ? undefined : observar(pv)),
       ...escrever(iniciativa),
       ...ataques.flatMap((ataque) => (ataque.id === DESARMADO ? [] : resumirAtaque(ataque))),
+      ...conjuracao.habilidades.flatMap(({ cd, ataque }) => [...escrever(cd), ...escrever(ataque)]),
+      ...resumirEspacos(conjuracao.espacos),
     ],
   };
 }

@@ -1,4 +1,5 @@
 import { calcularAtaques, entraEmAlgumAtaque, type AtaqueDaFicha } from "./ataques";
+import { acharConjuracao, calcularConjuracao, type ConjuracaoDaFicha } from "./conjuracao";
 import { escreverMetros } from "./deslocamento";
 import {
   armaduras,
@@ -90,7 +91,9 @@ export interface ValoresDaFicha {
   readonly deslocamentos: readonly ValorDaFicha[];
   readonly recursos: readonly RecursoDaFicha[];
   readonly ataques: readonly AtaqueDaFicha[];
-  readonly magias: readonly MagiaConcedidaNaFicha[];
+  readonly conjuracao: ConjuracaoDaFicha;
+  /** À parte das que o Mestre escolhe para a classe. */
+  readonly magiasConcedidas: readonly MagiaConcedidaNaFicha[];
   /** O que o Personagem tem e não é um número dele. Só as que têm algo. */
   readonly listas: readonly ListaDaFicha[];
   readonly foraDoCalculo: readonly EfeitoForaDoCalculo[];
@@ -140,9 +143,13 @@ export const todosOsValores: readonly string[] = [
 /** Os que mudam conforme a armadura ou o escudo que ele usa. */
 export const valoresDaArmadura: readonly string[] = ["ca", "pericia:furtividade", ...todosOsDeslocamentos];
 
+/** Uma subclasse também pode trazer outra conjuração, com outros espaços e limites. */
+export const valoresDaSubclasse: readonly string[] = [...todosOsValores, "conjuracao"];
+
 /** Todos, um a um, sem os agrupar. */
 export function listarValores(valores: ValoresDaFicha): ValorDaFicha[] {
-  const { atributos, pericias, proficiencia, pv, ca, iniciativa, deslocamentos, recursos, ataques } = valores;
+  const { atributos, pericias, proficiencia, pv, ca, iniciativa, deslocamentos, recursos, ataques, conjuracao } =
+    valores;
   return [
     ...atributos.flatMap(({ valor, modificador, salvaguarda }) => [valor, modificador, salvaguarda]),
     ...pericias,
@@ -153,6 +160,9 @@ export function listarValores(valores: ValoresDaFicha): ValorDaFicha[] {
     ...deslocamentos,
     ...recursos.map(({ usos }) => usos),
     ...ataques.flatMap(({ ataque, danos }) => [ataque, ...danos.map(({ valor }) => valor)]),
+    ...conjuracao.habilidades.flatMap(({ cd, ataque }) => [cd, ataque]),
+    ...conjuracao.espacos.map(({ total }) => total),
+    ...conjuracao.limites.map(({ maximo }) => maximo),
   ];
 }
 
@@ -211,10 +221,11 @@ export interface Contas {
 /** Das escolhas e dos Efeitos que já valem aos valores. */
 export function calcularFicha(
   { nivel, atributos: digitados, fixados }: FichaCompleta,
-  { raca, classe }: ItensDaFicha,
+  itens: ItensDaFicha,
   { efeitos, emUso, incertezas }: Base,
   { nomear, conteudo }: Pick<BibliotecaDaFicha, "nomear" | "conteudo">,
 ): ValoresDaFicha {
+  const { raca, classe } = itens;
   /** O fixado, se houver, já entra aqui no lugar do calculado: é ele que os outros valores usam. */
   const somar: Contas["somar"] = (chave, rotulo, escrever, termos, ressalvas = [], situacionais = []) => {
     const calculado = calcular(escrever, termos, ressalvas);
@@ -321,6 +332,9 @@ export function calcularFicha(
     return citarFixado({ ...termoDe(modificador), fixado: termoDe(valor).fixado }, modificador.rotulo);
   }
 
+  const contas: Contas = { somar, comProficiencia, somarBonus, lembrar, modificadorDe, ressalvasDe };
+  const conjuracao = calcularConjuracao(acharConjuracao(itens, nivel), nivel, efeitos, contas);
+
   return {
     atributos: semSalvaguardas.map((calculado) => {
       const { atributo, nome } = calculado;
@@ -381,15 +395,9 @@ export function calcularFicha(
     ),
     deslocamentos: calcularDeslocamentos(),
     recursos: calcularRecursos(),
-    ataques: calcularAtaques(emUso, efeitos, {
-      somar,
-      comProficiencia,
-      somarBonus,
-      lembrar,
-      modificadorDe,
-      ressalvasDe,
-    }),
-    magias: efeitos.flatMap(({ efeito, origem }) => {
+    ataques: calcularAtaques(emUso, efeitos, contas),
+    conjuracao,
+    magiasConcedidas: efeitos.flatMap(({ efeito, origem }) => {
       if (efeito.tipo !== "magia") return [];
       const id = idNaBiblioteca({ tipo: "magia", chave: efeito.magia });
       return [
@@ -401,7 +409,7 @@ export function calcularFicha(
         },
       ];
     }),
-    listas: listar(efeitos, emUso, nomear),
+    listas: listar(efeitos, emUso, conjuracao.habilidades.length > 0, nomear),
     foraDoCalculo: foraDoCalculo.map(({ origem, texto }) => ({ origem, texto })),
   };
 
@@ -526,7 +534,12 @@ function dependeDeAtributo(valor: Quantidade): boolean {
   return typeof valor === "object" && Object.hasOwn(atributos, valor.de);
 }
 
-function listar(efeitos: readonly EfeitoDaFicha[], emUso: EmUso, nomear: Nomear): ListaDaFicha[] {
+function listar(
+  efeitos: readonly EfeitoDaFicha[],
+  emUso: EmUso,
+  conjura: boolean,
+  nomear: Nomear,
+): ListaDaFicha[] {
   /** Com mais de uma forma de tirar nomes de um Efeito, os da primeira vêm antes. */
   const montar = (
     titulo: string,
@@ -566,10 +579,11 @@ function listar(efeitos: readonly EfeitoDaFicha[], emUso: EmUso, nomear: Nomear)
           )
         : [],
     ),
-    // Só os que ainda não aparecem em um ataque, como os de magias ou de armas que ele não empunha.
+    // Só os que ainda não aparecem em um ataque, como os de armas que ele não empunha.
     ...montar("Bônus em ataques e dano", (efeito, daFicha) =>
       efeito.tipo === "bonus" &&
       (efeito.em === "ataque" || efeito.em === "dano") &&
+      !(conjura && efeito.em === "ataque" && efeito.com === "magias") &&
       !entraEmAlgumAtaque(daFicha, emUso)
         ? [escreverEfeito(efeito, nomear)]
         : [],

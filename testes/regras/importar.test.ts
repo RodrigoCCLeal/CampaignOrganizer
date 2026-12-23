@@ -48,7 +48,7 @@ function idDe(criacao: ResultadoDaCriacao): string {
   return criacao.id;
 }
 
-type TipoCadastrado = "talento" | "classe" | "subclasse" | "equipamento" | "item-magico";
+type TipoCadastrado = "talento" | "classe" | "subclasse" | "equipamento" | "item-magico" | "magia";
 
 function preencher(regras: ModuloDeRegras, tipo: TipoCadastrado, nome: string, dados: Objeto) {
   const emBranco = regras.consultas.rascunhoDaBiblioteca(tipo);
@@ -827,5 +827,71 @@ describe("o inventário de um Personagem", () => {
     const { inventario } = regras.consultas.personagem(pc)!.fichaCompleta!;
     const citados = inventario.flatMap(({ item, base }) => [item, base]);
     for (const id of Object.values(proprios)) expect(citados).not.toContain(id);
+  });
+});
+
+describe("as magias de um Personagem", () => {
+  let pc: string;
+  let propria: string;
+
+  beforeEach(async () => {
+    propria = cadastrar(feita, "magia", "Névoa de Barovia", {
+      nivel: 1,
+      escola: "evocacao",
+      tempoDeConjuracao: "1 ação",
+      alcance: "Toque",
+      duracao: "Instantânea",
+      componentes: { verbal: true, somatico: false, material: "" },
+      classes: ["wizard"],
+    });
+    pc = idDe(feita.acoes.criarPersonagem({ tipo: "pc", nome: "Ezmerelda" }));
+    const mudanca = {
+      classe: "classe:wizard",
+      nivel: 1,
+      atributos: { for: 8, des: 14, con: 12, int: 16, sab: 10, car: 10 },
+      magias: {
+        [propria]: { preparada: true },
+        "magia:magic-missile": {},
+        "magia:fire-bolt": {},
+      },
+      fixados: { "cd-de-magia:int": 15, "espacos:1": 3 },
+    };
+    expect(feita.acoes.alterarFichaCompleta(pc, mudanca)).toEqual({ ok: true });
+    await exportar();
+  });
+
+  /** O que a tela mostra e depende das magias. */
+  function conferir(regras: ModuloDeRegras, copia = ""): void {
+    const { magias, conjuracao } = fichaCompletaDe(regras, pc);
+    expect(
+      magias.grupos.map(({ titulo, itens }) => [titulo, itens.map(({ nome, preparada }) => [nome, preparada])]),
+    ).toEqual([
+      ["Truques", [["Raio de Fogo", null]]],
+      ["1º nível", [["Mísseis Mágicos", false], [`Névoa de Barovia${copia}`, true]]],
+    ]);
+    expect(magias.limites.map(({ usadas }) => usadas)).toEqual([1, 2, 1]);
+    expect(conjuracao.habilidades[0]!.cd.escrito).toBe("15");
+    expect(conjuracao.espacos[0]!.total.escrito).toBe("3");
+  }
+
+  test("chegam inteiras a outro computador, com a de Conteúdo próprio", async () => {
+    conferir(feita);
+    const regras = await abrir(disco, [srd, talentos]);
+    expect(await importar(regras, paraNova)).toEqual({ ok: true });
+    conferir(regras);
+    expect(regras.consultas.personagem(pc)).toEqual(feita.consultas.personagem(pc));
+    expect(regras.consultas.itemDaBiblioteca(propria)).toEqual(feita.consultas.itemDaBiblioteca(propria));
+    const reaberto = await abrir(disco, [srd, talentos]);
+    expect(await reaberto.acoes.abrirCampanha(NOVA)).toEqual({ ok: true });
+    conferir(reaberto);
+  });
+
+  test("ao ficar com os dois Conteúdos próprios, a magia leva à do arquivo", async () => {
+    disco.colocar("dados", PROPRIO, origem.conteudo("dados", PROPRIO)!);
+    const regras = await abrir(disco, [srd, talentos]);
+    const rascunho = { ...regras.consultas.rascunhoDoItem(propria)!, texto: [paragrafo("Mudou.")] };
+    expect(regras.acoes.alterarNaBiblioteca(propria, rascunho)).toEqual({ ok: true });
+    expect(await importar(regras, { ...paraNova, conteudoDiferente: "manter-os-dois" })).toEqual({ ok: true });
+    conferir(regras, " (cópia)");
   });
 });

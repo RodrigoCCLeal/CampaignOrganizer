@@ -2,7 +2,7 @@ import { escolasDeMagia, type EscolaDeMagia } from "./dnd5e";
 import { chave, inteiro, lista, logico, objeto, texto, umDe } from "./esquema";
 import type { Nomear } from "./efeitos";
 import { maiuscula } from "./escrita";
-import { opcoesDe, type Campo } from "./formulario";
+import { opcoesDe, type Campo, type Opcao } from "./formulario";
 import type { ConteudoDoItem, ItensParaCitar } from "./tipos-da-biblioteca";
 
 export interface DadosDeMagia {
@@ -37,15 +37,17 @@ export const regraDaMagia = objeto({
   classes: lista(chave),
 });
 
+export const opcoesDeNivelDeMagia: readonly Opcao<number>[] = Array.from({ length: 10 }, (_, nivel) => ({
+  valor: nivel,
+  rotulo: escreverNivelDaMagia(nivel),
+}));
+
 export const camposDaMagia = (citar: ItensParaCitar): readonly Campo[] => [
   {
     tipo: "opcao",
     chave: "nivel",
     rotulo: "Nível",
-    opcoes: Array.from({ length: 10 }, (_, nivel) => ({
-      valor: nivel,
-      rotulo: escreverNivelDaMagia(nivel),
-    })),
+    opcoes: opcoesDeNivelDeMagia,
   },
   {
     tipo: "opcao",

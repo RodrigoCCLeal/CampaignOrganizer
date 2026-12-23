@@ -6,6 +6,7 @@
   import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import EstadoAtual from "./EstadoAtual.svelte";
   import InventarioDaFicha from "./InventarioDaFicha.svelte";
+  import MagiasDaFicha from "./MagiasDaFicha.svelte";
   import { obterRegras } from "./regras";
   import ValorCalculado from "./ValorCalculado.svelte";
 
@@ -151,6 +152,11 @@
   </div>
 </section>
 
+<section aria-labelledby={`${base}-magias`}>
+  <h3 id={`${base}-magias`}>Magias</h3>
+  <MagiasDaFicha {id} {ficha} />
+</section>
+
 {#if opcoes}
   <section aria-labelledby={`${base}-inventario`}>
     <h3 id={`${base}-inventario`}>Inventário</h3>
@@ -166,17 +172,6 @@
         <ValorCalculado {id} valor={usos} rotulo={`${nome}, usos por ${recupera}`} />
       {/each}
     </div>
-  </section>
-{/if}
-
-{#if ficha.magias.length > 0}
-  <section aria-labelledby={`${base}-magias`}>
-    <h3 id={`${base}-magias`}>Magias concedidas</h3>
-    <ul>
-      {#each ficha.magias as { nome, forma, origem }, indice (indice)}
-        <li><strong>{nome}</strong>, {forma} <span class="discreto">({origem})</span></li>
-      {/each}
-    </ul>
   </section>
 {/if}
 

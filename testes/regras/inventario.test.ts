@@ -904,6 +904,7 @@ describe("o arquivo", () => {
     const [personagem] = versao8.personagens;
     delete personagem.fichaCompleta.inventario;
     delete personagem.fichaCompleta.moedas;
+    delete personagem.fichaCompleta.magias;
     versao8.personagens.push({ ...personagem, id: "s", fichaCompleta: null });
     versao8.lixeira = [
       { excluidoEm: "2026-01-02T10:00:00.000Z", item: { ...personagem, id: "x", nome: "Izek" } },
@@ -916,7 +917,7 @@ describe("o arquivo", () => {
     equipar("x", "equipamento:dagger");
     await reabrir();
     expect(linhas("x")).toHaveLength(1);
-    expect(arquivo().versaoDoFormato).toBe(9);
+    expect(arquivo().versaoDoFormato).toBe(10);
   });
 
   const espada = {
