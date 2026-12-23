@@ -126,6 +126,7 @@ const camposDaQuantidade = (decimal: boolean): readonly Campo[] => [
     quando: { campo: "de", valores: [FIXO] },
   },
   { tipo: "numero", chave: "vezes", rotulo: "Multiplicado por", opcional: true, ...acompanha },
+  { tipo: "numero", chave: "mais", rotulo: "Mais", ajuda: "Somado depois de multiplicar.", opcional: true, ...acompanha },
   { tipo: "numero", chave: "minimo", rotulo: "No mínimo", opcional: true, ...acompanha },
 ];
 

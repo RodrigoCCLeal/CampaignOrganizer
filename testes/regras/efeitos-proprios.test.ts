@@ -177,6 +177,11 @@ describe("o formulário oferece todos os Efeitos, com os campos de cada um", () 
       "Recurso: Inspiração, usos por descanso curto ou longo iguais a modificador de Carisma (mínimo 1)",
     ],
     [
+      "recurso com um número somado ao que varia",
+      { tipo: "recurso", nome: "Faro", usos: { de: "car", mais: 1 } },
+      "Recurso: Faro, usos por descanso longo iguais a 1 + modificador de Carisma",
+    ],
+    [
       "escolha entre perícias",
       { tipo: "escolha", nome: "Perícias", quantidade: 2, entre: { de: "pericias", pericias: ["arcanismo", "historia", "natureza"] } },
       "Perícias: escolha 2 entre Arcanismo, História, Natureza (proficiência)",

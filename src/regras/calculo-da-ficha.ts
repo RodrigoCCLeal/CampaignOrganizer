@@ -292,7 +292,7 @@ export function calcularFicha(
 
   const medir = (quantidade: Quantidade, origem: string): Termo => {
     if (typeof quantidade === "number") return { origem, valor: quantidade };
-    const { de, vezes = 1, minimo = -Infinity } = quantidade;
+    const { de, vezes = 1, mais = 0, minimo = -Infinity } = quantidade;
     const base: Termo =
       de === "nivel"
         ? { origem, valor: nivel, faltam: [FALTA_O_NIVEL] }
@@ -301,7 +301,7 @@ export function calcularFicha(
           : modificadorDe(de);
     return {
       ...citarFixado(base, origem),
-      valor: base.valor === null ? null : Math.max(minimo, base.valor * vezes),
+      valor: base.valor === null ? null : Math.max(minimo, base.valor * vezes + mais),
     };
   };
   const somarBonus: Contas["somarBonus"] = (serve) =>

@@ -382,6 +382,20 @@ describe("cada tipo de Efeito", () => {
     expect(parcelas(id, "recurso:cura")).toEqual(["Treino: 25"]);
   });
 
+  test("os usos de um recurso podem somar um número fixo ao que acompanha o Personagem", async () => {
+    const id = await comEfeitos([
+      { tipo: "recurso", chave: "faro", nome: "Faro", usos: { de: "car", mais: 1 }, recupera: "longo" },
+      { tipo: "recurso", chave: "treta", nome: "Treta", usos: { de: "nivel", vezes: 2, mais: 3 }, recupera: "longo" },
+      { tipo: "recurso", chave: "zelo", nome: "Zelo", usos: { de: "car", mais: 1, minimo: 2 }, recupera: "longo" },
+    ]);
+    const usos = () =>
+      ["Faro", "Treta", "Zelo"].map((nome) => ficha(id).recursos.find((outro) => outro.nome === nome)?.usos.escrito);
+    mudar(id, { nivel: 5, atributos: { car: 16 } });
+    expect(usos()).toEqual(["4", "13", "4"]);
+    mudar(id, { atributos: { car: 8 } });
+    expect(usos()).toEqual(["0", "13", "2"]);
+  });
+
   // Tabela do guerreiro no SRD: Surto de Ação no 2º e no 17º; Indomável no 9º, 13º e 17º.
   test.each([
     [1, { "second-wind": "1" }],

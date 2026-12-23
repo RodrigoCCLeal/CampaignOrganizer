@@ -117,6 +117,16 @@ describe("descrever cada tipo da lista fechada", () => {
       { tipo: "recurso", chave: "cura", nome: "Cura pelas Mãos", usos: { de: "nivel", vezes: 5 }, recupera: "longo" },
       "Recurso: Cura pelas Mãos, usos por descanso longo iguais a 5 × nível",
     ],
+    [
+      "recurso com um número somado ao que varia",
+      { tipo: "recurso", chave: "faro", nome: "Faro", usos: { de: "car", mais: 1, minimo: 1 }, recupera: "longo" },
+      "Recurso: Faro, usos por descanso longo iguais a 1 + modificador de Carisma (mínimo 1)",
+    ],
+    [
+      "bônus que soma um número ao que vem do nível",
+      { tipo: "bonus", em: "pv", valor: { de: "nivel", vezes: 2, mais: 3 } },
+      "+ 3 + 2 × nível nos PV máximos",
+    ],
   ])("%s", async (_caso, efeito, texto) => {
     const outros = [
       item("equipamento", "longsword", "Espada Longa", {

@@ -73,6 +73,8 @@ export type Quantidade =
       readonly de: "nivel" | "proficiencia" | Atributo;
       /** 1, se ausente. */
       readonly vezes?: number;
+      /** Somado depois de multiplicar, como em "1 + modificador de Carisma". */
+      readonly mais?: number;
       readonly minimo?: number;
     };
 
@@ -234,7 +236,7 @@ function quantidade(minimo: number, maximo: number, passo = 1): Regra {
   };
   const variavel = objeto(
     { de: umDe(["nivel", "proficiencia", ...Object.keys(atributos)]) },
-    { vezes: inteiro(1, 20), minimo: inteiro(1, 20) },
+    { vezes: inteiro(1, 20), mais: inteiro(1, 20), minimo: inteiro(1, 20) },
   );
   return (valor, lugar, problemas) =>
     (ehObjeto(valor) ? variavel : fixa)(valor, lugar, problemas);
@@ -511,19 +513,20 @@ function escreverSituacao(quando: SituacaoDaArmadura | undefined): string {
 
 function escreverValorDoBonus(valor: Quantidade): string {
   if (typeof valor === "number") return comSinal(valor);
-  const { de, vezes = 1, minimo } = valor;
-  if (de === "nivel") return comObservacao(`+${vezes} por nível`, escreverMinimo(minimo));
+  const { de, vezes = 1, mais, minimo } = valor;
+  if (de === "nivel" && !mais) return comObservacao(`+${vezes} por nível`, escreverMinimo(minimo));
   return `+ ${escreverQuantidade(valor)}`;
 }
 
-function escreverQuantidade({ de, vezes = 1, minimo }: Exclude<Quantidade, number>): string {
+function escreverQuantidade({ de, vezes = 1, mais, minimo }: Exclude<Quantidade, number>): string {
   const base =
     de === "nivel"
       ? "nível"
       : de === "proficiencia"
         ? "bônus de proficiência"
         : `modificador de ${atributos[de]}`;
-  return comObservacao(vezes === 1 ? base : `${vezes} × ${base}`, escreverMinimo(minimo));
+  const multiplicada = vezes === 1 ? base : `${vezes} × ${base}`;
+  return comObservacao(mais ? `${mais} + ${multiplicada}` : multiplicada, escreverMinimo(minimo));
 }
 
 function escreverMinimo(minimo: number | undefined): string | undefined {
