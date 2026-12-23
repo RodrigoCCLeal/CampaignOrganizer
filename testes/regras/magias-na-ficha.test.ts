@@ -219,7 +219,7 @@ function escolher(id: string, ...quais: string[]): void {
 /** Como "Truques conhecidos: 1 de 3". */
 const limites = (id: string) =>
   ficha(id).magias.limites.map(({ maximo, usadas }) => `${maximo.rotulo}: ${usadas} de ${maximo.escrito}`);
-const pendencias = (id: string) => ficha(id).pendencias.filter((pendencia) => pendencia.includes(":"));
+const pendencias = (id: string) => ficha(id).pendencias.filter((pendencia) => /: falta escolher/.test(pendencia));
 
 describe("magias escolhidas", () => {
   test("quem prepara da lista inteira já põe a magia como preparada, e os truques ficam à parte", async () => {
@@ -612,6 +612,8 @@ describe("as magias no resto do app e no arquivo", () => {
   test("uma Ficha da versão 9 abre sem magias e com o inventário e as moedas que tinha, também na Lixeira", async () => {
     const id = criar("cleric", 1, { moedas: { po: 15, pc: 3 }, fixados: { ca: 18 } });
     expect(regras.acoes.acrescentarAoInventario(id, { item: "equipamento:dagger" })).toMatchObject({ ok: true });
+    // Quem já tinha algo no inventário não passa a dever o equipamento inicial.
+    regras.acoes.receberEquipamentoInicial(id, "antecedente:acolyte", null);
     const antes = ficha(id);
     expect(antes.inventario.itens).toHaveLength(1);
     await regras.acoes.salvarPendencias();
@@ -632,7 +634,7 @@ describe("as magias no resto do app e no arquivo", () => {
     await reabrir(...itensDeTeste);
     expect(magias("x")).toHaveLength(1);
     expect(ficha("x").inventario).toEqual(antes.inventario);
-    expect(arquivo().versaoDoFormato).toBe(11);
+    expect(arquivo().versaoDoFormato).toBe(12);
   });
 
   const luzDoArquivo = { magia: "magia:light", preparada: false };

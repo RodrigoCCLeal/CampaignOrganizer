@@ -15,8 +15,16 @@ import { escreverMetros } from "./deslocamento";
 import { atributos, comSinal, deslocamentos, type ModoDeDeslocamento, type Pericia } from "./dnd5e";
 import { rotuloDaConjuracao, type ConjuracaoDaFicha } from "./conjuracao";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
+import {
+  montarPassos,
+  passoDaEscolha,
+  type ChaveDoPasso,
+  type PassoDaCriacao,
+  type Pendencia,
+} from "./criacao";
 import { descreverMagias, type MagiasDescritas } from "./descricao-das-magias";
 import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
+import { descreverEquipamentoInicial, type EquipamentoInicialDescrito } from "./equipamento-recebido";
 import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
 import {
   escreverAlvo,
@@ -75,6 +83,8 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   readonly caracteristicas: readonly GrupoDeTextos[];
   /** O que falta escolher. A Ficha funciona assim mesmo. */
   readonly pendencias: readonly string[];
+  /** Os da criação guiada, na ordem, com as mesmas pendências e decisões. */
+  readonly passos: readonly PassoDaCriacao[];
   /** O que foi escolhido e não está na Biblioteca deste computador, com o Pacote que falta. */
   readonly ausentes: readonly string[];
   /** Os guardados de valores que ele não tem agora, como os usos de um recurso que perdeu. */
@@ -83,6 +93,8 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   readonly decisoesSemUso: readonly DecisaoSemUso[];
   readonly magias: MagiasDescritas;
   readonly inventario: InventarioDescrito;
+  /** O que a classe e o antecedente de agora dão a um Personagem novo, recebido ou não. */
+  readonly equipamentoInicial: readonly EquipamentoInicialDescrito[];
   readonly estado: EstadoDescrito;
   /** Os espaços de magia e os recursos, com o que já foi gasto. */
   readonly usos: UsosDaFicha;
@@ -179,6 +191,33 @@ export function descreverFichaCompleta(
   const sabeAsProficiencias = ![...faltas, ...ausentes].some(({ muda }) =>
     todosOsValores.every((valor) => muda.includes(valor)),
   );
+  const decisoes = aFazer.map((escolha) => descreverDecisao(escolha, efeitos));
+  const equipamentoInicial = descreverEquipamentoInicial(ficha, itens);
+  const dosPassos = decisoes.map((decisao, indice) => ({ passo: passoDaEscolha(aFazer[indice]!), decisao }));
+  const semDecisoes = (passo: ChaveDoPasso) => !dosPassos.some((outra) => outra.passo === passo);
+  // O aviso de `magias`, se houver, já diz mais do que este.
+  const semMagias = semDecisoes("magias") && magias.limites.length === 0 && magias.aviso === null;
+  const pendencias: Pendencia[] = [
+    ...faltas.map(({ qual, passo }) => ({ passo, texto: `Escolha ${qual}.` })),
+    ...(semValor.length > 0
+      ? [
+          {
+            passo: "atributos" as const,
+            texto: `Preencha os atributos: ${semValor.map((atributo) => atributos[atributo]).join(", ")}.`,
+          },
+        ]
+      : []),
+    ...abertas.map((escolha) => ({
+      passo: passoDaEscolha(escolha),
+      texto: `${escolha.origem}: falta escolher ${escolha.faltam}.`,
+    })),
+    ...equipamentoInicial.flatMap(({ nome, recebido }) =>
+      recebido === null
+        ? [{ passo: "equipamento" as const, texto: `${nome}: falta receber o equipamento inicial.` }]
+        : [],
+    ),
+    ...dasMagias.map((texto) => ({ passo: "magias" as const, texto })),
+  ];
   return {
     tipo: "completa",
     simplesGuardada,
@@ -192,15 +231,23 @@ export function descreverFichaCompleta(
       nivel,
       atributos: digitados,
     },
-    decisoes: aFazer.map((escolha) => descreverDecisao(escolha, efeitos)),
-    pendencias: [
-      ...faltas.map(({ qual }) => `Escolha ${qual}.`),
-      ...(semValor.length > 0
-        ? [`Preencha os atributos: ${semValor.map((atributo) => atributos[atributo]).join(", ")}.`]
-        : []),
-      ...abertas.map(({ origem, faltam }) => `${origem}: falta escolher ${faltam}.`),
-      ...dasMagias,
-    ],
+    decisoes,
+    pendencias: pendencias.map(({ texto }) => texto),
+    passos: montarPassos({
+      ficha,
+      faltaSubclasse: faltaASubclasse(ficha, itens, biblioteca),
+      pendencias,
+      decisoes: dosPassos,
+      vazios: {
+        ...(semDecisoes("pericias") && {
+          pericias: "Nenhuma perícia a escolher com a raça, a classe e o antecedente de agora.",
+        }),
+        ...(equipamentoInicial.length === 0 && {
+          equipamento: "A classe e o antecedente de agora não dizem o equipamento inicial.",
+        }),
+        ...(semMagias && { magias: "O Personagem não conjura com a classe e o nível de agora." }),
+      },
+    }),
     ausentes: semRepetir(
       ausentes.map(
         ({ qual, nome }) =>
@@ -218,6 +265,7 @@ export function descreverFichaCompleta(
       },
     ),
     magias,
+    equipamentoInicial,
     inventario: descreverInventario(ficha, montada, valores, sabeAsProficiencias, biblioteca),
     estado: descreverEstado(estado, valores.pv.valor),
     usos: descreverUsos(estado.gastos, valores),
@@ -261,38 +309,62 @@ function estaAusente(id: string | null, biblioteca: BibliotecaDaFicha): boolean 
   return id !== null && biblioteca.conteudo(id) === null;
 }
 
+function faltaASubclasse(
+  ficha: FichaCompleta,
+  { classe, subclasse }: ItensDaFicha,
+  biblioteca: BibliotecaDaFicha,
+): boolean {
+  return (
+    classe?.dados.subclasse !== undefined &&
+    jaEscolheSubclasse(ficha, classe) &&
+    subclasse === null &&
+    !estaAusente(subclasseEscolhida(ficha), biblioteca)
+  );
+}
+
 /** O que falta escolher além das decisões, e os valores que isso pode mudar. */
 function acharFaltas(
   ficha: FichaCompleta,
   { itens, efeitos }: FichaMontada,
   biblioteca: BibliotecaDaFicha,
-): { readonly qual: string; readonly muda: readonly string[] }[] {
-  const { raca, subRaca, classe, subclasse } = itens;
+): { readonly qual: string; readonly passo: ChaveDoPasso; readonly muda: readonly string[] }[] {
+  const { raca, subRaca, classe } = itens;
   const faltaSubRaca =
     raca !== null &&
     subRaca === null &&
     !estaAusente(ficha.subRaca, biblioteca) &&
     biblioteca.doTipo("sub-raca").some((outra) => ehDaRaca(outra, ficha.raca));
-  const daClasse = jaEscolheSubclasse(ficha, classe) ? classe?.dados.subclasse : undefined;
-  const faltaSubclasse =
-    daClasse && subclasse === null && !estaAusente(subclasseEscolhida(ficha), biblioteca);
-  const faltas = [
-    ...(ficha.raca === null ? ["a raça"] : []),
-    ...(faltaSubRaca ? ["a sub-raça"] : []),
-    ...(ficha.classe === null ? ["a classe"] : []),
-    ...(ficha.nivel === null ? ["o nível"] : []),
-  ];
+  const muda = todosOsValores;
   return [
-    ...faltas.map((qual) => ({ qual, muda: todosOsValores })),
-    ...(faltaSubclasse ? [{ qual: `a subclasse (${daClasse.nome})`, muda: valoresDaSubclasse }] : []),
+    ...(ficha.raca === null ? [{ qual: "a raça", passo: "raca" as const, muda }] : []),
+    ...(faltaSubRaca ? [{ qual: "a sub-raça", passo: "raca" as const, muda }] : []),
+    ...(ficha.classe === null ? [{ qual: "a classe", passo: "classe" as const, muda }] : []),
+    ...(ficha.nivel === null ? [{ qual: "o nível", passo: "classe" as const, muda }] : []),
+    ...(faltaASubclasse(ficha, itens, biblioteca)
+      ? [
+          {
+            qual: `a subclasse (${classe!.dados.subclasse!.nome})`,
+            passo: "classe" as const,
+            muda: valoresDaSubclasse,
+          },
+        ]
+      : []),
     // Nas regras, um antecedente só muda perícias: os outros valores não ficam parciais por ele.
-    ...(ficha.antecedente === null ? [{ qual: "o antecedente", muda: todasAsPericias }] : []),
+    ...(ficha.antecedente === null
+      ? [{ qual: "o antecedente", passo: "antecedente" as const, muda: todasAsPericias }]
+      : []),
     ...ficha.inventario.flatMap((linha) => {
       const { magico } = acharDaLinha(linha, biblioteca);
       const tipo = magico && tipoDeBase(magico);
       if (!tipo || baseEscolhida(linha, biblioteca) !== null) return [];
       const muda = tipo === "armadura" ? valoresDaArmadura : valoresDeOutraArma(efeitos);
-      return [{ qual: `qual ${tipo} é “${magico.nome}”`, muda: linha.equipado ? muda : [] }];
+      return [
+        {
+          qual: `qual ${tipo} é “${magico.nome}”`,
+          passo: "equipamento" as const,
+          muda: linha.equipado ? muda : [],
+        },
+      ];
     }),
   ];
 }

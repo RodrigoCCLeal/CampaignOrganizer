@@ -74,9 +74,12 @@ function valores(...[forca, des, con, int, sab, car]: number[]) {
 
 const completa = (id: string) => fichaCompletaDe(regras, id);
 const calculados = (id: string) => valoresPorChave(completa(id));
-/** O que falta, sem as escolhas pedidas por Efeitos: veja `efeitos-na-ficha.test.ts`. */
+/**
+ * O que falta, sem as escolhas pedidas por Efeitos nem o equipamento inicial: veja
+ * `efeitos-na-ficha.test.ts` e `criacao-guiada.test.ts`.
+ */
 const pendencias = (id: string) =>
-  completa(id).pendencias.filter((pendencia) => !pendencia.includes("falta escolher"));
+  completa(id).pendencias.filter((pendencia) => !/falta (escolher|receber)/.test(pendencia));
 
 const escritos = (id: string, ...chaves: string[]) =>
   chaves.map((chave) => calculados(id)[chave]!.escrito);
@@ -550,7 +553,7 @@ describe("guardar", () => {
   test("o arquivo só tem as escolhas e o estado atual", async () => {
     criar(bruenor);
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(11);
+    expect(arquivo().versaoDoFormato).toBe(12);
     expect(arquivo().personagens[0].fichaCompleta).toEqual({
       raca: "raca:dwarf",
       subRaca: "sub-raca:test-dwarf",
@@ -562,6 +565,7 @@ describe("guardar", () => {
       magias: [],
       inventario: [],
       moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 },
+      equipamentosRecebidos: [],
       fixados: {},
       atributos: { for: 15, des: 10, con: 14, int: 8, sab: 13, car: 12 },
       estado: { pvAtuais: null, pvTemporarios: 0, condicoes: [], gastos: {} },
@@ -720,7 +724,7 @@ describe("abrir o que está no disco", () => {
     regras.acoes.restaurar("x");
     await reabrir();
     expect(completa("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(11);
+    expect(arquivo().versaoDoFormato).toBe(12);
   });
 
   const decisao = { origem: "classe:fighter", chave: "skills", nivel: 1, vez: 1, opcoes: ["atletismo"] };

@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import CampoDeImagem from "./CampoDeImagem.svelte";
   import CampoDeNome from "./CampoDeNome.svelte";
   import CitadoEm from "./CitadoEm.svelte";
+  import CriacaoGuiada from "./CriacaoGuiada.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
   import ExcluirItem from "./ExcluirItem.svelte";
   import FichaDoPersonagem from "./FichaDoPersonagem.svelte";
+  import { guiaDaCriacao } from "./guia-da-criacao";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import TipoDoPersonagem from "./TipoDoPersonagem.svelte";
@@ -14,6 +17,16 @@
   const { acoes, ler } = obterRegras();
   const navegacao = obterNavegacao();
   const personagem = $derived(ler((consultas) => consultas.personagem(id)));
+
+  const guia = guiaDaCriacao(navegacao);
+  const ficha = $derived(guia.aberta ? ler((consultas) => consultas.ficha(id)) : null);
+  let daFicha = $state<FichaDoPersonagem>();
+
+  async function fecharGuia(): Promise<void> {
+    guia.aberta = false;
+    await tick();
+    daFicha?.focar();
+  }
 
   function duplicar(): void {
     const copia = acoes.duplicarPersonagem(id);
@@ -28,28 +41,32 @@
       <button type="button" onclick={duplicar}>Duplicar Personagem</button>
       <ExcluirItem {id} />
     </header>
-    <CampoDeNome
-      rotulo="Nome"
-      valor={personagem.nome}
-      aoMudar={(nome) => acoes.alterarPersonagem(id, { nome })}
-    />
-    <TipoDoPersonagem
-      tipo={personagem.tipo}
-      aoMudar={(tipo) => acoes.alterarPersonagem(id, { tipo })}
-    />
-    <CampoDeImagem
-      imagem={personagem.imagem}
-      alt={`Imagem de ${personagem.nome}`}
-      aoEscolher={(origem) => acoes.escolherImagemDoPersonagem(id, origem)}
-      aoRetirar={() => acoes.alterarPersonagem(id, { imagem: null })}
-    />
-    <EditorDeTexto
-      rotulo="Anotações"
-      texto={personagem.anotacoes}
-      aoMudar={(anotacoes) => acoes.alterarPersonagem(id, { anotacoes })}
-    />
-    <FichaDoPersonagem {id} />
-    <CitadoEm {id} />
+    {#if ficha?.tipo === "completa"}
+      <CriacaoGuiada {id} {ficha} {guia} aoFechar={fecharGuia} />
+    {:else}
+      <CampoDeNome
+        rotulo="Nome"
+        valor={personagem.nome}
+        aoMudar={(nome) => acoes.alterarPersonagem(id, { nome })}
+      />
+      <TipoDoPersonagem
+        tipo={personagem.tipo}
+        aoMudar={(tipo) => acoes.alterarPersonagem(id, { tipo })}
+      />
+      <CampoDeImagem
+        imagem={personagem.imagem}
+        alt={`Imagem de ${personagem.nome}`}
+        aoEscolher={(origem) => acoes.escolherImagemDoPersonagem(id, origem)}
+        aoRetirar={() => acoes.alterarPersonagem(id, { imagem: null })}
+      />
+      <EditorDeTexto
+        rotulo="Anotações"
+        texto={personagem.anotacoes}
+        aoMudar={(anotacoes) => acoes.alterarPersonagem(id, { anotacoes })}
+      />
+      <FichaDoPersonagem bind:this={daFicha} {id} />
+      <CitadoEm {id} />
+    {/if}
   </div>
 {:else}
   <h1>Personagem</h1>

@@ -11,6 +11,8 @@ import {
   type FiltroDeMagias,
   type MagiaParaAFicha,
 } from "./descricao-das-magias";
+import type { Atributo } from "./dnd5e";
+import { reabrirEquipamentoInicial, receberEquipamentoInicial } from "./equipamento-recebido";
 import {
   mudarEstado,
   receberCura,
@@ -20,6 +22,7 @@ import {
   type MudancaDoEstado,
 } from "./estado-atual";
 import {
+  acharItens,
   fichaEmBranco,
   mudarFichaCompleta,
   type BibliotecaDaFicha,
@@ -48,6 +51,12 @@ import {
 import type { ItensCitados } from "./itens-citados";
 import type { ConteudoDoResumo, FonteDeItens } from "./links";
 import type { FonteDaLixeira } from "./lixeira";
+import {
+  descreverDistribuicao,
+  distribuirAtributo,
+  type DistribuicaoDeAtributos,
+  type MetodoDeDistribuicao,
+} from "./metodos-de-atributos";
 import { nomeDaCopia } from "./nome-da-copia";
 import {
   ehTipoDePersonagem,
@@ -178,6 +187,12 @@ export class Personagens {
     return achado.ok ? opcoesDaFicha(achado.ficha, this.#biblioteca) : null;
   }
 
+  /** `null` se o Personagem não usa a Ficha completa. */
+  distribuicaoDeAtributos(id: string, metodo: MetodoDeDistribuicao): DistribuicaoDeAtributos | null {
+    const achado = this.#comFichaCompleta(id);
+    return achado.ok ? descreverDistribuicao(achado.ficha, metodo) : null;
+  }
+
   procurarMagias(id: string, filtro: FiltroDeMagias): readonly MagiaParaAFicha[] {
     const achado = this.#comFichaCompleta(id);
     return achado.ok ? procurarMagias(achado.ficha, filtro, this.#biblioteca) : [];
@@ -265,6 +280,32 @@ export class Personagens {
 
   alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado {
     return this.#mudarFichaCompleta(id, (ficha) => mudarFichaCompleta(ficha, mudanca, this.#biblioteca));
+  }
+
+  distribuirAtributo(
+    id: string,
+    metodo: MetodoDeDistribuicao,
+    atributo: Atributo,
+    valor: number | null,
+  ): Resultado {
+    return this.#mudarFichaCompleta(id, (ficha) => distribuirAtributo(ficha, metodo, atributo, valor));
+  }
+
+  receberEquipamentoInicial(
+    id: string,
+    origem: string,
+    opcoes: readonly (number | null)[] | null,
+  ): Resultado {
+    const biblioteca = this.#biblioteca;
+    return this.#mudarFichaCompleta(id, (ficha) =>
+      receberEquipamentoInicial(ficha, origem, opcoes, acharItens(ficha, biblioteca), biblioteca, () =>
+        this.#ids.novo(),
+      ),
+    );
+  }
+
+  reabrirEquipamentoInicial(id: string, origem: string): Resultado {
+    return this.#mudarFichaCompleta(id, (ficha) => reabrirEquipamentoInicial(ficha, origem));
   }
 
   /** O `id` da criação é o da linha. */

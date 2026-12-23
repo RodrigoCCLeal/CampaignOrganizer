@@ -6,6 +6,7 @@
   import EscolhaDaFicha from "./EscolhaDaFicha.svelte";
   import EstadoAtual from "./EstadoAtual.svelte";
   import FichaCompleta from "./FichaCompleta.svelte";
+  import { abrirCriacaoGuiada } from "./guia-da-criacao";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
 
@@ -23,7 +24,14 @@
   const ficha = $derived(ler((consultas) => consultas.ficha(id)));
   const ehNpc = $derived(ler((consultas) => consultas.personagem(id))?.tipo === "npc");
   const titulo = $props.id();
+  let cabecalho = $state<HTMLElement>();
   let erro = $state("");
+
+  /** Para quem volta da criação guiada, que toma o lugar da Ficha. */
+  export function focar(): void {
+    cabecalho?.scrollIntoView();
+    cabecalho?.focus({ preventScroll: true });
+  }
 
   function usar(nova: NovaFicha): void {
     const resultado = acoes.escolherFicha(id, nova);
@@ -34,10 +42,14 @@
 {#if ficha}
   <section aria-labelledby={titulo}>
     <header>
-      <h2 id={titulo}>{ficha.tipo === "simples" ? "Ficha simples" : "Ficha completa"}</h2>
+      <h2 id={titulo} tabindex="-1" bind:this={cabecalho}>
+        {ficha.tipo === "simples" ? "Ficha simples" : "Ficha completa"}
+      </h2>
       {#if ficha.tipo === "simples" && !edicao.aberta}
         <button type="button" onclick={() => (edicao.aberta = true)}>Editar Ficha</button>
         <button type="button" onclick={() => usar({ tipo: "completa" })}>Usar Ficha completa</button>
+      {:else if ficha.tipo === "completa"}
+        <button type="button" onclick={() => abrirCriacaoGuiada(navegacao)}>Criação guiada</button>
       {/if}
     </header>
 
@@ -94,6 +106,12 @@
 
   h2 {
     flex: 1 0 10rem;
+    scroll-margin-top: 1rem;
+  }
+
+  /* Recebe o foco só por programa. */
+  h2:focus-visible {
+    outline: none;
   }
 
   h2,

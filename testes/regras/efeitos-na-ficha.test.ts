@@ -772,6 +772,8 @@ describe("o guerreiro Campeão e a maga elfa", () => {
       "Recuperação Arcana, descanso longo",
     ]);
     expect(ficha(id).pendencias).toEqual([
+      "Mago: falta receber o equipamento inicial.",
+      "Acólito: falta receber o equipamento inicial.",
       "Mago, Truques conhecidos: falta escolher 3.",
       "Mago, Magias no grimório: falta escolher 6.",
     ]);

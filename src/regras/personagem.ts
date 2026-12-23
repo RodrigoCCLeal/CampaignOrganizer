@@ -48,11 +48,24 @@ function comGastos(estado: unknown): unknown {
   return ehObjeto(estado) ? { ...estado, gastos: {} } : estado;
 }
 
+/**
+ * Quem já tem algo no inventário não pode passar a dever o equipamento inicial: o da classe e o do
+ * antecedente ficam dispensados.
+ */
+function jaRecebidos({ classe, antecedente, inventario, moedas }: Record<string, unknown>): unknown {
+  const temItens = Array.isArray(inventario) && inventario.length > 0;
+  const temMoedas = ehObjeto(moedas) && Object.values(moedas).some((quantidade) => quantidade !== 0);
+  if (!temItens && !temMoedas) return [];
+  return [classe, antecedente]
+    .filter((origem) => typeof origem === "string")
+    .map((origem) => ({ origem, textos: [] }));
+}
+
 /** Sem `resumir`, que depende da Biblioteca: veja `Personagens`. */
 export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 11,
+  versao: 12,
   campo: "personagens",
   ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta }) =>
     ehTipoDePersonagem(tipo) &&
@@ -66,7 +79,7 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca; até a 5, a
   // Ficha completa não tinha conteúdo; na 6, ela não tinha subclasse, antecedente nem outras escolhas;
   // até a 7, nem Valores fixados; até a 8, nem inventário; até a 9, nem magias; até a 10, nem o
-  // que foi gasto dos espaços de magia e dos recursos.
+  // que foi gasto dos espaços de magia e dos recursos; até a 11, nem de quem recebeu o equipamento.
   migrar: (personagem, versao) => ({
     ...personagem,
     ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
@@ -74,7 +87,7 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
     ...(versao <= 5 && { fichaCompleta: null }),
     // Com limites: o que uma versão já traz não pode ser esvaziado.
     ...(versao >= 6 &&
-      versao <= 10 &&
+      versao <= 11 &&
       ehObjeto(personagem.fichaCompleta) && {
         fichaCompleta: {
           ...personagem.fichaCompleta,
@@ -82,7 +95,8 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
           ...(versao <= 7 && { fixados: {} }),
           ...(versao <= 8 && { inventario: [], moedas: semMoedas }),
           ...(versao <= 9 && { magias: [] }),
-          estado: comGastos(personagem.fichaCompleta.estado),
+          ...(versao <= 10 && { estado: comGastos(personagem.fichaCompleta.estado) }),
+          equipamentosRecebidos: jaRecebidos(personagem.fichaCompleta),
         },
       }),
   }),

@@ -54,6 +54,8 @@ export interface EfeitoDaFicha {
 export interface EscolhaDaFicha {
   readonly alvo: AlvoDaDecisao;
   readonly escolha: Escolha;
+  /** De que parte da Ficha ela veio, mesmo que por um talento ou uma opção. */
+  readonly dono: TipoDeDono;
   /** De onde saem as opções; `null` se são as de outra escolha, que ele não tem. */
   readonly raiz: Raiz | null;
   /** De onde vem, como "Guerreiro, Perícias". */
@@ -65,6 +67,8 @@ export interface EscolhaDaFicha {
   /** Os nomes das que foram escolhidas quando ela pedia mais. */
   readonly sobras: readonly string[];
 }
+
+export type TipoDeDono = NonNullable<ItensDaFicha[keyof ItensDaFicha]>["tipo"] | "item-magico";
 
 /** A escolha de onde saem as opções; quase sempre, a própria. */
 interface Raiz {
@@ -147,14 +151,18 @@ export function reunirEfeitos(
   const tomadas = new Tomadas();
   const tomadasDosGuardados = new Map<string, Tomadas>();
   const vezes = new Map<string, number>();
+  /** O do item que está sendo percorrido, com tudo o que vem dentro dele. */
+  let dono: TipoDeDono = "item-magico";
 
   const dosTalentos: TextoDaFicha[] = [];
   const caracteristicas = principais.map((item) => {
     const itens: TextoDaFicha[] = [];
+    dono = item.tipo;
     receberItem(item, 1, itens);
     return { titulo: item.nome, itens };
   });
   const dosItensMagicos: TextoDaFicha[] = [];
+  dono = "item-magico";
   for (const linha of inventario) {
     const { magico: item } = acharDaLinha(linha, biblioteca);
     if (!item) continue;
@@ -266,7 +274,7 @@ export function reunirEfeitos(
       return [escreverOpcao(opcao, biblioteca) ?? OPCAO_PERDIDA];
     });
     // Antes do que vem dentro dela, para as escolhas ficarem na ordem em que são feitas.
-    escolhas.push({ alvo, escolha, raiz, origem, lugares, ativa: ativo, sobras });
+    escolhas.push({ alvo, escolha, dono, raiz, origem, lugares, ativa: ativo, sobras });
 
     for (let indice = 0; indice < escolha.quantidade; indice++) {
       const opcao = feitas[indice] ?? null;

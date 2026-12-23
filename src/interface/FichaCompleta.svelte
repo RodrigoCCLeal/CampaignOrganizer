@@ -1,18 +1,22 @@
 <script lang="ts">
-  import type { FichaCompletaDescrita, MudancaDaFichaCompleta, Opcao } from "../regras";
+  import type { FichaCompletaDescrita, MudancaDaFichaCompleta } from "../regras";
   import AtaquesDaFicha from "./AtaquesDaFicha.svelte";
   import CampoDeNumero from "./CampoDeNumero.svelte";
+  import CampoDeOpcao from "./CampoDeOpcao.svelte";
   import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
   import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import EstadoAtual from "./EstadoAtual.svelte";
+  import { abrirCriacaoGuiada } from "./guia-da-criacao";
   import InventarioDaFicha from "./InventarioDaFicha.svelte";
   import MagiasDaFicha from "./MagiasDaFicha.svelte";
+  import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import ValorCalculado from "./ValorCalculado.svelte";
 
   let { id, ficha }: { id: string; ficha: FichaCompletaDescrita } = $props();
 
   const { acoes, ler } = obterRegras();
+  const navegacao = obterNavegacao();
   const opcoes = $derived(ler((consultas) => consultas.opcoesDaFichaCompleta(id)));
   /** As de um item do inventário ficam junto dele. */
   const decisoes = $derived(ficha.decisoes.filter(({ alvo }) => alvo.linha === undefined));
@@ -25,31 +29,23 @@
   }
 </script>
 
-{#snippet escolha<T extends string | number>(
-  rotulo: string,
-  lista: readonly Opcao<T>[],
-  escolhida: T | null,
-  aoMudar: (nova: T | null) => void,
-)}
-  <label>
-    {rotulo}
-    <select bind:value={() => escolhida, aoMudar}>
-      <option value={null}>Escolha</option>
-      {#each lista as { valor, rotulo } (valor)}
-        <option value={valor}>{rotulo}</option>
-      {/each}
-    </select>
-  </label>
-{/snippet}
-
 {#if ficha.descricao}<p><em>{ficha.descricao}</em></p>{/if}
 {#each ficha.ausentes as ausente (ausente)}<p class="aviso">{ausente}</p>{/each}
 {#if ficha.pendencias.length > 0}
   <div class="aviso informacao">
-    <div>
+    <div class="inteira">
       <p>Falta para a Ficha ficar pronta:</p>
-      <ul>
-        {#each ficha.pendencias as pendencia, indice (indice)}<li>{pendencia}</li>{/each}
+      <ul class="pendencias">
+        {#each ficha.passos.filter(({ pendencias }) => pendencias.length > 0) as { passo, nome, pendencias } (passo)}
+          <li>
+            <span><strong>{nome}:</strong> {pendencias.join(" ")}</span>
+            <button
+              type="button"
+              aria-label={`Completar ${nome}`}
+              onclick={() => abrirCriacaoGuiada(navegacao, passo)}>Completar</button
+            >
+          </li>
+        {/each}
       </ul>
     </div>
   </div>
@@ -97,24 +93,46 @@
 
 {#if opcoes}
   <div class="escolhas">
-    {@render escolha("Raça", opcoes.racas, ficha.escolhas.raca, (raca) => mudar({ raca }))}
+    <CampoDeOpcao
+      rotulo="Raça"
+      opcoes={opcoes.racas}
+      escolhida={ficha.escolhas.raca}
+      aoMudar={(raca) => mudar({ raca })}
+    />
     {#if opcoes.subRacas.length > 0}
-      {@render escolha("Sub-raça", opcoes.subRacas, ficha.escolhas.subRaca, (subRaca) =>
-        mudar({ subRaca }),
-      )}
+      <CampoDeOpcao
+        rotulo="Sub-raça"
+        opcoes={opcoes.subRacas}
+        escolhida={ficha.escolhas.subRaca}
+        aoMudar={(subRaca) => mudar({ subRaca })}
+      />
     {/if}
-    {@render escolha("Classe", opcoes.classes, ficha.escolhas.classe, (classe) =>
-      mudar({ classe }),
-    )}
+    <CampoDeOpcao
+      rotulo="Classe"
+      opcoes={opcoes.classes}
+      escolhida={ficha.escolhas.classe}
+      aoMudar={(classe) => mudar({ classe })}
+    />
     {#if opcoes.subclasses.length > 0}
-      {@render escolha("Subclasse", opcoes.subclasses, ficha.escolhas.subclasse, (subclasse) =>
-        mudar({ subclasse }),
-      )}
+      <CampoDeOpcao
+        rotulo="Subclasse"
+        opcoes={opcoes.subclasses}
+        escolhida={ficha.escolhas.subclasse}
+        aoMudar={(subclasse) => mudar({ subclasse })}
+      />
     {/if}
-    {@render escolha("Antecedente", opcoes.antecedentes, ficha.escolhas.antecedente, (antecedente) =>
-      mudar({ antecedente }),
-    )}
-    {@render escolha("Nível", opcoes.niveis, ficha.escolhas.nivel, (nivel) => mudar({ nivel }))}
+    <CampoDeOpcao
+      rotulo="Antecedente"
+      opcoes={opcoes.antecedentes}
+      escolhida={ficha.escolhas.antecedente}
+      aoMudar={(antecedente) => mudar({ antecedente })}
+    />
+    <CampoDeOpcao
+      rotulo="Nível"
+      opcoes={opcoes.niveis}
+      escolhida={ficha.escolhas.nivel}
+      aoMudar={(nivel) => mudar({ nivel })}
+    />
   </div>
 {/if}
 {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
@@ -265,12 +283,6 @@
     gap: 1rem;
   }
 
-  /* Uma opção de nome longo não pode alargar a tela. */
-  label {
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-
   .colunas {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
@@ -287,6 +299,30 @@
     margin: 0;
     padding-left: 1.25rem;
     overflow-wrap: anywhere;
+  }
+
+  .inteira {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pendencias {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pendencias li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .pendencias span {
+    min-width: 0;
   }
 
   .discreto {

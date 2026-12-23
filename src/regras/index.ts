@@ -40,7 +40,14 @@ import type { EncontroDescrito } from "./descricao-do-encontro";
 import type { MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
+import type { Atributo } from "./dnd5e";
 import type { MudancaDaFichaCompleta } from "./ficha-completa";
+import {
+  metodosDeAtributos,
+  type DistribuicaoDeAtributos,
+  type MetodoDeAtributos,
+  type MetodoDeDistribuicao,
+} from "./metodos-de-atributos";
 import { opcoesDeNivelDeMagia } from "./magia";
 import {
   vaiNoInventario,
@@ -103,7 +110,7 @@ export type { Campanha, Evolucao } from "./campanha";
 export type { AvisoDaAbertura, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
-export type { Condicao } from "./dnd5e";
+export type { Atributo, Condicao } from "./dnd5e";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
@@ -180,9 +187,16 @@ export type {
   FixadoSemUso,
   OpcoesDaFicha,
 } from "./descricao-da-ficha";
+export type { ChaveDoPasso, PassoDaCriacao } from "./criacao";
 export type { AlvoDaDecisao, Decisao, GrupoDeTextos, TextoDaFicha } from "./efeitos-da-ficha";
+export type { EquipamentoInicialDescrito } from "./equipamento-recebido";
 export type { MudancaDaFichaCompleta } from "./ficha-completa";
 export type { AtaqueDaFicha, DanoDaFicha } from "./ataques";
+export type {
+  DistribuicaoDeAtributos,
+  MetodoDeAtributos,
+  MetodoDeDistribuicao,
+} from "./metodos-de-atributos";
 export type { MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./conjuracao";
 export type {
@@ -314,6 +328,17 @@ export interface Acoes {
    */
   alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado;
   /**
+   * Põe em um atributo um dos valores de `consultas.distribuicaoDeAtributos`. No conjunto padrão, o
+   * que já está em outro atributo é trocado com ele; na compra, os que faltam passam a 8. `null`
+   * volta a ser algo por preencher.
+   */
+  distribuirAtributo(
+    id: string,
+    metodo: MetodoDeDistribuicao,
+    atributo: Atributo,
+    valor: number | null,
+  ): Resultado;
+  /**
    * Põe um item da Biblioteca, ou só um nome, no inventário da Ficha completa em uso. Sempre em
    * uma linha nova, com o `id` devolvido.
    */
@@ -321,6 +346,18 @@ export interface Acoes {
   /** Só o que for dado muda. Nada que o Personagem não deveria poder usar é impedido, só avisado. */
   alterarNoInventario(id: string, linha: string, mudanca: MudancaNoInventario): Resultado;
   retirarDoInventario(id: string, linha: string): Resultado;
+  /**
+   * Põe no inventário o equipamento inicial de um dos `FichaCompletaDescrita.equipamentoInicial`: em
+   * `opcoes`, a posição da escolhida em cada linha, que pode ser `null` onde só há uma. Com `null`
+   * no lugar de todas, só deixa de estar pendente.
+   */
+  receberEquipamentoInicial(
+    id: string,
+    origem: string,
+    opcoes: readonly (number | null)[] | null,
+  ): Resultado;
+  /** Volta a estar pendente. O que já está no inventário continua. */
+  reabrirEquipamentoInicial(id: string, origem: string): Resultado;
   /** PV atuais, PV temporários e condições da Ficha em uso. Só o que for dado muda. */
   alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado;
   /** Tira o `dano`, já com resistências e metades, dos PV temporários e, depois, dos atuais. */
@@ -451,6 +488,10 @@ export interface Consultas {
   ficha(id: string): FichaDescrita | null;
   /** O que oferecer em cada escolha; `null` se o Personagem não usa uma Ficha completa. */
   opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null;
+  /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
+  metodosDeAtributos(): readonly Opcao<MetodoDeAtributos>[];
+  /** Os valores da Ficha vistos por um método, sem mudá-los; `null` sem uma Ficha completa. */
+  distribuicaoDeAtributos(id: string, metodo: MetodoDeDistribuicao): DistribuicaoDeAtributos | null;
   /** Os níveis para o filtro de `magiasParaAFicha`. */
   niveisDeMagia(): readonly Opcao<number>[];
   /**
@@ -684,9 +725,14 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       escolherFicha: (id, ficha) => personagens.escolherFicha(id, ficha),
       alterarFichaSimples: (id, rascunho) => personagens.alterarFichaSimples(id, rascunho),
       alterarFichaCompleta: (id, mudanca) => personagens.alterarFichaCompleta(id, mudanca),
+      distribuirAtributo: (id, metodo, atributo, valor) =>
+        personagens.distribuirAtributo(id, metodo, atributo, valor),
       acrescentarAoInventario: (id, novo) => personagens.acrescentarAoInventario(id, novo),
       alterarNoInventario: (id, linha, mudanca) => personagens.alterarNoInventario(id, linha, mudanca),
       retirarDoInventario: (id, linha) => personagens.retirarDoInventario(id, linha),
+      receberEquipamentoInicial: (id, origem, opcoes) =>
+        personagens.receberEquipamentoInicial(id, origem, opcoes),
+      reabrirEquipamentoInicial: (id, origem) => personagens.reabrirEquipamentoInicial(id, origem),
       alterarEstado: (id, mudanca) => personagens.alterarEstado(id, mudanca),
       receberDano: (id, dano) => personagens.receberDano(id, dano),
       receberCura: (id, cura) => personagens.receberCura(id, cura),
@@ -739,6 +785,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagem: (id) => personagens.achar(id),
       ficha: (id) => personagens.ficha(id),
       opcoesDaFichaCompleta: (id) => personagens.opcoesDaFichaCompleta(id),
+      metodosDeAtributos: () => metodosDeAtributos,
+      distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),
       niveisDeMagia: () => opcoesDeNivelDeMagia,
       magiasParaAFicha: (id, filtro = {}) => personagens.procurarMagias(id, filtro),
       formularioDaFicha: () => camposDaFichaSimples,

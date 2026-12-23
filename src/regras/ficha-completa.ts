@@ -46,6 +46,7 @@ import {
   texto,
   type Regra,
 } from "./esquema";
+import { regraDosRecebidos, type EquipamentoRecebido } from "./equipamento-recebido";
 import { ehObjeto } from "./formato";
 import { falha, type Falha } from "./resultado";
 import {
@@ -82,6 +83,8 @@ export interface FichaCompleta {
   /** Na ordem em que foi posto. */
   readonly inventario: readonly LinhaDoInventario[];
   readonly moedas: Moedas;
+  /** De quem o Mestre já recebeu ou dispensou o equipamento inicial, também de uma classe anterior. */
+  readonly equipamentosRecebidos: readonly EquipamentoRecebido[];
   /** Também os de valores que o Personagem não tem mais, porque podem voltar. */
   readonly fixados: Fixados;
   readonly estado: EstadoDaFichaCompleta;
@@ -103,6 +106,7 @@ export const fichaEmBranco: FichaCompleta = {
   magias: [],
   inventario: [],
   moedas: semMoedas,
+  equipamentosRecebidos: [],
   fixados: {},
   estado: { ...estadoInicial, gastos: {} },
 };
@@ -181,6 +185,7 @@ const regraDaFichaCompleta = objeto({
   magias: regraDasMagias,
   inventario: regraDoInventario,
   moedas: regraDasMoedas,
+  equipamentosRecebidos: regraDosRecebidos,
   fixados: regraDosFixados,
   estado: objeto({ ...camposDoEstado, gastos: regraDosGastos }),
 });

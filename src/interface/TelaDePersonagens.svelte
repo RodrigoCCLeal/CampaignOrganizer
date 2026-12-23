@@ -2,6 +2,7 @@
   import type { TipoDePersonagem } from "../regras";
   import { lerEscolha, type FichaEscolhida } from "./escolha-da-ficha";
   import EscolhaDaFicha from "./EscolhaDaFicha.svelte";
+  import { abrirCriacaoGuiada } from "./guia-da-criacao";
   import ListaDeItens from "./ListaDeItens.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
@@ -50,6 +51,8 @@
     novo.nome = "";
     ficha.busca = ficha.inimigo = "";
     navegacao.abrir("personagens", criacao.id);
+    const usaCompleta = ler((consultas) => consultas.ficha(criacao.id))?.tipo === "completa";
+    if (usaCompleta) abrirCriacaoGuiada(navegacao);
   }
 </script>
 
