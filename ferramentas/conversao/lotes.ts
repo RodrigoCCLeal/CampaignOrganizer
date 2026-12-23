@@ -25,6 +25,8 @@ export interface Esperado {
   readonly pagina: number;
   /** A última. Ausente, o item termina na mesma ou na seguinte. */
   readonly ate?: number;
+  /** Outras páginas com texto dele, como as de um grupo. Não contam no tamanho do lote. */
+  readonly tambem?: readonly number[];
   /** Valores que outra parte do livro diz do item, pelo caminho, como `dados.nivel`. */
   readonly confere?: Objeto;
 }
@@ -48,6 +50,8 @@ export interface Lote {
   /** Páginas impressas. */
   readonly de: number;
   readonly ate: number;
+  /** As páginas fora de `de` a `ate` que têm texto dos itens, em ordem. */
+  readonly tambem: readonly number[];
   readonly itens: readonly string[];
   readonly situacao: SituacaoDoLote;
   /** Quantos dos itens da lista já estão escritos. */
@@ -58,6 +62,13 @@ export interface Lote {
 export interface LimitesDoLote {
   readonly paginas?: number;
   readonly itens?: number;
+}
+
+/** As páginas de um lote. */
+export type PaginasDoLote = Pick<Lote, "de" | "ate" | "tambem">;
+
+export function paginasDoLote({ de, ate, tambem }: PaginasDoLote): readonly number[] {
+  return [...Array.from({ length: ate - de + 1 }, (_, indice) => de + indice), ...tambem];
 }
 
 type LoteGuardado = Pick<Lote, "id" | "grupo" | "itens">;
@@ -145,8 +156,8 @@ export class Lotes {
   }
 
   /** O que o agente lê para converter o lote. */
-  texto({ de, ate }: Pick<Lote, "de" | "ate">): string {
-    return Array.from({ length: ate - de + 1 }, (_, indice) => de + indice)
+  texto(lote: PaginasDoLote): string {
+    return paginasDoLote(lote)
       .map(
         (pagina) =>
           `===== página ${pagina} (PDF ${pagina + this.#livro.deslocamento}) =====\n${this.paginas.texto(pagina)}`,
@@ -155,8 +166,10 @@ export class Lotes {
   }
 
   /** Sem os títulos das páginas: uma frase pode passar de uma para a outra. */
-  textoCorrido({ de, ate }: Pick<Lote, "de" | "ate">): string {
-    return Array.from({ length: ate - de + 1 }, (_, indice) => this.paginas.texto(de + indice)).join("\n");
+  textoCorrido(lote: PaginasDoLote): string {
+    return paginasDoLote(lote)
+      .map((pagina) => this.paginas.texto(pagina))
+      .join("\n");
   }
 
   /** `undefined` se ele não está na lista. */
@@ -190,12 +203,16 @@ export class Lotes {
 
   #descrever({ id, grupo }: LoteGuardado, esperados: readonly Esperado[]): Lote {
     const intervalo = this.#intervalo(esperados);
+    const outras = new Set(esperados.flatMap(({ tambem = [] }) => tambem));
+    // Uma página que o livro não tem é recusada aqui, como em `#intervalo`.
+    for (const pagina of outras) this.paginas.texto(pagina);
     const escritos = new Set(this.itens(id).map(idDe));
     const faltando = esperados.filter((esperado) => !escritos.has(esperado.id)).map((e) => e.id);
     const lote = {
       id,
       grupo,
       ...intervalo,
+      tambem: [...outras].filter((n) => n < intervalo.de || n > intervalo.ate).sort((a, b) => a - b),
       itens: esperados.map((esperado) => esperado.id),
       convertidos: esperados.length - faltando.length,
       faltando,
@@ -236,7 +253,7 @@ export function lerEsperados(arquivos: Arquivos, livro: Livro): readonly Esperad
     arquivos,
     caminho,
     { grupo: "texto", tipo: "texto", nome: "texto", nomeOriginal: "texto", pagina: "número" },
-    { ate: "número", confere: "objeto" },
+    { ate: "número", tambem: "lista de números", confere: "objeto" },
   );
   const vistos = new Set<string>();
   return lidos.map((lido) => {

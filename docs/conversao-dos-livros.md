@@ -41,7 +41,7 @@ Em `livros/conversao/`. Os escritos à mão são conferidos: um campo faltando o
 | --- | --- | --- |
 | `glossario.json` | agente | `ingles`, `portugues`, `categoria` e, se houver, `tipo`, `pagina`, `evitar`, `obs` |
 | `<livro>/texto.json` | ferramenta | O texto extraído, por página do PDF |
-| `<livro>/esperados.json` | agente | `grupo`, `tipo`, `nome`, `nomeOriginal`, `pagina` e, se houver, `ate`, `confere` |
+| `<livro>/esperados.json` | agente | `grupo`, `tipo`, `nome`, `nomeOriginal`, `pagina` e, se houver, `ate`, `tambem`, `confere` |
 | `<livro>/correcoes.json` | agente | `pagina`, `trecho`, `correto`, `motivo` |
 | `<livro>/lotes.json`, `progresso.json`, `aceitas.json` | ferramenta | Os lotes, o que foi concluído e as suspeitas aceitas |
 | `<livro>/lotes/<lote>.txt` | ferramenta | O que ler para converter o lote |
@@ -52,6 +52,7 @@ Em `esperados.json`:
 
 - `grupo` separa assuntos em lotes diferentes e dá nome a eles (`magias` gera `magias-01`).
 - `pagina` é a impressa em que o item começa, e vira a da Referência. `ate` é a última; sem ela, a ferramenta inclui a página seguinte.
+- `tambem` são outras páginas com texto do item, longe da dele: `[16]`, da descrição de um grupo de Inimigos. Entram no texto do lote e na comparação, e não no tamanho dele.
 - `confere` são valores que outra parte do livro diz do item, pelo caminho: `{ "dados.nivel": 3, "dados.classes": ["wizard"] }`, das listas de magias. Assim, a descrição e a lista se conferem.
 
 `correcoes.json` é o lugar dos erros conhecidos do livro, de tradução ou de impressão. O `trecho` tem de aparecer uma só vez na página. O texto já chega corrigido ao lote, e o relatório lista cada correção com o motivo; uma que não se aplica impede de concluir os lotes daquela página. Já estão anotadas as do Dragão Vermelho Adulto (Manual dos Monstros), as dos limites de XP dos níveis 11 e 15 (Guia do Mestre) e a do equipamento do bárbaro (Livro do Jogador).

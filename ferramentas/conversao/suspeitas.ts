@@ -11,7 +11,7 @@ import { ehObjeto, type Objeto } from "./arquivos";
 import type { Glossario } from "./glossario";
 import { chaveDoNome, idDe, type ItemEscrito } from "./itens";
 import type { Livro } from "./livros";
-import { impressao, type Esperado, type Lote } from "./lotes";
+import { impressao, type Esperado, type PaginasDoLote } from "./lotes";
 import type { TextoDoLivro, Vocabulario } from "./texto-do-livro";
 
 /** O que o app aceitaria, mas pode ser um erro de extração, de leitura ou de tradução. */
@@ -40,7 +40,7 @@ export type TipoDeSuspeita = keyof typeof tiposDeSuspeita;
 
 export interface ContextoDoItem {
   readonly livro: Livro;
-  readonly lote: Pick<Lote, "de" | "ate">;
+  readonly lote: PaginasDoLote;
   readonly texto: TextoDoLivro;
   readonly vocabulario: Vocabulario;
   readonly glossario: Glossario;
@@ -200,7 +200,8 @@ function suspeitasDoTexto({ lugar, texto, paragrafo }: TextoDoItem, contexto: Co
   ];
 }
 
-const nasPaginas = ({ lote }: ContextoDoItem) => `nas páginas ${lote.de} a ${lote.ate}`;
+const nasPaginas = ({ lote: { de, ate, tambem } }: ContextoDoItem) =>
+  `nas páginas ${de} a ${ate}${tambem.length > 0 ? ` nem em ${tambem.join(", ")}` : ""}`;
 
 /** Frase a frase, porque um quadro ou uma figura no meio do texto separa duas delas. */
 function diferencas(lugar: Lugar, texto: string, contexto: ContextoDoItem): Achado[] {

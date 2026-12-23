@@ -36,6 +36,7 @@ const formas = {
   texto: (valor: unknown) => typeof valor === "string" && valor.trim() !== "",
   número: (valor: unknown) => typeof valor === "number" && Number.isInteger(valor),
   objeto: ehObjeto,
+  "lista de números": (valor: unknown) => Array.isArray(valor) && valor.every(formas.número),
   "lista de textos": (valor: unknown) => Array.isArray(valor) && valor.every(formas.texto),
 };
 type Forma = keyof typeof formas;

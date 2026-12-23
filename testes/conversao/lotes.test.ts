@@ -98,6 +98,33 @@ describe("converter um lote", () => {
     expect(texto).not.toContain("BRILHO");
   });
 
+  test("um item com texto também em outras páginas é comparado com elas, sem aumentar o lote", () => {
+    arquivos.escrever("manual/esperados.json", [
+      { ...esperadas[0], tambem: [5] },
+      { ...esperadas[1], tambem: [2, 4, 5] },
+      ...esperadas.slice(2),
+    ]);
+    const [lote] = abrir(arquivos).lotes("manual");
+    expect(lote).toMatchObject({ de: 1, ate: 3, tambem: [4, 5] });
+    const texto = abrir(arquivos).textoDoLote("manual", "magias-01");
+    expect(texto.match(/página \d/g)).toEqual(["página 1", "página 2", "página 3", "página 4", "página 5"]);
+
+    // Só a página 5 tem esta palavra.
+    arquivos.escrever("manual/lotes/magias-01.json", [magia("light", "Luz", { texto: "Raio." })]);
+    const textoDiferente = () =>
+      abrir(arquivos)
+        .conferirLote("manual", "magias-01")
+        .suspeitas.filter(({ tipo }) => tipo === "texto-diferente");
+    expect(textoDiferente()).toEqual([]);
+    arquivos.escrever("manual/esperados.json", esperadas);
+    expect(textoDiferente()).not.toEqual([]);
+
+    arquivos.escrever("manual/esperados.json", [{ ...esperadas[0], tambem: [80] }]);
+    expect(() => abrir(arquivos).lotes("manual")).toThrow("não tem a página 80");
+    arquivos.escrever("manual/esperados.json", [{ ...esperadas[0], tambem: ["5"] }]);
+    expect(() => abrir(arquivos).lotes("manual")).toThrow("“tambem” deve ser lista de números");
+  });
+
   test("só é concluído com todos os itens da lista e sem problemas, e diz todos eles", () => {
     arquivos.escrever("manual/lotes/magias-01.json", [
       magia("light", "Luz", { nome: "" }, { nivel: 12, escola: "x", ritual: "sim", alcance: "" }),

@@ -7,7 +7,7 @@ import { ErroDeConversao, gravarJson, lerLista, type Arquivos } from "./arquivos
 import { Glossario, type TermoDoLote } from "./glossario";
 import { idDe, type ItemEscrito } from "./itens";
 import type { Livro } from "./livros";
-import { Lotes, mudouDepoisDePronto, type LimitesDoLote, type Lote } from "./lotes";
+import { Lotes, mudouDepoisDePronto, paginasDoLote, type LimitesDoLote, type Lote } from "./lotes";
 import {
   Paginas,
   type ConferenciaDasPaginas,
@@ -74,9 +74,10 @@ export interface PacoteJuntado {
 
 export type Conversao = ReturnType<typeof criarConversao>;
 
-function correcoesPerdidas(lotes: Lotes, { de, ate }: Lote): readonly ProblemaDoItem[] {
+function correcoesPerdidas(lotes: Lotes, lote: Lote): readonly ProblemaDoItem[] {
+  const paginas = new Set(paginasDoLote(lote));
   return lotes.paginas.correcoes
-    .filter(({ pagina, problema }) => problema !== null && pagina >= de && pagina <= ate)
+    .filter(({ pagina, problema }) => problema !== null && paginas.has(pagina))
     .map(({ pagina, trecho, problema }) => ({
       item: null,
       texto: `a correção de “${trecho}”, na página ${pagina}, não foi aplicada: ${problema}`,
