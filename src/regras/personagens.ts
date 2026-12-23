@@ -78,6 +78,11 @@ import { falha, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } f
 import type { RolagemAchada } from "./rolagens";
 import { rolagemDaFicha } from "./rolagens-da-ficha";
 import { rolagemDoInimigo } from "./rolagens-do-inimigo";
+import {
+  subirDeNivel,
+  type EscolhasDaSubida,
+  type ResultadoDaPreviaDaSubida,
+} from "./subida-de-nivel";
 import { contem } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import { mudarGastos, type Gastos } from "./usos";
@@ -440,6 +445,18 @@ export class Personagens {
       });
     }
     return { ok: true, descansos };
+  }
+
+  /** O que `subirDeNivel` faria com as mesmas escolhas. */
+  preverSubidaDeNivel(id: string, escolhas?: EscolhasDaSubida): ResultadoDaPreviaDaSubida {
+    const achado = this.#comFichaCompleta(id);
+    if (!achado.ok) return achado;
+    const calculada = subirDeNivel(achado.ficha, escolhas, this.#biblioteca);
+    return calculada.ok ? { ok: true, subida: calculada.subida } : calculada;
+  }
+
+  subirDeNivel(id: string, escolhas?: EscolhasDaSubida): Resultado {
+    return this.#mudarFichaCompleta(id, (ficha) => subirDeNivel(ficha, escolhas, this.#biblioteca));
   }
 
   /** Para as ações que mudam a Ficha completa, que precisa ser a que está em uso. */

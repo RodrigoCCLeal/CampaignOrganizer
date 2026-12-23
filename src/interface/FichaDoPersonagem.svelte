@@ -9,6 +9,7 @@
   import { abrirCriacaoGuiada } from "./guia-da-criacao";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
+  import { abrirSubidaDeNivel } from "./subida-de-nivel";
 
   let { id }: { id: string } = $props();
 
@@ -27,10 +28,17 @@
   let cabecalho = $state<HTMLElement>();
   let erro = $state("");
 
-  /** Para quem volta da criação guiada, que toma o lugar da Ficha. */
+  /** Para quem volta da criação guiada ou da subida de nível, que tomam o lugar da Ficha. */
   export function focar(): void {
     cabecalho?.scrollIntoView();
     cabecalho?.focus({ preventScroll: true });
+  }
+
+  /** Se ele não pode subir, diz por quê. */
+  function subirDeNivel(): void {
+    const resultado = ler((consultas) => consultas.subidaDeNivel(id));
+    erro = resultado.ok ? "" : resultado.erro.mensagem;
+    if (resultado.ok) abrirSubidaDeNivel(navegacao);
   }
 
   function usar(nova: NovaFicha): void {
@@ -50,8 +58,10 @@
         <button type="button" onclick={() => usar({ tipo: "completa" })}>Usar Ficha completa</button>
       {:else if ficha.tipo === "completa"}
         <button type="button" onclick={() => abrirCriacaoGuiada(navegacao)}>Criação guiada</button>
+        <button type="button" onclick={subirDeNivel}>Subir de nível</button>
       {/if}
     </header>
+    {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
 
     {#if ficha.tipo === "simples"}
       <p><em>{ficha.descricao}</em></p>
@@ -84,7 +94,6 @@
         <button type="button" onclick={() => usar(lerEscolha(escolha))}>Criar Ficha simples</button>
       {/if}
     {/if}
-    {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
   </section>
 {/if}
 

@@ -74,7 +74,7 @@ function jaRecebidos({ classe, antecedente, inventario, moedas }: Record<string,
 export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 13,
+  versao: 14,
   campo: "personagens",
   ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta }) =>
     ehTipoDePersonagem(tipo) &&
@@ -89,7 +89,8 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   // Ficha completa não tinha conteúdo; na 6, ela não tinha subclasse, antecedente nem outras escolhas;
   // até a 7, nem Valores fixados; até a 8, nem inventário; até a 9, nem magias; até a 10, nem o
   // que foi gasto dos espaços de magia e dos recursos; até a 11, nem de quem recebeu o equipamento;
-  // até a 12, a exaustão era só uma condição, sem nível, nas duas Fichas.
+  // até a 12, a exaustão era só uma condição, sem nível, nas duas Fichas;
+  // até a 13, os PV de todos os níveis depois do 1º eram a média.
   migrar: (original, versao) => {
     const personagem: Readonly<Record<string, unknown>> = {
       ...original,
@@ -103,7 +104,7 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
       ...(versao <= 5 && { fichaCompleta: null }),
       // Com limites: o que uma versão já traz não pode ser esvaziado.
       ...(versao >= 6 &&
-        versao <= 11 &&
+        versao <= 13 &&
         ehObjeto(personagem.fichaCompleta) && {
           fichaCompleta: {
             ...personagem.fichaCompleta,
@@ -112,7 +113,8 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
             ...(versao <= 8 && { inventario: [], moedas: semMoedas }),
             ...(versao <= 9 && { magias: [] }),
             ...(versao <= 10 && { estado: comGastos(personagem.fichaCompleta.estado) }),
-            equipamentosRecebidos: jaRecebidos(personagem.fichaCompleta),
+            ...(versao <= 11 && { equipamentosRecebidos: jaRecebidos(personagem.fichaCompleta) }),
+            pvDigitados: [],
           },
         }),
     };

@@ -1,25 +1,22 @@
 <script lang="ts">
-  import type { DecisaoDescrita, OpcoesDaFicha, Resultado } from "../regras";
-  import { obterRegras } from "./regras";
+  import type { Decisao, DecisaoDescrita, OpcoesDaFicha, Resultado } from "../regras";
 
   /** As escolhas que os Efeitos pedem, como as perícias da classe, com um campo para cada opção. */
   interface Props {
-    id: string;
     decisoes: readonly DecisaoDescrita[];
     opcoes: OpcoesDaFicha["decisoes"];
+    /** Recebe a escolha inteira, com todos os lugares dela. */
+    aoDecidir: (decisao: Decisao) => Resultado;
   }
 
-  let { id, decisoes, opcoes }: Props = $props();
+  let { decisoes, opcoes, aoDecidir }: Props = $props();
 
-  const { acoes } = obterRegras();
   const base = $props.id();
   let recusa = $state<{ decisao: string; mensagem: string }>();
 
   function escolher({ id: decisao, alvo, lugares }: DecisaoDescrita, lugar: number, nova: string | null): void {
     const escolhidas = lugares.map(({ opcao }, indice) => (indice === lugar ? nova : opcao));
-    const resultado: Resultado = acoes.alterarFichaCompleta(id, {
-      decisoes: [{ ...alvo, opcoes: escolhidas }],
-    });
+    const resultado = aoDecidir({ ...alvo, opcoes: escolhidas });
     recusa = resultado.ok ? undefined : { decisao, mensagem: resultado.erro.mensagem };
   }
 </script>

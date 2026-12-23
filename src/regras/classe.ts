@@ -14,6 +14,7 @@ import {
   atributos,
   comSinal,
   descansos,
+  mediaDoDado,
   NIVEL_MAXIMO,
   proficienciaPorNivel,
   type Atributo,
@@ -236,7 +237,7 @@ export function descreverClasse(classe: DadosDeClasse, nomear: Nomear): Conteudo
       { rotulo: "PV no 1º nível", valor: `${dadoDeVida} + modificador de Constituição` },
       {
         rotulo: "PV nos níveis seguintes",
-        valor: `1d${dadoDeVida} (ou ${dadoDeVida / 2 + 1}) + modificador de Constituição`,
+        valor: `1d${dadoDeVida} (ou ${mediaDoDado(dadoDeVida)}) + modificador de Constituição`,
       },
       ...(subclasse
         ? [{ rotulo: subclasse.nome, valor: escreverNiveis(subclasse.niveis) }]

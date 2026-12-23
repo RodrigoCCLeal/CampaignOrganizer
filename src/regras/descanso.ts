@@ -3,6 +3,7 @@ import { comSinal, type Descanso } from "./dnd5e";
 import { inteiro, problemasDe } from "./esquema";
 import { descreverEstado, MAXIMO_DE_EXAUSTAO, receberCura, type EstadoDescrito } from "./estado-atual";
 import type { EstadoDaFichaCompleta } from "./ficha-completa";
+import type { MudancaPrevista } from "./previa";
 import { falha, type Falha } from "./resultado";
 import { DADOS_DE_VIDA, descreverUsos, type Gastos, type UsosDaFicha, type UsosDescritos } from "./usos";
 
@@ -27,20 +28,13 @@ export interface DescansoDescrito {
   readonly id: string;
   readonly nome: string;
   /** Só o que muda. */
-  readonly mudancas: readonly MudancaNoDescanso[];
+  readonly mudancas: readonly MudancaPrevista[];
   /** Por que ele não se beneficia do descanso, que não muda nada nele; `null` se ele se beneficia. */
   readonly impedimento: string | null;
   /** O que o Mestre precisa saber ou fazer à parte. */
   readonly avisos: readonly string[];
   /** Para gastar no descanso curto; `null` no longo ou se falta algo para usá-los, dito em `avisos`. */
   readonly dadosDeVida: DadosDeVidaNoDescanso | null;
-}
-
-/** Como "PV", de "10 de 44" para "25 de 44". */
-export interface MudancaNoDescanso {
-  readonly nome: string;
-  readonly antes: string;
-  readonly depois: string;
 }
 
 export interface DadosDeVidaNoDescanso {

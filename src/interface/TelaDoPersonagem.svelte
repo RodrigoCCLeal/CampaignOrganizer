@@ -10,6 +10,8 @@
   import { guiaDaCriacao } from "./guia-da-criacao";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
+  import SubidaDeNivel from "./SubidaDeNivel.svelte";
+  import { subidaDeNivel } from "./subida-de-nivel";
   import TipoDoPersonagem from "./TipoDoPersonagem.svelte";
 
   let { id }: { id: string } = $props();
@@ -19,11 +21,12 @@
   const personagem = $derived(ler((consultas) => consultas.personagem(id)));
 
   const guia = guiaDaCriacao(navegacao);
-  const ficha = $derived(guia.aberta ? ler((consultas) => consultas.ficha(id)) : null);
+  const subida = subidaDeNivel(navegacao);
+  const ficha = $derived(guia.aberta || subida.aberta ? ler((consultas) => consultas.ficha(id)) : null);
   let daFicha = $state<FichaDoPersonagem>();
 
-  async function fecharGuia(): Promise<void> {
-    guia.aberta = false;
+  async function voltarAFicha(): Promise<void> {
+    guia.aberta = subida.aberta = false;
     await tick();
     daFicha?.focar();
   }
@@ -41,8 +44,10 @@
       <button type="button" onclick={duplicar}>Duplicar Personagem</button>
       <ExcluirItem {id} />
     </header>
-    {#if ficha?.tipo === "completa"}
-      <CriacaoGuiada {id} {ficha} {guia} aoFechar={fecharGuia} />
+    {#if ficha?.tipo === "completa" && subida.aberta}
+      <SubidaDeNivel {id} andamento={subida} aoFechar={voltarAFicha} />
+    {:else if ficha?.tipo === "completa"}
+      <CriacaoGuiada {id} {ficha} {guia} aoFechar={voltarAFicha} />
     {:else}
       <CampoDeNome
         rotulo="Nome"

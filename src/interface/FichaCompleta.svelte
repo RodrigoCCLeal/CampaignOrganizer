@@ -140,7 +140,11 @@
 {#if opcoes && decisoes.length > 0}
   <section aria-labelledby={`${base}-escolhas`}>
     <h3 id={`${base}-escolhas`}>Escolhas</h3>
-    <DecisoesDaFicha {id} {decisoes} opcoes={opcoes.decisoes} />
+    <DecisoesDaFicha
+      {decisoes}
+      opcoes={opcoes.decisoes}
+      aoDecidir={(decisao) => acoes.alterarFichaCompleta(id, { decisoes: [decisao] })}
+    />
   </section>
 {/if}
 

@@ -48,6 +48,7 @@ import {
 } from "./esquema";
 import { regraDosRecebidos, type EquipamentoRecebido } from "./equipamento-recebido";
 import { ehObjeto } from "./formato";
+import { regraDosPvDigitados, type PvDigitado } from "./pv-digitados";
 import { falha, type Falha } from "./resultado";
 import {
   idNaBiblioteca,
@@ -74,6 +75,8 @@ export interface FichaCompleta {
   readonly subclasses: Readonly<Record<string, string>>;
   readonly antecedente: string | null;
   readonly nivel: number | null;
+  /** Também os de outra classe e os de níveis que ele não tem agora. Nos outros níveis, vale a média. */
+  readonly pvDigitados: readonly PvDigitado[];
   /** Como foram rolados ou distribuídos, antes do que a raça e a classe aumentam. */
   readonly atributos: Readonly<Record<Atributo, number | null>>;
   /** Também as que o Personagem não tem mais, porque voltam a valer com o nível ou a classe. */
@@ -101,6 +104,7 @@ export const fichaEmBranco: FichaCompleta = {
   subclasses: {},
   antecedente: null,
   nivel: null,
+  pvDigitados: [],
   atributos: { for: null, des: null, con: null, int: null, sab: null, car: null },
   decisoes: [],
   magias: [],
@@ -161,6 +165,7 @@ const regraDaFichaCompleta = objeto({
   subclasses: porClasse,
   antecedente: itemDoTipo("antecedente"),
   nivel: ouNada(nivel),
+  pvDigitados: regraDosPvDigitados,
   atributos: objeto(
     Object.fromEntries(chavesDe(atributos).map((atributo) => [atributo, ouNada(valorDeAtributo)])),
   ),

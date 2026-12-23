@@ -1,5 +1,6 @@
 import { calcularAtaques, entraEmAlgumAtaque, type AtaqueDaFicha } from "./ataques";
 import { acharConjuracao, calcularConjuracao, type ConjuracaoDaFicha } from "./conjuracao";
+import { escreverNiveis } from "./caracteristicas";
 import { escreverMetros } from "./deslocamento";
 import {
   armaduras,
@@ -9,6 +10,7 @@ import {
   descansos,
   deslocamentos,
   gruposDeArmas,
+  mediaDoDado,
   modificador,
   pericias,
   proficienciaPorNivel,
@@ -31,6 +33,7 @@ import {
 import { origensDe, type EfeitoDaFicha, type EfeitoDireto, type Fonte } from "./efeitos-da-ficha";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
+import type { PvDigitado } from "./pv-digitados";
 import { idNaBiblioteca } from "./tipos-da-biblioteca";
 
 /** Uma parte de um valor e de onde ela vem. A soma das parcelas é sempre o valor. */
@@ -223,7 +226,7 @@ export interface Contas {
 
 /** Das escolhas e dos Efeitos que já valem aos valores. */
 export function calcularFicha(
-  { nivel, atributos: digitados, fixados }: FichaCompleta,
+  { classe: daClasse, nivel, pvDigitados, atributos: digitados, fixados }: FichaCompleta,
   itens: ItensDaFicha,
   { efeitos, emUso, incertezas }: Base,
   { nomear, conteudo }: Pick<BibliotecaDaFicha, "nomear" | "conteudo">,
@@ -383,6 +386,7 @@ export function calcularFicha(
           classe && { nome: classe.nome, dado: classe.dados.dadoDeVida },
           nivel,
           modificadorDe("con"),
+          pvDigitados.filter(({ classe }) => classe === daClasse),
         ),
         ...somarBonus(({ em }) => em === "pv"),
       ],
@@ -676,27 +680,47 @@ function naSituacao(chave: string, quando: SituacaoDaArmadura | undefined): stri
   return quando === undefined ? chave : `${chave}/${quando}`;
 }
 
-/** O dado inteiro no 1º nível e a média dele nos outros, com a Constituição em todos. */
+/**
+ * O dado inteiro no 1º nível e, em cada um dos outros, o valor digitado ou a média do dado, com a
+ * Constituição em todos.
+ */
 function termosDosPv(
   classe: { readonly nome: string; readonly dado: number } | null,
   nivel: number | null,
   constituicao: Termo,
+  digitados: readonly PvDigitado[],
 ): Termo[] {
   if (!classe || nivel === null) {
     const faltam = [...(classe ? [] : ["a classe"]), ...(nivel === null ? [FALTA_O_NIVEL] : [])];
     return [{ origem: "Classe e nível", valor: null, faltam }, constituicao];
   }
   const { nome, dado } = classe;
-  const seguintes = nivel - 1;
-  const media = dado / 2 + 1;
+  const media = mediaDoDado(dado);
   const porNivel = constituicao.valor;
-  const quais = nivel === 2 ? "2º nível" : `2º ao ${nivel}º nível`;
+  const contam = digitados.filter((digitado) => digitado.nivel <= nivel).sort((a, b) => a.nivel - b.nivel);
+  const naMedia = Array.from({ length: nivel - 1 }, (_, indice) => indice + 2).filter(
+    (outro) => !contam.some((digitado) => digitado.nivel === outro),
+  );
+  const quais =
+    contam.length === 0 && naMedia.length > 1 ? `2º ao ${nivel}º nível` : escreverNiveis(naMedia);
+  const escritos = contam.map(({ nivel, valor }) => `${valor} no ${nivel}º nível`).join(", ");
   // Cada nível depois do primeiro dá pelo menos 1 PV.
-  const aCompletar = porNivel === null ? 0 : Math.max(0, 1 - media - porNivel) * seguintes;
+  const aCompletar = [...contam.map(({ valor }) => valor), ...naMedia.map(() => media)].reduce(
+    (soma, valor) => soma + (porNivel === null ? 0 : Math.max(0, 1 - valor - porNivel)),
+    0,
+  );
   return [
     { origem: `${nome}, 1º nível: d${dado} inteiro`, valor: dado },
-    ...(seguintes > 0
-      ? [{ origem: `${nome}, ${quais}: ${media} por nível, a média do d${dado}`, valor: media * seguintes }]
+    ...(naMedia.length > 0
+      ? [{ origem: `${nome}, ${quais}: ${media} por nível, a média do d${dado}`, valor: media * naMedia.length }]
+      : []),
+    ...(contam.length > 0
+      ? [
+          {
+            origem: `${nome}, valores digitados: ${escritos}`,
+            valor: contam.reduce((soma, { valor }) => soma + valor, 0),
+          },
+        ]
       : []),
     {
       ...constituicao,

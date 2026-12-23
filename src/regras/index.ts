@@ -38,6 +38,7 @@ import {
 } from "./encontros";
 import type { EncontroDescrito } from "./descricao-do-encontro";
 import type { PedidoDeDescanso, ResultadoDoDescanso } from "./descanso";
+import type { EscolhasDaSubida, ResultadoDaPreviaDaSubida } from "./subida-de-nivel";
 import type { MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
@@ -184,10 +185,17 @@ export type { EstadoDescrito, MudancaDoEstado } from "./estado-atual";
 export type {
   DadosDeVidaNoDescanso,
   DescansoDescrito,
-  MudancaNoDescanso,
   PedidoDeDescanso,
   ResultadoDoDescanso,
 } from "./descanso";
+export type { MudancaPrevista } from "./previa";
+export type {
+  EscolhasDaSubida,
+  MagiasDoNivel,
+  PvDoNivel,
+  ResultadoDaPreviaDaSubida,
+  SubidaDescrita,
+} from "./subida-de-nivel";
 export type { DadosDeVidaDescritos, UsosDaFicha, UsosDescritos } from "./usos";
 export type {
   AtributoDaFicha,
@@ -404,6 +412,11 @@ export interface Acoes {
    */
   descansar(pedido: PedidoDeDescanso): Resultado;
   /**
+   * Passa a Ficha completa em uso ao próximo nível, com as escolhas dele. O que faltar escolher fica
+   * pendente na Ficha. Antes, mostre `consultas.subidaDeNivel` ao Mestre.
+   */
+  subirDeNivel(id: string, escolhas?: EscolhasDaSubida): Resultado;
+  /**
    * Rola os dados no app ou, com `digitados`, só soma o bônus ao que os dados físicos deram. Nada é
    * guardado: o resultado só existe no que é devolvido.
    */
@@ -564,6 +577,8 @@ export interface Consultas {
   condicoes(): readonly CondicaoDescrita[];
   /** O que `acoes.descansar` faria com o mesmo pedido, na ordem dele, sem mudar nada. */
   descanso(pedido: PedidoDeDescanso): ResultadoDoDescanso;
+  /** O que o próximo nível pede e o que `acoes.subirDeNivel` faria com as mesmas escolhas, sem mudar nada. */
+  subidaDeNivel(id: string, escolhas?: EscolhasDaSubida): ResultadoDaPreviaDaSubida;
   /** O que `acoes.rolar` vai rolar e o que pedir ao Mestre se ele digitar os dados. */
   rolagemPreparada(alvo: AlvoDaRolagem, modo?: ModoDaRolagem): ResultadoDoPreparo;
   /** Os da Campanha aberta, em ordem alfabética. */
@@ -794,6 +809,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       receberDano: (id, dano) => personagens.receberDano(id, dano),
       receberCura: (id, cura) => personagens.receberCura(id, cura),
       descansar: (pedido) => personagens.descansar(pedido),
+      subirDeNivel: (id, escolhas) => personagens.subirDeNivel(id, escolhas),
       rolar: (alvo, opcoes = {}) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? rolar(achada.pronta, opcoes, portas.acaso) : achada;
@@ -855,6 +871,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       rascunhoDaFicha: (id) => personagens.rascunhoDaFicha(id),
       condicoes: () => condicoesDescritas,
       descanso: (pedido) => personagens.preverDescanso(pedido),
+      subidaDeNivel: (id, escolhas) => personagens.preverSubidaDeNivel(id, escolhas),
       rolagemPreparada: (alvo, modo) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? { ok: true, preparada: preparar(achada.pronta, modo) } : achada;

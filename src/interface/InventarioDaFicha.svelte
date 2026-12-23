@@ -142,7 +142,13 @@
           </label>
         {/if}
         {#if decisoes.length > 0}
-          <div class="inteira"><DecisoesDaFicha {id} {decisoes} opcoes={opcoes.decisoes} /></div>
+          <div class="inteira">
+            <DecisoesDaFicha
+              {decisoes}
+              opcoes={opcoes.decisoes}
+              aoDecidir={(decisao) => acoes.alterarFichaCompleta(id, { decisoes: [decisao] })}
+            />
+          </div>
         {/if}
         {#each linha.avisos as aviso (aviso)}<p class="aviso inteira">{aviso}</p>{/each}
         {#if recusa?.linha === linha.id}

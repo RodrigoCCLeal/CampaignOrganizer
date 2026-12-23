@@ -171,6 +171,11 @@ export function proficienciaPorNivel(nivel: number): number {
   return 2 + Math.floor((nivel - 1) / 4);
 }
 
+/** A de um dado de vida ao subir de nível: a média dele, arredondada para cima. */
+export function mediaDoDado(faces: number): number {
+  return faces / 2 + 1;
+}
+
 export const NIVEL_MAXIMO = 20;
 export const MAXIMO_DE_UM_ATRIBUTO = 30;
 

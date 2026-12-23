@@ -175,7 +175,11 @@
       <!-- As decisões deste passo são de itens do inventário, que as mostra junto deles. -->
       <InventarioDaFicha {id} {ficha} {opcoes} />
     {:else if atual.decisoes.length > 0}
-      <DecisoesDaFicha {id} decisoes={atual.decisoes} opcoes={opcoes.decisoes} />
+      <DecisoesDaFicha
+        decisoes={atual.decisoes}
+        opcoes={opcoes.decisoes}
+        aoDecidir={(decisao) => acoes.alterarFichaCompleta(id, { decisoes: [decisao] })}
+      />
     {/if}
     {#if atual.passo === "magias"}<MagiasDaFicha {id} {ficha} />{/if}
   {/if}
