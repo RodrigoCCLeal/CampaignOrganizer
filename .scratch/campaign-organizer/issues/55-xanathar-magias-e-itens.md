@@ -44,7 +44,7 @@ Erros do próprio livro, corrigidos com o motivo:
 
 A altura dos tetos do forte, em Fortaleza Poderosa (158), não se vê na imagem: os 3 metros são do original, de memória.
 
-Em aberto, para o usuário decidir. Ficou como no livro, mas o original em inglês, de memória e sem conferência, parece dizer outra coisa:
+Em aberto quando a issue fechou, e resolvido depois (ver o fim destes comentários). Tinha ficado como no livro, mas o original em inglês, de memória e sem conferência, parecia dizer outra coisa:
 
 - alcance: Abraço Terrestre e Lufada, 90 metros (seriam 9); Catapulta, 45 metros e voo de 18 (seriam 18 e 27); Queimadura de Aganazzar, pessoal (seriam 9 metros);
 - duração: os quatro Mantos, 1 minuto (seriam 10); Redemoinho, 1 hora (seria 1 minuto); Parede de Luz, sem concentração (teria);
@@ -56,3 +56,16 @@ Para as próximas issues:
 
 - Soar os Mortos é um truque de necromancia novo e não entra sozinho na escolha do Domínio da Morte, como a issue 53 já avisou.
 - Issue 57 (Tasha): `magias-nas-fichas.mjs <livro>`, em `livros/conversao/`, confere as magias de um livro nas Fichas de todas as classes. Uma magia deste livro que volte no Tasha segue a versão mais recente, com a mesma chave.
+
+Depois, a pedido do usuário ("Pode corrigir as magias do Xanathar para o original"):
+
+- 42 das 95 magias mudaram, e só elas: os outros 161 itens do Pacote, na versão 4, ficaram idênticos à cópia feita antes, em `livros/conversao/backup/xanathar-antes-do-original/`. Para desfazer uma, tire a linha dela de `original.py`, em `livros/conversao/guia-de-xanathar/`, e refaça as correções e os lotes.
+- As 95 foram comparadas com o texto em inglês do D&D Beyond e com a errata oficial do livro. Cada mudança está em `correcoes.json`, com o motivo e a fonte.
+- Pela errata oficial: Espírito Curativo cura um número de vezes limitado (1 mais o modificador do atributo de conjuração, no mínimo 2); Arma Sagrada mede os 9 metros a partir da arma; Espinho Mental ganha 1d8 por nível acima; Transferência de Vida causa dano que não pode ser reduzido.
+- Alcance: Abraço Terrestre, Lufada e Queimadura de Aganazzar, 9 metros; Catapulta, 18; Golpe Trovejante, 1,5; Tremor de Terra, 3.
+- Duração: os quatro Mantos, 10 minutos; Redemoinho, 1 minuto; Parede de Luz, com concentração; Transmutar Pedra, até ser dissipada; Controlar Chamas, Moldar Água e Moldar Terra, instantânea ou 1 hora.
+- Dano e área: Imolação, 8d6 e 4d6; Soar os Mortos, 1d12 em alvo ferido; Esfera Aquosa, 1,5 metro de raio; Faca de Gelo, a 1,5 metro do alvo; Fortaleza Poderosa, paredes de 15 centímetros; Catapulta, voo de 27 metros.
+- Regras que faltavam ou estavam trocadas: Causar Medo, Cerimônia (o rito fúnebre), Chamado Infernal (diabo), Criar Fogueira, Criar Homúnculo (a adaga não é consumida), Esfera Aquosa, Gaiola da Alma, Guardião da Natureza, Manto de Pedra, Manto de Vento, Maremoto, Ossos da Terra, Pirotecnia, Raio de Caos, Transmutar Pedra, Tremor de Terra e Vendaval.
+- Só o termo da regra: Encontrar Montaria Maior e Templo dos Deuses (corruptor), Inundação de Energia Negativa, Ira da Natureza e Laço.
+- Conferido no código do app: importação com todos os Pacotes e Fichas de todas as classes, sem falhas.
+- A mesma errata muda dois itens da issue 54, que ficaram como no livro, porque o pedido foi só das magias: o Disparo Arcano, do Arqueiro Arcano, vale para qualquer flecha; o do Guardião Ancestral, uma tabela que não está no Pacote.
