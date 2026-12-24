@@ -235,6 +235,11 @@
     gap: 0.75rem;
   }
 
+  /* Um livro de nome longo não pode alargar a tela. */
+  .filtros label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .busca {
     grid-column: 1 / -1;
   }
