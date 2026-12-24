@@ -54,3 +54,26 @@ Para as próximas issues:
 - `livros/conversao/itens-magicos-no-app.mjs`, chamado por `importar.mjs`, confere os itens mágicos de qualquer Pacote.
 - Em `fichas-*.mjs`, `base` traz as classes de outro livro, para conferir só subclasses. Cada livro responde pelas suas.
 - Issue 60 (Volo): a chave do Aasimar é `aasimar`, para a versão de lá substituir a deste livro. Um truque de necromancia novo (Xanathar, Tasha) não entra sozinho na escolha do Ceifador.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 17 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (S) o SRD 5.1. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Anel de Invocação de Djinni (153): a distância é de 36 metros (120 pés) (S).
+- Anel de Invisibilidade (153): basta uma ação bônus para voltar a ser visto (S).
+- Anel do Aríete (154): é um ataque à distância com magia (E).
+- Bastão do Poder Senhorial (162): você escolhe o tipo de espada (E).
+- Cola Soberana (173): a medida é um pé quadrado, um quadrado de 30 centímetros de lado (S).
+- Esfera da Aniquilação (179): o dano é 4d10 (S).
+- Espada Decepadora (180): “porão” é erro de digitação de “porção” (S).
+- Flecha Assassina (184): o dano adicional é perfurante (S).
+- Frasco de Ferro (185): quem já foi preso antes tem vantagem (S).
+- Instrumento dos Bardos (187): último parágrafo trocado pela errata (E).
+- Manto da Arraia (191): natação de 18 metros (60 pés) (S).
+- Pedra Iônica (195): a distância é de 1d3 pés (S).
+- Óleo Escorregadio (195): a área é um quadrado de 3 metros (10 pés) de lado (S).
+- Pó da Seca (200): a medida é um cubo de 4,5 metros (15 pés) de lado (S).
+- Talismã da Esfera (207): “cobra” é erro de digitação de “dobra” (S).
+- Solvente Universal (207): a medida é um pé quadrado, um quadrado de 30 centímetros de lado (S).
+- Saco de Feijões, 91–99 (207): a base tem 18 metros (60 pés) de lado (S).

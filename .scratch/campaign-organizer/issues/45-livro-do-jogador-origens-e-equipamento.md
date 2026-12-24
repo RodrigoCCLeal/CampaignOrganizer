@@ -46,3 +46,18 @@ Scripts, em `livros/conversao/` (fora do Git):
 - `python ver.py <livro> <de> [ate]`: mostra o texto das páginas. `python mostrar.py <livro> <tipos> [chaves]`: mostra os itens escritos, para reler.
 - `python lotes_todos.py <livro> conferir|concluir`: passa por todos os lotes.
 - `node livros/conversao/importar.mjs [livro]`, na raiz: importa os Pacotes prontos pelo código do app, em memória, e põe cada raça, antecedente, talento e equipamento em uma Ficha.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 9 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Alerta (167): vale para qualquer atacante que você não veja (E).
+- Adepto Marcial (167): o dado ganho é sempre um d6 (E).
+- Especialista em Besta (169): a errata tirou “carregada” (E).
+- Especialista em Briga (169): falta a proficiência com armas improvisadas (E).
+- Explorador de Cavernas (169): último benefício trocado pela errata (E).
+- Imobilizador (169): a vantagem é contra quem você agarrou (T).
+- Maestria em Arma de Haste (170): a errata incluiu a lança (E).
+- Maestria em Arma de Haste (170): a errata incluiu a lança (E).
+- Mestre de Escudo (171): só vale para efeitos que tenham apenas você como alvo (T).

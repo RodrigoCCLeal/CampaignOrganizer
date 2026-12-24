@@ -42,3 +42,31 @@ Conversor de magias, para as issues 49, 55 e 57, em `livros/conversao/` (fora do
 - `python ler_magias.py <livro> <de> <ate>`: mostra o texto das magias escritas, para reler.
 - Para a 49: `montar` já lê as 163 magias de 4º a 9º nível sem erro. Têm tabela ou quadro, a tratar à parte: Animar Objetos, Confusão, Controlar o Clima, Criação, Reencarnação e Teletransporte. Lista e descrição divergem na escola de Muralha de Pedra e de Telepatia. Metamorfose, Vidência, Cura Completa e Desejo já estão prontas.
 - Xanathar e Tasha: confira antes o formato do cabeçalho; outro formato entra pelo parâmetro `cabecalho`.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 22 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (S) o SRD 5.1; (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Alarme (215): a medida é um cubo de 6 metros de lado, e não 6 metros cúbicos (S).
+- Amizade (217): “maia” é erro de digitação de “magia” (T).
+- Bruxaria (225): o alcance é 27 metros (90 pés) (T).
+- Convocar Relâmpagos (234): a nuvem fica dentro do alcance da magia (E).
+- Convocar Relâmpagos (234): o ponto atingido fica sob a nuvem (E).
+- Convocar Familiar (234): frase acrescentada pela errata (E).
+- Convocar Montaria (234): a comunicação vale nos dois sentidos (E).
+- Coroa da Loucura (234): conta o alcance do ataque do alvo, não o seu (T).
+- Espirro Ácido (245): a errata exige ver os alvos (E).
+- Força Fantasmagórica (247): a medida é um cubo de 3 metros de lado, e não 3 metros cúbicos (T).
+- Ilusão Menor (250): a medida é um cubo de 1,5 metros de lado, e não 1,5 metros cúbicos (S).
+- Imagem Silenciosa (252): a medida é um cubo de 4,5 metros de lado, e não 4,5 metros cúbicos (S).
+- Imagem Maior (252): a medida é um cubo de 6 metros de lado, e não 6 metros cúbicos (S).
+- Leque Cromático (254): a cegueira dura até o fim do seu próximo turno (E).
+- Levitação (254): o objeto precisa estar solto (E).
+- Lentidão (254): a regra vale para magias de 1 ação (S).
+- Lentidão (254): o teste se repete a cada turno (E).
+- Nevasca (264): o teste de concentração é no início do turno na área (E).
+- Névoa Fétida (264): falta a frase sobre quem não respira ou é imune a veneno (S).
+- Nuvem de Adagas (265): o cubo tem 1,5 metro de lado (T).
+- Santuário (280): a magia também acaba se a criatura protegida causar dano (E).
+- Servo Invisível (281): a força é de tamanho Médio (E).

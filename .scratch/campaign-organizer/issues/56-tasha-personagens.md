@@ -102,3 +102,61 @@ Para as próximas issues:
 - O talento Adepto Marcial, do Livro do Jogador, já pode oferecer as manobras, com `subclasse` na escolha. Os Pacotes prontos não foram mudados para isso.
 - Em `livros/conversao/caldeirao-de-tasha/`, `palavras_trocadas.py`, `concordancia.py`, `pares_estranhos.py` e `genero.py` aceitam outro livro e acham erros de digitação que dão uma palavra de verdade.
 - `termos.py glossario` refaz o glossário a partir da cópia anterior a esta issue: acrescente os termos novos nele, ou direto no glossário sem rodá-lo de novo.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 50 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- O Companheiro Primitivo passou a ser do Senhor das Feras (`beast-master`), o arquétipo oficial, e não do Conclave da Besta.
+- `fichas-1.mjs` e `efeitos.mjs` têm os valores esperados já com as correções.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Linhagem Personalizada (7): conta como raça própria (E).
+- Artífice, equipamento inicial (10): é o pacote de 12 po (dungeoneer’s pack) (T).
+- Artífice, Engenharia Mágica (10): faltava a quarta propriedade (T).
+- Lista do artífice (11): Purificar Alimentos pode ser ritual (E).
+- Armeiro, Armadura Perfeita (Guardião) (16): puxa até 7,5 metros, se a criatura falhar (E).
+- Atirador (16): a ferramenta é a de entalhador (woodcarver’s tools) (T).
+- Atirador, Canhão Místico (16): ferramentas de entalhador (T).
+- Atirador, Arma de Fogo Arcana (17): ferramentas de entalhador (T).
+- Disparo Recorrente (20): ignora a recarga, e não a munição (T).
+- Disparo Recorrente (20): vale para quem estiver com a arma (E).
+- Caminho da Besta, Mordida (23): só com menos da metade dos pontos de vida (T).
+- Caminho da Besta, Chamado de Caça (24): o bônus é no dano (T).
+- Colégio da Criação, Espetáculo Animado (27): não vale para item vestido ou carregado (E).
+- O Gênio, Ira do Gênio (33): só nos seus turnos (T).
+- O Gênio, Receptáculo do Gênio (33): a cerimônia também repõe um receptáculo perdido (T).
+- Domínio da Ordem, Golpe Divino (38): só nos seus turnos (T).
+- Domínio da Paz, Vínculo Encorajador (38): faltava o limite de usos (T).
+- Domínio da Paz, Bálsamo da Paz (38): não cura você mesmo (T).
+- Domínio do Crepúsculo, Golpe Divino (40): só nos seus turnos (T).
+- Domínio do Crepúsculo (40): faltava a característica de 17° nível (Twilight Shroud) (T).
+- Magias adicionais do druida (41): faltava Invocar Besta (T).
+- Círculo dos Esporos, Entidade Simbiótica (42): só ataques com arma (T).
+- Espírito do Fogo Selvagem (45): Carisma 11 (T).
+- Mente Aberrante, Implosão Anômala (48): a CD é a das suas magias (E).
+- Dons de Faéria (53): são galhadas (T).
+- Dons de Faéria (53): combinam com a estação do ano (T).
+- Andarilho Feérico, Andarilho da Névoa (54): a criatura precisa querer ir (T).
+- Portador do Enxame, Enxame Reunido (54): vale enquanto você estiver vivo (E).
+- Portador do Enxame, Enxame Reunido (54): só nos seus turnos (T).
+- Companheiro Primitivo (55): você cede um ataque, e não a ação toda (T).
+- Besta do Mar (56): 1,5 metro fora da água (T).
+- Besta do Céu (56): tamanho, pontos de vida, deslocamento e atributos (o livro repetia os da Besta da Terra) (T).
+- Manobra Lançamento Rápido (58): é um ataque à distância (T).
+- Guerreiro Psiônico, Golpe Psiônico (59): só nos seus turnos (T).
+- Guerreiro Psiônico, Baluarte Telecinético (59): só com descanso longo (T).
+- Guerreiro Psiônico, Mestre Telecinético (59): sentido trocado (T).
+- Cavaleiro Rúnico, Proficiências Bônus (60): são as ferramentas de ferreiro (T).
+- Runa da Nuvem (60): você precisa ver a criatura atacada (T).
+- Cavaleiro Rúnico, Poderio Gigante (61): só nos seus turnos (T).
+- Alma Laminada, Lâminas Psíquicas (67): faltava uma linha no livro (T).
+- Alma Laminada, Mente Pura (67): repetir custa três dados (T).
+- Formulação de Truques (68): vale para truques de mago (T).
+- Lâmina Cantante, Canção da Lâmina (69): só com descanso longo (T).
+- Ordem dos Escribas, Manifestar Mente (71): basta a mente ver o espaço (T).
+- Máscara Misericordiosa (73): é lisa (blank), e não preta (black) (T).
+- Caminho da Forma Astral (75): é uma saraivada de ataques (barrage), e não uma barreira (T).
+- Juramento da Glória, Lenda Viva (78): só nos seus turnos (T).
+- Adepto Místico (80): você escolhe o atributo de conjuração (E).
+- Esmagador (81): quem se move é o alvo (T).
+- Telecinético (82): é uma ação bônus (T).

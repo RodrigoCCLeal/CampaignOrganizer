@@ -67,3 +67,53 @@ Depois, na issue 56:
 - O Pacote tem agora 203 itens, na versão 3. Os 189 anteriores ficaram idênticos à cópia feita antes, em `livros/conversao/backup/issue-56/`.
 - São 16 correções novas, nas páginas 20 e 21, e 14 suspeitas aceitas, todas do mesmo tipo: o livro imprime a linha do pré-requisito sem ponto final.
 - `corrigir.py` refaz a página 20: depois dele, rode `corrigir_3.py`.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 44 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Caminho do Guardião Ancestral, Ancestrais Vingativos (10): a frase estava incompleta (T).
+- Colégio do Glamour, Performance Deslumbrante (14): faltava que o efeito também acaba se você atacar o alvo (T).
+- Colégio do Glamour, Manto da Majestade (14): vale para qualquer criatura enfeitiçada por você (T).
+- Colégio do Glamour, Majestade Inquebrável (15): a desvantagem vale no seu próximo turno (T).
+- Colégio das Espadas, Proficiência Bônus (15): a arma é corpo a corpo e serve de foco para as magias de bardo (T).
+- Colégio das Espadas, Floreio Cortante (15): faltava “ver” (T).
+- Colégio das Espadas, Floreio Móvel (15): faltava o limite do deslocamento (T).
+- Colégio dos Sussurros, Lâminas Psíquicas (16): vale quando o ataque acerta (T).
+- Colégio dos Sussurros, Lâminas Psíquicas (16): o limite é uma vez por rodada, no seu turno (T).
+- Colégio dos Sussurros, Manto dos Sussurros (16): a perícia é Intuição (T).
+- O Celestial, Alma Radiante (19): o bônus vale em uma só jogada de dano (T).
+- Invocação Maddening Hex (21): a distância conta a partir do alvo amaldiçoado (T).
+- Domínio da Forja, Impacto Divino (24): vale só nos seus turnos (T).
+- Domínio da Sepultura, Olhos da Sepultura (25): dura até o final do seu próximo turno (T).
+- Domínio da Sepultura, Caminho da Sepultura (25): dura até o final do seu próximo turno (T).
+- Domínio da Sepultura, Conjuração Potente (25): só com truques de clérigo (T).
+- Círculo dos Sonhos, Lareira de Sombra e Luar (27): acaba quando você sai da esfera (T).
+- Círculo dos Sonhos, Caminhante dos Sonhos (28): é um descanso curto (T).
+- Círculo dos Sonhos, Caminhante dos Sonhos (28): a magia falha se você não fez um descanso longo no plano (T).
+- Arqueiro Arcano, Disparo Arcano (38): vale com qualquer flecha, e não só com uma mágica (E).
+- Arqueiro Arcano, Flecha Perseguidora (40): conta o alcance máximo da arma (T).
+- Inquiridor, Olhar do Detalhe (44): para achar o que está escondido (T).
+- Inquiridor, Olhar do Detalhe (44): também serve para decifrar pistas (T).
+- Inquiridor, Olhar Inflexível (44): a outra condição é surdo, e não caído (T).
+- Inquiridor, Olhar da Fraqueza (44): depende de Combatente Perspicaz (T).
+- Mentor, Mestre da Intriga (44): basta conhecer o idioma (T).
+- Mentor, Mestre de Tática (44): a ajuda é para o ataque do aliado (T).
+- Mentor, Mestre de Tática (44): basta o alvo ver ou ouvir você (T).
+- Mentor, Manipulador Perspicaz (44): são duas características (T).
+- Mentor, Alma do Enganador (44): você apresenta os pensamentos falsos (T).
+- Batedor, Golpe Súbito (45): o limite é um Ataque Furtivo por alvo no turno (T).
+- Mago de Guerra, Deflexão Arcana (47): até o final do seu próximo turno (T).
+- Mago de Guerra, Surto de Poder (48): é um descanso curto (T).
+- Mago de Guerra, Blindagem Defletora (48): a distância conta a partir de você (T).
+- Estilo do Mestre Bêbado, Levantar do Chão (51): custa 1,5 metro (T).
+- Estilo do Mestre Bêbado, Redirecionar Ataque (51): não vale contra quem atacou (T).
+- Estilo do Kensei, Precisão Infalível (52): repete a jogada, e não o ataque (T).
+- Estilo da Alma Solar, Raio Solar Radiante (52): é um ataque com magia (T).
+- Estilo da Alma Solar, Escudo Solar (52): só contra ataques corpo a corpo (T).
+- Juramento da Redenção, Aura do Guardião (56): é você quem recebe o dano (T).
+- Andarilho do Horizonte, Ataque Distante (60): vale com a ação de Ataque (T).
+- Exterminador de Monstros, Defesa Supernatural (60): é para escapar do agarrão da presa (T).
+- Chamas de Phlegethos (74): duram até o final do seu próximo turno (T).
+- Segunda Chance (75): a Destreza também pode ser aumentada (T).

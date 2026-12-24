@@ -43,6 +43,7 @@ Em `livros/conversao/`. Os escritos à mão são conferidos: um campo faltando o
 | `<livro>/texto.json` | ferramenta | O texto extraído, por página do PDF |
 | `<livro>/esperados.json` | agente | `grupo`, `tipo`, `nome`, `nomeOriginal`, `pagina` e, se houver, `ate`, `tambem`, `confere` |
 | `<livro>/correcoes.json` | agente | `pagina`, `trecho`, `correto`, `motivo` |
+| `<livro>/original.py` | agente | As correções de `correcoes.json` que trocam a tradução pelo original em inglês (veja [Qual versão vale](#qual-versão-vale)) |
 | `<livro>/lotes.json`, `progresso.json`, `aceitas.json` | ferramenta | Os lotes, o que foi concluído e as suspeitas aceitas |
 | `<livro>/lotes/<lote>.txt` | ferramenta | O que ler para converter o lote |
 | `<livro>/lotes/<lote>.json` | agente | Os itens |
@@ -62,7 +63,7 @@ Em `esperados.json`:
 O formato é o do Pacote (veja [Biblioteca e Pacotes](desenvolvimento.md#biblioteca-e-pacotes)), com uma facilidade: um `texto` pode ser uma só string. Cada linha é um parágrafo, `# ` começa um título, `- ` é uma linha de lista e `**` marca o negrito. No equipamento inicial de uma classe, `texto` é um texto comum.
 
 - **Chave**: a do nome em inglês, como no SRD do app: minúsculas e hifens, sem apóstrofos nem o que está entre parênteses. "Smith’s Tools" é `smiths-tools`. É ela que faz o mesmo item de dois livros ser um só; a ferramenta aponta a que for diferente. Os livros em português não trazem o nome em inglês: use o da edição original.
-- **Texto**: fiel ao livro, inclusive nos erros de português. De um livro em inglês, traduza com os termos do lote.
+- **Texto**: fiel ao livro, inclusive nos erros de português, mas com os valores e as regras do original (veja [Qual versão vale](#qual-versão-vale)). De um livro em inglês, traduza com os termos do lote.
 - **O que entra**: as regras e a descrição do item. Ficam de fora os quadros, as listas de nomes próprios e a ambientação da raça ou da classe.
 - **Tabelas**: o app não as tem. Viram um título e uma lista ("Segunda coluna: valor"). O que a tabela da classe diz e não é característica entra na característica a que se refere.
 - **Efeitos**: só o que vale sempre. O que depende de uma situação, como estar em fúria, fica no texto. Usos que aumentam com o nível são o mesmo `recurso` repetido com `nivel`.
@@ -93,6 +94,23 @@ A ferramenta **não** percebe tudo, e por isso a amostra é conferida por uma pe
 - Um parágrafo esquecido no meio de um item não gera suspeita: ela só procura no livro o que foi escrito.
 - Um valor certo de outro item das mesmas páginas passa, como o alcance da magia ao lado.
 - Nível, escola e outros campos que não são texto só são comparados se estiverem em `confere`.
+
+## Qual versão vale
+
+Quando duas versões de uma regra divergem, vale a mais recente em inglês, sempre dentro do D&D 5e de 2014:
+
+- **Tradução e original**: vale o original, com a errata oficial. Isso inclui o que a tradução esqueceu e o que ela trouxe de um material de teste, como o patrulheiro do Livro do Jogador. A ambientação, a ordem das frases e os nomes ficam como no livro, salvo um nome que a tradução trocou por outra coisa.
+- **Dois livros**: vale o publicado por último.
+- **Regras de 2024**: nunca. No D&D Beyond, as fichas de 2014 são as marcadas como "Legacy".
+
+As fontes, em ordem: a [errata oficial](https://www.dndbeyond.com/sources/dnd/sae), o SRD 5.1, as fichas do D&D Beyond e, por último, o texto da regra em outras páginas públicas. O que se escreve no lugar do trecho errado é curto e em palavras próprias.
+
+Cada correção dessas é uma linha de `<livro>/original.py`, com a página, o trecho, o correto e o motivo, que começa por "Corrigido para o original" e diz a fonte. Para acrescentar ou desfazer uma, mude `original.py` e, em `livros/conversao/`:
+
+1. Rode `python aplicar_original.py <livro>`, que as leva para `correcoes.json`. No Caldeirão de Tasha, é `python caldeirao-de-tasha/corrigir.py`.
+2. Rode os scripts do livro que gravam os itens.
+3. Rode `python fechar.py <livro>`, que conclui de novo só os lotes que mudaram, junta e refaz o relatório.
+4. Rode `python lista_original.py`, que refaz `livros/correcoes-para-o-original.md`: a lista de todas, com o antes, o depois e a fonte, para uma pessoa conferir.
 
 ## Glossário
 

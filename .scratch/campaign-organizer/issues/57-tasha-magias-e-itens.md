@@ -112,3 +112,16 @@ Para as próximas issues:
 - Issue 63 (Costa da Espada): `booming-blade`, `green-flame-blade`, `lightning-lure` e `sword-burst` já estão aqui, na versão que vale: não os inclua.
 - Issue 64 (material dracônico): uma magia de invocação com quadro de estatísticas segue as "Invocar" daqui; o modelo é `magias_tasha.py`, com `cap3.py`.
 - Issues 65 e 69 (Curse of Strahd): os nomes das cartas do tarokka já estão em `lubas-tarokka-of-souls`; a carta Beast ficou "A Besta", pelo glossário. Use os mesmos.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 7 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Cartilha do Tecelão de Corações (122): era outro nome; em inglês é Heart Weaver’s Primer (T).
+- Dentes de Dahlver-Nar, dente 8 (125): é o alcance da telepatia (T).
+- Incensário do Devoto (126): era outro nome; em inglês é Devotee’s Censer, e “censer” é incensário (T).
+- Manuscrito Enganoso (129): era outro nome; em inglês é Duplicitous Manuscript, e “duplicitous” é enganoso (T).
+- Livro da Alma e Carne (129): a aparência é de morto (T).
+- Poderoso Servo de Leuk-o (131): a explosão com a Máquina de Lum tem o triplo do tamanho e do dano (T).
+- Tatuagem do Passo Fantasma (133): era outro nome; em inglês é Ghost Step Tattoo, e “step” é passo (T).

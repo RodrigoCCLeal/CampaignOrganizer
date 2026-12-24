@@ -69,3 +69,17 @@ Depois, a pedido do usuário ("Pode corrigir as magias do Xanathar para o origin
 - Só o termo da regra: Encontrar Montaria Maior e Templo dos Deuses (corruptor), Inundação de Energia Negativa, Ira da Natureza e Laço.
 - Conferido no código do app: importação com todos os Pacotes e Fichas de todas as classes, sem falhas.
 - A mesma errata muda dois itens da issue 54, que ficaram como no livro, porque o pedido foi só das magias: o Disparo Arcano, do Arqueiro Arcano, vale para qualquer flecha; o do Guardião Ancestral, uma tabela que não está no Pacote.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 8 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Boneca Falante (137): a condição precisa ser observável (E).
+- Instrumento da Escrita (138): um bardo escreve mais sete palavras (T).
+- Munição Colossal (139): é um teste de resistência (T).
+- Varinha Carrancuda (139): é um teste de resistência (T).
+- Varinha Sorridente (140): é um teste de resistência (T).
+- Abraço Terrestre de Maximilian (150): o espaço é um quadrado de 1,5 metro (5 pés) de lado (T).
+- Erupção de Terra (156): a porção é um quadrado de 1,5 metro (5 pés) de lado (T).
+- Muralha de Água (165): a seção é um quadrado de 1,5 metro (5 pés) de lado (T).

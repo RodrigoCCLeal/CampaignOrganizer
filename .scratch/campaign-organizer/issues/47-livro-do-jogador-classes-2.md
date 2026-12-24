@@ -55,3 +55,30 @@ Para as próximas issues:
 - As de subclasses (54 e 56) usam as chaves `fighter`, `rogue`, `wizard`, `monk`, `paladin` e `ranger`. Um livro que suponha o patrulheiro original pode não casar com os níveis deste (3, 5, 7, 11 e 15).
 - `livro-do-jogador/classes_2.py` tem funções para conjuração de subclasse, escolhas que crescem e quadros.
 - O talento Adepto Marcial ainda não oferece as manobras, que agora existem na escolha `maneuvers` do Mestre de Batalha.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 19 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (S) o SRD 5.1; (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- O livro traduzido trazia, no lugar do patrulheiro, o revisado de 2016, que é material de teste. `ranger` agora é o oficial de 2014, com os arquétipos Caçador (`hunter`) e Senhor das Feras (`beast-master`): tradução própria do SRD 5.1 (CC-BY-4.0) e, no Senhor das Feras, palavras próprias com a errata. O que estava no livro continua inteiro, como Patrulheiro Revisado (`revised-ranger`), com os três conclaves. São 3 itens novos, e o Pacote tem 719. Uma Ficha antiga de patrulheiro pode pedir as escolhas de novo.
+- `fichas-2.mjs` tem os valores esperados dos dois patrulheiros.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Ladino, equipamento (91): a segunda opção é a espada curta (S).
+- Trapaceiro Arcano (93): a magia do 3° nível também pode ser trocada por uma de qualquer escola (E).
+- Mago, Construção Rápida (95): são três truques (T).
+- Escola de Adivinhação, Prodígio (98): o limite é uma vez por turno (T).
+- Escola de Adivinhação, O Terceiro Olho (98): basta um descanso curto (T).
+- Escola de Ilusão, Eu Ilusório (100): basta um descanso curto (T).
+- Escola de Necromancia, Colheita Sinistra (100): o triplo é do nível da magia, não do seu nível (T).
+- Escola de Necromancia, Escravos Mortos-Vivos (101): o bônus entra no dano com arma (T).
+- Escola de Transmutação, Alquimia Menor (101): a medida é 1 pé cúbico, um cubo de 30 centímetros (T).
+- Escola de Transmutação, Transformação Maior (101): a medida é um cubo de 1,5 metro (5 pés) de lado (T).
+- Sintonia Elemental (107): a errata troca “próximas” por “a até 9 metros de você” (E).
+- Sintonia Elemental (107): o último efeito molda terra, fogo, água ou névoa em um cubo de 30 centímetros (T).
+- Moldar o Rio Corrente (107): a área tem 9 metros (30 pés) de lado (T).
+- Moldar o Rio Corrente (107): a área tem 9 metros (30 pés) de lado (T).
+- Destruição Divina (111): a errata limita o total a 6d8 (E).
+- Destruição Divina Aprimorada (111): a errata apagou a última frase (E).
+- Juramento dos Anciões, Expulsar os Infiéis (113): a criatura precisa ouvir você (T).
+- Juramento dos Anciões, Expulsar os Infiéis (113): faltava dizer que a forma verdadeira se revela (T).
+- Patrulheiro (121): o livro traz o revisado, um material de teste de 2016. Acrescentado o oficial de 2014, com o Caçador e o Senhor das Feras; o revisado continua como item à parte, com os conclaves dele (E, S).

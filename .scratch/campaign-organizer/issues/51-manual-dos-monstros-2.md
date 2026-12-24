@@ -47,3 +47,55 @@ Para a issue 52, em `livros/conversao/`:
 - `descricao.py` passou a aceitar "N/dia cada" nas listas de magia; a parte 1 sai igual com ele.
 - Confira os nomes das magias com o Livro do Jogador, e procure no bloco o nome de outra criatura: foi o engano mais comum do livro nesta parte.
 - `lotes_todos.py` leva mais de 1 minuto com os 51 lotes: rode em segundo plano.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 46 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (D) as fichas do D&D Beyond, regras de 2014; (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Djinni (154): a magia é caminhar no vento (D).
+- Marid (156): é resistência, não imunidade (T).
+- Gigante de Pedra (163): a clava alcança 4,5 m (D).
+- Gigante de Pedra (163): falta o teste contra cair com a pedra (D).
+- Gnoll Presa de Yeenoghu (170): o tipo é corruptor (D).
+- Golem de Carne (176): falta a frase que acaba com a fúria (D).
+- Golem de Ferro (177): visão no escuro de 36 m (D).
+- Golem de Pedra (177): visão no escuro de 36 m (D).
+- Gorgon (178): o Sopro Petrificante é um cone de 9 metros (D).
+- Grell (179): o bico atinge um alvo (E).
+- Guardião do Escudo (183): falta a imunidade a dano de veneno (D).
+- Harpia (184): o alvo deve se mover, sem precisar usar Disparada (E).
+- Horror de Elmo (192): falta a imunidade a energia, necrótico e veneno; não é imune a exausto (T).
+- Horror de Gancho (193): percepção às cegas 18 m e visão no escuro 36 m (E).
+- Kraken (200): o tentáculo alcança 9 m (D).
+- Kraken (200): a Tempestade de Relâmpagos pede CD 23 (D).
+- Kraken (200): a Nuvem de Tinta pede CD 23 (D).
+- Lobisomem (210): Ataques Múltiplos conforme a forma (E).
+- Lich (211): Arcanismo +19 (E).
+- Lich (211): Romper Vida afeta quem não é morto-vivo (E).
+- Mephit do Vapor (225): Inteligência 11 e Carisma 12 (D).
+- Mephit da Fumaça (225): a imunidade é a fogo, não a frio (T).
+- Senhor das Múmias (237): é imunidade, não resistência, a ataques não mágicos (D).
+- Naga dos Ossos (238): o sentido é visão no escuro, não visão da verdade (T).
+- Naga Guardiã (239): o sentido é visão no escuro, não visão da verdade (D).
+- Naga Espiritual (239): o sentido é visão no escuro, não visão da verdade (D).
+- Espada Voadora (242): não é imune a exausto (D).
+- Tapete Sufocador (242): não é imune a exausto (D).
+- Observador, ação de covil (244): a área é um quadrado de 15 metros (50 pés) de lado (T).
+- Tirano da Morte, ação de covil (244): a área é um cubo de 15 metros (50 pés) de lado (T).
+- Observador, Raio de Desintegração (245): é um cubo de 3 metros (10 pés) de lado (T).
+- Tirano da Morte, Raio de Desintegração (246): é um cubo de 3 metros (10 pés) de lado (T).
+- Otyugh (255): visão no escuro de 36 m (D).
+- Otyugh (255): a Pancada com Tentáculos pede CD 14 (D).
+- Rei/Rainha do Povo Lagarto (264): falta a característica Espetar (Skewer) (T).
+- Rei/Rainha do Povo Lagarto (264): também fala Abissal (T).
+- Quimera (267): os chifres causam concussão (D).
+- Ressurgido (270): nível de desafio 5 (1.800 XP) (D).
+- Ressurgido (270): o novo corpo é um cadáver humanoide (E).
+- Roca (271): o bico alcança 3 m (D).
+- Roca (271): as garras alcançam 1,5 m (D).
+- Sacerdotisa Sahuagin (273): nível de desafio 2 (450 XP) (D).
+- Salamandra (275): o Corpo Ardente causa 7 (2d6) (D).
+- Sirenídeo (277): não tem Percepção, e a passiva é 10 (E).
+- Slaad Cinza (280): Percepção +7 (E).
+- Sombra (282): a imunidade é a amedrontado, não a inconsciente (D).

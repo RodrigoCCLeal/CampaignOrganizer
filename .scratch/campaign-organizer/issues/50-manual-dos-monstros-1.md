@@ -64,3 +64,57 @@ Para as issues 51, 52, 58 e 59, em `livros/conversao/` (com `PYTHONIOENCODING=ut
 - `manual-dos-monstros/inimigos_1.py` gera `esperados.json` e os lotes desta parte. Copie-o para as partes 2 e 3, acrescentando ao `esperados.json` sem refazer o que há. `lista.py` gera a lista completa.
 - `inimigos-no-app.mjs`, usado por `importar.mjs`, confere qualquer Inimigo novo sem mudança.
 - Por resolver na parte 3: o Yuan-ti Mestiço (p. 308) tem ações separadas por tipo, e os apêndices (p. 317 em diante) não têm caixa colorida, e o leitor separa os blocos pela letra.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 48 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (D) as fichas do D&D Beyond, regras de 2014; (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Abocanhador Matraqueante (13): o que se perde é a ação e a ação bônus (D).
+- Solar (19): coluna de chamas não está na lista (D).
+- Solar (19): falta a última frase da Espada Voadora (D).
+- Aparição (22): não é imune a inconsciente (D).
+- Banshee (25): falta a linha de imunidade a frio, necrótico e veneno (frio não é resistência) (D).
+- Banshee (25): a imunidade é a amedrontado, não a inconsciente (D).
+- Banshee (25): o Lamento causa dano psíquico (D).
+- Banshee (25): Detectar Vida vale para quem não é morto-vivo nem constructo (E).
+- Caçador Invisível (35): falta a imunidade a petrificado (D).
+- Cavaleiro da Morte (39): as imunidades são a amedrontado, envenenado e exausto (o livro trazia enfeitiçado) (T).
+- Caveira Flamejante (40): a imunidade é a paralisado, não a exausto (D).
+- Demilich (46): falta a imunidade a surdo (T).
+- Demilich (46): os dados de vida são 32d4 (E).
+- Balor (53): o chicote alcança 9 m (D).
+- Balor (53): o chicote puxa até 7,5 metros (D).
+- Dretch (55): visão no escuro de 18 m (D).
+- Quasit (61): falta a imunidade a envenenado (D).
+- Quasit (61): garras +4 para atingir (D).
+- Erínia (74): o sentido é visão verdadeira (D).
+- Erínia (74): deslocamento de voo de 18 m (D).
+- Diabrete (77): visão no escuro de 36 m (D).
+- Diabrete (77): falta a imunidade a envenenado (D).
+- Diabrete (77): na forma de aranha, a escalada é de 6 m (D).
+- Alossauro (80): deslocamento de 18 m (D).
+- Dracolich Azul Adulto (83): falta a imunidade a exausto (T).
+- Dracolich Azul Adulto (83): os quatro testes de resistência sobem 1 (E).
+- Dracolich Azul Adulto (83): Furtividade +6 e Percepção +14 (E).
+- Dracolich Azul Adulto (83): Percepção passiva 24 (E).
+- Dracolich Azul Adulto (83): mordida +13 para atingir (E).
+- Dracolich Azul Adulto (83): garra +13 para atingir (E).
+- Dracolich Azul Adulto (83): cauda +13 para atingir (E).
+- Dragão Azul Jovem (87): deslocamento de escavação de 6 m (D).
+- Dragão Branco Jovem (90): deslocamento de escavação de 6 m (D).
+- Dragão Negro Filhote (94): falta a característica Anfíbio (D).
+- Dragão Verde Ancião (95): a garra causa 22 (4d6 + 8) (D).
+- Dragão Vermelho Jovem (100): a mordida soma 3 (1d6) de fogo (D).
+- Dragão de Cobre Adulto e Ancião, ação de covil (108): a área é um quadrado de 3 metros (10 pés) de lado (T).
+- Dragão de Latão Adulto (110): deslocamento de escavação de 9 m (D).
+- Dragão de Latão Jovem (110): deslocamento de escavação de 6 m (D).
+- Dragão de Latão Filhote (111): deslocamento de escavação de 4,5 m (D).
+- Drider (120): a mordida causa 2 (1d4) mais o veneno (D).
+- Elemental da Terra (124): não é imune a agarrado, caído nem impedido (D).
+- Drow (128): o drow comum não tem Ataques Múltiplos (D).
+- Ente (131): falta a ação Pedra (D).
+- Androesfinge (133): é imunidade, não resistência (D).
+- Espectro (136): Constituição 11 (D).
+- Fantasma (142): a imunidade é a amedrontado, não a inconsciente (D).
+- Guinchador (147): o Guincho é uma reação (D).

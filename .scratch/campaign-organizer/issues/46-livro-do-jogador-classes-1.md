@@ -57,3 +57,24 @@ Para a issue 47:
 
 - `livro-do-jogador/classes_1.py` (`corrigir`, `esperar`, `gravar`, `testar`) lê as tabelas de nível e monta classe e subclasse a partir do texto corrigido.
 - Basta criar `livro-do-jogador/fichas-2.mjs`, no formato de `fichas-1.mjs`, que `importar.mjs` o encontra.
+
+Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
+
+- 15 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (S) o SRD 5.1; (T) o texto da regra em inglês, em páginas públicas. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
+
+- Guerreiro Totêmico, Aspecto da Besta (Águia) (50): enxerga a 1,5 km como se fosse a 30 metros (T).
+- Colégio da Bravura, Inspiração em Combate (55): o dado entra no dano de arma (T).
+- A Arquifada, Presença Feérica (60): o cubo parte de você, não é centrado em você (T).
+- A Arquifada, Presença Feérica (60): o efeito dura até o final do seu próximo turno (T).
+- Olhar de Duas Mentes (62): cada ação estende a ligação até o final do próximo turno (S).
+- Domínio do Conhecimento, Visões do Passado (67): a área é um cubo de 15 metros (50 pés) de lado (T).
+- Domínio da Luz, Truque Adicional (69): a errata diz que o truque não conta no número de truques (E).
+- Domínio da Luz, Coroa de Luz (69): a desvantagem vale contra qualquer magia desses danos, não só as suas (T).
+- Domínio da Natureza, Acólito da Natureza (69): frase acrescentada pela errata (E).
+- Druida, equipamento (73): a linha é da outra classe; o druida só recebe o pacote de explorador (S).
+- Círculo da Terra, Truque Adicional (75): frase acrescentada pela errata (E).
+- Feiticeiro, equipamento (78): faltam as duas adagas (S).
+- Magia Selvagem, Bombardeio de Magia (81): o limite é uma vez por turno (T).
+- Surto de Magia Selvagem, 25–26 (82): o olho aparece na testa (T).
+- Surto de Magia Selvagem, 73–74 (82): a distância é 18 metros (60 pés) (T).
