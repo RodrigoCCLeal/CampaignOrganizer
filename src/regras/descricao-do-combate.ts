@@ -1,5 +1,8 @@
 import {
+  acharNaLuta,
   podeVoltar,
+  type AcaoDoCombate,
+  type Combate,
   type EstadoDoCombate,
   type Participante,
   type ParticipanteNaLuta,
@@ -44,21 +47,25 @@ export interface CombateDescrito {
   readonly atual: string | null;
   /** `false` no primeiro turno e antes dele. */
   readonly podeVoltar: boolean;
+  /** A que `acoes.desfazerNoCombate` tira, como "iniciativa de Aria"; `null` se não há nenhuma. */
+  readonly ultimaAcao: string | null;
   /** Na ordem dos turnos. */
   readonly participantes: readonly ParticipanteDescrito[];
 }
 
 export function descreverCombate(
-  nome: string | null,
+  { nome, acoes }: Combate,
   estado: EstadoDoCombate,
   fontes: FontesDaDescricaoDoCombate,
 ): CombateDescrito {
   const { rodada, atual, participantes } = estado;
+  const ultima = acoes.at(-1);
   return {
     nome,
     rodada,
     atual,
     podeVoltar: podeVoltar(estado),
+    ultimaAcao: ultima ? descreverAcao(ultima, (id) => nomeNoCombate(id, estado, fontes)) : null,
     participantes: participantes.map((quem) => ({
       ...descreverParticipante(quem, fontes),
       empatado:
@@ -66,6 +73,31 @@ export function descreverCombate(
         participantes.some((outro) => outro !== quem && outro.iniciativa === quem.iniciativa),
     })),
   };
+}
+
+type NomeDe = (participante: string) => string;
+
+const descricoes: {
+  readonly [Tipo in AcaoDoCombate["tipo"]]: (
+    acao: Extract<AcaoDoCombate, { tipo: Tipo }>,
+    nomeDe: NomeDe,
+  ) => string;
+} = {
+  iniciativa: ({ valores }, nomeDe) =>
+    `iniciativa de ${valores.length === 1 ? nomeDe(valores[0]!.participante) : `${valores.length} Participantes`}`,
+  mover: ({ participante }, nomeDe) => `lugar de ${nomeDe(participante)} na ordem`,
+  avancar: () => "próximo turno",
+  voltar: () => "turno anterior",
+};
+
+function descreverAcao(acao: AcaoDoCombate, nomeDe: NomeDe): string {
+  // Cada tipo só recebe as suas ações, o que o TypeScript não acompanha em uma tabela.
+  const descrever = descricoes[acao.tipo] as (acao: AcaoDoCombate, nomeDe: NomeDe) => string;
+  return descrever(acao, nomeDe);
+}
+
+function nomeNoCombate(id: string, estado: EstadoDoCombate, fontes: FontesDaDescricaoDoCombate): string {
+  return fontes.personagem(id)?.nome ?? acharNaLuta(estado, id)?.participante.nome ?? "um Participante";
 }
 
 function descreverParticipante(

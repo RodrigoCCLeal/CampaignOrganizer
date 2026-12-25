@@ -1,8 +1,9 @@
-import { estadoInicial, type EstadoAtual } from "./estado-atual";
-import { comCondicao, inteiro, lista, logico, objeto, ouNada, problemasDe, texto, variante, type Regra } from "./esquema";
+import { estadoInicial, regraDaTroca, type EstadoAtual, type TrocaDoEstado } from "./estado-atual";
+import { comCondicao, inteiro, lista, logico, objeto, ouNada, problemasDe, texto, umDe, variante, type Campos } from "./esquema";
 import { chavesDe } from "./escrita";
 import { interpretar, serializar, type Lido } from "./formato";
 import { ehItemCitado, type ItemCitado } from "./itens-citados";
+import type { TipoDeFicha } from "./personagem";
 
 /**
  * A luta como é guardada: quem começou nela e, na ordem, o que o Mestre fez desde então. Tudo o
@@ -43,7 +44,22 @@ export interface ExemplarDeInimigo {
  * Cada uma guarda resultados, como o total de uma iniciativa, e nunca o que sortear ou consultar:
  * refazê-las dá sempre no mesmo. Um tipo novo entra aqui e em `tiposDeAcao`.
  */
-export type AcaoDoCombate =
+export type AcaoDoCombate = AcaoNaLuta & {
+  /**
+   * O que ela mudou nas Fichas, que ficam em outro arquivo e também mudam fora do Combate. É por
+   * aqui que elas voltam ao desfazer, seja qual for o tipo da ação.
+   */
+  readonly fichas?: readonly MudancaNaFicha[];
+};
+
+/** `antes` e `depois` têm os mesmos campos: só os que a ação mudou. */
+export interface MudancaNaFicha extends TrocaDoEstado {
+  readonly personagem: string;
+  /** A que estava em uso: um NPC pode passar a usar a outra. */
+  readonly ficha: TipoDeFicha;
+}
+
+type AcaoNaLuta =
   /** De um ou mais Participantes de uma vez. `null` é ficar sem. */
   | { readonly tipo: "iniciativa"; readonly valores: readonly IniciativaDefinida[] }
   /** `posicao` é a que ele passa a ter na ordem, a partir de 0. */
@@ -83,8 +99,8 @@ export function ehIniciativa(valor: number | null): boolean {
 export const LIMITES_DA_INICIATIVA = `de −${-MINIMO_DA_INICIATIVA} a ${MAXIMO_DA_INICIATIVA}`;
 
 interface TipoDeAcao<Acao> {
-  /** Confere a ação inteira, ao ler o arquivo. */
-  readonly regra: Regra;
+  /** O que ela tem além de `tipo` e `fichas`, para conferir ao ler o arquivo. */
+  readonly campos: Campos;
   readonly aplicar: (estado: EstadoDoCombate, acao: Acao) => EstadoDoCombate;
 }
 
@@ -95,17 +111,16 @@ type TiposDeAcao = {
 const tipo = texto;
 const tiposDeAcao: TiposDeAcao = {
   iniciativa: {
-    regra: objeto({
-      tipo,
+    campos: {
       valores: lista(objeto({ participante: texto, iniciativa: ouNada(iniciativa) }), { minimo: 1 }),
-    }),
+    },
     aplicar: (estado, { valores }) => ({
       ...estado,
       participantes: valores.reduce(definirIniciativa, estado.participantes),
     }),
   },
   mover: {
-    regra: objeto({ tipo, participante: texto, posicao: inteiro(0) }),
+    campos: { participante: texto, posicao: inteiro(0) },
     aplicar: (estado, { participante, posicao }) => {
       const quem = acharNaLuta(estado, participante);
       if (!quem) return estado;
@@ -113,8 +128,8 @@ const tiposDeAcao: TiposDeAcao = {
       return { ...estado, participantes: outros.toSpliced(posicao, 0, quem) };
     },
   },
-  avancar: { regra: objeto({ tipo }), aplicar: (estado) => andar(estado, 1) },
-  voltar: { regra: objeto({ tipo }), aplicar: (estado) => andar(estado, -1) },
+  avancar: { campos: {}, aplicar: (estado) => andar(estado, 1) },
+  voltar: { campos: {}, aplicar: (estado) => andar(estado, -1) },
 };
 
 export function estadoDo({ inicio, acoes }: Combate): EstadoDoCombate {
@@ -186,7 +201,8 @@ export function podeVoltar({ participantes, rodada, atual }: EstadoDoCombate): b
 }
 
 export const ARQUIVO_DO_COMBATE = "combate.json";
-const VERSAO_DO_FORMATO = 1;
+/** Na 1, as ações não tinham `fichas`: nada nela precisa mudar. */
+const VERSAO_DO_FORMATO = 2;
 
 /** O que há no arquivo, que só existe depois do primeiro Combate. */
 export interface CombateGuardado {
@@ -199,6 +215,21 @@ export interface CombateGuardado {
 export const semCombate: CombateGuardado = { combate: null, citados: [] };
 
 const doPersonagem = objeto({ tipo, id: texto, nome: texto, aliado: logico });
+const regraDasFichas = comCondicao<readonly MudancaNaFicha[]>(
+  lista(
+    comCondicao<MudancaNaFicha>(
+      objeto({ personagem: texto, ficha: umDe(["simples", "completa"]), ...regraDaTroca }),
+      ({ antes, depois }) =>
+        chavesDe(antes).sort().join() === chavesDe(depois).sort().join()
+          ? []
+          : ["deve ter os mesmos campos antes e depois"],
+    ),
+  ),
+  (fichas) =>
+    new Set(fichas.map(({ personagem }) => personagem)).size === fichas.length
+      ? []
+      : ["não pode repetir um Personagem"],
+);
 const regraDoCombate = objeto({
   nome: ouNada(texto),
   inicio: comCondicao<readonly Participante[]>(
@@ -216,7 +247,12 @@ const regraDoCombate = objeto({
   acoes: lista(
     variante(
       "tipo",
-      Object.fromEntries(chavesDe(tiposDeAcao).map((tipo) => [tipo, tiposDeAcao[tipo].regra])),
+      Object.fromEntries(
+        chavesDe(tiposDeAcao).map((qual) => [
+          qual,
+          objeto({ tipo, ...tiposDeAcao[qual].campos }, { fichas: regraDasFichas }),
+        ]),
+      ),
     ),
   ),
 });

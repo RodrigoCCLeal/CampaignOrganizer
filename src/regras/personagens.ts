@@ -1,4 +1,5 @@
 import { Colecao, type Formato, type ItensGuardados } from "./colecao";
+import type { MudancaNaFicha } from "./combate";
 import {
   descreverFichaCompleta,
   opcoesDaFicha,
@@ -24,6 +25,7 @@ import {
   mudarEstado,
   receberCura,
   receberDano,
+  trocarEstado,
   type EstadoAtual,
   type EstadoMudado,
   type MudancaDoEstado,
@@ -122,6 +124,13 @@ export interface FiltroDePersonagens {
   readonly tipo?: TipoDePersonagem;
   /** Qualquer parte do nome. */
   readonly nome?: string;
+}
+
+/** Uma Ficha que não mudou, ao menos em parte, e por quê. */
+export interface FichaQueFicou {
+  readonly personagem: string;
+  /** Para depois do nome dele: "foi excluído". */
+  readonly motivo: string;
 }
 
 /** Os Personagens da Campanha aberta. */
@@ -399,6 +408,38 @@ export class Personagens {
     const mudado = mudar({ ...completa.estado, gastos: gastou.gastos }, pv.valor);
     if (!mudado.ok) return mudado;
     return this.#colecao.trocar({ ...item, fichaCompleta: { ...completa, estado: mudado.estado } });
+  }
+
+  /**
+   * Leva as Fichas, todas de uma vez, a como ficaram `depois` de uma ação do Combate ou a como
+   * eram `antes` dela. O que não está como a ação deixou ou encontrou não muda.
+   */
+  trocarEstados(mudancas: readonly MudancaNaFicha[], para: "antes" | "depois"): readonly FichaQueFicou[] {
+    const trocados: Personagem[] = [];
+    const queFicaram: FichaQueFicou[] = [];
+    for (const { personagem, ficha, antes, depois } of mudancas) {
+      const troca = para === "antes" ? { de: depois, para: antes } : { de: antes, para: depois };
+      const ficou = (motivo: string) => queFicaram.push({ personagem, motivo });
+      const item = this.achar(personagem);
+      if (!item) {
+        ficou("foi excluído");
+        continue;
+      }
+      const simples = fichaSimplesEmUso(item);
+      if (ficha !== (simples ? "simples" : "completa")) {
+        ficou("passou a usar outra Ficha");
+        continue;
+      }
+      const emUso = simples ?? item.fichaCompleta ?? fichaEmBranco;
+      const { estado, ficaram } = trocarEstado(emUso.estado, troca);
+      const campo = simples ? "fichaSimples" : "fichaCompleta";
+      trocados.push({ ...item, [campo]: { ...emUso, estado } });
+      if (ficaram.length > 0) {
+        ficou(`ficou como está o que mudou depois dela (${ficaram.join(", ")})`);
+      }
+    }
+    if (trocados.length > 0) this.#colecao.trocar(...trocados);
+    return queFicaram;
   }
 
   /** O que `descansar` faria com o mesmo pedido. */

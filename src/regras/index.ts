@@ -36,7 +36,12 @@ import {
   type MudancaNoEncontro,
   type NovoEncontro,
 } from "./encontros";
-import { Combates, type NovoCombate, type PreparoDoCombate } from "./combates";
+import {
+  Combates,
+  type NovoCombate,
+  type PreparoDoCombate,
+  type ResultadoDeDesfazer,
+} from "./combates";
 import type { CombateDescrito } from "./descricao-do-combate";
 import type { EncontroDescrito } from "./descricao-do-encontro";
 import type { PedidoDeDescanso, ResultadoDoDescanso } from "./descanso";
@@ -132,6 +137,7 @@ export type {
   NovoCombate,
   NpcParaOCombate,
   PreparoDoCombate,
+  ResultadoDeDesfazer,
 } from "./combates";
 export type { CombateDescrito, ParticipanteDescrito } from "./descricao-do-combate";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
@@ -490,6 +496,11 @@ export interface Acoes {
   avancarTurno(): Resultado;
   /** Recusa no primeiro turno da 1ª rodada. */
   voltarTurno(): Resultado;
+  /**
+   * Tira a última ação do Combate, uma por vez, até o início dele. O que ela mudou em uma Ficha
+   * também volta, menos o que mudou de novo desde então: isso fica como está, e o `aviso` diz.
+   */
+  desfazerNoCombate(): ResultadoDeDesfazer;
   /** Peça confirmação antes. Os exemplares de Inimigo deixam de existir; as Fichas ficam como estão. */
   encerrarCombate(): Resultado;
   /**
@@ -772,6 +783,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     {
       personagem: (id) => personagens.achar(id),
       pcs: () => personagens.listar({ tipo: "pc" }),
+      trocarEstados: (mudancas, para) => personagens.trocarEstados(mudancas, para),
       estadoDaFicha: (id) => personagens.ficha(id)?.estado ?? null,
       encontro: (id) => encontros.achar(id),
       conteudo: (id) => biblioteca.conteudo(id),
@@ -899,6 +911,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       moverNoCombate: (participante, posicao) => combates.mover(participante, posicao),
       avancarTurno: () => combates.avancar(),
       voltarTurno: () => combates.voltar(),
+      desfazerNoCombate: () => combates.desfazer(),
       encerrarCombate: () => combates.encerrar(),
       excluir: (id) => lixeira.excluir(id),
       restaurar: (id) => lixeira.restaurar(id),

@@ -1,5 +1,5 @@
 import { condicoes, type Condicao } from "./dnd5e";
-import { comObservacao } from "./escrita";
+import { chavesDe, comObservacao } from "./escrita";
 import { comCondicao, inteiro, lista, objeto, umaChaveDe, problemasDe, type Campos, type Regra } from "./esquema";
 import type { DadoDoResumo } from "./links";
 import { falha, type Falha } from "./resultado";
@@ -98,6 +98,48 @@ export function mudarEstado<Estado extends EstadoAtual>(
       exaustao: exaustao ?? (condicoes ? pelaCondicao : estado.exaustao),
     },
   };
+}
+
+/** Só o que mudou, de um lado e do outro, para poder voltar atrás. */
+export interface TrocaDoEstado {
+  readonly antes: Partial<EstadoAtual>;
+  readonly depois: Partial<EstadoAtual>;
+}
+
+export const regraDaTroca: Campos = {
+  antes: objeto({}, camposDoEstado),
+  depois: objeto({}, camposDoEstado),
+};
+
+const nomesDosCampos: Readonly<Record<keyof EstadoAtual, string>> = {
+  pvAtuais: "PV",
+  pvTemporarios: "PV temporários",
+  condicoes: "condições",
+  exaustao: "exaustão",
+};
+
+/**
+ * Passa de um lado da troca ao outro. Um campo que não está em nenhum dos dois mudou por outro
+ * motivo: fica como está, e o nome dele vem em `ficaram`.
+ */
+export function trocarEstado<Estado extends EstadoAtual>(
+  estado: Estado,
+  { de, para }: { readonly de: Partial<EstadoAtual>; readonly para: Partial<EstadoAtual> },
+): { readonly estado: Estado; readonly ficaram: readonly string[] } {
+  const mudam: Partial<EstadoAtual>[] = [];
+  const ficaram: string[] = [];
+  for (const campo of chavesDe(para)) {
+    if (mesmoValor(estado[campo], para[campo])) continue;
+    if (mesmoValor(estado[campo], de[campo])) mudam.push({ [campo]: para[campo] });
+    else ficaram.push(nomesDosCampos[campo]);
+  }
+  return { estado: Object.assign({}, estado, ...mudam) as Estado, ficaram };
+}
+
+/** A ordem em que as condições foram marcadas não importa. */
+function mesmoValor(um: unknown, outro: unknown): boolean {
+  const escrever = (valor: unknown) => JSON.stringify(Array.isArray(valor) ? [...valor].sort() : valor);
+  return escrever(um) === escrever(outro);
 }
 
 /** Sai primeiro dos PV temporários; o que sobra, dos atuais, que não ficam abaixo de 0. */

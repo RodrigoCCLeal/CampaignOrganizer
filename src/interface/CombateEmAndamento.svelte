@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { CombateDescrito, EstadoDescrito, Resultado } from "../regras";
+  import type { CombateDescrito, EstadoDescrito, Resultado, ResultadoDeDesfazer } from "../regras";
   import { obterBarra } from "./barra.svelte";
   import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
   import CampoDeIniciativa from "./CampoDeIniciativa.svelte";
@@ -15,6 +15,7 @@
   const { acoes } = obterRegras();
   const barra = obterBarra();
 
+  /** Uma recusa ou o que não voltou ao desfazer. */
   let erro = $state("");
   let confirmacao: Confirmacao;
   let lista: HTMLOListElement;
@@ -30,18 +31,23 @@
     lista.querySelector('[aria-current="step"]')?.scrollIntoView({ block: "nearest" });
   });
 
-  function mostrarErro(resultado: Resultado): void {
-    erro = resultado.ok ? "" : resultado.erro.mensagem;
+  function mostrarErro(resultado: Resultado | ResultadoDeDesfazer): void {
+    if (!resultado.ok) erro = resultado.erro.mensagem;
+    else erro = ("aviso" in resultado && resultado.aviso) || "";
   }
 
   /** Mudar a ordem tira a linha do lugar, e o navegador, o foco do que está nela. */
-  async function fazer(acao: () => Resultado): Promise<void> {
+  async function fazer(acao: () => Resultado | ResultadoDeDesfazer): Promise<void> {
     const foco = document.activeElement;
     mostrarErro(acao());
     await tick();
     if (document.activeElement !== document.body) return;
     const destino = foco?.isConnected ? foco : document.querySelector("main");
     if (destino instanceof HTMLElement) destino.focus({ preventScroll: true });
+  }
+
+  function desfazer(): void {
+    if (combate.ultimaAcao !== null) void fazer(() => acoes.desfazerNoCombate());
   }
 
   function mover(id: string, posicao: number): void {
@@ -88,6 +94,16 @@
         Rolar as que faltam, menos PCs
       </button>
     {/if}
+    <button
+      type="button"
+      class="desfazer"
+      title={combate.ultimaAcao}
+      aria-disabled={combate.ultimaAcao === null}
+      onclick={desfazer}
+    >
+      Desfazer
+      {#if combate.ultimaAcao !== null}<small>{combate.ultimaAcao}</small>{/if}
+    </button>
     {#if atual}
       <button
         type="button"
@@ -245,6 +261,20 @@
     line-height: 1.25;
     text-align: left;
     overflow-wrap: anywhere;
+  }
+
+  /* De um tamanho só, para o rótulo não tirar os outros botões do lugar. */
+  .desfazer {
+    width: 10rem;
+    min-height: 3.5rem;
+    line-height: 1.25;
+  }
+
+  .desfazer small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .pv {

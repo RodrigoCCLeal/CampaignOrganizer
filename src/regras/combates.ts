@@ -12,6 +12,7 @@ import {
   type CombateGuardado,
   type EstadoDoCombate,
   type ExemplarDeInimigo,
+  type MudancaNaFicha,
   type Participante,
   type PersonagemNoCombate,
 } from "./combate";
@@ -24,6 +25,7 @@ import { ehQuantidade, quantidadeInvalida, type Encontro } from "./encontro";
 import type { Gravador } from "./gravador";
 import type { ItensCitados } from "./itens-citados";
 import { nomeDoTipoDePersonagem, type Personagem, type TipoDePersonagem } from "./personagem";
+import type { FichaQueFicou } from "./personagens";
 import type { Pasta, Portas } from "./portas";
 import { falha, itemNaoEncontrado, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
 import { rolar, type RolagemAchada } from "./rolagens";
@@ -59,6 +61,9 @@ export interface PreparoDoCombate {
   readonly deFora: readonly { readonly id: string; readonly nome: string; readonly motivo: string }[];
 }
 
+/** `aviso` diz ao Mestre o que não pôde voltar; `null` se tudo voltou. */
+export type ResultadoDeDesfazer = { readonly ok: true; readonly aviso: string | null } | Falha;
+
 /** O que o Combate usa do resto do aplicativo. */
 export interface FontesDoCombate extends FontesDaDescricaoDoCombate {
   /** Em ordem alfabética. */
@@ -66,6 +71,8 @@ export interface FontesDoCombate extends FontesDaDescricaoDoCombate {
   encontro(id: string): Encontro | null;
   /** Os dados de um item da Biblioteca. */
   conteudo(id: string): ItemGuardado | null;
+  /** Leva as Fichas a como uma ação as deixou ou as encontrou, e diz quais não mudaram. */
+  trocarEstados(mudancas: readonly MudancaNaFicha[], para: "antes" | "depois"): readonly FichaQueFicou[];
   nomeDoLink(id: string): string;
   /** De um Personagem ou de um Inimigo; `null` se ele não existir. */
   rolagem(id: string, chave: string): RolagemAchada | null;
@@ -115,7 +122,7 @@ export class Combates {
 
   descrever(): CombateDescrito | null {
     const { combate } = this.#guardado;
-    return combate && this.#estado && descreverCombate(combate.nome, this.#estado, this.#fontes);
+    return combate && this.#estado && descreverCombate(combate, this.#estado, this.#fontes);
   }
 
   /** Sem `encontro`, só os PCs. `null` se o Encontro não existir ou sem Campanha aberta. */
@@ -217,6 +224,27 @@ export class Combates {
     return this.#registrar((estado) => (podeVoltar(estado) ? { tipo: "voltar" } : primeiroTurno));
   }
 
+  /** Tira a última ação, de qualquer tipo; o que resta é refeito sem ela. */
+  desfazer(): ResultadoDeDesfazer {
+    const andamento = this.#emAndamento();
+    if (!andamento.ok) return andamento;
+    const { pasta, combate } = andamento;
+    const ultima = combate.acoes.at(-1);
+    if (!ultima) return nadaADesfazer;
+    // Antes do Combate: se o app cair entre as duas gravações, a ação ainda está lá, e desfazê-la
+    // de novo não muda as Fichas que já voltaram.
+    const queFicaram = this.#fontes.trocarEstados(ultima.fichas ?? [], "antes");
+    this.#gravar(pasta, { ...combate, acoes: combate.acoes.slice(0, -1) });
+    if (queFicaram.length === 0) return { ok: true, aviso: null };
+    const motivos = queFicaram.map(
+      ({ personagem, motivo }) => `${this.#nomeDe(combate, personagem)}: ${motivo}.`,
+    );
+    return {
+      ok: true,
+      aviso: `A ação foi desfeita, mas nem tudo voltou nas Fichas. ${motivos.join(" ")}`,
+    };
+  }
+
   /** A de um Participante, com o nome dele no Combate; `null` se ele não estiver nele. */
   rolagem(id: string, chave: string): RolagemAchada | null {
     const participante = this.#estado && acharNaLuta(this.#estado, id)?.participante;
@@ -227,7 +255,15 @@ export class Combates {
     return { ok: true, pronta: { ...achada.pronta, de: participante.nome } };
   }
 
-  /** Acrescenta o que `decidir` devolver às ações; `null` se não há o que mudar. */
+  #nomeDe({ inicio }: Combate, id: string): string {
+    const nome = this.#fontes.personagem(id)?.nome ?? inicio.find((quem) => quem.id === id)?.nome;
+    return nome ?? "um Personagem";
+  }
+
+  /**
+   * Por aqui passa toda ação do Combate. Acrescenta às outras a que `decidir` devolver, e muda as
+   * Fichas como ela diz em `fichas`; `null` se não há o que mudar.
+   */
   #registrar(decidir: (estado: EstadoDoCombate) => AcaoDoCombate | Falha | null): Resultado {
     const andamento = this.#emAndamento();
     if (!andamento.ok) return andamento;
@@ -236,6 +272,8 @@ export class Combates {
     if (acao === null) return sucesso;
     if ("erro" in acao) return acao;
     this.#gravar(pasta, { ...combate, acoes: [...combate.acoes, acao] });
+    // Depois do Combate, para nenhuma Ficha mudar sem a ação que a faz voltar.
+    this.#fontes.trocarEstados(acao.fichas ?? [], "depois");
     return sucesso;
   }
 
@@ -342,6 +380,7 @@ const iniciativaInvalida = falha(
   `A iniciativa deve ser um número inteiro ${LIMITES_DA_INICIATIVA}.`,
 );
 const posicaoInvalida = falha("dados-invalidos", "Esta posição não existe na ordem do Combate.");
+const nadaADesfazer = falha("dados-invalidos", "Não há o que desfazer: o Combate está no começo.");
 const primeiroTurno = falha("dados-invalidos", "Não há um turno antes deste para voltar.");
 
 function outroTipo(nome: string, tipo: TipoDePersonagem): Falha {

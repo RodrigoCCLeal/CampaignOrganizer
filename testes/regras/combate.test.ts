@@ -528,8 +528,148 @@ describe("turnos", () => {
       regras.acoes.rolarIniciativas(),
       regras.acoes.definirIniciativa("outro", 1),
       regras.acoes.moverNoCombate("outro", 1),
+      regras.acoes.desfazerNoCombate(),
     ];
     for (const resultado of acoes) expect(resultado).toMatchObject(recusa("Não há um Combate"));
+  });
+});
+
+describe("desfazer", () => {
+  test("volta uma ação por vez, até o início do Combate", () => {
+    iniciar({ inimigos: [{ inimigo: GOBLIN, quantidade: 3 }] });
+    const passos = [
+      () => definir("Goblin 3", 12),
+      () => definir("Goblin 2", 12),
+      () => (dados.push(10), regras.acoes.rolarIniciativas()),
+      () => mover("Goblin 1", 0),
+      () => regras.acoes.avancarTurno(),
+      () => regras.acoes.avancarTurno(),
+      () => regras.acoes.avancarTurno(),
+      () => regras.acoes.avancarTurno(),
+      () => regras.acoes.voltarTurno(),
+      () => definir("Goblin 3", null),
+    ];
+    const antes = passos.map((passo) => {
+      const como = combate();
+      expect(passo()).toEqual(feito);
+      return como;
+    });
+    for (const como of antes.reverse()) {
+      expect(regras.acoes.desfazerNoCombate()).toEqual({ ok: true, aviso: null });
+      expect(combate()).toEqual(como);
+    }
+    expect(regras.acoes.desfazerNoCombate()).toMatchObject(recusa("Não há o que desfazer"));
+    expect(nomes()).toEqual(["Goblin 1", "Goblin 2", "Goblin 3"]);
+  });
+
+  test("continua possível depois de fechar e reabrir o app, e o desfeito não volta", async () => {
+    iniciar({ inimigos: [{ inimigo: GOBLIN, quantidade: 2 }] });
+    definir("Goblin 2", 15);
+    for (let turno = 0; turno < 3; turno++) regras.acoes.avancarTurno();
+    await reabrir();
+    expect(vez()).toEqual([2, "Goblin 2"]);
+    expect(regras.acoes.desfazerNoCombate()).toMatchObject(feito);
+    expect(vez()).toEqual([1, "Goblin 1"]);
+    await reabrir();
+    expect(vez()).toEqual([1, "Goblin 1"]);
+    for (let acao = 0; acao < 3; acao++) expect(regras.acoes.desfazerNoCombate()).toMatchObject(feito);
+    expect(vez()).toEqual([0, null]);
+    expect(iniciativas()).toEqual({ "Goblin 1": null, "Goblin 2": null });
+    await reabrir();
+    expect(regras.acoes.desfazerNoCombate()).toMatchObject(recusa("Não há o que desfazer"));
+  });
+
+  test("diz qual ação será desfeita", () => {
+    iniciar({ pcs: [criarPc("Aria")], inimigos: [{ inimigo: GOBLIN, quantidade: 2 }] });
+    const ultima = () => combate().ultimaAcao;
+    expect(ultima()).toBeNull();
+    dados.push(10, 5);
+    regras.acoes.rolarIniciativas();
+    expect(ultima()).toBe("iniciativa de 2 Participantes");
+    definir("Aria", 15);
+    regras.acoes.alterarPersonagem(idDoParticipante("Aria"), { nome: "Ária" });
+    expect(ultima()).toBe("iniciativa de Ária");
+    mover("Goblin 2", 0);
+    expect(ultima()).toBe("lugar de Goblin 2 na ordem");
+    regras.acoes.avancarTurno();
+    regras.acoes.avancarTurno();
+    expect(ultima()).toBe("próximo turno");
+    regras.acoes.voltarTurno();
+    expect(ultima()).toBe("turno anterior");
+    regras.acoes.desfazerNoCombate();
+    expect(ultima()).toBe("próximo turno");
+  });
+
+  describe("o que uma ação mudou nas Fichas", () => {
+    let grak: string;
+    let aria: string;
+    const estadoDe = (id: string) => regras.consultas.ficha(id)!.estado;
+
+    /** O que o arquivo tem depois de uma ação que feriu e derrubou Grak e tirou os PV temporários de Aria. */
+    async function agirNasFichas(): Promise<void> {
+      regras.acoes.alterarEstado(grak, { pvAtuais: 3, condicoes: ["caido", "cego"] });
+      regras.acoes.alterarEstado(aria, { pvTemporarios: 0 });
+      regras.acoes.avancarTurno();
+      await regras.acoes.salvarPendencias();
+      const arquivo = JSON.parse(disco.conteudo(PASTA, ARQUIVO)!);
+      arquivo.combate.acoes.at(-1).fichas = [
+        {
+          personagem: grak,
+          ficha: "simples",
+          antes: { pvAtuais: null, condicoes: ["cego"] },
+          depois: { pvAtuais: 3, condicoes: ["cego", "caido"] },
+        },
+        { personagem: aria, ficha: "completa", antes: { pvTemporarios: 5 }, depois: { pvTemporarios: 0 } },
+      ];
+      disco.colocar(PASTA, ARQUIVO, JSON.stringify(arquivo));
+      await abrir();
+      expect(await regras.acoes.abrirCampanha(PASTA)).toEqual(feito);
+      expect(vez()).toEqual([1, "Aria"]);
+    }
+
+    beforeEach(async () => {
+      [grak, aria] = [criarNpc("Grak"), criarPc("Aria")];
+      iniciar({ pcs: [aria], npcs: [{ npc: grak, aliado: false }] });
+      await agirNasFichas();
+    });
+
+    test("volta com ela, também depois de reabrir", async () => {
+      expect(regras.acoes.desfazerNoCombate()).toEqual({ ok: true, aviso: null });
+      expect(vez()).toEqual([0, null]);
+      expect(estadoDe(grak)).toMatchObject({ pvAtuais: 7, condicoes: ["cego"] });
+      expect(estadoDe(aria)).toMatchObject({ pvTemporarios: 5 });
+      await reabrir();
+      expect(estadoDe(grak)).toMatchObject({ pvAtuais: 7, condicoes: ["cego"] });
+      expect(estadoDe(aria)).toMatchObject({ pvTemporarios: 5 });
+    });
+
+    test("não apaga o que mudou na Ficha depois dela: isso fica, com aviso, e o resto volta", () => {
+      regras.acoes.receberCura(grak, 2);
+      regras.acoes.alterarPersonagem(grak, { nome: "Grak, o Velho" });
+      regras.acoes.alterarFichaCompleta(aria, { nivel: 3 });
+      const aviso = expect.stringMatching(/Grak, o Velho: ficou como está .* \(PV\)\.$/);
+      expect(regras.acoes.desfazerNoCombate()).toEqual({ ok: true, aviso });
+      expect(estadoDe(grak)).toMatchObject({ pvAtuais: 5, condicoes: ["cego"] });
+      expect(estadoDe(aria)).toMatchObject({ pvTemporarios: 5 });
+      expect(regras.consultas.personagem(aria)?.fichaCompleta?.nivel).toBe(3);
+      expect(vez()).toEqual([0, null]);
+    });
+
+    test("se o Mestre já a tinha corrigido à mão, não há o que avisar", () => {
+      regras.acoes.alterarEstado(grak, { pvAtuais: 7, condicoes: ["cego"] });
+      expect(regras.acoes.desfazerNoCombate()).toEqual({ ok: true, aviso: null });
+      expect(estadoDe(grak)).toMatchObject({ pvAtuais: 7, condicoes: ["cego"] });
+    });
+
+    test("com o Personagem excluído ou com outra Ficha, avisa e desfaz o resto", () => {
+      regras.acoes.excluir(aria);
+      regras.acoes.escolherFicha(grak, { tipo: "completa" });
+      const desfeita = regras.acoes.desfazerNoCombate();
+      expect(desfeita).toEqual({ ok: true, aviso: expect.stringMatching(/Grak: .*outra Ficha.*Aria: .*excluído/) });
+      expect(vez()).toEqual([0, null]);
+      regras.acoes.escolherFicha(grak, { tipo: "simples" });
+      expect(estadoDe(grak)).toMatchObject({ pvAtuais: 3 });
+    });
   });
 });
 
@@ -552,7 +692,7 @@ describe("como é guardado", () => {
     const antes = combate();
     const [aria, goblin] = [idDoParticipante("Aria"), idDoParticipante("Goblin")];
     expect(lerArquivo()).toMatchObject({
-      versaoDoFormato: 1,
+      versaoDoFormato: 2,
       combate: {
         nome: null,
         inicio: [
@@ -572,6 +712,17 @@ describe("como é guardado", () => {
     await reabrir();
     expect(combate()).toEqual(antes);
     expect(vez()).toEqual([1, "Aria"]);
+  });
+
+  test("o arquivo da versão 1 abre como estava e pode ser desfeito", async () => {
+    await lutar();
+    const antes = combate();
+    disco.colocar(PASTA, ARQUIVO, JSON.stringify({ ...lerArquivo(), versaoDoFormato: 1 }));
+    await abrir();
+    expect(await regras.acoes.abrirCampanha(PASTA)).toEqual(feito);
+    expect(combate()).toEqual(antes);
+    expect(regras.acoes.desfazerNoCombate()).toMatchObject(feito);
+    expect(vez()).toEqual([1, "Goblin"]);
   });
 
   test("o que não muda nada não é uma ação", async () => {
@@ -600,7 +751,16 @@ describe("como é guardado", () => {
     await lutar();
     const bom = lerArquivo();
     const { inicio, acoes } = bom.combate;
+    const comFichas = (...fichas: object[]) => ({
+      ...bom,
+      combate: { ...bom.combate, acoes: [...acoes, { tipo: "avancar", fichas }] },
+    });
+    const ficha = { personagem: "x", ficha: "completa", antes: { pvAtuais: 3 }, depois: { pvAtuais: 1 } };
     const errados = [
+      comFichas({ ...ficha, antes: { pvAtuais: -1 } }),
+      comFichas({ ...ficha, ficha: "outra" }),
+      comFichas({ ...ficha, depois: { exaustao: 1 } }),
+      comFichas(ficha, ficha),
       { ...bom, combate: undefined },
       { ...bom, citados: "goblin" },
       { ...bom, combate: { ...bom.combate, inicio: [] } },
