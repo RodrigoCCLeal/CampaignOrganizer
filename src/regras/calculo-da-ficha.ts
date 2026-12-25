@@ -20,6 +20,7 @@ import {
   type ModoDeDeslocamento,
   type Pericia,
 } from "./dnd5e";
+import { defesasDosEfeitos, type Defesa } from "./dano";
 import type { DadosDeArmadura, EmUso, Peca } from "./equipados";
 import {
   escreverEfeito,
@@ -109,6 +110,8 @@ export interface ValoresDaFicha {
   readonly magiasConcedidas: readonly MagiaConcedidaNaFicha[];
   /** O que o Personagem tem e não é um número dele. Só as que têm algo. */
   readonly listas: readonly ListaDaFicha[];
+  /** As contra dano, que também estão por escrito em `listas`. */
+  readonly defesas: readonly Defesa[];
   readonly foraDoCalculo: readonly EfeitoForaDoCalculo[];
 }
 
@@ -430,6 +433,7 @@ export function calcularFicha(
       ];
     }),
     listas: listar(efeitos, emUso, conjuracao.habilidades.length > 0, nomear),
+    defesas: defesasDosEfeitos(efeitos),
     foraDoCalculo: foraDoCalculo.map(({ origem, texto }) => ({ origem, texto })),
   };
 

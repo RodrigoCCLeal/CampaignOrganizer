@@ -65,6 +65,12 @@ export const regraDoEstado = objeto(camposDoEstado);
 /** `Estado` pode ter mais, que continua como estava. */
 export type EstadoMudado<Estado> = { readonly ok: true; readonly estado: Estado } | Falha;
 
+/** Uma mudança que serve ao estado de qualquer Ficha e ao de um exemplar de Inimigo. */
+export type MudarEstado = <Estado extends EstadoAtual>(
+  estado: Estado,
+  pvMaximos: number | null,
+) => EstadoMudado<Estado>;
+
 export function mudarEstado<Estado extends EstadoAtual>(
   estado: Estado,
   pvMaximos: number | null,
@@ -136,6 +142,15 @@ export function trocarEstado<Estado extends EstadoAtual>(
   return { estado: Object.assign({}, estado, ...mudam) as Estado, ficaram };
 }
 
+/** O que mudou de um estado para o outro; `null` se nada. */
+export function compararEstados(antes: EstadoAtual, depois: EstadoAtual): TrocaDoEstado | null {
+  const mudaram = chavesDe(nomesDosCampos).filter((campo) => !mesmoValor(antes[campo], depois[campo]));
+  if (mudaram.length === 0) return null;
+  const so = (estado: EstadoAtual): Partial<EstadoAtual> =>
+    Object.fromEntries(mudaram.map((campo) => [campo, estado[campo]]));
+  return { antes: so(antes), depois: so(depois) };
+}
+
 /** A ordem em que as condições foram marcadas não importa. */
 function mesmoValor(um: unknown, outro: unknown): boolean {
   const escrever = (valor: unknown) => JSON.stringify(Array.isArray(valor) ? [...valor].sort() : valor);
@@ -158,6 +173,11 @@ export function receberDano<Estado extends EstadoAtual>(
   if (resto === 0) return mudarEstado(estado, pvMaximos, temporarios);
   if (pvAtuais === null) return semPvAtuais;
   return mudarEstado(estado, pvMaximos, { ...temporarios, pvAtuais: Math.max(0, pvAtuais - resto) });
+}
+
+/** O que sobra do dano depois de os PV, temporários e atuais, chegarem a 0. */
+export function excedenteDoDano({ pvAtuais, pvTemporarios }: EstadoDescrito, dano: number): number {
+  return Math.max(0, dano - pvTemporarios - (pvAtuais ?? 0));
 }
 
 /** Não passa do máximo, se ele é conhecido, nem devolve PV temporários. */

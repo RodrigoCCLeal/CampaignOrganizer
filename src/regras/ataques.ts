@@ -1,5 +1,5 @@
 import type { Contas, Termo, ValorDaFicha } from "./calculo-da-ficha";
-import { comSinal, tiposDeDano } from "./dnd5e";
+import { comSinal, tiposDeDano, type TipoDeDano } from "./dnd5e";
 import type { AlvoDoBonus, Bonus } from "./efeitos";
 import { origensDe, type EfeitoDaFicha } from "./efeitos-da-ficha";
 import type { DadosDeArma, EmUso, Peca } from "./equipados";
@@ -26,6 +26,7 @@ export interface DanoDaFicha {
   readonly dado: string | null;
   /** Como "cortante". */
   readonly tipo: string;
+  readonly chaveDoTipo: TipoDeDano;
   /** Só o que se soma ao dado; escrito, já vem com ele, como "1d8+3". */
   readonly valor: ValorDaFicha;
 }
@@ -76,6 +77,7 @@ export function calcularAtaques(
         rotulo,
         dado,
         tipo: tiposDeDano[dados.dano!.tipo],
+        chaveDoTipo: dados.dano!.tipo,
         valor: contas.somar(
           `${familia}:${linha}`,
           rotulosDaLinha[familia](nome),
@@ -114,6 +116,7 @@ export function calcularAtaques(
           rotulo: "Dano",
           dado: null,
           tipo: tiposDeDano.concussao,
+          chaveDoTipo: "concussao",
           valor: contas.somar(
             `dano:${DESARMADO}`,
             "Dano do ataque desarmado",

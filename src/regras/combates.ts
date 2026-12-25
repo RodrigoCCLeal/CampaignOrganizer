@@ -10,26 +10,47 @@ import {
   type AcaoDoCombate,
   type Combate,
   type CombateGuardado,
+  type DanoSofrido,
   type EstadoDoCombate,
   type ExemplarDeInimigo,
   type MudancaNaFicha,
   type Participante,
+  type ParticipanteNaLuta,
   type PersonagemNoCombate,
+  type ValorNoAlvo,
 } from "./combate";
 import {
+  aMetade,
+  calcularDano,
+  defesasDasCondicoes,
+  defesasDoInimigo,
+  type ContaDoDano,
+  type ParcelaDeDano,
+} from "./dano";
+import {
   descreverCombate,
+  nomeNoCombate,
   type CombateDescrito,
   type FontesDaDescricaoDoCombate,
 } from "./descricao-do-combate";
 import { ehQuantidade, quantidadeInvalida, type Encontro } from "./encontro";
+import {
+  compararEstados,
+  descreverEstado,
+  excedenteDoDano,
+  receberCura,
+  receberDano,
+  type EstadoDescrito,
+  type MudarEstado,
+} from "./estado-atual";
 import type { Gravador } from "./gravador";
 import type { ItensCitados } from "./itens-citados";
 import { nomeDoTipoDePersonagem, type Personagem, type TipoDePersonagem } from "./personagem";
-import type { FichaQueFicou } from "./personagens";
+import type { DefesasConhecidas, FichaQueFicou, MudancaPrevistaNaFicha } from "./personagens";
 import type { Pasta, Portas } from "./portas";
 import { falha, itemNaoEncontrado, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
-import { rolar, type RolagemAchada } from "./rolagens";
-import { INICIATIVA } from "./rolagens-do-inimigo";
+import { rolar, type DanoParaRolar, type RolagemAchada } from "./rolagens";
+import { danosDoInimigo, INICIATIVA } from "./rolagens-do-inimigo";
 import { simplificar } from "./texto";
 import type { ItemGuardado } from "./tipos-da-biblioteca";
 
@@ -64,6 +85,34 @@ export interface PreparoDoCombate {
 /** `aviso` diz ao Mestre o que não pôde voltar; `null` se tudo voltou. */
 export type ResultadoDeDesfazer = { readonly ok: true; readonly aviso: string | null } | Falha;
 
+/** Para ver a sugestão antes de aplicar. */
+export type PedidoNoCombate = {
+  readonly alvos: readonly AlvoDoPedido[];
+} & (
+  | { readonly tipo: "dano"; readonly parcelas: readonly ParcelaDeDano[] }
+  | { readonly tipo: "cura"; readonly valor: number }
+);
+
+export interface AlvoDoPedido {
+  readonly participante: string;
+  /** Como a de quem passou no teste de resistência. */
+  readonly metade?: boolean;
+}
+
+export interface ValorSugerido extends ContaDoDano {
+  readonly participante: string;
+  readonly nome: string;
+}
+
+/** Na ordem do pedido. */
+export type ResultadoDaSugestao = { readonly ok: true; readonly alvos: readonly ValorSugerido[] } | Falha;
+
+/** O que o Mestre confirmou para cada um. */
+export interface AplicacaoNoCombate {
+  readonly tipo: "dano" | "cura";
+  readonly alvos: readonly ValorNoAlvo[];
+}
+
 /** O que o Combate usa do resto do aplicativo. */
 export interface FontesDoCombate extends FontesDaDescricaoDoCombate {
   /** Em ordem alfabética. */
@@ -73,6 +122,10 @@ export interface FontesDoCombate extends FontesDaDescricaoDoCombate {
   conteudo(id: string): ItemGuardado | null;
   /** Leva as Fichas a como uma ação as deixou ou as encontrou, e diz quais não mudaram. */
   trocarEstados(mudancas: readonly MudancaNaFicha[], para: "antes" | "depois"): readonly FichaQueFicou[];
+  /** O que `mudar` faria na Ficha em uso, sem gravar. */
+  preverMudanca(id: string, mudar: MudarEstado): MudancaPrevistaNaFicha | Falha;
+  defesasDaFicha(id: string): DefesasConhecidas;
+  danosDaFicha(id: string): readonly DanoParaRolar[];
   nomeDoLink(id: string): string;
   /** De um Personagem ou de um Inimigo; `null` se ele não existir. */
   rolagem(id: string, chave: string): RolagemAchada | null;
@@ -214,6 +267,128 @@ export class Combates {
       if (estado.participantes[posicao] === quem) return null;
       return { tipo: "mover", participante, posicao };
     });
+  }
+
+  /** Não muda nada: quem muda é `aplicar`, com os valores que o Mestre confirmar. */
+  sugerir(pedido: PedidoNoCombate): ResultadoDaSugestao {
+    const andamento = this.#emAndamento();
+    if (!andamento.ok) return andamento;
+    const { estado } = andamento;
+    const valores = pedido.tipo === "dano" ? pedido.parcelas.map(({ valor }) => valor) : [pedido.valor];
+    if (valores.length === 0) return semDano;
+    if (!valores.every(ehValor)) return valorInvalido[pedido.tipo];
+    const alvos: ValorSugerido[] = [];
+    for (const { participante, metade = false } of pedido.alvos) {
+      const quem = acharNaLuta(estado, participante);
+      if (!quem) return foraDoCombate;
+      alvos.push({
+        participante,
+        nome: nomeNoCombate(participante, estado, this.#fontes),
+        ...(pedido.tipo === "dano"
+          ? this.#calcularDano(quem, pedido.parcelas, metade)
+          : calcularCura(pedido.valor, metade)),
+      });
+    }
+    return { ok: true, alvos };
+  }
+
+  #calcularDano(
+    quem: ParticipanteNaLuta,
+    parcelas: readonly ParcelaDeDano[],
+    metade: boolean,
+  ): ContaDoDano {
+    const { defesas, aviso } = this.#defesasDe(quem);
+    const conta = calcularDano(parcelas, metade, defesas);
+    return aviso === null ? conta : { ...conta, avisos: [...conta.avisos, aviso] };
+  }
+
+  #defesasDe({ participante, estado }: ParticipanteNaLuta): DefesasConhecidas {
+    const { id } = participante;
+    const condicoes = estado?.condicoes ?? this.#fontes.estadoDaFicha(id)?.condicoes ?? [];
+    const { defesas, aviso } =
+      participante.tipo === "inimigo"
+        ? this.#defesasDoInimigo(participante.inimigo)
+        : this.#fontes.defesasDaFicha(id);
+    return { defesas: [...defesas, ...defesasDasCondicoes(condicoes)], aviso };
+  }
+
+  #defesasDoInimigo(id: string): DefesasConhecidas {
+    const conteudo = this.#fontes.conteudo(id);
+    return conteudo?.tipo === "inimigo"
+      ? { defesas: defesasDoInimigo(conteudo.dados), aviso: null }
+      : {
+          defesas: [],
+          aviso: "Este Inimigo não está na Biblioteca deste computador: as defesas dele não foram consideradas.",
+        };
+  }
+
+  /** De todos de uma vez, ou de nenhum se um deles não puder. */
+  aplicar({ tipo, alvos }: AplicacaoNoCombate): Resultado {
+    return this.#registrar((estado) => {
+      if (alvos.length === 0) return semAlvos;
+      if (new Set(alvos.map(({ participante }) => participante)).size < alvos.length) return alvoRepetido;
+      if (!alvos.every(({ valor }) => ehValor(valor))) return valorInvalido[tipo];
+      const sofridos: DanoSofrido[] = [];
+      const curados: ValorNoAlvo[] = [];
+      const fichas: MudancaNaFicha[] = [];
+      for (const { participante, valor } of alvos) {
+        const quem = acharNaLuta(estado, participante);
+        if (!quem) return foraDoCombate;
+        if (valor === 0) continue;
+        const previsto = this.#prever(quem, (atual, pvMaximos) =>
+          (tipo === "dano" ? receberDano : receberCura)(atual, pvMaximos, valor),
+        );
+        if (!previsto.ok) {
+          const { codigo, mensagem } = previsto.erro;
+          return falha(codigo, `${nomeNoCombate(participante, estado, this.#fontes)}: ${mensagem}`);
+        }
+        const { atual, muda, ficha } = previsto;
+        // Um dano conta mesmo sem mudar nada, como em quem já está em 0.
+        if (tipo === "dano") sofridos.push({ participante, valor, excedente: excedenteDoDano(atual, valor) });
+        else if (muda) curados.push({ participante, valor });
+        if (ficha) fichas.push(ficha);
+      }
+      const nasFichas = fichas.length > 0 ? { fichas } : {};
+      if (sofridos.length > 0) return { tipo: "dano", alvos: sofridos, ...nasFichas };
+      return curados.length > 0 ? { tipo: "cura", alvos: curados, ...nasFichas } : null;
+    });
+  }
+
+  /** O que `mudar` faria no estado dele: o de um exemplar está aqui; o de um Personagem, na Ficha. */
+  #prever(
+    { participante, estado }: ParticipanteNaLuta,
+    mudar: MudarEstado,
+  ):
+    | {
+        readonly ok: true;
+        readonly atual: EstadoDescrito;
+        readonly muda: boolean;
+        readonly ficha: MudancaNaFicha | null;
+      }
+    | Falha {
+    if (participante.tipo !== "inimigo" || !estado) {
+      const previsto = this.#fontes.preverMudanca(participante.id, mudar);
+      if (!previsto.ok) return previsto;
+      const { atual, mudanca } = previsto;
+      return { ok: true, atual, muda: mudanca !== null, ficha: mudanca };
+    }
+    const mudado = mudar(estado, participante.pvMaximos);
+    if (!mudado.ok) return mudado;
+    return {
+      ok: true,
+      atual: descreverEstado(estado, participante.pvMaximos),
+      muda: compararEstados(estado, mudado.estado) !== null,
+      ficha: null,
+    };
+  }
+
+  /** Os danos que um Participante pode rolar. */
+  danos(id: string): readonly DanoParaRolar[] {
+    const participante = this.#estado && acharNaLuta(this.#estado, id)?.participante;
+    if (!participante) return [];
+    if (participante.tipo !== "inimigo") return this.#fontes.danosDaFicha(id);
+    const conteudo = this.#fontes.conteudo(participante.inimigo);
+    return conteudo?.tipo === "inimigo" ? danosDoInimigo(conteudo.dados) : [];
   }
 
   avancar(): Resultado {
@@ -360,6 +535,16 @@ function nomearExemplares(nome: string, quantidade: number, usados: readonly str
   return nomes;
 }
 
+function calcularCura(valor: number, metade: boolean): ContaDoDano {
+  const curado = metade ? aMetade(valor) : valor;
+  const motivos = curado === valor ? [] : [`Metade: ${valor} → ${curado}.`];
+  return { valor: curado, motivos, avisos: [] };
+}
+
+function ehValor(valor: number): boolean {
+  return Number.isSafeInteger(valor) && valor >= 0;
+}
+
 const jaHaUm = falha(
   "dados-invalidos",
   "Já há um Combate em andamento nesta Campanha. Encerre-o antes de iniciar outro.",
@@ -367,6 +552,13 @@ const jaHaUm = falha(
 const nenhumEmAndamento = falha("item-nao-encontrado", "Não há um Combate em andamento.");
 const semParticipantes = falha("dados-invalidos", "Escolha ao menos um Participante para o Combate.");
 const foraDoCombate = falha("item-nao-encontrado", "Este Participante não está mais no Combate.");
+const valorInvalido = {
+  dano: falha("dados-invalidos", "O dano deve ser um número inteiro a partir de 0."),
+  cura: falha("dados-invalidos", "A cura deve ser um número inteiro a partir de 0."),
+};
+const semDano = falha("dados-invalidos", "Diga quanto dano foi causado.");
+const semAlvos = falha("dados-invalidos", "Escolha ao menos um alvo.");
+const alvoRepetido = falha("dados-invalidos", "Há um alvo repetido.");
 const personagemInexistente = falha(
   "item-nao-encontrado",
   "Um dos Personagens escolhidos não existe mais na Campanha. Retire-o e tente de novo.",

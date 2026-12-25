@@ -92,6 +92,8 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   readonly passos: readonly PassoDaCriacao[];
   /** O que foi escolhido e não está na Biblioteca deste computador, com o Pacote que falta. */
   readonly ausentes: readonly string[];
+  /** Algo que ele tem não está na Biblioteca deste computador, e poderia estar em `defesas`. */
+  readonly defesasIncompletas: boolean;
   /** Os guardados de valores que ele não tem agora, como os usos de um recurso que perdeu. */
   readonly fixadosSemUso: readonly FixadoSemUso[];
   /** As escolhas que um item dele não pede mais, porque o item mudou. */
@@ -168,6 +170,7 @@ export function descreverFichaCompleta(
   const { itens, efeitos, escolhas: aFazer, caracteristicas } = montada;
   const faltas = acharFaltas(ficha, montada, biblioteca);
   const ausentes = acharAusentes(ficha, montada, biblioteca);
+  const equipadosAusentes = acharAusentesEquipados(ficha, biblioteca);
   const abertas = aFazer.flatMap((escolha) => {
     const faltam = quantasFaltam(escolha);
     return faltam > 0 ? [{ ...escolha, faltam }] : [];
@@ -178,7 +181,7 @@ export function descreverFichaCompleta(
   const valores = montada.calcular([
     ...faltas.map(({ qual, muda }) => ({ texto: `Falta escolher ${qual}.`, muda })),
     ...ausentes.map(({ qual, muda }) => ({ texto: `${qual} não está na Biblioteca.`, muda })),
-    ...acharAusentesEquipados(ficha, biblioteca).map((nome) => ({
+    ...equipadosAusentes.map((nome) => ({
       texto: `O item equipado “${nome}” não está na Biblioteca.`,
       muda: todosOsValores,
     })),
@@ -260,6 +263,7 @@ export function descreverFichaCompleta(
           `${qual} não está na Biblioteca deste computador: ${nome}. A escolha está guardada e volta a valer quando ela voltar.`,
       ),
     ),
+    defesasIncompletas: ausentes.length > 0 || equipadosAusentes.length > 0,
     ...valores,
     caracteristicas,
     fixadosSemUso: descreverFixadosSemUso(ficha, valores, biblioteca),

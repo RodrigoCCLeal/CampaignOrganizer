@@ -6,6 +6,7 @@ import {
   type EstadoDoCombate,
   type Participante,
   type ParticipanteNaLuta,
+  type ValorNoAlvo,
 } from "./combate";
 import { descreverEstado, type EstadoDescrito } from "./estado-atual";
 import type { AvisoDoLink } from "./links";
@@ -86,9 +87,16 @@ const descricoes: {
   iniciativa: ({ valores }, nomeDe) =>
     `iniciativa de ${valores.length === 1 ? nomeDe(valores[0]!.participante) : `${valores.length} Participantes`}`,
   mover: ({ participante }, nomeDe) => `lugar de ${nomeDe(participante)} na ordem`,
+  dano: ({ alvos }, nomeDe) => descreverAlvos("dano", alvos, nomeDe),
+  cura: ({ alvos }, nomeDe) => descreverAlvos("cura", alvos, nomeDe),
   avancar: () => "próximo turno",
   voltar: () => "turno anterior",
 };
+
+function descreverAlvos(oQue: string, alvos: readonly ValorNoAlvo[], nomeDe: NomeDe): string {
+  if (alvos.length > 1) return `${oQue} em ${alvos.length} Participantes`;
+  return `${oQue} de ${alvos[0]!.valor} em ${nomeDe(alvos[0]!.participante)}`;
+}
 
 function descreverAcao(acao: AcaoDoCombate, nomeDe: NomeDe): string {
   // Cada tipo só recebe as suas ações, o que o TypeScript não acompanha em uma tabela.
@@ -96,7 +104,7 @@ function descreverAcao(acao: AcaoDoCombate, nomeDe: NomeDe): string {
   return descrever(acao, nomeDe);
 }
 
-function nomeNoCombate(id: string, estado: EstadoDoCombate, fontes: FontesDaDescricaoDoCombate): string {
+export function nomeNoCombate(id: string, estado: EstadoDoCombate, fontes: FontesDaDescricaoDoCombate): string {
   return fontes.personagem(id)?.nome ?? acharNaLuta(estado, id)?.participante.nome ?? "um Participante";
 }
 

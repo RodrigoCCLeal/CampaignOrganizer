@@ -1,4 +1,4 @@
-import { comSinal } from "./dnd5e";
+import { comSinal, type TipoDeDano } from "./dnd5e";
 import type { Acaso } from "./portas";
 import { falha, type Falha } from "./resultado";
 
@@ -28,6 +28,10 @@ export interface RolagemDisponivel {
   readonly nome: string;
   /** O bônus de um d20, como "+4", ou o dano inteiro, como "1d6+2 cortante". */
   readonly escrito: string;
+}
+
+export interface DanoParaRolar extends RolagemDisponivel {
+  readonly tipo: TipoDeDano;
 }
 
 export interface GrupoDeRolagens {

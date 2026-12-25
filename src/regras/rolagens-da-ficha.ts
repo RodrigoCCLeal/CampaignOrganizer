@@ -1,7 +1,7 @@
 import type { ValorDaFicha, ValoresDaFicha } from "./calculo-da-ficha";
 import { comObservacao } from "./escrita";
 import { falha } from "./resultado";
-import { interpretarFormula, rolagemInexistente, testeCom, type Formula, type RolagemAchada } from "./rolagens";
+import { interpretarFormula, rolagemInexistente, testeCom, type DanoParaRolar, type Formula, type RolagemAchada } from "./rolagens";
 
 /** O que a Ficha completa de `de` rola pela `chave` de um valor dela, que pode ser um Valor fixado. */
 export function rolagemDaFicha(ficha: ValoresDaFicha, de: string, chave: string): RolagemAchada {
@@ -19,6 +19,24 @@ export function rolagemDaFicha(ficha: ValoresDaFicha, de: string, chave: string)
   if (!dano || !dado) return rolagemInexistente;
   const rotulo = comObservacao(dano.valor.rotulo, dano.tipo);
   return montar(dano.valor, { de, rotulo, ehDano: true }, (bonus) => ({ ...dado, bonus: dado.bonus + bonus }));
+}
+
+/** Os das armas equipadas que já dá para rolar. */
+export function danosDaFicha({ ataques }: ValoresDaFicha): readonly DanoParaRolar[] {
+  return ataques.flatMap(({ nome, danos }) =>
+    danos.flatMap(({ rotulo, dado, tipo, chaveDoTipo, valor }) =>
+      dado === null || valor.valor === null
+        ? []
+        : [
+            {
+              chave: valor.chave,
+              nome: danos.length > 1 ? comObservacao(nome, rotulo.toLowerCase()) : nome,
+              escrito: `${valor.escrito} ${tipo}`,
+              tipo: chaveDoTipo,
+            },
+          ],
+    ),
+  );
 }
 
 function montar(

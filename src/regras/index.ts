@@ -38,10 +38,14 @@ import {
 } from "./encontros";
 import {
   Combates,
+  type AplicacaoNoCombate,
   type NovoCombate,
+  type PedidoNoCombate,
   type PreparoDoCombate,
+  type ResultadoDaSugestao,
   type ResultadoDeDesfazer,
 } from "./combates";
+import { opcoesDeDano } from "./dano";
 import type { CombateDescrito } from "./descricao-do-combate";
 import type { EncontroDescrito } from "./descricao-do-encontro";
 import type { PedidoDeDescanso, ResultadoDoDescanso } from "./descanso";
@@ -49,7 +53,7 @@ import type { EscolhasDaSubida, ResultadoDaPreviaDaSubida } from "./subida-de-ni
 import type { MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
-import type { Atributo } from "./dnd5e";
+import type { Atributo, TipoDeDano } from "./dnd5e";
 import type { MudancaDaFichaCompleta } from "./ficha-completa";
 import {
   metodosDeAtributos,
@@ -106,6 +110,7 @@ import {
   prepararLivre,
   rolar,
   type AlvoDaRolagem,
+  type DanoParaRolar,
   type ModoDaRolagem,
   type OpcoesDaRolagem,
   type ResultadoDaRolagem,
@@ -131,14 +136,21 @@ export type { Campanha, Evolucao } from "./campanha";
 export type { AvisoDaAbertura, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
-export type { Atributo, Condicao, Descanso } from "./dnd5e";
+export type { Atributo, Condicao, Descanso, TipoDeDano } from "./dnd5e";
+export type { ParcelaDeDano } from "./dano";
 export type {
+  AlvoDoPedido,
+  AplicacaoNoCombate,
   InimigoParaOCombate,
   NovoCombate,
   NpcParaOCombate,
+  PedidoNoCombate,
   PreparoDoCombate,
   ResultadoDeDesfazer,
+  ResultadoDaSugestao,
+  ValorSugerido,
 } from "./combates";
+export type { ValorNoAlvo } from "./combate";
 export type { CombateDescrito, ParticipanteDescrito } from "./descricao-do-combate";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export type { Encontro } from "./encontro";
@@ -258,6 +270,7 @@ export type {
   AlvoDaRolagem,
   CampoDeDado,
   DadosDaRolagem,
+  DanoParaRolar,
   GrupoDeRolagens,
   ModoDaRolagem,
   OpcoesDaRolagem,
@@ -497,6 +510,11 @@ export interface Acoes {
   /** Recusa no primeiro turno da 1ª rodada. */
   voltarTurno(): Resultado;
   /**
+   * Causa dano ou cura a um ou mais Participantes de uma vez, com o valor que o Mestre confirmou para
+   * cada um; antes, mostre `consultas.sugestaoNoCombate`. Em um Personagem, muda a própria Ficha.
+   */
+  aplicarNoCombate(aplicacao: AplicacaoNoCombate): Resultado;
+  /**
    * Tira a última ação do Combate, uma por vez, até o início dele. O que ela mudou em uma Ficha
    * também volta, menos o que mudou de novo desde então: isso fica como está, e o `aviso` diz.
    */
@@ -643,6 +661,14 @@ export interface Consultas {
   /** O que está em andamento na Campanha aberta, pronto para a tela; `null` se nenhum. */
   combate(): CombateDescrito | null;
   /**
+   * O dano ou a cura de cada alvo, com o motivo. O dano considera metade, resistência, imunidade e
+   * vulnerabilidade; uma defesa que só vale às vezes não é descontada, e vem em `avisos`.
+   */
+  sugestaoNoCombate(pedido: PedidoNoCombate): ResultadoDaSugestao;
+  /** Os danos que um Participante tem para rolar, com `acoes.rolar`. */
+  danosNoCombate(participante: string): readonly DanoParaRolar[];
+  tiposDeDano(): readonly Opcao<TipoDeDano>[];
+  /**
    * De onde partir em `acoes.iniciarCombate`: quem está no Encontro ou, sem ele, só os PCs da
    * Campanha. `null` se o Encontro não existir ou sem Campanha aberta.
    */
@@ -787,6 +813,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       estadoDaFicha: (id) => personagens.ficha(id)?.estado ?? null,
       encontro: (id) => encontros.achar(id),
       conteudo: (id) => biblioteca.conteudo(id),
+      preverMudanca: (id, mudar) => personagens.preverMudanca(id, mudar),
+      defesasDaFicha: (id) => personagens.defesas(id),
+      danosDaFicha: (id) => personagens.danos(id),
       nomeDoLink: (id): string => links.nomeDoLink(id),
       avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
       rolagem: rolagemDoItem,
@@ -911,6 +940,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       moverNoCombate: (participante, posicao) => combates.mover(participante, posicao),
       avancarTurno: () => combates.avancar(),
       voltarTurno: () => combates.voltar(),
+      aplicarNoCombate: (aplicacao) => combates.aplicar(aplicacao),
       desfazerNoCombate: () => combates.desfazer(),
       encerrarCombate: () => combates.encerrar(),
       excluir: (id) => lixeira.excluir(id),
@@ -975,6 +1005,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
         return links.sugestoes(busca, { exceto: quemEstaEm(encontro), serve: encontros.aceita });
       },
       combate: () => combates.descrever(),
+      sugestaoNoCombate: (pedido) => combates.sugerir(pedido),
+      danosNoCombate: (participante) => combates.danos(participante),
+      tiposDeDano: () => opcoesDeDano,
       preparoDoCombate: (encontro) => combates.preparar(encontro),
       encontrosDoMarcador: (id) => {
         const marcador = mapas.marcadores.achar(id)?.marcador;

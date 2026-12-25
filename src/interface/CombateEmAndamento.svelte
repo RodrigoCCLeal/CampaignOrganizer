@@ -1,12 +1,15 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { CombateDescrito, EstadoDescrito, Resultado, ResultadoDeDesfazer } from "../regras";
+  import type { CombateDescrito, Resultado, ResultadoDeDesfazer } from "../regras";
   import { obterBarra } from "./barra.svelte";
   import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
   import CampoDeIniciativa from "./CampoDeIniciativa.svelte";
   import Confirmacao from "./Confirmacao.svelte";
+  import DanoNoCombate, { esquecerDano } from "./DanoNoCombate.svelte";
+  import { escreverPv } from "./escrever-pv";
   import { recomecarTela } from "./foco";
   import Icone from "./Icone.svelte";
+  import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import ResumoDoItem from "./ResumoDoItem.svelte";
 
@@ -18,6 +21,9 @@
   /** Uma recusa ou o que não voltou ao desfazer. */
   let erro = $state("");
   let confirmacao: Confirmacao;
+  let botaoDoDano: HTMLButtonElement;
+  const navegacao = obterNavegacao();
+  const painel = navegacao.lembrar("painel-de-dano", { aberto: false });
   let lista: HTMLOListElement;
 
   const idDoAtual = $derived(combate.atual);
@@ -55,14 +61,16 @@
     void fazer(() => acoes.moverNoCombate(id, posicao));
   }
 
-  function escreverPv({ pvAtuais, pvMaximos, pvTemporarios }: EstadoDescrito): string {
-    const atuais = pvAtuais ?? "—";
-    const temporarios = pvTemporarios > 0 ? ` + ${pvTemporarios} temporários` : "";
-    return `PV ${pvMaximos === null ? atuais : `${atuais} de ${pvMaximos}`}${temporarios}`;
+  function fecharDano(): void {
+    painel.aberto = false;
+    erro = "";
+    botaoDoDano.focus({ preventScroll: true });
   }
 
   async function encerrar(): Promise<void> {
     confirmacao.fechar();
+    painel.aberto = false;
+    esquecerDano(navegacao);
     acoes.encerrarCombate();
     await tick();
     recomecarTela();
@@ -104,6 +112,14 @@
       Desfazer
       {#if combate.ultimaAcao !== null}<small>{combate.ultimaAcao}</small>{/if}
     </button>
+    <button
+      type="button"
+      aria-expanded={painel.aberto}
+      bind:this={botaoDoDano}
+      onclick={() => (painel.aberto ? fecharDano() : (painel.aberto = true))}
+    >
+      Dano ou cura
+    </button>
     {#if atual}
       <button
         type="button"
@@ -118,6 +134,7 @@
     </button>
   </div>
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
+  {#if painel.aberto}<DanoNoCombate {combate} aoFechar={fecharDano} />{/if}
 
   <ol aria-label="Ordem dos turnos" bind:this={lista}>
     {#each combate.participantes as { id, nome, detalhe, item, iniciativa, empatado, estado, aviso }, posicao (id)}

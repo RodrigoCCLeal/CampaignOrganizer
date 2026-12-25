@@ -19,16 +19,20 @@ import {
   type PedidoDeDescanso,
   type ResultadoDoDescanso,
 } from "./descanso";
+import { defesasDoInimigo, type Defesa } from "./dano";
 import type { Atributo } from "./dnd5e";
 import { reabrirEquipamentoInicial, receberEquipamentoInicial } from "./equipamento-recebido";
 import {
+  compararEstados,
+  descreverEstado,
   mudarEstado,
   receberCura,
   receberDano,
   trocarEstado,
   type EstadoAtual,
-  type EstadoMudado,
+  type EstadoDescrito,
   type MudancaDoEstado,
+  type MudarEstado,
 } from "./estado-atual";
 import {
   acharItens,
@@ -77,9 +81,9 @@ import {
 } from "./personagem";
 import type { Pasta, Portas } from "./portas";
 import { falha, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
-import type { RolagemAchada } from "./rolagens";
-import { rolagemDaFicha } from "./rolagens-da-ficha";
-import { rolagemDoInimigo } from "./rolagens-do-inimigo";
+import type { DanoParaRolar, RolagemAchada } from "./rolagens";
+import { danosDaFicha, rolagemDaFicha } from "./rolagens-da-ficha";
+import { danosDoInimigo, rolagemDoInimigo } from "./rolagens-do-inimigo";
 import {
   subirDeNivel,
   type EscolhasDaSubida,
@@ -131,6 +135,22 @@ export interface FichaQueFicou {
   readonly personagem: string;
   /** Para depois do nome dele: "foi excluído". */
   readonly motivo: string;
+}
+
+/** O que uma mudança no estado de uma Ficha faria. */
+export interface MudancaPrevistaNaFicha {
+  readonly ok: true;
+  /** Como o estado está agora. */
+  readonly atual: EstadoDescrito;
+  /** `null` se nada mudaria. */
+  readonly mudanca: MudancaNaFicha | null;
+}
+
+/** O que protege alguém de dano. */
+export interface DefesasConhecidas {
+  readonly defesas: readonly Defesa[];
+  /** Por que podem faltar algumas; `null` se estão todas. */
+  readonly aviso: string | null;
 }
 
 /** Os Personagens da Campanha aberta. */
@@ -199,6 +219,36 @@ export class Personagens {
     if (simples) return rolagemDoInimigo(simples.dados, nome, chave);
     const completa = descreverFichaCompleta(fichaCompleta ?? fichaEmBranco, this.#biblioteca, false);
     return rolagemDaFicha(completa, nome, chave);
+  }
+
+  /** Os danos que ele pode rolar. */
+  danos(id: string): readonly DanoParaRolar[] {
+    const ficha = this.#emUso(id);
+    if (!ficha) return [];
+    return ficha.tipo === "simples" ? danosDoInimigo(ficha.dados) : danosDaFicha(ficha);
+  }
+
+  defesas(id: string): DefesasConhecidas {
+    const ficha = this.#emUso(id);
+    if (!ficha) return { defesas: [], aviso: null };
+    if (ficha.tipo === "simples") return { defesas: defesasDoInimigo(ficha.dados), aviso: null };
+    const { defesas, defesasIncompletas } = ficha;
+    return {
+      defesas,
+      aviso: defesasIncompletas
+        ? "Falta na Biblioteca deste computador algo da Ficha: as defesas podem estar incompletas."
+        : null,
+    };
+  }
+
+  #emUso(
+    id: string,
+  ): FichaCompletaDescrita | { readonly tipo: "simples"; readonly dados: FichaSimples["dados"] } | null {
+    const personagem = this.achar(id);
+    if (!personagem) return null;
+    const simples = fichaSimplesEmUso(personagem);
+    if (simples) return { tipo: "simples", dados: simples.dados };
+    return descreverFichaCompleta(personagem.fichaCompleta ?? fichaEmBranco, this.#biblioteca, false);
   }
 
   #resumir(personagem: Personagem): ConteudoDoResumo {
@@ -385,12 +435,25 @@ export class Personagens {
     return this.#mudarEstado(id, (estado, pvMaximos) => receberCura(estado, pvMaximos, cura));
   }
 
+  /** O que `mudar` faria no estado da Ficha em uso, sem gravar nada: quem grava é `trocarEstados`. */
+  preverMudanca(id: string, mudar: MudarEstado): MudancaPrevistaNaFicha | Falha {
+    const achado = this.#colecao.localizar(id);
+    if (!achado.ok) return achado;
+    const simples = fichaSimplesEmUso(achado.item);
+    const { estado } = simples ?? achado.item.fichaCompleta ?? fichaEmBranco;
+    const pvMaximos = simples ? simples.dados.pv.media : (this.ficha(id)?.estado.pvMaximos ?? null);
+    const mudado = mudar<EstadoAtual>(estado, pvMaximos);
+    if (!mudado.ok) return mudado;
+    const troca = compararEstados(estado, mudado.estado);
+    return {
+      ok: true,
+      atual: descreverEstado(estado, pvMaximos),
+      mudanca: troca && { personagem: id, ficha: simples ? "simples" : "completa", ...troca },
+    };
+  }
+
   /** O da Ficha em uso, simples ou completa. */
-  #mudarEstado(
-    id: string,
-    mudar: <Estado extends EstadoAtual>(estado: Estado, pvMaximos: number | null) => EstadoMudado<Estado>,
-    gastos?: Gastos,
-  ): Resultado {
+  #mudarEstado(id: string, mudar: MudarEstado, gastos?: Gastos): Resultado {
     const achado = this.#colecao.localizar(id);
     if (!achado.ok) return achado;
     const { item } = achado;

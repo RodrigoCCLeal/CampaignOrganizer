@@ -12,7 +12,6 @@ import {
   deslocamentos,
   gruposDeArmas,
   pericias,
-  tiposDeDano,
 } from "./dnd5e";
 import { opcoesDeNivel } from "./caracteristicas";
 import {
@@ -26,6 +25,7 @@ import {
   type Escolha,
   type Nomear,
 } from "./efeitos";
+import { opcoesDeDano } from "./dano";
 import { comObservacao, maiuscula, semRepetir } from "./escrita";
 import type { Lugar, Problema } from "./esquema";
 import { ehObjeto } from "./formato";
@@ -106,7 +106,6 @@ const daFonte = (...fontes: (keyof typeof fontesDaEscolha)[]) => ({
 
 const opcoesDeAtributo = opcoesDe(atributos);
 const opcoesDePericia = opcoesDe(pericias, ({ nome }) => nome);
-const opcoesDeDano = opcoesDe(tiposDeDano, maiuscula);
 const opcoesDeDescanso = opcoesDe(descansos, maiuscula);
 const recupera = {
   tipo: "opcao",

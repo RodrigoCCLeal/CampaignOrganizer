@@ -7,6 +7,7 @@ import {
   tiposDeDano,
   type Atributo,
   type Pericia,
+  type TipoDeDano,
 } from "./dnd5e";
 import { chavesDe, comObservacao } from "./escrita";
 import type { Caracteristica, DadosDeInimigo } from "./inimigo";
@@ -15,6 +16,7 @@ import {
   interpretarFormula,
   rolagemInexistente,
   testeCom,
+  type DanoParaRolar,
   type Formula,
   type GrupoDeRolagens,
   type RolagemAchada,
@@ -30,7 +32,8 @@ export type LugarDaCaracteristica = "tracos" | "acoes" | "acoesBonus" | "reacoes
 interface RolagemDoInimigo extends RolagemDisponivel {
   readonly rotulo: string;
   readonly formula: Formula;
-  readonly ehDano?: true;
+  /** Só em um dano. */
+  readonly tipoDeDano?: TipoDeDano;
 }
 
 export function bonusDaSalvaguarda(inimigo: DadosDeInimigo, atributo: Atributo): number {
@@ -68,6 +71,27 @@ export function rolagensDaCaracteristica(
 
 /** Serve ao Inimigo e à Ficha simples, que tem os mesmos dados. `de` é o nome de quem rola. */
 export function rolagemDoInimigo(inimigo: DadosDeInimigo, de: string, chave: string): RolagemAchada {
+  const achada = [
+    teste(INICIATIVA, "Iniciativa", "Iniciativa", modificador(inimigo.atributos.des)),
+    ...salvaguardasDe(inimigo),
+    ...periciasDe(inimigo),
+    ...dasCaracteristicas(inimigo).flatMap(({ rolagens }) => rolagens),
+  ].find((rolagem) => rolagem.chave === chave);
+  if (!achada) return rolagemInexistente;
+  const { rotulo, formula, tipoDeDano } = achada;
+  return { ok: true, pronta: { de, rotulo, formula, ehDano: tipoDeDano !== undefined } };
+}
+
+/** Todos os que têm dados para rolar, com a característica de onde vêm. */
+export function danosDoInimigo(inimigo: DadosDeInimigo): readonly DanoParaRolar[] {
+  return dasCaracteristicas(inimigo).flatMap(({ nome, rolagens }) =>
+    rolagens.flatMap(({ chave, escrito, tipoDeDano: tipo }) => (tipo ? [{ chave, nome, escrito, tipo }] : [])),
+  );
+}
+
+function dasCaracteristicas(
+  inimigo: DadosDeInimigo,
+): { readonly nome: string; readonly rolagens: readonly RolagemDoInimigo[] }[] {
   const lugares: Readonly<Record<LugarDaCaracteristica, readonly Caracteristica[] | undefined>> = {
     tracos: inimigo.tracos,
     acoes: inimigo.acoes,
@@ -75,17 +99,12 @@ export function rolagemDoInimigo(inimigo: DadosDeInimigo, de: string, chave: str
     reacoes: inimigo.reacoes,
     acoesLendarias: inimigo.acoesLendarias?.opcoes,
   };
-  const achada = [
-    teste(INICIATIVA, "Iniciativa", "Iniciativa", modificador(inimigo.atributos.des)),
-    ...salvaguardasDe(inimigo),
-    ...periciasDe(inimigo),
-    ...chavesDe(lugares).flatMap((lugar) =>
-      (lugares[lugar] ?? []).flatMap((caracteristica, indice) => ataqueEDanos(caracteristica, lugar, indice)),
-    ),
-  ].find((rolagem) => rolagem.chave === chave);
-  if (!achada) return rolagemInexistente;
-  const { rotulo, formula, ehDano = false } = achada;
-  return { ok: true, pronta: { de, rotulo, formula, ehDano } };
+  return chavesDe(lugares).flatMap((lugar) =>
+    (lugares[lugar] ?? []).map((caracteristica, indice) => ({
+      nome: caracteristica.nome,
+      rolagens: ataqueEDanos(caracteristica, lugar, indice),
+    })),
+  );
 }
 
 function salvaguardasDe(inimigo: DadosDeInimigo): RolagemDoInimigo[] {
@@ -121,7 +140,7 @@ function ataqueEDanos(
           escrito: `${escreverFormula(formula)} ${tiposDeDano[tipo]}`,
           rotulo: comObservacao(`${nome}, dano`, tiposDeDano[tipo]),
           formula,
-          ehDano: true as const,
+          tipoDeDano: tipo,
         },
       ];
     }),

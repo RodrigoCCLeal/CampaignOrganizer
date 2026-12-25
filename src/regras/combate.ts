@@ -1,4 +1,12 @@
-import { estadoInicial, regraDaTroca, type EstadoAtual, type TrocaDoEstado } from "./estado-atual";
+import {
+  estadoInicial,
+  receberCura,
+  receberDano,
+  regraDaTroca,
+  type EstadoAtual,
+  type EstadoMudado,
+  type TrocaDoEstado,
+} from "./estado-atual";
 import { comCondicao, inteiro, lista, logico, objeto, ouNada, problemasDe, texto, umDe, variante, type Campos } from "./esquema";
 import { chavesDe } from "./escrita";
 import { interpretar, serializar, type Lido } from "./formato";
@@ -64,8 +72,23 @@ type AcaoNaLuta =
   | { readonly tipo: "iniciativa"; readonly valores: readonly IniciativaDefinida[] }
   /** `posicao` é a que ele passa a ter na ordem, a partir de 0. */
   | { readonly tipo: "mover"; readonly participante: string; readonly posicao: number }
+  /** Em quem foi aplicado algum. Cada Personagem que mudou com ele está também em `fichas`. */
+  | { readonly tipo: "dano"; readonly alvos: readonly DanoSofrido[] }
+  /** Em quem recuperou PV. */
+  | { readonly tipo: "cura"; readonly alvos: readonly ValorNoAlvo[] }
   | { readonly tipo: "avancar" }
   | { readonly tipo: "voltar" };
+
+export interface ValorNoAlvo {
+  readonly participante: string;
+  /** O que o Mestre confirmou, já com metades e defesas. */
+  readonly valor: number;
+}
+
+export interface DanoSofrido extends ValorNoAlvo {
+  /** Quanto ainda sobrou dele com os PV em 0; o `valor` inteiro em quem já estava assim. */
+  readonly excedente: number;
+}
 
 export interface IniciativaDefinida {
   readonly participante: string;
@@ -109,6 +132,11 @@ type TiposDeAcao = {
 };
 
 const tipo = texto;
+const naoRepete = (alvos: readonly ValorNoAlvo[]) =>
+  new Set(alvos.map(({ participante }) => participante)).size === alvos.length
+    ? []
+    : ["não pode repetir um Participante"];
+const valorNoAlvo = { participante: texto, valor: inteiro(1) };
 const tiposDeAcao: TiposDeAcao = {
   iniciativa: {
     campos: {
@@ -127,6 +155,16 @@ const tiposDeAcao: TiposDeAcao = {
       const outros = estado.participantes.filter((outro) => outro !== quem);
       return { ...estado, participantes: outros.toSpliced(posicao, 0, quem) };
     },
+  },
+  dano: {
+    campos: {
+      alvos: comCondicao(lista(objeto({ ...valorNoAlvo, excedente: inteiro(0) }), { minimo: 1 }), naoRepete),
+    },
+    aplicar: (estado, { alvos }) => mudarExemplares(estado, alvos, receberDano),
+  },
+  cura: {
+    campos: { alvos: comCondicao(lista(objeto(valorNoAlvo), { minimo: 1 }), naoRepete) },
+    aplicar: (estado, { alvos }) => mudarExemplares(estado, alvos, receberCura),
   },
   avancar: { campos: {}, aplicar: (estado) => andar(estado, 1) },
   voltar: { campos: {}, aplicar: (estado) => andar(estado, -1) },
@@ -152,6 +190,23 @@ function aplicar(estado: EstadoDoCombate, acao: AcaoDoCombate): EstadoDoCombate 
   // Cada tipo só recebe as suas ações, o que o TypeScript não acompanha em uma tabela.
   const { aplicar } = tiposDeAcao[acao.tipo] as TipoDeAcao<AcaoDoCombate>;
   return aplicar(estado, acao);
+}
+
+/** Só os exemplares de Inimigo: o que muda em um Personagem está em `fichas`. */
+function mudarExemplares(
+  estado: EstadoDoCombate,
+  alvos: readonly ValorNoAlvo[],
+  mudar: (estado: EstadoAtual, pvMaximos: number | null, valor: number) => EstadoMudado<EstadoAtual>,
+): EstadoDoCombate {
+  return {
+    ...estado,
+    participantes: estado.participantes.map((quem) => {
+      const alvo = alvos.find(({ participante }) => participante === quem.participante.id);
+      if (!alvo || !quem.estado || quem.participante.tipo !== "inimigo") return quem;
+      const mudado = mudar(quem.estado, quem.participante.pvMaximos, alvo.valor);
+      return mudado.ok ? { ...quem, estado: mudado.estado } : quem;
+    }),
+  };
 }
 
 function definirIniciativa(
@@ -201,8 +256,8 @@ export function podeVoltar({ participantes, rodada, atual }: EstadoDoCombate): b
 }
 
 export const ARQUIVO_DO_COMBATE = "combate.json";
-/** Na 1, as ações não tinham `fichas`: nada nela precisa mudar. */
-const VERSAO_DO_FORMATO = 2;
+/** Na 1, as ações não tinham `fichas`; na 2, não havia dano nem cura. Nada nelas precisa mudar. */
+const VERSAO_DO_FORMATO = 3;
 
 /** O que há no arquivo, que só existe depois do primeiro Combate. */
 export interface CombateGuardado {

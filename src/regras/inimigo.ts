@@ -24,6 +24,7 @@ import {
   regraDoDeslocamento,
   type Deslocamento,
 } from "./deslocamento";
+import { opcoesDeDano } from "./dano";
 import { chavesDe, comObservacao, maiuscula, numero } from "./escrita";
 import {
   formula,
@@ -185,7 +186,6 @@ export const regraDoInimigo = objeto(
 );
 
 const opcoesDeAtributo = opcoesDe(atributos);
-const opcoesDeDano = opcoesDe(tiposDeDano, maiuscula);
 
 /** Só quando o livro traz um valor diferente do calculado. */
 const campoDoBonus: Campo = {
