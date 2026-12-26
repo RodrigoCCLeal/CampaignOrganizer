@@ -86,6 +86,7 @@
 
   form {
     display: flex;
+    flex-wrap: wrap;
     align-items: end;
     gap: 1.25rem;
   }

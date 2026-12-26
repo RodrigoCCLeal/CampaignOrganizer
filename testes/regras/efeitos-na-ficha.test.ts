@@ -850,6 +850,41 @@ describe("escolhas que deixam de servir", () => {
     expect(escrito(id, "pericia:atletismo")).toBe("+6");
   });
 
+  test("a especialização que vem de uma opção, como a do ladino, também é apontada sem a proficiência", async () => {
+    const opcao = (chave: string, nome: string, ...efeitos: Objeto[]) => ({ chave, nome, efeitos });
+    const especialista = (pericia: string) => ({ tipo: "especializacao", pericias: [pericia] });
+    const id = await comEfeitos([
+      {
+        tipo: "escolha",
+        chave: "expertise",
+        nome: "Especialização",
+        quantidade: 2,
+        entre: {
+          de: "opcoes",
+          opcoes: [
+            opcao("atletismo", "Atletismo", especialista("atletismo")),
+            opcao(
+              "historia",
+              "História",
+              { tipo: "proficiencia", pericias: ["historia"] },
+              especialista("historia"),
+            ),
+          ],
+        },
+      },
+    ]);
+    // História já traz a proficiência.
+    decidir(id, "expertise", ["atletismo", "historia"]);
+    expect(escrito(id, "pericia:atletismo")).toBe("+2");
+    expect(escrito(id, "pericia:historia")).toBe("+4");
+    expect(decisao(id, "expertise").avisos).toEqual([
+      "Falta a proficiência em Atletismo: a especialização só conta com ela.",
+    ]);
+    decidir(id, "skills", ["atletismo", null]);
+    expect(escrito(id, "pericia:atletismo")).toBe("+6");
+    expect(decisao(id, "expertise").avisos).toEqual([]);
+  });
+
   test("um talento e uma magia que somem da Biblioteca não contam, não se perdem e voltam a valer", async () => {
     await reabrir(robusto);
     const id = criar({ ...guerreiro, raca: "raca:elf", subRaca: "sub-raca:high-elf", nivel: 4 });

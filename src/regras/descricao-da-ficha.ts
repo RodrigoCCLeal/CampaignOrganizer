@@ -12,7 +12,7 @@ import {
 import type { AtaqueDaFicha } from "./ataques";
 import { opcoesDeNivel } from "./caracteristicas";
 import { escreverMetros } from "./deslocamento";
-import { atributos, comSinal, deslocamentos, type ModoDeDeslocamento, type Pericia } from "./dnd5e";
+import { atributos, comSinal, deslocamentos, pericias, type ModoDeDeslocamento, type Pericia } from "./dnd5e";
 import { rotuloDaConjuracao, type ConjuracaoDaFicha } from "./conjuracao";
 import { chavesDe, comObservacao, semRepetir } from "./escrita";
 import {
@@ -489,6 +489,10 @@ function avisosDaEscolha(
         ? [origem]
         : [],
     );
+  const especializacaoSemProficiencia = (pericia: Pericia, efeito: EfeitoDireto) =>
+    outrasOrigens(pericia, efeito).length > 0
+      ? []
+      : [`Falta a proficiência em ${pericias[pericia].nome}: a especialização só conta com ela.`];
   return lugares.flatMap(({ opcao, nome, situacao, efeito }) => {
     if (situacao === "repetida") return [`${nome} já foi escolhido e não conta de novo.`];
     if (situacao === "retirada") {
@@ -496,13 +500,19 @@ function avisosDaEscolha(
         ? ["A opção escolhida não existe mais nesta escolha."]
         : [`A opção “${nome}” não está mais entre as desta escolha.`];
     }
-    if (!efeito || raiz.entre.de !== "pericias") return [];
-    const proficiente = outrasOrigens(opcao as Pericia, efeito);
-    if (efeito.tipo === "especializacao") {
-      return proficiente.length > 0
-        ? []
-        : [`Falta a proficiência em ${nome}: a especialização só conta com ela.`];
+    if (raiz.entre.de === "opcoes") {
+      // Só o que já vale: um Efeito da opção pode vir em um nível maior.
+      const daOpcao = raiz.entre.opcoes.find(({ chave }) => chave === opcao)?.efeitos ?? [];
+      return efeitos.flatMap(({ efeito: dado }) =>
+        dado.tipo === "especializacao" && daOpcao.includes(dado)
+          ? (dado.pericias ?? []).flatMap((pericia) => especializacaoSemProficiencia(pericia, dado))
+          : [],
+      );
     }
+    if (!efeito || raiz.entre.de !== "pericias") return [];
+    const pericia = opcao as Pericia;
+    if (efeito.tipo === "especializacao") return especializacaoSemProficiencia(pericia, efeito);
+    const proficiente = outrasOrigens(pericia, efeito);
     return proficiente.length > 0
       ? [`${nome} já vem de ${proficiente.join("; ")}: escolha outra para não a desperdiçar.`]
       : [];
