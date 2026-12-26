@@ -205,6 +205,45 @@ describe("um Pacote que não pode ser importado", () => {
   });
 });
 
+describe("vários Pacotes de uma vez", () => {
+  const a = pacote("a", "Livro A", "2014-08-19", [talento("lucky", "Sortudo")]);
+  const b = pacote("b", "Livro B", "2017-11-21", [talento("tough", "Resistente")]);
+  const colocar = (arquivo: string, dados: unknown) => {
+    disco.colocarPacoteNoComputador(arquivo, JSON.stringify(dados));
+    return arquivo;
+  };
+
+  test("todos entram na Biblioteca, cada um com o seu resultado, e continuam nela ao reabrir", async () => {
+    const origens = [colocar("C:\\livros\\a.json", a), colocar("C:\\livros\\b.json", b)];
+    expect(await regras.acoes.importarPacotes(origens)).toEqual([
+      { ok: true, mensagem: 'O Pacote "Livro A" (versão 1) foi importado, com 1 item.' },
+      { ok: true, mensagem: 'O Pacote "Livro B" (versão 1) foi importado, com 1 item.' },
+    ]);
+    const esperados = ["Agarrador do SRD", "Alerta do SRD", "Resistente", "Sortudo"];
+    expect(nomes()).toEqual(esperados);
+    expect(nomes((await abrir()).regras)).toEqual(esperados);
+  });
+
+  test("um recusado não impede os outros, e a mensagem diz qual é o arquivo", async () => {
+    const origens = [
+      colocar("C:\\livros\\a.json", a),
+      colocar("C:\\livros\\ruim.json", "olá"),
+      colocar("/home/mestre/b.json", b),
+    ];
+    const resultados = await regras.acoes.importarPacotes(origens);
+    expect(resultados.map(({ ok }) => ok)).toEqual([true, false, true]);
+    expect(mensagem(resultados[1]!)).toMatch(/^ruim\.json: .*não é um Pacote/);
+    expect(nomes()).toEqual(["Agarrador do SRD", "Alerta do SRD", "Resistente", "Sortudo"]);
+  });
+
+  test("com um só, a mensagem é a mesma de importar um", async () => {
+    const origem = colocar("C:\\livros\\ruim.json", "olá");
+    expect(await regras.acoes.importarPacotes([origem])).toEqual([
+      await regras.acoes.importarPacote(origem),
+    ]);
+  });
+});
+
 describe("o mesmo item em mais de um Pacote", () => {
   const antigo = pacote("antigo", "Livro Antigo", "2014-08-19", [
     talento("alert", "Alerta antigo"),

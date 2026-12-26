@@ -6,15 +6,15 @@ O Pacote `maldicao-de-strahd`, com os Inimigos e itens próprios do livro, é ou
 
 ## Usar no app
 
-1. Em Biblioteca, com "Importar Pacote…", importe os cinco Pacotes de que ela precisa. Cada um é o `pacote.json` da pasta indicada, em `livros/conversao/`:
+1. Em Biblioteca, com "Importar Pacotes…", importe os cinco Pacotes de que ela precisa. Estão em `livros/conversao/pacotes/`, e dá para escolher todos de uma vez, com Ctrl:
 
-   | Pacote | Pasta | O que a campanha usa dele |
+   | Pacote | Arquivo | O que a campanha usa dele |
    | --- | --- | --- |
-   | Curse of Strahd | `maldicao-de-strahd` | Inimigos e itens próprios do livro |
-   | Manual dos Monstros | `manual-dos-monstros` | A maior parte dos Inimigos |
-   | Van Richten’s Guide to Ravenloft | `guia-de-van-richten` | O homem-corvo, na versão mais recente |
-   | Livro do Jogador | `livro-do-jogador` | Magias e equipamentos citados nos textos |
-   | Guia do Mestre | `guia-do-mestre` | Itens mágicos citados nos textos |
+   | Curse of Strahd | `maldicao-de-strahd.json` | Inimigos e itens próprios do livro |
+   | Manual dos Monstros | `manual-dos-monstros.json` | A maior parte dos Inimigos |
+   | Van Richten’s Guide to Ravenloft | `guia-de-van-richten.json` | O homem-corvo, na versão mais recente |
+   | Livro do Jogador | `livro-do-jogador.json` | Magias e equipamentos citados nos textos |
+   | Guia do Mestre | `guia-do-mestre.json` | Itens mágicos citados nos textos |
 
 2. Em Início, com "Importar Campanha…", escolha `livros/campanha-strahd/pronta/Curse of Strahd.zip` e uma pasta vazia.
 3. Cadastre os PCs em Personagens, com classe e nível: a dificuldade dos Encontros depende deles. O andamento da mesa vai em Notas e nas anotações dos Marcadores.

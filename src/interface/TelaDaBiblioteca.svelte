@@ -2,7 +2,7 @@
   import type { FiltroDaBiblioteca, TipoDaBiblioteca, ValorDeFiltro } from "../regras";
   import AtribuicoesDaBiblioteca from "./AtribuicoesDaBiblioteca.svelte";
   import ListaDeItens from "./ListaDeItens.svelte";
-  import { escolherPacote } from "./nativo";
+  import { escolherPacotes } from "./nativo";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
 
@@ -35,24 +35,23 @@
   }
 
   let importando = $state(false);
-  let importado = $state("");
-  let erroAoImportar = $state("");
+  let importados = $state<readonly string[]>([]);
+  let errosAoImportar = $state<readonly string[]>([]);
 
   async function importar(): Promise<void> {
     importando = true;
-    importado = erroAoImportar = "";
+    importados = errosAoImportar = [];
     try {
-      const origem = await escolherPacote();
-      if (origem === null) return;
-      const resultado = await acoes.importarPacote(origem);
-      if (resultado.ok) {
-        importado = resultado.mensagem;
-        soltarFiltrosSemOpcao();
-      } else {
-        erroAoImportar = resultado.erro.mensagem;
-      }
+      const resultados = await acoes.importarPacotes(await escolherPacotes());
+      importados = resultados.flatMap((resultado) => (resultado.ok ? [resultado.mensagem] : []));
+      errosAoImportar = resultados.flatMap((resultado) =>
+        resultado.ok ? [] : [resultado.erro.mensagem],
+      );
+      if (importados.length > 0) soltarFiltrosSemOpcao();
     } catch (erro) {
-      erroAoImportar = `Houve um erro inesperado: ${erro instanceof Error ? erro.message : String(erro)}`;
+      errosAoImportar = [
+        `Houve um erro inesperado: ${erro instanceof Error ? erro.message : String(erro)}`,
+      ];
     } finally {
       importando = false;
     }
@@ -106,13 +105,21 @@
   <header>
     <div class="titulo">
       <h1>Biblioteca</h1>
-      <button type="button" disabled={importando} onclick={importar}>Importar Pacote…</button>
+      <button type="button" disabled={importando} onclick={importar}>Importar Pacotes…</button>
     </div>
     <!-- Sempre presente, para o leitor de tela anunciar o que entrar nela. -->
     <div role="status">
-      {#if importado}<p class="aviso informacao">{importado}</p>{/if}
+      {#if importados.length > 0}
+        <div class="aviso informacao">
+          {#each importados as importado, indice (indice)}<p>{importado}</p>{/each}
+        </div>
+      {/if}
     </div>
-    {#if erroAoImportar}<p class="aviso" role="alert">{erroAoImportar}</p>{/if}
+    {#if errosAoImportar.length > 0}
+      <div class="aviso" role="alert">
+        {#each errosAoImportar as erro, indice (indice)}<p>{erro}</p>{/each}
+      </div>
+    {/if}
   </header>
 
   {#if impedimento}
@@ -217,8 +224,15 @@
     gap: 0.75rem;
   }
 
+  /* Uma mensagem por linha: são tantas quantos os Pacotes escolhidos. */
   header .aviso {
+    display: grid;
+    gap: 0.25rem;
     margin-top: 0.75rem;
+  }
+
+  header .aviso p {
+    margin: 0;
   }
 
   form {

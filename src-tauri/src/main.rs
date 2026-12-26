@@ -106,15 +106,29 @@ fn escolher_imagem(
     escolher_arquivo(&janela, titulo, "Imagens", &extensoes, &escolhidas.0)
 }
 
-/// Abre o diálogo do sistema e libera a leitura do Pacote escolhido. `None` se o Mestre
-/// cancelar.
+/// Abre o diálogo do sistema, que aceita mais de um arquivo, e libera a leitura dos Pacotes
+/// escolhidos. Uma lista vazia se o Mestre cancelar.
 #[tauri::command(async)]
-fn escolher_pacote(
+fn escolher_pacotes(
     janela: WebviewWindow,
     escolhidos: State<PacotesEscolhidos>,
     titulo: String,
-) -> Result<Option<String>, Erro> {
-    escolher_arquivo(&janela, titulo, "Pacotes", &["json"], &escolhidos.0)
+) -> Result<Vec<String>, Erro> {
+    let caminhos = janela
+        .dialog()
+        .file()
+        .set_parent(&janela)
+        .set_title(titulo)
+        .add_filter("Pacotes", &["json"])
+        .blocking_pick_files()
+        .unwrap_or_default()
+        .into_iter()
+        .map(em_texto)
+        .collect::<Result<Vec<_>, _>>()?;
+    for caminho in &caminhos {
+        escolhidos.0.liberar(caminho);
+    }
+    Ok(caminhos)
 }
 
 #[tauri::command(async)]
@@ -388,7 +402,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             escolher_pasta,
             escolher_imagem,
-            escolher_pacote,
+            escolher_pacotes,
             ler_pacote,
             escolher_exportado,
             escolher_destino_da_exportacao,

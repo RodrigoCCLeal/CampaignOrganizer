@@ -645,6 +645,11 @@ export interface Acoes {
    */
   importarPacote(origem: string): Promise<ResultadoComMensagem>;
   /**
+   * O mesmo que `importarPacote` para cada um, com os resultados na ordem das `origens`. Um
+   * recusado não impede os outros, e a mensagem dele começa pelo nome do arquivo.
+   */
+  importarPacotes(origens: readonly string[]): Promise<readonly ResultadoComMensagem[]>;
+  /**
    * Junta em um `.zip` a Campanha aberta, já salva, as imagens dela, o Conteúdo próprio que ela
    * usa e a lista dos Pacotes necessários. `destino` é o caminho que o Mestre escolheu no
    * diálogo do sistema; em caso de falha, o que houver nele não muda.
@@ -1110,7 +1115,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       },
       completarRascunho: (tipo, rascunho) => biblioteca.completar(tipo, rascunho),
       duplicarNaBiblioteca: (id) => registrarCriacao(biblioteca.duplicar(id)),
-      importarPacote: (origem) => naFila(() => biblioteca.importar(origem)),
+      importarPacote: async (origem) => (await naFila(() => biblioteca.importar([origem])))[0]!,
+      importarPacotes: (origens) => naFila(() => biblioteca.importar(origens)),
       exportarCampanha: (destino) =>
         naFila(() => exportador.exportar(campanha.atual, destino)),
       examinarExportado: (origem, pasta) =>

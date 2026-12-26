@@ -174,10 +174,17 @@ export class Biblioteca implements FonteDaBusca {
     return juntar(proprio, pacotes);
   }
 
-  async importar(origem: string): Promise<ResultadoComMensagem> {
-    const importado = await this.#pacotes.importar(origem);
-    if (importado.ok) this.#juntarPacotes();
-    return importado;
+  /** Na ordem das `origens`. Um Pacote recusado não impede os outros. */
+  async importar(origens: readonly string[]): Promise<readonly ResultadoComMensagem[]> {
+    const resultados: ResultadoComMensagem[] = [];
+    for (const origem of origens) resultados.push(await this.#pacotes.importar(origem));
+    if (resultados.some(({ ok }) => ok)) this.#juntarPacotes();
+    if (origens.length === 1) return resultados;
+    return resultados.map((resultado, indice) =>
+      resultado.ok
+        ? resultado
+        : falha(resultado.erro.codigo, `${nomeDoArquivo(origens[indice]!)}: ${resultado.erro.mensagem}`),
+    );
   }
 
   /** Refaz o que depende dos Pacotes. */
@@ -660,6 +667,10 @@ function comAsListasDasClasses(entradas: readonly Entrada[]): Entrada[] {
 
 function porNome(a: Entrada, b: Entrada): number {
   return ordemAlfabetica.compare(a.item.nome, b.item.nome);
+}
+
+function nomeDoArquivo(caminho: string): string {
+  return caminho.split(/[\\/]/).at(-1)!;
 }
 
 function escreverReferencia({ livro, pagina }: ItemProprio["referencia"]): string | null {

@@ -75,11 +75,11 @@ export function escolherImagem(extensoes: readonly string[]): Promise<string | n
 }
 
 /**
- * Abre o diálogo do sistema. Devolve `null` se o Mestre cancelar. Só os Pacotes
- * escolhidos aqui podem ser importados.
+ * Abre o diálogo do sistema. Devolve uma lista vazia se o Mestre cancelar. Só os
+ * Pacotes escolhidos aqui podem ser importados.
  */
-export function escolherPacote(): Promise<string | null> {
-  return chamar("escolher_pacote", { titulo: "Escolha o Pacote a importar" });
+export function escolherPacotes(): Promise<readonly string[]> {
+  return chamar("escolher_pacotes", { titulo: "Escolha um ou mais Pacotes a importar" });
 }
 
 /**
