@@ -88,7 +88,7 @@
               Adversários que contam ({xp.adversarios.filter(({ conta }) => conta).length} de {xp.adversarios.length})
             </h3>
             <ul class="adversarios">
-              {#each xp.adversarios as { id, nome, detalhe, estado, conta, derrotado } (id)}
+              {#each xp.adversarios as { id, nome, detalhe, estado, conta, derrotado, saiu } (id)}
                 <li>
                   <label>
                     <input
@@ -98,7 +98,9 @@
                     />
                     <span>{nome} <small>{detalhe}</small></span>
                   </label>
-                  <small>{derrotado ? "Com 0 PV" : estado ? escreverPv(estado) : ""}</small>
+                  <small>
+                    {derrotado ? "Com 0 PV" : estado ? escreverPv(estado) : ""}{saiu ? ", saiu" : ""}
+                  </small>
                 </li>
               {/each}
             </ul>
@@ -108,7 +110,7 @@
           <section aria-labelledby={`${base}-divisao`}>
             <h3 id={`${base}-divisao`}>Quem divide o XP</h3>
             <ul>
-              {#each xp.pcs as { id, nome, recebe, valor, antes, depois, aviso, recusa } (id)}
+              {#each xp.pcs as { id, nome, recebe, valor, antes, depois, aviso, recusa, saiu } (id)}
                 <li>
                   <label>
                     <input
@@ -116,7 +118,7 @@
                       checked={recebe}
                       onchange={({ currentTarget }) => marcar(id, currentTarget.checked)}
                     />
-                    <span>{nome}</span>
+                    <span>{nome}{#if saiu}{" "}<small>Saiu do Combate</small>{/if}</span>
                   </label>
                   {#if recebe}
                     <span class="valor">
@@ -133,7 +135,7 @@
                   {/if}
                 </li>
               {/each}
-              {#each xp.aliados as { id, nome, conta } (id)}
+              {#each xp.aliados as { id, nome, conta, saiu } (id)}
                 <li>
                   <label>
                     <input
@@ -141,7 +143,7 @@
                       checked={conta}
                       onchange={({ currentTarget }) => marcar(id, currentTarget.checked)}
                     />
-                    <span>{nome} <small>NPC aliado</small></span>
+                    <span>{nome} <small>NPC aliado{saiu ? ", saiu do Combate" : ""}</small></span>
                   </label>
                   {#if conta}<small>Fica com uma parte, sem guardar XP</small>{/if}
                 </li>

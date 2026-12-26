@@ -3,6 +3,7 @@ import type { FonteDaBusca } from "./busca";
 import { ordemAlfabetica } from "./colecao";
 import type { ItensCitados, PacoteDoItem } from "./itens-citados";
 import { ehDeConteudoProprio } from "./pacote";
+import type { GrupoDeRolagens } from "./rolagens";
 import { proximidade } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import { chaveNaBiblioteca, type SecaoDoItem } from "./tipos-da-biblioteca";
@@ -34,6 +35,8 @@ export interface ConteudoDoResumo {
   readonly dados: readonly DadoDoResumo[];
   /** Referência relativa à pasta da Campanha. O arquivo pode ter sumido de lá. */
   readonly imagem: string | null;
+  /** As que não são de uma característica, como as salvaguardas. Só no resumo de um Participante. */
+  readonly rolagens?: readonly GrupoDeRolagens[];
   /** Grupos de características, como as ações. Ausente se o item não as tem. */
   readonly secoes?: readonly SecaoDoItem[];
   readonly texto: TextoFormatado;

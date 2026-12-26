@@ -3,7 +3,7 @@
  * que só mede a dificuldade, em partes iguais entre quem lutou contra eles.
  */
 
-import type { EstadoDoCombate, ParticipanteNaLuta } from "./combate";
+import { todosDoCombate, type EstadoDoCombate, type ParticipanteNaLuta } from "./combate";
 import { descreverParticipante, type FontesDaDescricaoDoCombate } from "./descricao-do-combate";
 import {
   avaliarInimigo,
@@ -24,7 +24,7 @@ export interface AjustesDoXp {
   readonly valores?: Readonly<Record<string, number>>;
 }
 
-/** Cada lista está na ordem dos turnos. */
+/** Cada lista está na ordem dos turnos; no fim, quem saiu da luta. */
 export interface XpDoCombate {
   /** Os que têm XP. */
   readonly adversarios: readonly AdversarioNoXp[];
@@ -55,12 +55,15 @@ export interface AdversarioNoXp {
   readonly derrotado: boolean;
   /** Se o XP dele entra no total. */
   readonly conta: boolean;
+  /** Se deixou a luta antes do fim. */
+  readonly saiu: boolean;
 }
 
 export interface PcNoXp {
   readonly id: string;
   readonly nome: string;
   readonly recebe: boolean;
+  readonly saiu: boolean;
   /** 0 se não recebe. */
   readonly valor: number;
   /** Sem registro, o mínimo do nível dele. */
@@ -78,6 +81,7 @@ export interface AliadoNoXp {
   readonly nome: string;
   /** Se conta na divisão, como manda a regra quando a ajuda dele pesou na luta. */
   readonly conta: boolean;
+  readonly saiu: boolean;
 }
 
 export interface FontesDoXpDoCombate extends FontesDaDescricaoDoCombate, FontesDaAvaliacao {
@@ -86,24 +90,26 @@ export interface FontesDoXpDoCombate extends FontesDaDescricaoDoCombate, FontesD
 }
 
 export function descreverXpDoCombate(
-  { participantes }: EstadoDoCombate,
+  combate: EstadoDoCombate,
   { marcados = {}, valores = {} }: AjustesDoXp,
   fontes: FontesDoXpDoCombate,
 ): XpDoCombate {
   const adversarios: (AdversarioNoXp & { readonly xp: number })[] = [];
-  const participaram: Pick<PcNoXp, "id" | "nome" | "recebe">[] = [];
+  const participaram: Pick<PcNoXp, "id" | "nome" | "recebe" | "saiu">[] = [];
   const aliados: AliadoNoXp[] = [];
   const foraDaConta: ForaDaConta[] = [];
-  for (const quem of participantes) {
+  for (const quem of todosDoCombate(combate)) {
     const { id, nome, tipo, estado, aviso } = descreverParticipante(quem, fontes);
     const { dados, motivo } = avaliar(quem, fontes);
+    const saiu = combate.sairam.includes(quem);
     if (aviso !== null) foraDaConta.push({ id, nome, motivo: aviso });
-    else if (tipo === "pc") participaram.push({ id, nome, recebe: marcados[id] ?? true });
-    else if (ehDoGrupo(quem)) aliados.push({ id, nome, conta: marcados[id] ?? true });
+    else if (tipo === "pc") participaram.push({ id, nome, recebe: marcados[id] ?? true, saiu });
+    else if (ehDoGrupo(quem)) aliados.push({ id, nome, conta: marcados[id] ?? true, saiu });
     else if (dados && motivo === null) {
       const derrotado = estado?.pvAtuais === 0;
       const conta = marcados[id] ?? derrotado;
-      adversarios.push({ id, nome, detalhe: escreverDesafio(dados, 1), estado, derrotado, conta, xp: dados.xp });
+      const detalhe = escreverDesafio(dados, 1);
+      adversarios.push({ id, nome, detalhe, estado, derrotado, conta, saiu, xp: dados.xp });
     } else if (motivo !== null) foraDaConta.push({ id, nome, motivo });
   }
 

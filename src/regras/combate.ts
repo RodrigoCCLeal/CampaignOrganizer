@@ -76,6 +76,12 @@ type AcaoNaLuta =
   | { readonly tipo: "dano"; readonly alvos: readonly DanoSofrido[] }
   /** Em quem recuperou PV. */
   | { readonly tipo: "cura"; readonly alvos: readonly ValorNoAlvo[] }
+  /** Reforços, um ou mais de uma vez. */
+  | { readonly tipo: "entrar"; readonly quem: readonly QuemEntrou[] }
+  /** Fugiu, rendeu-se ou não luta mais por outro motivo. Se era o turno dele, passa ao próximo. */
+  | { readonly tipo: "sair"; readonly participante: string }
+  /** Quem saiu volta como estava, com a iniciativa que tinha. */
+  | { readonly tipo: "retornar"; readonly participante: string }
   | { readonly tipo: "avancar" }
   | { readonly tipo: "voltar" };
 
@@ -95,9 +101,16 @@ export interface IniciativaDefinida {
   readonly iniciativa: number | null;
 }
 
+export interface QuemEntrou {
+  readonly participante: Participante;
+  readonly iniciativa: number | null;
+}
+
 export interface EstadoDoCombate {
   /** Na ordem dos turnos. */
   readonly participantes: readonly ParticipanteNaLuta[];
+  /** Quem deixou a luta, como estava ao sair. Pode voltar, e ainda conta para o XP. */
+  readonly sairam: readonly ParticipanteNaLuta[];
   /** 0 antes do primeiro turno. */
   readonly rodada: number;
   /** O `id` de quem está no turno; `null` antes do primeiro. */
@@ -132,6 +145,12 @@ type TiposDeAcao = {
 };
 
 const tipo = texto;
+const doPersonagem = objeto({ tipo, id: texto, nome: texto, aliado: logico });
+const regraDoParticipante = variante("tipo", {
+  pc: doPersonagem,
+  npc: doPersonagem,
+  inimigo: objeto({ tipo, id: texto, inimigo: texto, nome: texto, pvMaximos: inteiro(1) }),
+});
 const naoRepete = (alvos: readonly ValorNoAlvo[]) =>
   new Set(alvos.map(({ participante }) => participante)).size === alvos.length
     ? []
@@ -166,24 +185,87 @@ const tiposDeAcao: TiposDeAcao = {
     campos: { alvos: comCondicao(lista(objeto(valorNoAlvo), { minimo: 1 }), naoRepete) },
     aplicar: (estado, { alvos }) => mudarExemplares(estado, alvos, receberCura),
   },
+  entrar: {
+    campos: {
+      quem: lista(objeto({ participante: regraDoParticipante, iniciativa: ouNada(iniciativa) }), { minimo: 1 }),
+    },
+    aplicar: (estado, { quem }) => ({
+      ...estado,
+      participantes: quem.reduce(
+        (outros, { participante, iniciativa }) => porNaOrdem(outros, aoEntrar(participante, iniciativa)),
+        estado.participantes,
+      ),
+    }),
+  },
+  sair: {
+    campos: { participante: texto },
+    aplicar: (estado, { participante: id }) => {
+      const quem = acharNaLuta(estado, id);
+      if (!quem) return estado;
+      const turno = estado.atual === id ? andar(estado, 1) : estado;
+      return {
+        ...turno,
+        participantes: estado.participantes.filter((outro) => outro !== quem),
+        sairam: [...estado.sairam, quem],
+      };
+    },
+  },
+  retornar: {
+    campos: { participante: texto },
+    aplicar: (estado, { participante }) => {
+      const quem = acharEntreOsQueSairam(estado, participante);
+      if (!quem) return estado;
+      return {
+        ...estado,
+        participantes: porNaOrdem(estado.participantes, quem),
+        sairam: estado.sairam.filter((outro) => outro !== quem),
+      };
+    },
+  },
   avancar: { campos: {}, aplicar: (estado) => andar(estado, 1) },
   voltar: { campos: {}, aplicar: (estado) => andar(estado, -1) },
 };
 
+/** Os que começaram e os que entraram depois, estejam ainda na luta ou não. */
+export function participantesDe({ inicio, acoes }: Combate): readonly Participante[] {
+  const depois = acoes.flatMap((acao) => (acao.tipo === "entrar" ? acao.quem : []));
+  return [...inicio, ...depois.map(({ participante }) => participante)];
+}
+
 export function estadoDo({ inicio, acoes }: Combate): EstadoDoCombate {
   return acoes.reduce(aplicar, {
-    participantes: inicio.map((participante) => ({
-      participante,
-      iniciativa: null,
-      estado: participante.tipo === "inimigo" ? estadoInicial : null,
-    })),
+    participantes: inicio.map((participante) => aoEntrar(participante, null)),
+    sairam: [],
     rodada: 0,
     atual: null,
   });
 }
 
+function aoEntrar(participante: Participante, iniciativa: number | null): ParticipanteNaLuta {
+  return { participante, iniciativa, estado: participante.tipo === "inimigo" ? estadoInicial : null };
+}
+
+/** `null` também para quem saiu, que não age nem recebe dano. */
 export function acharNaLuta(estado: EstadoDoCombate, id: string): ParticipanteNaLuta | null {
-  return estado.participantes.find(({ participante }) => participante.id === id) ?? null;
+  return acharEm(estado.participantes, id);
+}
+
+export function acharEntreOsQueSairam(estado: EstadoDoCombate, id: string): ParticipanteNaLuta | null {
+  return acharEm(estado.sairam, id);
+}
+
+/** Na luta ou entre os que saíram. */
+export function acharNoCombate(estado: EstadoDoCombate, id: string): ParticipanteNaLuta | null {
+  return acharEm(todosDoCombate(estado), id);
+}
+
+/** Quem está na luta e quem já saiu. */
+export function todosDoCombate({ participantes, sairam }: EstadoDoCombate): readonly ParticipanteNaLuta[] {
+  return [...participantes, ...sairam];
+}
+
+function acharEm(lista: readonly ParticipanteNaLuta[], id: string): ParticipanteNaLuta | null {
+  return lista.find(({ participante }) => participante.id === id) ?? null;
 }
 
 function aplicar(estado: EstadoDoCombate, acao: AcaoDoCombate): EstadoDoCombate {
@@ -256,8 +338,8 @@ export function podeVoltar({ participantes, rodada, atual }: EstadoDoCombate): b
 }
 
 export const ARQUIVO_DO_COMBATE = "combate.json";
-/** Na 1, as ações não tinham `fichas`; na 2, não havia dano nem cura. Nada nelas precisa mudar. */
-const VERSAO_DO_FORMATO = 3;
+/** Na 1, as ações não tinham `fichas`; na 2, não havia dano nem cura; na 3, ninguém entrava nem saía. Nada nelas precisa mudar. */
+const VERSAO_DO_FORMATO = 4;
 
 /** O que há no arquivo, que só existe depois do primeiro Combate. */
 export interface CombateGuardado {
@@ -269,7 +351,6 @@ export interface CombateGuardado {
 
 export const semCombate: CombateGuardado = { combate: null, citados: [] };
 
-const doPersonagem = objeto({ tipo, id: texto, nome: texto, aliado: logico });
 const regraDasFichas = comCondicao<readonly MudancaNaFicha[]>(
   lista(
     comCondicao<MudancaNaFicha>(
@@ -285,32 +366,27 @@ const regraDasFichas = comCondicao<readonly MudancaNaFicha[]>(
       ? []
       : ["não pode repetir um Personagem"],
 );
-const regraDoCombate = objeto({
-  nome: ouNada(texto),
-  inicio: comCondicao<readonly Participante[]>(
-    lista(
-      variante("tipo", {
-        pc: doPersonagem,
-        npc: doPersonagem,
-        inimigo: objeto({ tipo, id: texto, inimigo: texto, nome: texto, pvMaximos: inteiro(1) }),
-      }),
-      { minimo: 1 },
-    ),
-    (inicio) =>
-      new Set(inicio.map(({ id }) => id)).size === inicio.length ? [] : ["não pode repetir um Participante"],
-  ),
-  acoes: lista(
-    variante(
-      "tipo",
-      Object.fromEntries(
-        chavesDe(tiposDeAcao).map((qual) => [
-          qual,
-          objeto({ tipo, ...tiposDeAcao[qual].campos }, { fichas: regraDasFichas }),
-        ]),
+const regraDoCombate = comCondicao<Combate>(
+  objeto({
+    nome: ouNada(texto),
+    inicio: lista(regraDoParticipante, { minimo: 1 }),
+    acoes: lista(
+      variante(
+        "tipo",
+        Object.fromEntries(
+          chavesDe(tiposDeAcao).map((qual) => [
+            qual,
+            objeto({ tipo, ...tiposDeAcao[qual].campos }, { fichas: regraDasFichas }),
+          ]),
+        ),
       ),
     ),
-  ),
-});
+  }),
+  (combate) => {
+    const todos = participantesDe(combate);
+    return new Set(todos.map(({ id }) => id)).size === todos.length ? [] : ["não pode repetir um Participante"];
+  },
+);
 
 export function serializarCombate({ combate, citados }: CombateGuardado): string {
   return serializar(VERSAO_DO_FORMATO, { combate, citados });

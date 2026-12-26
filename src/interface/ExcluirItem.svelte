@@ -15,9 +15,9 @@
   const barra = obterBarra();
   const item = $derived(ler((consultas) => consultas.item(id)));
 
-  const noCombate = $derived(
-    ler((consultas) => consultas.combate())?.participantes.some((quem) => quem.item === id) ?? false,
-  );
+  const combate = $derived(ler((consultas) => consultas.combate()));
+  const noCombate = $derived(combate?.participantes.some((quem) => quem.item === id) ?? false);
+  const saiuDoCombate = $derived(combate?.sairam.some((quem) => quem.item === id) ?? false);
 
   let confirmacao = $state<Confirmacao>();
   let erro = $state("");
@@ -60,6 +60,8 @@
     <QuemCita {id} />
     {#if noCombate}
       <p>Está no Combate em andamento: continua na ordem dos turnos, mas sem os PV à vista.</p>
+    {:else if saiuDoCombate}
+      <p>Saiu do Combate em andamento: excluído, fica fora da divisão do XP.</p>
     {/if}
     <p>O item vai para a Lixeira, de onde pode ser restaurado com todos os links.</p>
   </Confirmacao>

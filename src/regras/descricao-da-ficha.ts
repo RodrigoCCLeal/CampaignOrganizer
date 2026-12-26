@@ -66,7 +66,8 @@ import {
 import type { Opcao } from "./formulario";
 import type { ConteudoDoResumo, DadoDoResumo } from "./links";
 import { ehChaveGerada } from "./pacote";
-import type { ItemGuardado } from "./tipos-da-biblioteca";
+import type { GrupoDeRolagens, RolagemDisponivel } from "./rolagens";
+import type { ItemGuardado, SecaoDoItem } from "./tipos-da-biblioteca";
 import { descreverOpcionais, opcionaisAusentes, type OpcionalDaFicha } from "./opcionais-da-ficha";
 import { descreverUsos, type UsosDaFicha, type UsosDescritos } from "./usos";
 import { DESARMADO, rotulosDaLinha } from "./valor-fixado";
@@ -581,13 +582,52 @@ function resumirRecursos(recursos: readonly RecursoDaFicha[], usos: UsosDaFicha)
   });
 }
 
-/** O que consultar no meio da mesa. O que ainda não dá para calcular não aparece. */
+/** Como "+5 (parcial)". O que ainda não dá para calcular não se oferece. */
+function oferecerRolagem(nome: string, valor: ValorDaFicha, tipo?: string): RolagemDisponivel[] {
+  if (valor.valor === null) return [];
+  const escrito = tipo === undefined ? valor.escrito : `${valor.escrito} ${tipo}`;
+  return [{ chave: valor.chave, nome, escrito: comObservacao(escrito, observar(valor)) }];
+}
+
+function rolagensDaFicha({ atributos, pericias, ataques, conjuracao }: ValoresDaFicha): {
+  readonly rolagens: readonly GrupoDeRolagens[];
+  readonly secoes: readonly SecaoDoItem[];
+} {
+  const grupos = [
+    { titulo: "Salvaguardas", itens: atributos.flatMap(({ nome, salvaguarda }) => oferecerRolagem(nome, salvaguarda)) },
+    { titulo: "Perícias", itens: pericias.flatMap((pericia) => oferecerRolagem(pericia.rotulo, pericia)) },
+  ];
+  const dosAtaques = [
+    ...ataques.map(({ nome, ataque, danos }) => ({
+      nome,
+      rolagens: [
+        ...oferecerRolagem("Ataque", ataque),
+        ...danos.flatMap(({ rotulo, dado, tipo, valor }) => (dado === null ? [] : oferecerRolagem(rotulo, valor, tipo))),
+      ],
+    })),
+    ...conjuracao.habilidades.map(({ ataque }) => ({
+      nome: ataque.rotulo,
+      rolagens: oferecerRolagem("Ataque", ataque),
+    })),
+  ].filter(({ rolagens }) => rolagens.length > 0);
+  const itens = dosAtaques.map((ataque) => ({ ...ataque, texto: [] }));
+  return {
+    rolagens: grupos.filter((grupo) => grupo.itens.length > 0),
+    secoes: itens.length > 0 ? [{ titulo: "Ataques", texto: [], itens }] : [],
+  };
+}
+
+/**
+ * O que consultar no meio da mesa. O que ainda não dá para calcular não aparece. Com `paraRolar`, os
+ * ataques vêm como rolagens, e não por escrito, junto das salvaguardas e das perícias.
+ */
 export function resumirFichaCompleta(
   ficha: FichaCompleta,
   biblioteca: BibliotecaDaFicha,
-): Pick<ConteudoDoResumo, "descricao" | "dados"> {
-  const { descricao, ca, pv, iniciativa, ataques, conjuracao, recursos, usos } =
-    descreverFichaCompleta(ficha, biblioteca, false);
+  paraRolar = false,
+): Pick<ConteudoDoResumo, "descricao" | "dados" | "rolagens" | "secoes"> {
+  const descrita = descreverFichaCompleta(ficha, biblioteca, false);
+  const { descricao, ca, pv, iniciativa, ataques, conjuracao, recursos, usos } = descrita;
   const escrever = (valor: ValorDaFicha) =>
     valor.valor === null
       ? []
@@ -598,11 +638,15 @@ export function resumirFichaCompleta(
       ...escrever(ca),
       ...escreverEstado(ficha.estado, pv.valor, pv.valor === null ? undefined : observar(pv)),
       ...escrever(iniciativa),
-      ...ataques.flatMap((ataque) => (ataque.id === DESARMADO ? [] : resumirAtaque(ataque))),
-      ...conjuracao.habilidades.flatMap(({ cd, ataque }) => [...escrever(cd), ...escrever(ataque)]),
+      ...(paraRolar ? [] : ataques).flatMap((ataque) => (ataque.id === DESARMADO ? [] : resumirAtaque(ataque))),
+      ...conjuracao.habilidades.flatMap(({ cd, ataque }) => [
+        ...escrever(cd),
+        ...(paraRolar ? [] : escrever(ataque)),
+      ]),
       ...resumirEspacos(conjuracao, usos),
       ...resumirRecursos(recursos, usos),
     ],
+    ...(paraRolar && rolagensDaFicha(descrita)),
   };
 }
 

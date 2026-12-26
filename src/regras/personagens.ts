@@ -86,7 +86,7 @@ import type { Pasta, Portas } from "./portas";
 import { falha, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
 import type { DanoParaRolar, RolagemAchada } from "./rolagens";
 import { danosDaFicha, rolagemDaFicha } from "./rolagens-da-ficha";
-import { danosDoInimigo, rolagemDoInimigo } from "./rolagens-do-inimigo";
+import { danosDoInimigo, rolagemDoInimigo, rolagensGerais } from "./rolagens-do-inimigo";
 import {
   subirDeNivel,
   type EscolhasDaSubida,
@@ -270,12 +270,18 @@ export class Personagens {
     return descreverFichaCompleta(personagem.fichaCompleta ?? fichaEmBranco, this.#biblioteca, false);
   }
 
-  #resumir(personagem: Personagem): ConteudoDoResumo {
+  /** O resumo dele com tudo o que a Ficha em uso pode rolar. */
+  resumoParaRolar(id: string): ConteudoDoResumo | null {
+    const personagem = this.achar(id);
+    return personagem && this.#resumir(personagem, true);
+  }
+
+  #resumir(personagem: Personagem, paraRolar = false): ConteudoDoResumo {
     const { tipo, imagem, anotacoes, fichaCompleta } = personagem;
     const simples = fichaSimplesEmUso(personagem);
     const { dados, secoes, ...daFicha }: Partial<ConteudoDoResumo> = simples
-      ? resumirFichaSimples(simples)
-      : resumirFichaCompleta(fichaCompleta ?? fichaEmBranco, this.#biblioteca);
+      ? { ...resumirFichaSimples(simples), ...(paraRolar && { rolagens: rolagensGerais(simples.dados) }) }
+      : resumirFichaCompleta(fichaCompleta ?? fichaEmBranco, this.#biblioteca, paraRolar);
     const xp = this.xp(personagem.id);
     return {
       ...daFicha,

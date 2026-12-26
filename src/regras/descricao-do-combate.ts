@@ -1,5 +1,5 @@
 import {
-  acharNaLuta,
+  acharNoCombate,
   podeVoltar,
   type AcaoDoCombate,
   type Combate,
@@ -9,7 +9,7 @@ import {
   type ValorNoAlvo,
 } from "./combate";
 import { descreverEstado, type EstadoDescrito } from "./estado-atual";
-import type { AvisoDoLink } from "./links";
+import type { AvisoDoLink, ConteudoDoResumo } from "./links";
 import { nomeDoTipoDePersonagem, type Personagem } from "./personagem";
 
 /** O que descrever um Combate usa do resto do aplicativo. */
@@ -52,6 +52,17 @@ export interface CombateDescrito {
   readonly ultimaAcao: string | null;
   /** Na ordem dos turnos. */
   readonly participantes: readonly ParticipanteDescrito[];
+  /** Quem deixou a luta, na ordem em que saiu. */
+  readonly sairam: readonly ParticipanteDescrito[];
+}
+
+/** Quem ele é e o que pode fazer, para a barra lateral. */
+export interface ResumoDoParticipante
+  extends Pick<ParticipanteDescrito, "id" | "nome" | "detalhe" | "item" | "aviso"> {
+  /** Se deixou a luta. */
+  readonly saiu: boolean;
+  /** Se não der para consultá-lo, só o que o Combate guarda dele. */
+  readonly conteudo: ConteudoDoResumo;
 }
 
 export function descreverCombate(
@@ -59,7 +70,7 @@ export function descreverCombate(
   estado: EstadoDoCombate,
   fontes: FontesDaDescricaoDoCombate,
 ): CombateDescrito {
-  const { rodada, atual, participantes } = estado;
+  const { rodada, atual, participantes, sairam } = estado;
   const ultima = acoes.at(-1);
   return {
     nome,
@@ -73,6 +84,7 @@ export function descreverCombate(
         quem.iniciativa !== null &&
         participantes.some((outro) => outro !== quem && outro.iniciativa === quem.iniciativa),
     })),
+    sairam: sairam.map((quem) => ({ ...descreverParticipante(quem, fontes), empatado: false })),
   };
 }
 
@@ -89,6 +101,10 @@ const descricoes: {
   mover: ({ participante }, nomeDe) => `lugar de ${nomeDe(participante)} na ordem`,
   dano: ({ alvos }, nomeDe) => descreverAlvos("dano", alvos, nomeDe),
   cura: ({ alvos }, nomeDe) => descreverAlvos("cura", alvos, nomeDe),
+  entrar: ({ quem }, nomeDe) =>
+    `entrada de ${quem.length === 1 ? nomeDe(quem[0]!.participante.id) : `${quem.length} Participantes`}`,
+  sair: ({ participante }, nomeDe) => `saída de ${nomeDe(participante)}`,
+  retornar: ({ participante }, nomeDe) => `volta de ${nomeDe(participante)}`,
   avancar: () => "próximo turno",
   voltar: () => "turno anterior",
 };
@@ -105,7 +121,7 @@ function descreverAcao(acao: AcaoDoCombate, nomeDe: NomeDe): string {
 }
 
 export function nomeNoCombate(id: string, estado: EstadoDoCombate, fontes: FontesDaDescricaoDoCombate): string {
-  return fontes.personagem(id)?.nome ?? acharNaLuta(estado, id)?.participante.nome ?? "um Participante";
+  return fontes.personagem(id)?.nome ?? acharNoCombate(estado, id)?.participante.nome ?? "um Participante";
 }
 
 export function descreverParticipante(

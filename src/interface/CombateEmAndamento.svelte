@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { CombateDescrito, Resultado, ResultadoDeDesfazer } from "../regras";
   import { obterBarra } from "./barra.svelte";
   import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
@@ -11,19 +11,23 @@
   import Icone from "./Icone.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
-  import ResumoDoItem from "./ResumoDoItem.svelte";
+  import Reforcos, { esquecerReforcos } from "./Reforcos.svelte";
+  import { acompanharTurno, esquecerParticipantes, mostrarParticipante, mostrarTurno } from "./resumo-do-turno";
 
   let { combate }: { combate: CombateDescrito } = $props();
 
   const { acoes } = obterRegras();
   const barra = obterBarra();
+  const base = $props.id();
 
   /** Uma recusa ou o que não voltou ao desfazer. */
   let erro = $state("");
   let encerramento: EncerrarCombate;
-  let botaoDoDano: HTMLButtonElement;
+  type Painel = "dano" | "reforcos";
+  const botoes: Partial<Record<Painel, HTMLButtonElement>> = {};
   const navegacao = obterNavegacao();
-  const painel = navegacao.lembrar("painel-de-dano", { aberto: false });
+  /** Um por vez, para a lista continuar por perto. */
+  const painel = navegacao.lembrar<{ aberto: Painel | null }>("painel-do-combate", { aberto: null });
   let lista: HTMLOListElement;
 
   const idDoAtual = $derived(combate.atual);
@@ -36,6 +40,17 @@
     if (idDoAtual === null) return;
     lista.querySelector('[aria-current="step"]')?.scrollIntoView({ block: "nearest" });
   });
+
+  onMount(() => {
+    // Ao reabrir o app no meio da luta. Se o Mestre já usou a barra, ela é dele.
+    if (combate.atual !== null && barra.conteudo === null) acompanharTurno(barra);
+  });
+
+  function avancar(): void {
+    const comeca = combate.atual === null;
+    void fazer(() => acoes.avancarTurno());
+    if (comeca) acompanharTurno(barra);
+  }
 
   function mostrarErro(resultado: Resultado | ResultadoDeDesfazer): void {
     if (!resultado.ok) erro = resultado.erro.mensagem;
@@ -56,20 +71,34 @@
     if (combate.ultimaAcao !== null) void fazer(() => acoes.desfazerNoCombate());
   }
 
+  /** Quem está no turno, a barra acompanha; outro, ela mostra até o Mestre mudar. */
+  function mostrar(id: string): void {
+    if (id === combate.atual) mostrarTurno(barra);
+    else mostrarParticipante(barra, id);
+  }
+
   function mover(id: string, posicao: number): void {
     if (posicao < 0 || posicao >= combate.participantes.length) return;
     void fazer(() => acoes.moverNoCombate(id, posicao));
   }
 
-  function fecharDano(): void {
-    painel.aberto = false;
+  function fecharPainel(): void {
+    const botao = painel.aberto && botoes[painel.aberto];
+    painel.aberto = null;
     erro = "";
-    botaoDoDano.focus({ preventScroll: true });
+    if (botao) botao.focus({ preventScroll: true });
+  }
+
+  function alternarPainel(qual: Painel): void {
+    if (painel.aberto === qual) fecharPainel();
+    else painel.aberto = qual;
   }
 
   async function aoEncerrar(): Promise<void> {
-    painel.aberto = false;
+    painel.aberto = null;
     esquecerDano(navegacao);
+    esquecerReforcos(navegacao);
+    esquecerParticipantes(barra);
     await tick();
     recomecarTela();
   }
@@ -78,6 +107,14 @@
 <div class="tela">
   <header>
     <h1>Combate{combate.nome === null ? "" : `: ${combate.nome}`}</h1>
+    <button
+      type="button"
+      aria-expanded={painel.aberto === "reforcos"}
+      bind:this={botoes.reforcos}
+      onclick={() => alternarPainel("reforcos")}
+    >
+      Reforços
+    </button>
     <button type="button" onclick={() => encerramento.abrir()}>Encerrar Combate</button>
   </header>
 
@@ -112,9 +149,9 @@
     </button>
     <button
       type="button"
-      aria-expanded={painel.aberto}
-      bind:this={botaoDoDano}
-      onclick={() => (painel.aberto ? fecharDano() : (painel.aberto = true))}
+      aria-expanded={painel.aberto === "dano"}
+      bind:this={botoes.dano}
+      onclick={() => alternarPainel("dano")}
     >
       Dano ou cura
     </button>
@@ -127,21 +164,22 @@
         Turno anterior
       </button>
     {/if}
-    <button type="button" class="principal" onclick={() => fazer(() => acoes.avancarTurno())}>
+    <button type="button" class="principal" onclick={avancar}>
       {atual ? "Próximo turno" : "Começar a 1ª rodada"}
     </button>
   </div>
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
-  {#if painel.aberto}<DanoNoCombate {combate} aoFechar={fecharDano} />{/if}
+  {#if painel.aberto === "dano"}<DanoNoCombate {combate} aoFechar={fecharPainel} />{/if}
+  {#if painel.aberto === "reforcos"}<Reforcos {combate} aoFechar={fecharPainel} />{/if}
 
   <ol aria-label="Ordem dos turnos" bind:this={lista}>
-    {#each combate.participantes as { id, nome, detalhe, item, iniciativa, empatado, estado, aviso }, posicao (id)}
+    {#each combate.participantes as { id, nome, detalhe, iniciativa, empatado, estado, aviso }, posicao (id)}
       <li aria-current={id === combate.atual ? "step" : undefined}>
-        <button type="button" class="nome" onclick={() => barra.mostrar(ResumoDoItem, { id: item })}>
+        <button type="button" class="nome" onclick={() => mostrar(id)}>
           {nome}
           <small>{detalhe}</small>
         </button>
-        {#if estado}<span class="pv">{escreverPv(estado)}</span>{/if}
+        <span class="pv">{estado ? escreverPv(estado) : "PV —"}</span>
         <div class="iniciativa">
           <CampoDeIniciativa {id} {nome} valor={iniciativa} />
           <BotaoDeRolagem
@@ -171,12 +209,46 @@
           >
             <Icone nome="descer" />
           </button>
+          <button
+            type="button"
+            class="icone"
+            aria-label={`Tirar ${nome} do Combate`}
+            title="Tirar do Combate"
+            onclick={() => fazer(() => acoes.tirarDoCombate(id))}
+          >
+            <Icone nome="fechar" />
+          </button>
         </div>
         {#if empatado}<p>Empate na iniciativa: use as setas para decidir quem age antes.</p>{/if}
         {#if aviso}<p>{aviso}</p>{/if}
       </li>
     {/each}
   </ol>
+
+  {#if combate.sairam.length > 0}
+    <section aria-labelledby={`${base}-sairam`}>
+      <h2 id={`${base}-sairam`}>Saíram do Combate</h2>
+      <ul>
+        {#each combate.sairam as { id, nome, detalhe, estado, aviso } (id)}
+          <li>
+            <button type="button" class="nome" onclick={() => mostrar(id)}>
+              {nome}
+              <small>{detalhe}</small>
+            </button>
+            {#if estado}<span class="pv">{escreverPv(estado)}</span>{/if}
+            <button
+              type="button"
+              aria-label={`Trazer ${nome} de volta`}
+              onclick={() => fazer(() => acoes.trazerDeVolta(id))}
+            >
+              Trazer de volta
+            </button>
+            {#if aviso}<p>{aviso}</p>{/if}
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 </div>
 
 <EncerrarCombate bind:this={encerramento} {aoEncerrar} />
@@ -204,7 +276,13 @@
     overflow-wrap: anywhere;
   }
 
+  /* Com a barra lateral aberta em 1024 px, os botões ainda cabem ao lado. */
+  h1 {
+    flex-basis: 8rem;
+  }
+
   h1,
+  h2,
   p,
   .aviso {
     margin: 0;
@@ -232,7 +310,13 @@
     line-height: 1.2;
   }
 
-  ol {
+  section {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  ol,
+  ul {
     display: grid;
     gap: 0.5rem;
     margin: 0;

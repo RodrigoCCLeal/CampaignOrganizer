@@ -386,7 +386,7 @@ describe("aplicar", () => {
     aplicar("cura", { Aria: 3, Goblin: 0, Ogro: 4 });
     await regras.acoes.salvarPendencias();
     const { versaoDoFormato, combate } = lerArquivo();
-    expect(versaoDoFormato).toBe(3);
+    expect(versaoDoFormato).toBe(4);
     const goblin = idNoCombate("Goblin");
     expect(combate.acoes).toEqual([
       {
@@ -506,12 +506,12 @@ describe("rolar o dano", () => {
 });
 
 describe("o arquivo", () => {
-  test("os das versões 1 e 2 abrem como estavam e recebem dano", async () => {
+  test("os das versões anteriores abrem como estavam e recebem dano", async () => {
     iniciar({ inimigos: exemplares("goblin", "ogre") });
     regras.acoes.avancarTurno();
     await regras.acoes.salvarPendencias();
     const arquivo = lerArquivo();
-    for (const versaoDoFormato of [1, 2]) {
+    for (const versaoDoFormato of [1, 2, 3]) {
       disco.colocar(PASTA, ARQUIVO, JSON.stringify({ ...arquivo, versaoDoFormato }));
       await abrir();
       expect(await regras.acoes.abrirCampanha(PASTA)).toEqual(feito);

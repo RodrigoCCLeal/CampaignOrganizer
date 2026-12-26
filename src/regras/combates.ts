@@ -1,12 +1,16 @@
 import {
+  acharEntreOsQueSairam,
   acharNaLuta,
+  acharNoCombate,
   ARQUIVO_DO_COMBATE,
   ehIniciativa,
   estadoDo,
   LIMITES_DA_INICIATIVA,
+  participantesDe,
   podeVoltar,
   semCombate,
   serializarCombate,
+  todosDoCombate,
   type AcaoDoCombate,
   type Combate,
   type CombateGuardado,
@@ -29,27 +33,32 @@ import {
 } from "./dano";
 import {
   descreverCombate,
+  descreverParticipante,
   nomeNoCombate,
   type CombateDescrito,
+  type ResumoDoParticipante,
 } from "./descricao-do-combate";
 import { ehQuantidade, quantidadeInvalida, type Encontro } from "./encontro";
 import {
   compararEstados,
   descreverEstado,
+  escreverEstado,
   excedenteDoDano,
   receberCura,
   receberDano,
+  type EstadoAtual,
   type EstadoDescrito,
   type MudarEstado,
 } from "./estado-atual";
 import type { Gravador } from "./gravador";
 import type { ItensCitados } from "./itens-citados";
+import type { ConteudoDoResumo } from "./links";
 import { formatoDosPersonagens, nomeDoTipoDePersonagem, type Personagem, type TipoDePersonagem } from "./personagem";
 import type { DefesasConhecidas, FichaQueFicou, MudancaPrevistaNaFicha } from "./personagens";
 import type { Pasta, Portas } from "./portas";
 import { falha, itemNaoEncontrado, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
 import { rolar, type DanoParaRolar, type RolagemAchada } from "./rolagens";
-import { danosDoInimigo, INICIATIVA } from "./rolagens-do-inimigo";
+import { danosDoInimigo, INICIATIVA, rolagensGerais } from "./rolagens-do-inimigo";
 import { simplificar } from "./texto";
 import { xpNegativo } from "./xp";
 import {
@@ -79,6 +88,15 @@ export interface InimigoParaOCombate {
   readonly inimigo: string;
   /** Cada um é um Participante. */
   readonly quantidade: number;
+}
+
+/** Quem entra com a luta em andamento. */
+export interface Reforcos extends Omit<NovoCombate, "encontro"> {
+  /**
+   * O total de cada um, pelo id do Personagem ou do Inimigo; vale para todos os exemplares que
+   * entram com ele. Quem faltar entra sem, no fim da ordem.
+   */
+  readonly iniciativas?: Readonly<Record<string, number | null>>;
 }
 
 export interface PreparoDoCombate {
@@ -136,6 +154,10 @@ export interface FontesDoCombate extends FontesDoXpDoCombate {
   nomeDoLink(id: string): string;
   /** De um Personagem ou de um Inimigo; `null` se ele não existir. */
   rolagem(id: string, chave: string): RolagemAchada | null;
+  /** O de um Inimigo da Biblioteca. */
+  resumo(id: string): ConteudoDoResumo | null;
+  /** O de um Personagem, com o que a Ficha dele rola. */
+  resumoParaRolar(id: string): ConteudoDoResumo | null;
 }
 
 /** O Combate em andamento na Campanha aberta. Há no máximo um. */
@@ -295,6 +317,41 @@ export class Combates {
     });
   }
 
+  /** Quem está agindo continua, mesmo que alguém entre antes dele. */
+  entrar({ iniciativas = {}, ...reforcos }: Reforcos): Resultado {
+    return this.#registrar((estado) => {
+      const ocupados = todosDoCombate(estado).map(({ participante: { id } }) =>
+        nomeNoCombate(id, estado, this.#fontes),
+      );
+      const novos = this.#reunir(reforcos, ocupados);
+      if ("erro" in novos) return novos;
+      if (novos.length === 0) return semReforcos;
+      for (const { id, nome } of novos) {
+        if (acharNaLuta(estado, id)) return falha("dados-invalidos", `“${nome}” já está no Combate.`);
+        if (acharEntreOsQueSairam(estado, id)) return jaSaiu(nome);
+      }
+      const quem = novos.map((participante) => ({
+        participante,
+        iniciativa: iniciativas[participante.tipo === "inimigo" ? participante.inimigo : participante.id] ?? null,
+      }));
+      if (!quem.every(({ iniciativa }) => ehIniciativa(iniciativa))) return iniciativaInvalida;
+      return { tipo: "entrar", quem };
+    });
+  }
+
+  sair(participante: string): Resultado {
+    return this.#registrar((estado) => {
+      if (!acharNaLuta(estado, participante)) return foraDoCombate;
+      return estado.participantes.length === 1 ? ultimoParticipante : { tipo: "sair", participante };
+    });
+  }
+
+  trazerDeVolta(participante: string): Resultado {
+    return this.#registrar((estado) =>
+      acharEntreOsQueSairam(estado, participante) ? { tipo: "retornar", participante } : naoSaiu,
+    );
+  }
+
   /** Não muda nada: quem muda é `aplicar`, com os valores que o Mestre confirmar. */
   sugerir(pedido: PedidoNoCombate): ResultadoDaSugestao {
     const andamento = this.#emAndamento();
@@ -408,6 +465,40 @@ export class Combates {
     };
   }
 
+  /** `null` se ele não estiver no Combate, nem entre os que saíram. */
+  resumo(id: string): ResumoDoParticipante | null {
+    const quem = this.#estado && acharNoCombate(this.#estado, id);
+    if (!quem) return null;
+    const { nome, detalhe, item, aviso } = descreverParticipante(quem, this.#fontes);
+    return {
+      id,
+      nome,
+      detalhe,
+      item,
+      aviso,
+      saiu: this.#estado?.sairam.includes(quem) ?? false,
+      conteudo: this.#resumir(quem) ?? { dados: [], imagem: null, texto: [] },
+    };
+  }
+
+  #resumir({ participante, estado }: ParticipanteNaLuta): ConteudoDoResumo | null {
+    if (participante.tipo !== "inimigo") return this.#fontes.resumoParaRolar(participante.id);
+    return estado && this.#resumirExemplar(participante, estado);
+  }
+
+  /** O do Inimigo, com os PV e as condições do exemplar. */
+  #resumirExemplar({ inimigo, pvMaximos }: ExemplarDeInimigo, estado: EstadoAtual): ConteudoDoResumo {
+    const doExemplar = escreverEstado(estado, pvMaximos);
+    const resumo = this.#fontes.resumo(inimigo);
+    const conteudo = this.#fontes.conteudo(inimigo);
+    if (!resumo || conteudo?.tipo !== "inimigo") return { dados: doExemplar, imagem: null, texto: [] };
+    return {
+      ...resumo,
+      dados: resumo.dados.flatMap((dado) => (dado.rotulo === "PV" ? doExemplar : [dado])),
+      rolagens: rolagensGerais(conteudo.dados),
+    };
+  }
+
   /** Os danos que um Participante pode rolar. */
   danos(id: string): readonly DanoParaRolar[] {
     const participante = this.#estado && acharNaLuta(this.#estado, id)?.participante;
@@ -429,7 +520,7 @@ export class Combates {
   desfazer(): ResultadoDeDesfazer {
     const andamento = this.#emAndamento();
     if (!andamento.ok) return andamento;
-    const { pasta, combate } = andamento;
+    const { pasta, combate, estado } = andamento;
     const ultima = combate.acoes.at(-1);
     if (!ultima) return nadaADesfazer;
     // Antes do Combate: se o app cair entre as duas gravações, a ação ainda está lá, e desfazê-la
@@ -438,7 +529,7 @@ export class Combates {
     this.#gravar(pasta, { ...combate, acoes: combate.acoes.slice(0, -1) });
     if (queFicaram.length === 0) return { ok: true, aviso: null };
     const motivos = queFicaram.map(
-      ({ personagem, motivo }) => `${this.#nomeDe(combate, personagem)}: ${motivo}.`,
+      ({ personagem, motivo }) => `${nomeNoCombate(personagem, estado, this.#fontes)}: ${motivo}.`,
     );
     return {
       ok: true,
@@ -446,19 +537,14 @@ export class Combates {
     };
   }
 
-  /** A de um Participante, com o nome dele no Combate; `null` se ele não estiver nele. */
+  /** A de um Participante, ainda na luta ou não, com o nome dele no Combate; `null` se não for de um. */
   rolagem(id: string, chave: string): RolagemAchada | null {
-    const participante = this.#estado && acharNaLuta(this.#estado, id)?.participante;
+    const participante = this.#estado && acharNoCombate(this.#estado, id)?.participante;
     if (!participante) return null;
     if (participante.tipo !== "inimigo") return this.#fontes.rolagem(id, chave);
     const achada = this.#fontes.rolagem(participante.inimigo, chave);
     if (!achada?.ok) return achada;
     return { ok: true, pronta: { ...achada.pronta, de: participante.nome } };
-  }
-
-  #nomeDe({ inicio }: Combate, id: string): string {
-    const nome = this.#fontes.personagem(id)?.nome ?? inicio.find((quem) => quem.id === id)?.nome;
-    return nome ?? "um Personagem";
   }
 
   /**
@@ -487,8 +573,11 @@ export class Combates {
     return { ok: true, pasta: this.#pasta, combate, estado: this.#estado };
   }
 
-  /** Os PCs, os NPCs e um exemplar de cada Inimigo, nesta ordem. */
-  #reunir({ pcs, npcs, inimigos }: NovoCombate): readonly Participante[] | Falha {
+  /** Os PCs, os NPCs e os exemplares de cada Inimigo, nesta ordem. Nenhum exemplar repete um dos `ocupados`. */
+  #reunir(
+    { pcs, npcs, inimigos }: Omit<NovoCombate, "encontro">,
+    ocupados: readonly string[] = [],
+  ): readonly Participante[] | Falha {
     const personagens: PersonagemNoCombate[] = [];
     const pedidos = [
       ...pcs.map((id) => ({ id, tipo: "pc" as const, aliado: false })),
@@ -502,7 +591,7 @@ export class Combates {
       personagens.push({ tipo, id, nome: personagem.nome, aliado });
     }
 
-    const nomes = personagens.map(({ nome }) => nome);
+    const nomes = [...ocupados, ...personagens.map(({ nome }) => nome)];
     const exemplares: ExemplarDeInimigo[] = [];
     for (const { inimigo, quantidade } of inimigos) {
       const conteudo = this.#fontes.conteudo(inimigo);
@@ -519,8 +608,10 @@ export class Combates {
   }
 
   #citar(combate: Combate | null): CombateGuardado["citados"] {
-    const inimigos = combate?.inicio.flatMap((quem) => (quem.tipo === "inimigo" ? [quem.inimigo] : []));
-    return this.#citados.entre(inimigos ?? []);
+    const inimigos = (combate ? participantesDe(combate) : []).flatMap((quem) =>
+      quem.tipo === "inimigo" ? [quem.inimigo] : [],
+    );
+    return this.#citados.entre(inimigos);
   }
 
   #gravar(pasta: Pasta, combate: Combate | null): void {
@@ -577,6 +668,12 @@ const jaHaUm = falha(
 );
 const nenhumEmAndamento = falha("item-nao-encontrado", "Não há um Combate em andamento.");
 const semParticipantes = falha("dados-invalidos", "Escolha ao menos um Participante para o Combate.");
+const semReforcos = falha("dados-invalidos", "Escolha ao menos um Participante para entrar no Combate.");
+const ultimoParticipante = falha(
+  "dados-invalidos",
+  "Este é o único Participante. Encerre o Combate ou coloque outro antes de tirá-lo.",
+);
+const naoSaiu = falha("item-nao-encontrado", "Este Participante não saiu do Combate.");
 const foraDoCombate = falha("item-nao-encontrado", "Este Participante não está mais no Combate.");
 const valorInvalido = {
   dano: falha("dados-invalidos", "O dano deve ser um número inteiro a partir de 0."),
@@ -600,6 +697,10 @@ const iniciativaInvalida = falha(
 const posicaoInvalida = falha("dados-invalidos", "Esta posição não existe na ordem do Combate.");
 const nadaADesfazer = falha("dados-invalidos", "Não há o que desfazer: o Combate está no começo.");
 const primeiroTurno = falha("dados-invalidos", "Não há um turno antes deste para voltar.");
+
+function jaSaiu(nome: string): Falha {
+  return falha("dados-invalidos", `“${nome}” saiu deste Combate. Use “Trazer de volta”.`);
+}
 
 function outroTipo(nome: string, tipo: TipoDePersonagem): Falha {
   return falha("dados-invalidos", `“${nome}” não é um ${nomeDoTipoDePersonagem(tipo)}.`);

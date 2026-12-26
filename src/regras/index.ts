@@ -42,11 +42,12 @@ import {
   type NovoCombate,
   type PedidoNoCombate,
   type PreparoDoCombate,
+  type Reforcos,
   type ResultadoDaSugestao,
   type ResultadoDeDesfazer,
 } from "./combates";
 import { opcoesDeDano } from "./dano";
-import type { CombateDescrito } from "./descricao-do-combate";
+import type { CombateDescrito, ResumoDoParticipante } from "./descricao-do-combate";
 import type { EncontroDescrito } from "./descricao-do-encontro";
 import type { PedidoDeDescanso, ResultadoDoDescanso } from "./descanso";
 import type { EscolhasDaSubida, ResultadoDaPreviaDaSubida } from "./subida-de-nivel";
@@ -148,12 +149,13 @@ export type {
   NpcParaOCombate,
   PedidoNoCombate,
   PreparoDoCombate,
+  Reforcos,
   ResultadoDeDesfazer,
   ResultadoDaSugestao,
   ValorSugerido,
 } from "./combates";
 export type { ValorNoAlvo } from "./combate";
-export type { CombateDescrito, ParticipanteDescrito } from "./descricao-do-combate";
+export type { CombateDescrito, ParticipanteDescrito, ResumoDoParticipante } from "./descricao-do-combate";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
@@ -189,6 +191,7 @@ export type { Gravacao } from "./gravador";
 export type {
   AvisoDoLink,
   Citacao,
+  ConteudoDoResumo,
   ItemDaCampanha,
   ItemParaLigar,
   Resumo,
@@ -517,6 +520,18 @@ export interface Acoes {
   rolarIniciativas(): Resultado;
   /** Para empates e exceções: `posicao` é a nova na ordem, a partir de 0. A iniciativa não muda. */
   moverNoCombate(participante: string, posicao: number): Resultado;
+  /**
+   * Inimigos e Personagens que chegam com a luta em andamento. Cada um fica no lugar da sua
+   * iniciativa, sem mudar de quem é o turno; sem ela, no fim, até `definirIniciativa`.
+   */
+  entrarNoCombate(reforcos: Reforcos): Resultado;
+  /**
+   * Para fugas e rendições. Se era o turno dele, passa ao próximo. Ele vai para `sairam`, em
+   * `consultas.combate`, e ainda conta para o XP. Recusa tirar o único que resta.
+   */
+  tirarDoCombate(participante: string): Resultado;
+  /** Quem saiu, com os PV e a iniciativa que tinha. */
+  trazerDeVolta(participante: string): Resultado;
   /** O primeiro começa a 1ª rodada. Depois do último, vem o primeiro da rodada seguinte. */
   avancarTurno(): Resultado;
   /** Recusa no primeiro turno da 1ª rodada. */
@@ -688,6 +703,11 @@ export interface Consultas {
   /** Os danos que um Participante tem para rolar, com `acoes.rolar`. */
   danosNoCombate(participante: string): readonly DanoParaRolar[];
   /**
+   * Quem é e o que pode fazer um Participante, com os PV dele e as rolagens em seu nome; também de
+   * quem saiu. `null` se ele não estiver no Combate.
+   */
+  resumoNoCombate(participante: string): ResumoDoParticipante | null;
+  /**
    * A sugestão de XP ao encerrar o Combate, já com os ajustes do Mestre, sem mudar nada. `null` sem
    * Combate ou em uma Campanha por marco.
    */
@@ -848,6 +868,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       nomeDoLink: (id): string => links.nomeDoLink(id),
       avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
       rolagem: rolagemDoItem,
+      resumo: (id) => biblioteca.resumo(id),
+      resumoParaRolar: (id) => personagens.resumoParaRolar(id),
     },
     avisar,
   );
@@ -969,6 +991,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       definirIniciativa: (participante, iniciativa) => combates.definirIniciativa(participante, iniciativa),
       rolarIniciativas: () => combates.rolarIniciativas(),
       moverNoCombate: (participante, posicao) => combates.mover(participante, posicao),
+      entrarNoCombate: (reforcos) => combates.entrar(reforcos),
+      tirarDoCombate: (participante) => combates.sair(participante),
+      trazerDeVolta: (participante) => combates.trazerDeVolta(participante),
       avancarTurno: () => combates.avancar(),
       voltarTurno: () => combates.voltar(),
       aplicarNoCombate: (aplicacao) => combates.aplicar(aplicacao),
@@ -1040,6 +1065,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       combate: () => combates.descrever(),
       sugestaoNoCombate: (pedido) => combates.sugerir(pedido),
       danosNoCombate: (participante) => combates.danos(participante),
+      resumoNoCombate: (participante) => combates.resumo(participante),
       xpDoCombate: (ajustes) => combates.xp(ajustes),
       tiposDeDano: () => opcoesDeDano,
       preparoDoCombate: (encontro) => combates.preparar(encontro),
