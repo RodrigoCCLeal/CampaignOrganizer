@@ -409,14 +409,15 @@ let proximoId = 1;
 /** O app ainda sem `iniciar`, para os testes que conferem o resultado dessa ação. */
 export function montarApp(
   armazenamento: ArmazenamentoEmMemoria,
-  agora = "2026-01-10T20:00:00.000Z",
+  /** Uma função, se o relógio precisar andar durante o teste. */
+  agora: string | (() => string) = "2026-01-10T20:00:00.000Z",
   pacotes: readonly string[] = [],
   /** O que os dados darão, na ordem. O teste pode acrescentar mais; rolar sem nenhum é um erro. */
   dados: number[] = [],
 ): ModuloDeRegras {
   return criarModuloDeRegras({
     armazenamento,
-    relogio: { agora: () => new Date(agora) },
+    relogio: { agora: () => new Date(typeof agora === "string" ? agora : agora()) },
     ids: { novo: () => `id-${proximoId++}` },
     acaso: {
       dado(faces) {

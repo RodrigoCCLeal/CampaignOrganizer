@@ -72,6 +72,7 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 | Pasta da Campanha | `copias/restauracao.json` | Só existe enquanto uma restauração não termina |
 | Pasta da Campanha | `copias/anterior-<número>/` | Arquivos que não abriam quando o Mestre restaurou uma cópia; o app nunca os apaga |
 | `%APPDATA%\local.campaign-organizer\dados` | `recentes.json` | Campanhas abertas neste computador |
+| `%APPDATA%\local.campaign-organizer\dados` | `itens-recentes.json` | Os últimos itens abertos ou alterados em cada Campanha, para a tela Início |
 | `%APPDATA%\local.campaign-organizer\dados` | `preferencias.json` | Tema escolhido |
 | `%APPDATA%\local.campaign-organizer\dados` | `conteudo-proprio-<sistema>.json` | O Conteúdo próprio de um Sistema, de todas as Campanhas |
 | `%APPDATA%\local.campaign-organizer\dados` | `pacote-<id do Pacote>.json` | Cada Pacote importado, com o texto original |
@@ -227,8 +228,15 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - `acoes.encerrarCombate(xp?)` descarta o Combate e, com os `valores` da sugestão, dá o XP. Se um PC não puder recebê-lo, nada muda. As Fichas já estão atualizadas e não são tocadas.
 - Ao encerrar com XP, `combate.json` é gravado antes de `personagens.json`, por `Gravador.ordenar`: enquanto o primeiro não estiver em disco, mesmo por falha, o segundo espera. Uma queda entre os dois deixa o Combate encerrado sem o XP, que o Mestre dá em "Dividir XP"; nunca o Combate aberto com o XP já dado, que seria dado em dobro.
 
-## Busca geral
+## Tela Início
 
+- Sem Campanha aberta, `TelaInicial.svelte`: abrir, criar e importar. Com uma, `TelaDaCampanha.svelte`: o Combate em andamento (`CombateNoInicio`), os itens recentes (`ItensRecentes`) e os dados dela.
+- `consultas.itensRecentes()` (`src/regras/itens-recentes.ts`) dá os 10 últimos itens abertos ou alterados, da Campanha ou da Biblioteca. São guardados 30 por Campanha, das 10 Campanhas em que se mexeu por último, só com o `id` e a hora: quem está na Lixeira ou não existe é pulado ao mostrar.
+- Ficam na pasta de dados, pelo `id` da Campanha, e não na pasta dela. Assim, consultar um item não a muda nem pede cópia de segurança, eles não vão na exportação, e um problema no arquivo é só um aviso ao abrir o app.
+- Abrir é ir à página do item: `Estrutura.svelte` chama `acoes.marcarComoAberto` ao mudar de lugar. Um resumo na barra lateral não conta. Criar e alterar são percebidos por `Colecao` (`acrescentar` e `trocar`), também para um tipo novo de item. O que muda em um item só como consequência de outra coisa, como o dano do Combate na Ficha, usa `trocarSemAvisar`.
+- Mexer de novo no que já é o primeiro da lista só a grava depois de um minuto: cada tecla em um texto é uma alteração.
+
+## Busca geral
 - `consultas.buscaGeral(busca)` (`src/regras/busca.ts`) procura pelo nome tudo o que há na Campanha aberta, também os Marcadores, e na Biblioteca, em português ou em inglês. Devolve até 50 `achados` e o `total`. Sem nada digitado, nenhum; sem Campanha aberta, só a Biblioteca.
 - A ordem: nome igual, começo do nome, começo de outra palavra (também depois de hífen ou parêntese) e meio de uma palavra. Entre iguais nisso, a Campanha antes da Biblioteca e, em cada uma, a ordem alfabética. A proximidade vem de `acharPelosNomes` (`src/regras/texto.ts`), a mesma das sugestões de links.
 - Um achado tem a forma de uma `Citacao` (se for um Marcador, o item é o Mapa) ou de um `ItemDaBiblioteca`, mais a `distincao`: o que o separa de outro de mesmo nome. Se dois ainda parecerem iguais, entram a descrição e o começo do texto e, por fim, "1 de 2".

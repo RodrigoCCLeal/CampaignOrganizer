@@ -532,7 +532,7 @@ export class Personagens {
         ficou(`ficou como está o que mudou depois dela (${ficaram.join(", ")})`);
       }
     }
-    if (trocados.length > 0) this.#colecao.trocar(...trocados);
+    if (trocados.length > 0) this.#colecao.trocarSemAvisar(...trocados);
     return queFicaram;
   }
 

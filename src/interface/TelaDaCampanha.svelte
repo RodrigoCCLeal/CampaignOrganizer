@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { Campanha, Evolucao, MudancaDeCampanha } from "../regras";
+  import CombateNoInicio from "./CombateNoInicio.svelte";
   import CopiasDeSeguranca from "./CopiasDeSeguranca.svelte";
   import { foiParaUmDialogo } from "./foco";
+  import ItensRecentes from "./ItensRecentes.svelte";
   import { escolherDestinoDaExportacao } from "./nativo";
   import { obterRegras } from "./regras";
 
@@ -9,6 +11,7 @@
 
   const { acoes, ler } = obterRegras();
   const gravacao = $derived(ler((consultas) => consultas.gravacao()));
+  const combate = $derived(ler((consultas) => consultas.combate()));
 
   // O texto digitado pode estar vazio ou com espaços nas pontas antes de valer como nome.
   // svelte-ignore state_referenced_locally (App recria a tela a cada Campanha)
@@ -86,7 +89,13 @@
   {#if exportada}<p class="aviso informacao" role="status">{exportada}</p>{/if}
   {#if erroAoExportar}<p class="aviso" role="alert">{erroAoExportar}</p>{/if}
 
-  <section aria-label="Dados da Campanha">
+  <div class="retomar">
+    {#if combate}<CombateNoInicio {combate} />{/if}
+    <ItensRecentes />
+  </div>
+
+  <section aria-labelledby="titulo-dos-dados">
+    <h2 id="titulo-dos-dados">Dados da Campanha</h2>
     <label>
       Nome
       <input
@@ -129,13 +138,17 @@
 
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1.5rem;
   }
 
   h1 {
-    flex: 1;
+    /* Com a barra lateral aberta, os botões descem, em vez de espremer o nome. */
+    flex: 1 1 16rem;
     min-width: 0;
+    margin: 0.75rem 0;
     overflow-wrap: anywhere;
   }
 
@@ -145,10 +158,21 @@
     font-size: 0.875rem;
   }
 
+  .retomar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+  }
+
   section {
     display: grid;
     gap: 1rem;
     justify-items: start;
+  }
+
+  h2 {
+    margin: 0;
   }
 
   dl {

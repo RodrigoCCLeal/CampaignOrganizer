@@ -32,7 +32,15 @@
 
   const navegacao = fornecerNavegacao(new Navegacao());
   const barra = fornecerBarra(new Barra());
-  const rolador = fornecerRolador(new Rolador(obterRegras()));
+  const regras = obterRegras();
+  const rolador = fornecerRolador(new Rolador(regras));
+
+  // Só a página de um item conta como abri-lo; um resumo na barra, não. O que não é um item, como o
+  // tipo de um cadastro, é recusado.
+  $effect(() => {
+    const { item } = navegacao.atual;
+    if (item !== null) regras.acoes.marcarComoAberto(item);
+  });
 
   let alternador: HTMLButtonElement;
   let busca: BuscaGeral;

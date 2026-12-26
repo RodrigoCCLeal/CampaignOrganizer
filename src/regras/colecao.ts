@@ -131,6 +131,7 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
   readonly #citados: ItensCitados;
   readonly #aoMudar: () => void;
   readonly #aoExcluir: (id: string) => void;
+  #aoAlterar: (ids: readonly string[]) => void = () => undefined;
   #pasta: Pasta | null = null;
   /** Os itens da Biblioteca citados, como estão no arquivo ou a caminho dele. */
   #citadosGravados = "[]";
@@ -156,6 +157,10 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
     this.#citados = citados;
     this.#aoMudar = aoMudar;
     this.#aoExcluir = aoExcluir;
+  }
+
+  acompanharAlteracoes(aoAlterar: (ids: readonly string[]) => void): void {
+    this.#aoAlterar = aoAlterar;
   }
 
   /** Em ordem alfabética. */
@@ -249,11 +254,19 @@ export class Colecao<T extends Item> implements FonteDeItens, FonteDaLixeira {
     if (!this.#pasta) return nenhumaCampanhaAberta;
     const id = this.#portas.ids.novo();
     this.#gravar(this.#pasta, [...this.#lista, montar(id)]);
+    this.#aoAlterar([id]);
     return { ok: true, id };
   }
 
   /** Substitui os itens de mesmo identificador, todos de uma vez. */
   trocar(...novos: readonly T[]): Resultado {
+    const resultado = this.trocarSemAvisar(...novos);
+    if (resultado.ok) this.#aoAlterar(novos.map(({ id }) => id));
+    return resultado;
+  }
+
+  /** Para o que muda em um item como consequência de outra coisa, e não por o Mestre mexer nele. */
+  trocarSemAvisar(...novos: readonly T[]): Resultado {
     if (!this.#pasta) return nenhumaCampanhaAberta;
     this.#gravar(this.#pasta, this.#lista.map((item) => novos.find(({ id }) => id === item.id) ?? item));
     return sucesso;

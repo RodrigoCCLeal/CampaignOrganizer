@@ -78,6 +78,7 @@ import {
   type ResultadoDoExame,
 } from "./importador";
 import { ItensCitados } from "./itens-citados";
+import { ItensRecentes, type ItemRecente } from "./itens-recentes";
 import { Links, type AvisoDoLink, type Citacao, type ItemParaLigar, type Resumo } from "./links";
 import { Lixeira, type ItemNaLixeira, type ResultadoDeApagar } from "./lixeira";
 import type { Posicao as PosicaoNoMapa } from "./enquadramento";
@@ -103,6 +104,8 @@ import { Recentes, type CampanhaRecente } from "./recentes";
 import {
   itemNaoEncontrado,
   juntar,
+  nenhumaCampanhaAberta,
+  sucesso,
   type Resultado,
   type ResultadoDaCriacao,
   type ResultadoComMensagem,
@@ -211,6 +214,7 @@ export type {
   Resumo,
   TipoDeItem,
 } from "./links";
+export type { ItemRecente } from "./itens-recentes";
 export type { ItemNaLixeira, ResultadoDeApagar } from "./lixeira";
 export type { Mapa } from "./mapa";
 export type { MudancaDeMapa, NovoMapa } from "./mapas";
@@ -395,6 +399,8 @@ export interface Acoes {
    * parte das cópias: uma que tenha sido apagada não volta.
    */
   restaurarCopia(pasta: string, id: string): Promise<Resultado>;
+  /** Quando o Mestre abre a página de um item, para `consultas.itensRecentes`. Não muda o item. */
+  marcarComoAberto(id: string): Resultado;
   criarNota(nova: NovaNota): ResultadoDaCriacao;
   alterarNota(id: string, mudanca: MudancaDeNota): Resultado;
   /**
@@ -779,6 +785,11 @@ export interface Consultas {
   item(id: string): ItemParaLigar | null;
   /** O que mostrar de qualquer item sem sair de onde o Mestre está; `null` se ele não existir. */
   resumo(id: string): Resumo | null;
+  /**
+   * Os últimos itens, da Campanha ou da Biblioteca, que o Mestre abriu ou alterou na Campanha
+   * aberta, do último para o primeiro. Os que estão na Lixeira ou não existem mais ficam de fora.
+   */
+  itensRecentes(): readonly ItemRecente[];
   /** Do excluído por último para o mais antigo. */
   lixeira(): readonly ItemNaLixeira[];
   /**
@@ -945,6 +956,15 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const exportador = new Exportador(portas, gravador, biblioteca);
   const recentes = new Recentes(portas, gravador, avisar);
   const importador = new Importador(portas, gravador, biblioteca, campanha, recentes);
+  const itensRecentes = new ItensRecentes(
+    portas,
+    gravador,
+    () => campanha.atual?.id ?? null,
+    avisar,
+  );
+  for (const fonte of Object.values(fontes)) {
+    fonte.acompanharAlteracoes((ids) => itensRecentes.registrar(ids));
+  }
   const preferencias = new Preferencias(portas, gravador, avisar);
 
   // As ações demoradas acontecem uma de cada vez, na ordem em que foram pedidas.
@@ -980,10 +1000,20 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     return personagens.rolagem(id, chave) ?? biblioteca.rolagem(id, chave);
   }
 
+  function registrarCriacao(criacao: ResultadoDaCriacao): ResultadoDaCriacao {
+    if (criacao.ok) itensRecentes.registrar([criacao.id]);
+    return criacao;
+  }
+
   return {
     acoes: {
       iniciar: () => naFila(async () =>
-          juntar(await recentes.carregar(), await preferencias.carregar(), await biblioteca.carregar()),
+          juntar(
+            await recentes.carregar(),
+            await itensRecentes.carregar(),
+            await preferencias.carregar(),
+            await biblioteca.carregar(),
+          ),
         ),
       criarCampanha: (nova) => naFila(() => registrar(() => campanha.criar(nova))),
       abrirCampanha,
@@ -996,6 +1026,12 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       listarCopias: (pasta) => naFila(() => copias.listar(pasta)),
       restaurarCopia: (pasta, id) =>
         naFila(() => registrar(() => campanha.restaurarCopia(pasta, id))),
+      marcarComoAberto: (id) => {
+        if (!campanha.atual) return nenhumaCampanhaAberta;
+        if (!links.item(id)) return itemNaoEncontrado;
+        itensRecentes.registrar([id]);
+        return sucesso;
+      },
       criarNota: (nova) => notas.criar(nova),
       alterarNota: (id, mudanca) => notas.alterar(id, mudanca),
       escolherImagemDaNota: (id, origem) => naFila(() => notas.escolherImagem(id, origem)),
@@ -1066,10 +1102,14 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       excluir: (id) => lixeira.excluir(id),
       restaurar: (id) => lixeira.restaurar(id),
       apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
-      cadastrarNaBiblioteca: (tipo, rascunho) => biblioteca.cadastrar(tipo, rascunho),
-      alterarNaBiblioteca: (id, rascunho) => biblioteca.alterar(id, rascunho),
+      cadastrarNaBiblioteca: (tipo, rascunho) => registrarCriacao(biblioteca.cadastrar(tipo, rascunho)),
+      alterarNaBiblioteca: (id, rascunho) => {
+        const resultado = biblioteca.alterar(id, rascunho);
+        if (resultado.ok) itensRecentes.registrar([id]);
+        return resultado;
+      },
       completarRascunho: (tipo, rascunho) => biblioteca.completar(tipo, rascunho),
-      duplicarNaBiblioteca: (id) => biblioteca.duplicar(id),
+      duplicarNaBiblioteca: (id) => registrarCriacao(biblioteca.duplicar(id)),
       importarPacote: (origem) => naFila(() => biblioteca.importar(origem)),
       exportarCampanha: (destino) =>
         naFila(() => exportador.exportar(campanha.atual, destino)),
@@ -1147,6 +1187,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
         links.sugestoes(busca, { exceto, serve: encontros.aceita }),
       item: (id) => links.item(id),
       resumo: (id) => links.resumo(id),
+      itensRecentes: () => itensRecentes.listar((id) => links.item(id)),
       lixeira: () => lixeira.lista,
       nomeDoLink: (id) => links.nomeDoLink(id),
       avisoDoLink: (id) => links.avisoDoLink(id),

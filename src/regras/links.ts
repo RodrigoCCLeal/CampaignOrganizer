@@ -74,6 +74,8 @@ export interface FonteDeItens extends FonteDaBusca {
   queCitam(id: string): readonly Citacao[];
   /** A Biblioteca mudou: grava de novo o que se guarda dos itens dela, se for outro. */
   atualizarCitados(): void;
+  /** Passa a chamar `aoAlterar` com os itens que o Mestre criar ou alterar. */
+  acompanharAlteracoes(aoAlterar: (ids: readonly string[]) => void): void;
 }
 
 /** Quais itens podem ser sugeridos. Sem nenhuma condição, todos. */
