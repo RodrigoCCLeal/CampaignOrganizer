@@ -57,6 +57,14 @@ export const automatico: Livro = {
   traducaoAutomatica: true,
 };
 
+/** Um livro em dois PDFs, que viram um Pacote só. */
+const partes: readonly Livro[] = ["um", "dois"].map((parte) => ({
+  ...manual,
+  id: `parte-${parte}`,
+  titulo: `Obra Partida: ${parte}`,
+  pdf: `${parte}.pdf`,
+}));
+
 /** Outra sessão é chamar isto de novo com os mesmos arquivos. */
 export function abrir(
   arquivos: ArquivosEmMemoria,
@@ -64,7 +72,15 @@ export function abrir(
 ): Conversao {
   return criarConversao({
     arquivos,
-    livros: [manual, suplemento, traduzido, automatico],
+    livros: [manual, suplemento, traduzido, automatico, ...partes],
+    reunioes: [
+      {
+        id: "obra",
+        titulo: "Obra Partida",
+        publicadoEm: manual.publicadoEm,
+        partes: partes.map(({ id }) => id),
+      },
+    ],
     livroDeReferencia: manual.id,
     pacotesDoAplicativo,
     agora: () => new Date("2026-01-02T03:04:05Z"),

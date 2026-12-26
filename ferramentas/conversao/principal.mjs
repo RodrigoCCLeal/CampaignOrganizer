@@ -17,12 +17,13 @@ const { module: nucleo } = await runnerImport(join(aqui, "index.ts"), {
   configFile: false,
   logLevel: "error",
 });
-const { criarConversao, descreverLote, descreverSuspeita, ErroDeConversao, LIVRO_DO_GLOSSARIO, livros } =
+const { criarConversao, descreverLote, descreverSuspeita, ErroDeConversao, LIVRO_DO_GLOSSARIO, livros, reunioes } =
   nucleo;
 
 const conversao = criarConversao({
   arquivos: pasta,
   livros,
+  reunioes,
   livroDeReferencia: LIVRO_DO_GLOSSARIO,
   pacotesDoAplicativo: [readFileSync(join(projeto, "pacotes", "srd-5.1.json"), "utf8")],
   agora: () => new Date(),
@@ -270,14 +271,14 @@ const comandos = {
   },
   juntar: {
     uso: "<livro>",
-    ajuda: "junta os lotes prontos em um Pacote",
+    ajuda: "junta os lotes prontos em um Pacote; os PDFs de um livro só, como os de fizban, vão juntos",
     async executar(livro) {
       const { caminho, versao, itens, mudou, porFazer } = await conversao.juntar(livro);
       dizer(
         `${pasta.localizar(caminho)}: versão ${versao}, ${itens} itens${mudou ? "" : ", sem mudanças"}.`,
         porFazer.length === 0 ? "Todos os lotes entraram." : `Ficaram de fora: ${porFazer.join(", ")}`,
       );
-      avisarDosSemLote(livro);
+      for (const parte of conversao.partesDe(livro)) avisarDosSemLote(parte);
     },
   },
   relatorio: {

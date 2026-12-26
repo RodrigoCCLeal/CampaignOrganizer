@@ -15,8 +15,15 @@ export interface ProblemaDoItem {
   readonly texto: string;
 }
 
+/** O que o Pacote diz do livro. */
+export type LivroDoPacote = Pick<Livro, "id" | "titulo" | "publicadoEm">;
+
 /** O Pacote de um livro, como vai no arquivo. */
-export function escreverPacote(livro: Livro, versao: number, itens: readonly ItemEscrito[]): string {
+export function escreverPacote(
+  livro: LivroDoPacote,
+  versao: number,
+  itens: readonly ItemEscrito[],
+): string {
   const pacote = {
     versaoDoFormato: 1,
     id: livro.id,
@@ -32,7 +39,7 @@ export function escreverPacote(livro: Livro, versao: number, itens: readonly Ite
 
 /** Quem confere é o módulo de regras: nada do formato dos itens é repetido aqui. */
 export function problemasDosItens(
-  livro: Livro,
+  livro: LivroDoPacote,
   itens: readonly ItemEscrito[],
 ): readonly ProblemaDoItem[] {
   return problemasDoPacote(escreverPacote(livro, 1, itens)).map(({ item, texto }) => ({
@@ -41,12 +48,17 @@ export function problemasDosItens(
   }));
 }
 
-export function caminhoDoPacote({ id }: Livro): string {
+export function caminhoDoPacote({ id }: LivroDoPacote): string {
   return `${id}/pacote.json`;
 }
 
+/** Todos em uma pasta só, com nomes diferentes, para o Mestre os escolher de uma vez no app. */
+export function caminhoParaImportar({ id }: LivroDoPacote): string {
+  return `pacotes/${id}.json`;
+}
+
 /** 0 se ele ainda não existe. */
-export function versaoDoPacote(arquivos: Arquivos, livro: Livro): number {
+export function versaoDoPacote(arquivos: Arquivos, livro: LivroDoPacote): number {
   const pacote = lerJson(arquivos, caminhoDoPacote(livro)) as { readonly versao: number } | null;
   return pacote?.versao ?? 0;
 }

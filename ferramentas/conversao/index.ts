@@ -6,7 +6,7 @@
 import { ErroDeConversao, gravarJson, lerLista, type Arquivos } from "./arquivos";
 import { Glossario, type TermoDoLote } from "./glossario";
 import { idDe, type ItemEscrito } from "./itens";
-import type { Livro } from "./livros";
+import type { Livro, Reuniao } from "./livros";
 import { Lotes, mudouDepoisDePronto, paginasDoLote, type LimitesDoLote, type Lote } from "./lotes";
 import {
   Paginas,
@@ -25,6 +25,7 @@ import { suspeitasDoItem, type Suspeita } from "./suspeitas";
 import { TextoDoLivro } from "./texto-do-livro";
 import {
   caminhoDoPacote,
+  caminhoParaImportar,
   escreverPacote,
   lerNaBiblioteca,
   problemasDosItens,
@@ -33,13 +34,15 @@ import {
 } from "./validacao";
 
 export { ErroDeConversao, type Arquivos } from "./arquivos";
-export { LIVRO_DO_GLOSSARIO, livros, type Livro } from "./livros";
+export { LIVRO_DO_GLOSSARIO, livros, reunioes, type Livro, type Reuniao } from "./livros";
 export { type LinhaReconhecida, type PaginaReconhecida } from "./reconhecimento";
 export { descreverLote, descreverSuspeita } from "./relatorio";
 
 export interface PortasDaConversao {
   readonly arquivos: Arquivos;
   readonly livros: readonly Livro[];
+  /** Os livros que estão em mais de um PDF. */
+  readonly reunioes: readonly Reuniao[];
   /** O id do livro de onde vêm os termos do glossário. */
   readonly livroDeReferencia: string;
   /** O texto dos Pacotes que acompanham o app. */
@@ -70,7 +73,7 @@ export interface PacoteJuntado {
   readonly itens: number;
   /** Falso se já havia um Pacote igual. */
   readonly mudou: boolean;
-  /** Os lotes que ainda não entraram. */
+  /** Os lotes que ainda não entraram, com o livro à frente se o Pacote reúne vários. */
   readonly porFazer: readonly string[];
 }
 
@@ -87,7 +90,7 @@ function correcoesPerdidas(lotes: Lotes, lote: Lote): readonly ProblemaDoItem[] 
 }
 
 export function criarConversao(portas: PortasDaConversao) {
-  const { arquivos, livros } = portas;
+  const { arquivos, livros, reunioes } = portas;
 
   const livroDe = (id: string): Livro => {
     const livro = livros.find((outro) => outro.id === id);
@@ -136,6 +139,10 @@ export function criarConversao(portas: PortasDaConversao) {
       suspeitas: suspeitas.filter(({ id }) => !aceitas.has(id)),
     };
   };
+
+  /** Os livros que vão no Pacote: o próprio, ou as partes de uma reunião. */
+  const partesDe = (id: string): readonly string[] =>
+    reunioes.find((reuniao) => reuniao.id === id)?.partes ?? [livroDe(id).id];
 
   /** Um item que está em dois lotes entra uma vez só. */
   const itensConvertidos = (id: string): readonly ItemEscrito[] => {
@@ -207,28 +214,45 @@ export function criarConversao(portas: PortasDaConversao) {
     },
     aceitas: (livro: string): readonly SuspeitaAceita[] => aceitasDe(livro),
 
-    /** Junta os lotes prontos no Pacote do livro, se o app o aceitar. */
+    partesDe,
+
+    /** Junta os lotes prontos no Pacote do livro ou da reunião, se o app o aceitar. */
     async juntar(id: string): Promise<PacoteJuntado> {
-      const livro = livroDe(id);
-      const lotes = lotesDe(id);
-      const todos = lotes.lista;
+      const reuniao = reunioes.find(({ partes }) => partes.includes(id));
+      if (reuniao) {
+        throw new ErroDeConversao(
+          `${livroDe(id).titulo} vai no Pacote de ${reuniao.titulo}: use juntar ${reuniao.id}.`,
+        );
+      }
+      const livro = reunioes.find((outra) => outra.id === id) ?? livroDe(id);
+      const partes = partesDe(id);
+      const todos = partes.flatMap((parte) => {
+        const lotes = lotesDe(parte);
+        return lotes.lista.map((lote) => ({
+          parte,
+          lotes,
+          lote,
+          situacao: lote.situacao,
+          nome: partes.length > 1 ? `${parte}/${lote.id}` : lote.id,
+        }));
+      });
       const mudados = todos.filter(({ situacao }) => mudouDepoisDePronto(situacao));
       if (mudados.length > 0) {
-        const quais = mudados.map((lote) => lote.id).join(", ");
+        const quais = mudados.map(({ nome }) => nome).join(", ");
         throw new ErroDeConversao(`Mudou depois de concluído: ${quais}. Confira e conclua de novo.`);
       }
       const prontos = todos.filter(({ situacao }) => situacao === "pronto");
       if (prontos.length === 0) throw new ErroDeConversao(`${livro.titulo} não tem nenhum lote pronto.`);
       // O glossário e os nomes dos outros livros mudam sem o lote mudar.
-      const pendentes = prontos.filter((lote) => {
-        const { problemas, suspeitas } = conferir(id, lotes, lote);
+      const pendentes = prontos.filter(({ parte, lotes, lote }) => {
+        const { problemas, suspeitas } = conferir(parte, lotes, lote);
         return problemas.length + suspeitas.length > 0;
       });
       if (pendentes.length > 0) {
-        const quais = pendentes.map((lote) => lote.id).join(", ");
+        const quais = pendentes.map(({ nome }) => nome).join(", ");
         throw new ErroDeConversao(`Há o que resolver em lotes prontos: ${quais}. Confira cada um.`);
       }
-      const itens = prontos.flatMap((lote) => lotes.itens(lote.id));
+      const itens = prontos.flatMap(({ lotes, lote }) => lotes.itens(lote.id));
 
       const caminho = caminhoDoPacote(livro);
       const anterior = arquivos.ler(caminho);
@@ -245,8 +269,10 @@ export function criarConversao(portas: PortasDaConversao) {
       const recusa = await lerNaBiblioteca(pacote, itens, portas.pacotesDoAplicativo);
       if (recusa) throw new ErroDeConversao(`O Pacote não serve: ${recusa}`);
 
-      if (mudou) arquivos.gravar(caminho, pacote);
-      const porFazer = todos.filter((lote) => !prontos.includes(lote)).map((lote) => lote.id);
+      for (const destino of [caminho, caminhoParaImportar(livro)]) {
+        if (arquivos.ler(destino) !== pacote) arquivos.gravar(destino, pacote);
+      }
+      const porFazer = todos.filter((lote) => !prontos.includes(lote)).map(({ nome }) => nome);
       return { caminho, versao, itens: itens.length, mudou, porFazer };
     },
 

@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { ArmazenamentoEmMemoria, montarApp } from "../regras/apoio";
 import { pacote as pacoteDoApp } from "../regras/apoio-da-biblioteca";
 import { abrir, ArquivosEmMemoria, esperada, magia, paginaDeMagia, paginas } from "./apoio";
@@ -84,4 +84,59 @@ test("um termo novo no glossário que contraria um lote pronto impede de juntar"
     { ingles: "Light", portugues: "Claridade", categoria: "magia", tipo: "magia" },
   ]);
   await expect(abrir(arquivos).juntar("manual")).rejects.toThrow("Há o que resolver em lotes prontos: magias-01");
+});
+
+test("uma cópia de cada Pacote fica em uma pasta só, para importar todos de uma vez", async () => {
+  converter("magias-01", luz);
+  await abrir(arquivos).juntar("manual");
+  expect(arquivos.ler("pacotes/manual.json")).toBe(arquivos.ler("manual/pacote.json"));
+});
+
+describe("um livro em vários PDFs", () => {
+  /** Uma magia em cada parte. */
+  const converterParte = (parte: string, chave: string, nome: string) => {
+    const conversao = abrir(arquivos);
+    conversao.guardarTexto(parte, paginas("capa", paginaDeMagia(nome)));
+    arquivos.escrever(`${parte}/esperados.json`, [esperada(chave, nome, 1)]);
+    conversao.dividir(parte);
+    arquivos.escrever(`${parte}/lotes/magias-01.json`, [magia(chave, nome)]);
+  };
+  const concluir = (parte: string) =>
+    expect(abrir(arquivos).concluir(parte, "magias-01")).toMatchObject({ concluido: true });
+
+  beforeEach(() => {
+    converterParte("parte-um", "light", "Luz");
+    converterParte("parte-dois", "glow", "Brilho");
+    concluir("parte-um");
+  });
+
+  test("vira um Pacote só, com o nome do livro e os itens de todas as partes", async () => {
+    concluir("parte-dois");
+    expect(await abrir(arquivos).juntar("obra")).toEqual({
+      caminho: "obra/pacote.json",
+      versao: 1,
+      itens: 2,
+      mudou: true,
+      porFazer: [],
+    });
+    expect(arquivos.json("obra/pacote.json")).toMatchObject({
+      id: "obra",
+      nome: "Obra Partida",
+      livro: "Obra Partida",
+      itens: [{ chave: "light" }, { chave: "glow" }],
+    });
+    expect(arquivos.ler("pacotes/obra.json")).toBe(arquivos.ler("obra/pacote.json"));
+  });
+
+  test("o que falta diz de que parte é", async () => {
+    expect(await abrir(arquivos).juntar("obra")).toMatchObject({
+      itens: 1,
+      porFazer: ["parte-dois/magias-01"],
+    });
+  });
+
+  test("uma parte não vira um Pacote sozinha", async () => {
+    await expect(abrir(arquivos).juntar("parte-um")).rejects.toThrow("juntar obra");
+    expect(arquivos.ler("parte-um/pacote.json")).toBeNull();
+  });
 });

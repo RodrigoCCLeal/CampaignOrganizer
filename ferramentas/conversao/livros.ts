@@ -16,6 +16,14 @@ export interface Livro {
   readonly deslocamento: number;
 }
 
+/** Um livro que está em mais de um PDF. Cada um é convertido à parte, e todos viram um Pacote só. */
+export interface Reuniao extends Pick<Livro, "titulo" | "publicadoEm"> {
+  /** Nomeia o Pacote. Não muda. */
+  readonly id: string;
+  /** Os ids em `livros`, na ordem em que entram. */
+  readonly partes: readonly string[];
+}
+
 /** O id do livro de onde vêm os termos traduzidos. */
 export const LIVRO_DO_GLOSSARIO = "livro-do-jogador";
 
@@ -154,5 +162,14 @@ export const livros: readonly Livro[] = [
     publicadoEm: "2019-01-24",
     idioma: "en",
     deslocamento: 0,
+  },
+];
+
+export const reunioes: readonly Reuniao[] = [
+  {
+    id: "fizban",
+    titulo: "Fizban’s Treasury of Dragons",
+    publicadoEm: FIZBAN.publicadoEm,
+    partes: ["fizban-racas", "fizban-classes", "fizban-talentos", "fizban-magias"],
   },
 ];

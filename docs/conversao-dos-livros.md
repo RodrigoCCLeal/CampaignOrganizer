@@ -27,9 +27,9 @@ O texto dos livros é só para uso pessoal. Tudo o que a ferramenta grava fica e
 5. `proximo <livro>` prepara o primeiro lote que não está pronto e diz que arquivo ler e qual escrever. `lote <livro> <lote>` prepara um escolhido.
 6. Escreva os itens em `<livro>/lotes/<lote>.json`. Pode ser aos poucos: o lote fica "em andamento" e diz o que falta.
 7. `conferir <livro> <lote>` lista tudo o que há a resolver. `concluir` faz o mesmo e, sem nada a resolver, registra o lote como pronto.
-8. `juntar <livro>` grava `<livro>/pacote.json` com os lotes prontos. Antes, confere todos de novo: um termo novo no glossário pode criar suspeitas em um lote que continua "pronto".
+8. `juntar <livro>` grava `<livro>/pacote.json` com os lotes prontos, e uma cópia em `pacotes/<livro>.json`. Antes, confere todos de novo: um termo novo no glossário pode criar suspeitas em um lote que continua "pronto".
 9. `relatorio <livro>` grava `<livro>/relatorio.md`. Confira cada item da amostra com o livro (`imagem <livro> <página>` gera a imagem) e corrija o que achar. Se achar um erro, sorteie outra com `--sorteio 2`.
-10. Importe o Pacote no app, pela tela da Biblioteca.
+10. Importe o Pacote no app, pela tela da Biblioteca. A pasta `pacotes/` tem todos juntos, para escolher vários de uma vez.
 
 Para continuar em outra sessão, rode `situacao <livro>` e depois `proximo <livro>`. Nada depende da sessão anterior: um lote é "pronto" enquanto os itens, o texto das páginas e a lista de esperados dele forem os mesmos de quando foi concluído. Se algo mudar, ele aparece como mudado, volta a ser o próximo e impede `juntar`, até ser concluído de novo.
 
@@ -66,6 +66,7 @@ Em `livros/conversao/`. Os escritos à mão são conferidos: um campo faltando o
 | `<livro>/lotes/<lote>.txt` | ferramenta | O que ler para converter o lote |
 | `<livro>/lotes/<lote>.json` | agente | Os itens |
 | `<livro>/pacote.json`, `relatorio.md`, `paginas/` | ferramenta | O Pacote, o relatório e as imagens |
+| `pacotes/<livro>.json` | ferramenta | Uma cópia de cada Pacote, para importar no app |
 
 Em `esperados.json`:
 
@@ -161,6 +162,7 @@ O catálogo, com data de publicação e deslocamento, está em `ferramentas/conv
 
 - Onde o número impresso falta em muitas páginas, confira a página de cada item na imagem.
 - Em um PDF sem número impresso, o deslocamento é 0 e a página da Referência é a posição no arquivo, a mesma que o leitor de PDF mostra.
+- O Fizban está em quatro PDFs, cada um com os seus lotes, e vira um Pacote só: `juntar fizban`. As partes estão em `reunioes`, em `ferramentas/conversao/livros.ts`. A página da Referência é a do PDF de onde o item vem: raças, de `raça.pdf`; subclasses, de `Classes traduzidas.pdf`; os talentos de dom do dragão cromático, de gema e metálico, de `Talentos Draconatos.pdf`; e o resto, inclusive os "Dom Dracônico", de `Spells e Itens magicos.pdf`.
 - Na tradução automática, o texto é revisado, e por isso não é comparado com o do PDF; só os dados rolados são.
 - A data de publicação decide qual versão de um item vale no app: o livro publicado por último vence.
 
