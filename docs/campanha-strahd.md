@@ -67,7 +67,7 @@ Há cinco ratos: [[encontro-x1-ratos]].`),
 - **Encontros.** Um por luta que o livro prevê. Quantidade variável entra pela média, com os dados nas anotações.
 - **Cartas.** O que depende da leitura das cartas fica sob o título "Cartas", na área.
 
-Para um local que já tem Marcador, mas ainda não tem Mapa (`conferir.mjs` os lista como "ainda sem Mapa"), use `completar`: ele muda o Marcador, ou acrescenta texto a uma Nota, sem trocar o id, e os links que já existem continuam valendo.
+Para um local que já tem Marcador, mas ainda não tem Mapa (`conferir.mjs` os lista como "ainda sem Mapa"), use `completar`: ele muda o Marcador, ou acrescenta texto a uma Nota, sem trocar o id, e os links que já existem continuam valendo. O texto entra no fim: se o alvo termina sob outro título, como "Cartas", comece por `# Veja também`.
 
 Para acrescentar um trecho: escreva as áreas dele em `esperados.mjs`; ponha o recorte e os pontos em `mapas.json`; rode `mapas.py`, `ajustar` e `desenhar`, e olhe as imagens; escreva a parte; gere; e rode `conferir.mjs` e `comparar.mjs`. `gerar.mjs` para se faltar um ponto, sobrar outro ou houver id repetido.
 
