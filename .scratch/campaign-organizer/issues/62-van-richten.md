@@ -52,7 +52,7 @@ Decisões:
 - Necrícor: o livro imprime 3.900 XP para o nível de desafio 7; vale 2.900, da tabela do Guia do Mestre, com nota na ficha.
 - Horror Indizível: os membros são uma tabela, e cada opção de feitiço é uma ação à parte. A imunidade a petrificado vale só para uma das armaduras e fica no traço.
 - Dullahan: as ações míticas são as últimas das lendárias.
-- A descrição de alguns Inimigos, como a dos inquisidores e a do Sacerdote de Osybus, resume a história da ordem. As regras estão inteiras.
+- As descrições dos itens estão inteiras, inclusive a história das ordens dos inquisidores e do Sacerdote de Osybus, as regras comuns das linhagens e das Dádivas Sombrias e o texto geral dos sobreviventes (198 a 200), repetido nos quatro. Ficam de fora só quadros à parte, tabelas de ideias que não são do item, bugigangas e as sugestões de domínio das linhagens.
 - O glossário ganhou 65 termos, e nenhum dos antigos mudou.
 
 Correções: 109 em `correcoes.json`, todas de leitura (letras no lugar de números, nos dados). Nenhuma para o original, porque o livro já é em inglês, e a página de errata do D&D Beyond não traz este livro.
