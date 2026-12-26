@@ -11,8 +11,12 @@ Na raiz do repositório, sem internet:
 | Comando | O que faz |
 | --- | --- |
 | `python livros/campanha-strahd/retratos.py` | Recorta os retratos do PDF em `retratos/`. Só precisa rodar de novo se a lista dele mudar |
+| `python livros/campanha-strahd/mapas.py` | Recorta as imagens dos Mapas do PDF em `mapas/`. Só precisa rodar de novo se um recorte mudar |
+| `python livros/campanha-strahd/mapas.py ajustar <mapa>…` | Põe cada ponto no centro do rótulo impresso mais próximo e mostra os duvidosos. Serve para rótulos em disco claro com aro vermelho |
+| `python livros/campanha-strahd/mapas.py desenhar <pasta> [mapa…]` | Desenha os Marcadores sobre as imagens, para conferir a olho. A pasta fica fora do repositório |
 | `node livros/campanha-strahd/gerar.mjs` | Gera `pronta/Curse of Strahd/`, a pasta que o app abre, e `pronta/Curse of Strahd.zip`, que ele importa |
-| `node livros/campanha-strahd/conferir.mjs` | Importa o `.zip` em um disco em memória, reabre e confere Personagens, Fichas, imagens e links |
+| `node livros/campanha-strahd/conferir.mjs` | Importa o `.zip` em um disco em memória, reabre e confere tudo: Personagens, Fichas, Mapas, Marcadores, Notas, Encontros, imagens, links e a lista de áreas esperadas |
+| `node livros/campanha-strahd/comparar.mjs 33-48 95-125 [marcador…]` | Compara tamanho, números e nomes próprios de cada área, e de cada página impressa, com o texto em inglês. Só aponta suspeitas; com o id de um Marcador, mostra os dois textos |
 
 `gerar.mjs` apaga e refaz `pronta/`. O resultado é sempre igual, byte a byte, para o mesmo conteúdo. Os dois scripts em Node leem o SRD e todos os `livros/conversao/*/pacote.json`: refaça o Pacote antes, se ele mudou.
 
@@ -22,33 +26,52 @@ Na raiz do repositório, sem internet:
 | --- | --- |
 | `npcs/*.mjs` | Os NPCs, por capítulo: de que Inimigo vem a Ficha, o que muda nela, as páginas e as anotações |
 | `retratos.py` | De que página e de que área dela sai cada retrato |
-| `partes/*.mjs` | Mapas, Notas e Encontros. Ainda não existe: é por onde as próximas issues continuam |
-| `auxiliares.mjs` | `npc`, `texto` (a marcação das anotações), `prepararFicha` e o rodapé com as referências |
+| `partes/*.mjs` | Mapas, Notas, Encontros e Marcadores, por capítulo |
+| `mapas.json` | De cada Mapa, a página impressa, o recorte e os pontos dos Marcadores, em pixels da página a 150 dpi |
+| `mapas.py`, `mapas/` | O recorte das imagens dos Mapas e a conferência das posições |
+| `esperados.mjs` | As áreas do livro que precisam de Marcador, escritas a partir dos rótulos e títulos do livro, antes das partes |
+| `auxiliares.mjs` | `npc`, os construtores das partes, `texto` (a marcação das anotações), `prepararFicha` e o rodapé com as referências |
 | `entrada.ts`, `zip.mjs` | O carregamento do código do app e a leitura e escrita do `.zip` |
 
 Na marcação, cada linha é um bloco: `# ` faz um título, `- ` um item de lista, `**…**` negrito e `[[id]]` um link. O app mostra o nome do item no lugar do link, sem flexão: escreva "seis lobos (`[[inimigo:wolf]]`)", e não "seis `[[inimigo:wolf]]`".
 
-## Acrescentar Mapas, Notas e Encontros
+Nas partes, uma linha que começa por `> ` é o que o livro manda ler aos jogadores. Ela sai sob o título "Leia aos jogadores", e o que vem depois ganha "Para o Mestre", se não tiver título próprio.
 
-Crie um arquivo em `partes/`; eles rodam na ordem do nome, depois dos NPCs. Cada um exporta uma função:
+## Mapas, Notas, Encontros e Marcadores
+
+Cada arquivo de `partes/` exporta listas, que só descrevem o conteúdo. `gerar.mjs` junta todas e cria tudo em uma ordem fixa: a ordem dos arquivos não importa, e um texto pode citar o que está em outra parte.
 
 ```js
-export default async ({ regras, comId, imagem, certo, texto }) => {
-  await comId("nota-exemplo", () => regras.acoes.criarNota({ titulo: "Exemplo", texto: texto("Veja [[npc-exemplo]].") }));
+import { area, completar, encontro, mapa, nota, passagem, saida } from "../auxiliares.mjs";
+export default {
+  mapas: [mapa("mapa-exemplo", "Exemplo, térreo")],
+  notas: [nota("nota-exemplo", "Exemplo", { etiquetas: ["Capítulo 5"], p: "96 e 97" }, `Texto.`)],
+  encontros: [encontro("encontro-x1-ratos", "X1. Ratos", { inimigos: { rat: 5 }, npcs: ["npc-inimigo"], aliados: ["npc-amigo"], p: "96" }, `**Quantidade:** 2d4.`)],
+  marcadores: [
+    area("marcador-x1", "X1. Porão", { mapa: "mapa-exemplo", tipo: "perigo", icone: "espadas", p: "96" }, `
+> Um porão escuro.
+Há cinco ratos: [[encontro-x1-ratos]].`),
+    saida("saida-exemplo", "Saída: região", { mapa: "mapa-exemplo", abre: "mapa-barovia" }, `**Escala:** cada quadrado tem 1,5 metro.`),
+  ],
+  completar: [completar("marcador-x", { abre: "mapa-exemplo" }, `Texto a mais, se houver.`)],
 };
 ```
 
-- `comId(id, ação)` faz a ação e dá esse identificador ao que ela criar. Se ela criar mais de uma coisa, passe uma lista na ordem em que o app as cria: `["imagem-do-mapa", "mapa-exemplo"]` para um Mapa. Falha se a conta não bater.
-- `imagem(arquivo, tamanho)` põe um arquivo ao alcance do app e devolve a origem dele. O tamanho, `{ largura, altura }`, só é preciso nos Mapas.
-- `certo(resultado, onde)` interrompe a geração se a ação for recusada.
-- Um link para algo que ainda não foi criado é aceito, mas `conferir.mjs` aponta os que continuarem ausentes no fim.
-- `conferir.mjs` só olha os Personagens. Acrescente a ele a conferência do que a sua parte criar.
+- **Onde vai o texto.** O texto inteiro de uma área fica nas anotações do Marcador dela, para o Mestre ter tudo na barra lateral. O que não é de uma área só (regras, eventos, facções, famílias) é uma Nota. As táticas e as quantidades em dados ficam no Encontro.
+- **Links.** O Marcador liga sozinho o que o texto cita, nesta ordem: o Mapa de `abre`, outros Mapas, Encontros, NPCs, Notas e Inimigos. Itens e magias ficam só no texto.
+- **Tipos, cores e ícones.** Azul: a função do Marcador é levar a outro Mapa (porta, casa, torre ou bandeira). Vermelho: perigo (espadas se há Encontro, alerta para armadilha ou risco). Verde: NPC. Amarelo: tesouro. Roxo: missão. Branco: o resto. Quando mais de um serve, vale o que o Mestre mais precisa ver no Mapa.
+- **Mapas.** Um por andar. As escadas ligam os andares (`passagem`), e a saída volta ao Mapa de fora e diz a escala em metros (`saida`).
+- **Área com mais de um rótulo.** Dê a lista de nomes em `pontos` e uma lista de pontos em `mapas.json`, na mesma ordem. Sai um Marcador em cada um, com o mesmo texto e os ids `marcador-x`, `marcador-x-2`…
+- **Encontros.** Um por luta que o livro prevê. Quantidade variável entra pela média, com os dados nas anotações.
+- **Cartas.** O que depende da leitura das cartas fica sob o título "Cartas", na área.
 
-Confira os nomes e parâmetros das ações em `src/regras/index.ts`.
+Para um local que já tem Marcador, mas ainda não tem Mapa (`conferir.mjs` os lista como "ainda sem Mapa"), use `completar`: ele muda o Marcador sem trocar o id, e os links que já existem continuam valendo.
+
+Para acrescentar um trecho: escreva as áreas dele em `esperados.mjs`; ponha o recorte e os pontos em `mapas.json`; rode `mapas.py`, `ajustar` e `desenhar`, e olhe as imagens; escreva a parte; gere; e rode `conferir.mjs` e `comparar.mjs`. `gerar.mjs` para se faltar um ponto, sobrar outro ou houver id repetido.
 
 ## Identificadores
 
-São escritos à mão e nunca mudam: `npc-<nome>` nos NPCs, `retrato-<nome>` nas imagens e `curse-of-strahd` na Campanha. Os links dependem deles. Para corrigir um nome, mude só o texto do nome.
+São escritos à mão e nunca mudam: `npc-<nome>` nos NPCs, `retrato-<nome>` nas imagens deles e `curse-of-strahd` na Campanha; `mapa-<local>-<andar>`, `nota-<assunto>`, `encontro-<área>-<quem>`, `marcador-<área do livro>`, `passagem-<de onde>-<para onde>` e `saida-<local>`. A imagem de um Mapa é `imagem-<id do Mapa>`. Os links dependem deles. Para corrigir um nome, mude só o texto do nome.
 
 ## Levar uma versão nova para o app
 
