@@ -380,13 +380,13 @@ describe("como é guardado", () => {
     expect(combate().sairam).toMatchObject([{ nome: "Ogro", aviso: expect.stringContaining("Livro dos Monstros") }]);
   });
 
-  test("os arquivos das versões anteriores continuam abrindo, e o novo diz que é da 4", async () => {
+  test("os arquivos das versões anteriores continuam abrindo, e o novo diz que é da 5", async () => {
     comTresGoblins();
     avancar();
     const antes = combate();
     await regras.acoes.salvarPendencias();
     const arquivo = lerArquivo();
-    expect(arquivo.versaoDoFormato).toBe(4);
+    expect(arquivo.versaoDoFormato).toBe(5);
     for (const versaoDoFormato of [1, 2, 3]) {
       disco.colocar(PASTA, ARQUIVO, JSON.stringify({ ...arquivo, versaoDoFormato }));
       await abrir();

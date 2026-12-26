@@ -337,7 +337,7 @@
     border-radius: 4px;
     background: var(--superficie);
     /* A barra dos turnos cobre o alto da área. */
-    scroll-margin: 9rem 0 1rem;
+    scroll-margin: var(--sob-a-barra) 0 1rem;
   }
 
   header,

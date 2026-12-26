@@ -1,10 +1,14 @@
 import {
+  acabaNaRodada,
   acharEntreOsQueSairam,
   acharNaLuta,
   acharNoCombate,
   ARQUIVO_DO_COMBATE,
+  ehDuracao,
+  ehNivelMarcado,
   ehIniciativa,
   estadoDo,
+  LIMITES_DA_DURACAO,
   LIMITES_DA_INICIATIVA,
   participantesDe,
   podeVoltar,
@@ -44,12 +48,16 @@ import {
   descreverEstado,
   escreverEstado,
   excedenteDoDano,
+  marcarCondicao,
+  MAXIMO_DE_EXAUSTAO,
   receberCura,
   receberDano,
+  tirarCondicao,
   type EstadoAtual,
   type EstadoDescrito,
   type MudarEstado,
 } from "./estado-atual";
+import type { Condicao } from "./dnd5e";
 import type { Gravador } from "./gravador";
 import type { ItensCitados } from "./itens-citados";
 import type { ConteudoDoResumo } from "./links";
@@ -134,6 +142,16 @@ export type ResultadoDaSugestao = { readonly ok: true; readonly alvos: readonly 
 export interface AplicacaoNoCombate {
   readonly tipo: "dano" | "cura";
   readonly alvos: readonly ValorNoAlvo[];
+}
+
+/** Uma condição para um ou mais Participantes de uma vez. */
+export interface CondicaoNosAlvos {
+  readonly participantes: readonly string[];
+  readonly condicao: Condicao;
+  /** Quanto dura; `null` se não tem prazo. */
+  readonly rodadas: number | null;
+  /** Só na exaustão. Sem ele, vale o 1º nível ou o que o Participante já tinha. */
+  readonly nivel?: number | null;
 }
 
 /** O que o Combate usa do resto do aplicativo. */
@@ -421,10 +439,7 @@ export class Combates {
         const previsto = this.#prever(quem, (atual, pvMaximos) =>
           (tipo === "dano" ? receberDano : receberCura)(atual, pvMaximos, valor),
         );
-        if (!previsto.ok) {
-          const { codigo, mensagem } = previsto.erro;
-          return falha(codigo, `${nomeNoCombate(participante, estado, this.#fontes)}: ${mensagem}`);
-        }
+        if (!previsto.ok) return this.#dizerDeQuem(participante, estado, previsto);
         const { atual, muda, ficha } = previsto;
         // Um dano conta mesmo sem mudar nada, como em quem já está em 0.
         if (tipo === "dano") sofridos.push({ participante, valor, excedente: excedenteDoDano(atual, valor) });
@@ -435,6 +450,82 @@ export class Combates {
       if (sofridos.length > 0) return { tipo: "dano", alvos: sofridos, ...nasFichas };
       return curados.length > 0 ? { tipo: "cura", alvos: curados, ...nasFichas } : null;
     });
+  }
+
+  /** Em todos de uma vez, ou em nenhum se um deles não puder. */
+  marcarCondicao({ participantes, condicao, rodadas, nivel: pedido = null }: CondicaoNosAlvos): Resultado {
+    const nivel = condicao === "exausto" ? pedido : null;
+    if (!ehDuracao(rodadas)) return duracaoInvalida;
+    if (!ehNivelMarcado(nivel)) return nivelInvalido;
+    return this.#registrar((estado) => {
+      if (participantes.length === 0) return semAlvos;
+      if (new Set(participantes).size < participantes.length) return alvoRepetido;
+      const marcados: string[] = [];
+      const fichas: MudancaNaFicha[] = [];
+      for (const participante of participantes) {
+        const quem = acharNaLuta(estado, participante);
+        if (!quem) return foraDoCombate;
+        const previsto = this.#prever(quem, (atual, pvMaximos) =>
+          marcarCondicao(atual, pvMaximos, condicao, nivel),
+        );
+        if (!previsto.ok) return this.#dizerDeQuem(participante, estado, previsto);
+        const prazo = acabaNaRodada(estado, quem, rodadas);
+        if (previsto.muda || prazo !== (quem.prazos[condicao] ?? null)) marcados.push(participante);
+        if (previsto.ficha) fichas.push(previsto.ficha);
+      }
+      if (marcados.length === 0) return null;
+      return {
+        tipo: "marcar-condicao",
+        participantes: marcados,
+        condicao,
+        rodadas,
+        nivel,
+        ...(fichas.length > 0 ? { fichas } : {}),
+      };
+    });
+  }
+
+  tirarCondicao(participante: string, condicao: Condicao): Resultado {
+    return this.#registrar((estado) => {
+      const quem = acharNaLuta(estado, participante);
+      if (!quem) return foraDoCombate;
+      const previsto = this.#prever(quem, (atual, pvMaximos) => tirarCondicao(atual, pvMaximos, condicao));
+      if (!previsto.ok) return previsto;
+      if (!previsto.muda) return null;
+      const { ficha } = previsto;
+      return { tipo: "tirar-condicao", participante, condicao, ...(ficha ? { fichas: [ficha] } : {}) };
+    });
+  }
+
+  /** `magia` em branco também serve. Se ele já se concentrava em outra, ela acaba. */
+  concentrar(participante: string, magia: string | null): Resultado {
+    return this.#registrar((estado) =>
+      acharNaLuta(estado, participante)
+        ? { tipo: "concentrar", participante, magia: magia?.trim() || null }
+        : foraDoCombate,
+    );
+  }
+
+  /** `teste` é o do lembrete. */
+  manterConcentracao(participante: string, teste: number): Resultado {
+    return this.#registrar((estado) => {
+      const quem = acharNaLuta(estado, participante);
+      if (!quem) return foraDoCombate;
+      if (quem.concentracao?.danos[teste] === undefined) return semTeste;
+      return { tipo: "manter-concentracao", participante, teste };
+    });
+  }
+
+  encerrarConcentracao(participante: string): Resultado {
+    return this.#registrar((estado) => {
+      const quem = acharNaLuta(estado, participante);
+      if (!quem) return foraDoCombate;
+      return quem.concentracao && { tipo: "encerrar-concentracao", participante };
+    });
+  }
+
+  #dizerDeQuem(participante: string, estado: EstadoDoCombate, { erro: { codigo, mensagem } }: Falha): Falha {
+    return falha(codigo, `${nomeNoCombate(participante, estado, this.#fontes)}: ${mensagem}`);
   }
 
   /** O que `mudar` faria no estado dele: o de um exemplar está aqui; o de um Personagem, na Ficha. */
@@ -469,7 +560,7 @@ export class Combates {
   resumo(id: string): ResumoDoParticipante | null {
     const quem = this.#estado && acharNoCombate(this.#estado, id);
     if (!quem) return null;
-    const { nome, detalhe, item, aviso } = descreverParticipante(quem, this.#fontes);
+    const { nome, detalhe, item, aviso } = descreverParticipante(quem, this.#estado!, this.#fontes);
     return {
       id,
       nome,
@@ -694,6 +785,15 @@ const iniciativaInvalida = falha(
   "dados-invalidos",
   `A iniciativa deve ser um número inteiro ${LIMITES_DA_INICIATIVA}.`,
 );
+const duracaoInvalida = falha(
+  "dados-invalidos",
+  `A duração deve ser um número inteiro, ${LIMITES_DA_DURACAO}, ou ficar em branco se não tem prazo.`,
+);
+const nivelInvalido = falha(
+  "dados-invalidos",
+  `O nível de exaustão deve ser um número inteiro de 1 a ${MAXIMO_DE_EXAUSTAO}.`,
+);
+const semTeste = falha("item-nao-encontrado", "Este teste de concentração não está mais à espera.");
 const posicaoInvalida = falha("dados-invalidos", "Esta posição não existe na ordem do Combate.");
 const nadaADesfazer = falha("dados-invalidos", "Não há o que desfazer: o Combate está no começo.");
 const primeiroTurno = falha("dados-invalidos", "Não há um turno antes deste para voltar.");

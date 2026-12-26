@@ -4,11 +4,14 @@
   import { obterBarra } from "./barra.svelte";
   import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
   import CampoDeIniciativa from "./CampoDeIniciativa.svelte";
+  import CondicoesDoParticipante from "./CondicoesDoParticipante.svelte";
+  import CondicoesNoCombate, { esquecerCondicoes } from "./CondicoesNoCombate.svelte";
   import DanoNoCombate, { esquecerDano } from "./DanoNoCombate.svelte";
   import EncerrarCombate from "./EncerrarCombate.svelte";
   import { escreverPv } from "./escrever-pv";
   import { recomecarTela } from "./foco";
   import Icone from "./Icone.svelte";
+  import LembretesDoCombate from "./LembretesDoCombate.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import Reforcos, { esquecerReforcos } from "./Reforcos.svelte";
@@ -23,12 +26,15 @@
   /** Uma recusa ou o que não voltou ao desfazer. */
   let erro = $state("");
   let encerramento: EncerrarCombate;
-  type Painel = "dano" | "reforcos";
+  type Painel = "dano" | "condicoes" | "reforcos";
   const botoes: Partial<Record<Painel, HTMLButtonElement>> = {};
   const navegacao = obterNavegacao();
   /** Um por vez, para a lista continuar por perto. */
   const painel = navegacao.lembrar<{ aberto: Painel | null }>("painel-do-combate", { aberto: null });
   let lista: HTMLOListElement;
+  /** Da barra dos turnos, que cresce com os lembretes e cobre o alto da área. */
+  let altura = $state(0);
+  let barraDosTurnos: HTMLElement;
 
   const idDoAtual = $derived(combate.atual);
   const atual = $derived(combate.participantes.find(({ id }) => id === combate.atual));
@@ -38,7 +44,11 @@
   $effect(() => {
     // Só ao mudar o turno: o resto do Combate muda com o Mestre em outro ponto da lista.
     if (idDoAtual === null) return;
-    lista.querySelector('[aria-current="step"]')?.scrollIntoView({ block: "nearest" });
+    // A medida só se atualiza sozinha depois, e a troca de turno pode ter trazido lembretes.
+    altura = barraDosTurnos.offsetHeight;
+    void tick().then(() => {
+      lista?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: "nearest" });
+    });
   });
 
   onMount(() => {
@@ -97,6 +107,7 @@
   async function aoEncerrar(): Promise<void> {
     painel.aberto = null;
     esquecerDano(navegacao);
+    esquecerCondicoes(navegacao);
     esquecerReforcos(navegacao);
     esquecerParticipantes(barra);
     await tick();
@@ -104,7 +115,7 @@
   }
 </script>
 
-<div class="tela">
+<div class="tela" style:--sob-a-barra={`${altura + 16}px`}>
   <header>
     <h1>Combate{combate.nome === null ? "" : `: ${combate.nome}`}</h1>
     <button
@@ -118,62 +129,75 @@
     <button type="button" onclick={() => encerramento.abrir()}>Encerrar Combate</button>
   </header>
 
-  <div class="turno">
-    <p role="status">
-      {#if atual}
-        <strong>Rodada {combate.rodada}</strong>
-        <span>Turno de {atual.nome}</span>
-      {:else}
-        <strong>Iniciativas</strong>
-        <span>
-          {semIniciativa.length === 0
-            ? "Todas definidas."
-            : `${semIniciativa.length === 1 ? "Falta 1" : `Faltam ${semIniciativa.length}`}. Quem ficar sem iniciativa age por último.`}
-        </span>
+  <div class="barra" bind:this={barraDosTurnos} bind:offsetHeight={altura}>
+    <div class="turno">
+      <p role="status" class={{ "no-turno": atual }}>
+        {#if atual}
+          <strong>Rodada {combate.rodada}</strong>
+          <span>Turno de {atual.nome}</span>
+        {:else}
+          <strong>Iniciativas</strong>
+          <span>
+            {semIniciativa.length === 0
+              ? "Todas definidas."
+              : `${semIniciativa.length === 1 ? "Falta 1" : `Faltam ${semIniciativa.length}`}. Quem ficar sem iniciativa age por último.`}
+          </span>
+        {/if}
+      </p>
+      {#if faltamAoMestre}
+        <button type="button" onclick={() => fazer(() => acoes.rolarIniciativas())}>
+          Rolar as que faltam, menos PCs
+        </button>
       {/if}
-    </p>
-    {#if faltamAoMestre}
-      <button type="button" onclick={() => fazer(() => acoes.rolarIniciativas())}>
-        Rolar as que faltam, menos PCs
-      </button>
-    {/if}
-    <button
-      type="button"
-      class="desfazer"
-      title={combate.ultimaAcao}
-      aria-disabled={combate.ultimaAcao === null}
-      onclick={desfazer}
-    >
-      Desfazer
-      {#if combate.ultimaAcao !== null}<small>{combate.ultimaAcao}</small>{/if}
-    </button>
-    <button
-      type="button"
-      aria-expanded={painel.aberto === "dano"}
-      bind:this={botoes.dano}
-      onclick={() => alternarPainel("dano")}
-    >
-      Dano ou cura
-    </button>
-    {#if atual}
       <button
         type="button"
-        aria-disabled={!combate.podeVoltar}
-        onclick={() => combate.podeVoltar && fazer(() => acoes.voltarTurno())}
+        class="desfazer"
+        title={combate.ultimaAcao}
+        aria-disabled={combate.ultimaAcao === null}
+        onclick={desfazer}
       >
-        Turno anterior
+        Desfazer
+        {#if combate.ultimaAcao !== null}<small>{combate.ultimaAcao}</small>{/if}
       </button>
-    {/if}
-    <button type="button" class="principal" onclick={avancar}>
-      {atual ? "Próximo turno" : "Começar a 1ª rodada"}
-    </button>
+      <button
+        type="button"
+        aria-expanded={painel.aberto === "condicoes"}
+        bind:this={botoes.condicoes}
+        onclick={() => alternarPainel("condicoes")}
+      >
+        Condições
+      </button>
+      <button
+        type="button"
+        aria-expanded={painel.aberto === "dano"}
+        bind:this={botoes.dano}
+        onclick={() => alternarPainel("dano")}
+      >
+        Dano ou cura
+      </button>
+      {#if atual}
+        <button
+          type="button"
+          aria-disabled={!combate.podeVoltar}
+          onclick={() => combate.podeVoltar && fazer(() => acoes.voltarTurno())}
+        >
+          Turno anterior
+        </button>
+      {/if}
+      <button type="button" class="principal" onclick={avancar}>
+        {atual ? "Próximo turno" : "Começar a 1ª rodada"}
+      </button>
+    </div>
+    <LembretesDoCombate lembretes={combate.lembretes} {fazer} />
   </div>
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
   {#if painel.aberto === "dano"}<DanoNoCombate {combate} aoFechar={fecharPainel} />{/if}
+  {#if painel.aberto === "condicoes"}<CondicoesNoCombate {combate} aoFechar={fecharPainel} />{/if}
   {#if painel.aberto === "reforcos"}<Reforcos {combate} aoFechar={fecharPainel} />{/if}
 
   <ol aria-label="Ordem dos turnos" bind:this={lista}>
-    {#each combate.participantes as { id, nome, detalhe, iniciativa, empatado, estado, aviso }, posicao (id)}
+    {#each combate.participantes as participante, posicao (participante.id)}
+      {const { id, nome, detalhe, iniciativa, empatado, estado, aviso } = $derived(participante)}
       <li aria-current={id === combate.atual ? "step" : undefined}>
         <button type="button" class="nome" onclick={() => mostrar(id)}>
           {nome}
@@ -219,6 +243,9 @@
             <Icone nome="fechar" />
           </button>
         </div>
+        {#if participante.condicoes.length > 0 || participante.concentracao}
+          <CondicoesDoParticipante {participante} {fazer} />
+        {/if}
         {#if empatado}<p>Empate na iniciativa: use as setas para decidir quem age antes.</p>{/if}
         {#if aviso}<p>{aviso}</p>{/if}
       </li>
@@ -277,7 +304,8 @@
   }
 
   /* Com a barra lateral aberta em 1024 px, os botões ainda cabem ao lado. */
-  h1 {
+  h1,
+  .no-turno.no-turno {
     flex-basis: 8rem;
   }
 
@@ -289,7 +317,7 @@
   }
 
   /* Sempre à mão, mesmo no fim de uma lista longa. */
-  .turno {
+  .barra {
     position: sticky;
     top: -0.5rem;
     z-index: 1;
@@ -333,8 +361,7 @@
     border: 1px solid var(--divisoria);
     border-left-width: 4px;
     border-radius: 4px;
-    /* A barra dos turnos cobre o alto da área, e pode ter duas linhas. */
-    scroll-margin: 8rem 0 1rem;
+    scroll-margin: var(--sob-a-barra) 0 1rem;
   }
 
   [aria-current="step"] {

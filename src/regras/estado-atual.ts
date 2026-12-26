@@ -175,6 +175,29 @@ export function receberDano<Estado extends EstadoAtual>(
   return mudarEstado(estado, pvMaximos, { ...temporarios, pvAtuais: Math.max(0, pvAtuais - resto) });
 }
 
+/** Quem já a tem continua com ela. `nivel` é o da exaustão; sem ele, vale o 1º ou o que já tinha. */
+export function marcarCondicao<Estado extends EstadoAtual>(
+  estado: Estado,
+  pvMaximos: number | null,
+  condicao: Condicao,
+  nivel: number | null,
+): EstadoMudado<Estado> {
+  const { condicoes: marcadas } = descreverEstado(estado, pvMaximos);
+  return mudarEstado(estado, pvMaximos, {
+    condicoes: marcadas.includes(condicao) ? marcadas : [...marcadas, condicao],
+    ...(nivel === null ? {} : { exaustao: nivel }),
+  });
+}
+
+export function tirarCondicao<Estado extends EstadoAtual>(
+  estado: Estado,
+  pvMaximos: number | null,
+  condicao: Condicao,
+): EstadoMudado<Estado> {
+  const { condicoes: marcadas } = descreverEstado(estado, pvMaximos);
+  return mudarEstado(estado, pvMaximos, { condicoes: marcadas.filter((outra) => outra !== condicao) });
+}
+
 /** O que sobra do dano depois de os PV, temporários e atuais, chegarem a 0. */
 export function excedenteDoDano({ pvAtuais, pvTemporarios }: EstadoDescrito, dano: number): number {
   return Math.max(0, dano - pvTemporarios - (pvAtuais ?? 0));

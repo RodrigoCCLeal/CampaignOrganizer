@@ -39,6 +39,7 @@ import {
 import {
   Combates,
   type AplicacaoNoCombate,
+  type CondicaoNosAlvos,
   type NovoCombate,
   type PedidoNoCombate,
   type PreparoDoCombate,
@@ -54,7 +55,7 @@ import type { EscolhasDaSubida, ResultadoDaPreviaDaSubida } from "./subida-de-ni
 import type { MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
-import type { Atributo, TipoDeDano } from "./dnd5e";
+import type { Atributo, Condicao, TipoDeDano } from "./dnd5e";
 import type { MudancaDaFichaCompleta } from "./ficha-completa";
 import {
   metodosDeAtributos,
@@ -144,6 +145,7 @@ export type { ParcelaDeDano } from "./dano";
 export type {
   AlvoDoPedido,
   AplicacaoNoCombate,
+  CondicaoNosAlvos,
   InimigoParaOCombate,
   NovoCombate,
   NpcParaOCombate,
@@ -155,7 +157,13 @@ export type {
   ValorSugerido,
 } from "./combates";
 export type { ValorNoAlvo } from "./combate";
-export type { CombateDescrito, ParticipanteDescrito, ResumoDoParticipante } from "./descricao-do-combate";
+export type { LembreteDoCombate } from "./lembretes-do-combate";
+export type {
+  CombateDescrito,
+  CondicaoNoCombate,
+  ParticipanteDescrito,
+  ResumoDoParticipante,
+} from "./descricao-do-combate";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
@@ -541,6 +549,20 @@ export interface Acoes {
    * cada um; antes, mostre `consultas.sugestaoNoCombate`. Em um Personagem, muda a própria Ficha.
    */
   aplicarNoCombate(aplicacao: AplicacaoNoCombate): Resultado;
+  /**
+   * Marca uma condição em um ou mais Participantes; em um Personagem, na própria Ficha. Em quem já a
+   * tem, troca o prazo. Ao acabar, ela continua marcada, com um lembrete em `consultas.combate`.
+   */
+  marcarCondicaoNoCombate(condicao: CondicaoNosAlvos): Resultado;
+  tirarCondicaoNoCombate(participante: string, condicao: Condicao): Resultado;
+  /**
+   * Marca quem se concentra em uma magia, com o nome dela se o Mestre quiser. A anterior, se havia,
+   * acaba. Os testes e o fim dela vêm em `lembretes`, em `consultas.combate`.
+   */
+  concentrarNoCombate(participante: string, magia: string | null): Resultado;
+  /** Resolve um teste sem perder a concentração. `teste` é o do lembrete. */
+  manterConcentracao(participante: string, teste: number): Resultado;
+  encerrarConcentracao(participante: string): Resultado;
   /**
    * Tira a última ação do Combate, uma por vez, até o início dele. O que ela mudou em uma Ficha
    * também volta, menos o que mudou de novo desde então: isso fica como está, e o `aviso` diz.
@@ -997,6 +1019,11 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       avancarTurno: () => combates.avancar(),
       voltarTurno: () => combates.voltar(),
       aplicarNoCombate: (aplicacao) => combates.aplicar(aplicacao),
+      marcarCondicaoNoCombate: (condicao) => combates.marcarCondicao(condicao),
+      tirarCondicaoNoCombate: (participante, condicao) => combates.tirarCondicao(participante, condicao),
+      concentrarNoCombate: (participante, magia) => combates.concentrar(participante, magia),
+      manterConcentracao: (participante, teste) => combates.manterConcentracao(participante, teste),
+      encerrarConcentracao: (participante) => combates.encerrarConcentracao(participante),
       desfazerNoCombate: () => combates.desfazer(),
       encerrarCombate: (xp) => combates.encerrar(xp),
       excluir: (id) => lixeira.excluir(id),

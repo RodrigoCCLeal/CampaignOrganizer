@@ -25,6 +25,8 @@ import {
 
 /** A `chave` da rolagem de iniciativa, a mesma na Ficha completa. */
 export const INICIATIVA = "iniciativa";
+/** Também a mesma na Ficha completa. */
+export const SALVAGUARDA_DE_CONSTITUICAO = "salvaguarda:con";
 
 /** Onde um Inimigo tem características. Faz parte da chave das rolagens delas. */
 export type LugarDaCaracteristica = "tracos" | "acoes" | "acoesBonus" | "reacoes" | "acoesLendarias";

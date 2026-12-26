@@ -99,7 +99,7 @@ export function descreverXpDoCombate(
   const aliados: AliadoNoXp[] = [];
   const foraDaConta: ForaDaConta[] = [];
   for (const quem of todosDoCombate(combate)) {
-    const { id, nome, tipo, estado, aviso } = descreverParticipante(quem, fontes);
+    const { id, nome, tipo, estado, aviso } = descreverParticipante(quem, combate, fontes);
     const { dados, motivo } = avaliar(quem, fontes);
     const saiu = combate.sairam.includes(quem);
     if (aviso !== null) foraDaConta.push({ id, nome, motivo: aviso });

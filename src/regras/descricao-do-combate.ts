@@ -1,6 +1,7 @@
 import {
   acharNoCombate,
   podeVoltar,
+  rodadasQueFaltam,
   type AcaoDoCombate,
   type Combate,
   type EstadoDoCombate,
@@ -8,7 +9,11 @@ import {
   type ParticipanteNaLuta,
   type ValorNoAlvo,
 } from "./combate";
+import type { Concentracao } from "./concentracao";
+import { condicoes, type Condicao } from "./dnd5e";
+import { maiuscula } from "./escrita";
 import { descreverEstado, type EstadoDescrito } from "./estado-atual";
+import { lembretesDe, type LembreteDoCombate } from "./lembretes-do-combate";
 import type { AvisoDoLink, ConteudoDoResumo } from "./links";
 import { nomeDoTipoDePersonagem, type Personagem } from "./personagem";
 
@@ -34,8 +39,22 @@ export interface ParticipanteDescrito {
   readonly empatado: boolean;
   /** `null` se o Personagem não existe mais. */
   readonly estado: EstadoDescrito | null;
+  /** As que ele tem agora, também as marcadas direto na Ficha. O texto está em `consultas.condicoes`. */
+  readonly condicoes: readonly CondicaoNoCombate[];
+  /** `null` se não se concentra em nada. `magia` é `null` se o Mestre não disse qual. */
+  readonly concentracao: Pick<Concentracao, "magia"> | null;
   /** Por que não dá para consultá-lo: foi excluído ou não está na Biblioteca deste computador. */
   readonly aviso: string | null;
+}
+
+export interface CondicaoNoCombate {
+  readonly condicao: Condicao;
+  /** Como "Cego" ou "Exausto, nível 2". */
+  readonly nome: string;
+  /** Quanto falta, como "2 rodadas"; `null` se não tem prazo. */
+  readonly prazo: string | null;
+  /** Se o prazo passou. Ela continua marcada até o Mestre a tirar. */
+  readonly acabou: boolean;
 }
 
 /** Pronto para a tela. */
@@ -54,6 +73,8 @@ export interface CombateDescrito {
   readonly participantes: readonly ParticipanteDescrito[];
   /** Quem deixou a luta, na ordem em que saiu. */
   readonly sairam: readonly ParticipanteDescrito[];
+  /** O que o Mestre precisa resolver. Nada espera por isso. */
+  readonly lembretes: readonly LembreteDoCombate[];
 }
 
 /** Quem ele é e o que pode fazer, para a barra lateral. */
@@ -72,19 +93,21 @@ export function descreverCombate(
 ): CombateDescrito {
   const { rodada, atual, participantes, sairam } = estado;
   const ultima = acoes.at(-1);
+  const naLuta = participantes.map((quem) => ({
+    ...descreverParticipante(quem, estado, fontes),
+    empatado:
+      quem.iniciativa !== null &&
+      participantes.some((outro) => outro !== quem && outro.iniciativa === quem.iniciativa),
+  }));
   return {
     nome,
     rodada,
     atual,
     podeVoltar: podeVoltar(estado),
     ultimaAcao: ultima ? descreverAcao(ultima, (id) => nomeNoCombate(id, estado, fontes)) : null,
-    participantes: participantes.map((quem) => ({
-      ...descreverParticipante(quem, fontes),
-      empatado:
-        quem.iniciativa !== null &&
-        participantes.some((outro) => outro !== quem && outro.iniciativa === quem.iniciativa),
-    })),
-    sairam: sairam.map((quem) => ({ ...descreverParticipante(quem, fontes), empatado: false })),
+    participantes: naLuta,
+    sairam: sairam.map((quem) => ({ ...descreverParticipante(quem, estado, fontes), empatado: false })),
+    lembretes: naLuta.flatMap((quem, lugar) => lembretesDe(quem, participantes[lugar]!.concentracao)),
   };
 }
 
@@ -101,6 +124,14 @@ const descricoes: {
   mover: ({ participante }, nomeDe) => `lugar de ${nomeDe(participante)} na ordem`,
   dano: ({ alvos }, nomeDe) => descreverAlvos("dano", alvos, nomeDe),
   cura: ({ alvos }, nomeDe) => descreverAlvos("cura", alvos, nomeDe),
+  "tirar-condicao": ({ participante, condicao }, nomeDe) =>
+    `fim de ${condicoes[condicao]} em ${nomeDe(participante)}`,
+  "marcar-condicao": ({ participantes, condicao }, nomeDe) =>
+    `${condicoes[condicao]} em ${participantes.length === 1 ? nomeDe(participantes[0]!) : `${participantes.length} Participantes`}`,
+  concentrar: ({ participante, magia }, nomeDe) =>
+    `concentração de ${nomeDe(participante)}${magia === null ? "" : ` em ${magia}`}`,
+  "manter-concentracao": ({ participante }, nomeDe) => `teste de concentração de ${nomeDe(participante)}`,
+  "encerrar-concentracao": ({ participante }, nomeDe) => `fim da concentração de ${nomeDe(participante)}`,
   entrar: ({ quem }, nomeDe) =>
     `entrada de ${quem.length === 1 ? nomeDe(quem[0]!.participante.id) : `${quem.length} Participantes`}`,
   sair: ({ participante }, nomeDe) => `saída de ${nomeDe(participante)}`,
@@ -125,20 +156,29 @@ export function nomeNoCombate(id: string, estado: EstadoDoCombate, fontes: Fonte
 }
 
 export function descreverParticipante(
-  { participante, iniciativa, estado }: ParticipanteNaLuta,
+  quem: ParticipanteNaLuta,
+  combate: EstadoDoCombate,
   fontes: FontesDaDescricaoDoCombate,
 ): Omit<ParticipanteDescrito, "empatado"> {
+  const { participante, iniciativa, estado } = quem;
   const { id } = participante;
+  const doExemplar = participante.tipo === "inimigo" && estado;
+  const atual = doExemplar ? descreverEstado(doExemplar, participante.pvMaximos) : fontes.estadoDaFicha(id);
+  const comum = {
+    id,
+    iniciativa,
+    estado: atual,
+    condicoes: descreverCondicoes(atual, quem, combate),
+    concentracao: quem.concentracao && { magia: quem.concentracao.magia },
+  };
   if (participante.tipo === "inimigo") {
-    const { tipo, nome, inimigo, pvMaximos } = participante;
+    const { tipo, nome, inimigo } = participante;
     return {
-      id,
+      ...comum,
       tipo,
       nome,
       detalhe: "Inimigo",
       item: inimigo,
-      iniciativa,
-      estado: estado && descreverEstado(estado, pvMaximos),
       aviso: fontes.avisoDoLink(inimigo)?.mensagem ?? null,
     };
   }
@@ -146,13 +186,37 @@ export function descreverParticipante(
   const { tipo, nome } = fontes.personagem(id) ?? participante;
   const aliado = tipo === "npc" && participante.aliado;
   return {
-    id,
+    ...comum,
     tipo,
     nome,
     detalhe: nomeDoTipoDePersonagem(tipo) + (aliado ? ", aliado" : ""),
     item: id,
-    iniciativa,
-    estado: fontes.estadoDaFicha(id),
     aviso: fontes.avisoDoLink(id)?.mensagem ?? null,
   };
+}
+
+function descreverCondicoes(
+  estado: EstadoDescrito | null,
+  quem: ParticipanteNaLuta,
+  combate: EstadoDoCombate,
+): readonly CondicaoNoCombate[] {
+  return (estado?.condicoes ?? []).map((condicao) => ({
+    condicao,
+    nome: maiuscula(condicoes[condicao]) + (condicao === "exausto" ? `, nível ${estado?.exaustao}` : ""),
+    ...descreverPrazo(quem, condicao, combate),
+  }));
+}
+
+function descreverPrazo(
+  quem: ParticipanteNaLuta,
+  condicao: Condicao,
+  combate: EstadoDoCombate,
+): Pick<CondicaoNoCombate, "prazo" | "acabou"> {
+  const rodada = quem.prazos[condicao];
+  if (rodada === undefined) return { prazo: null, acabou: false };
+  const faltam = rodadasQueFaltam(combate, quem, rodada);
+  if (faltam === null) return { prazo: "acabou", acabou: true };
+  if (faltam > 0) return { prazo: faltam === 1 ? "1 rodada" : `${faltam} rodadas`, acabou: false };
+  const noTurno = combate.atual === quem.participante.id;
+  return { prazo: `acaba no fim ${noTurno ? "deste turno" : "desta rodada"}`, acabou: false };
 }

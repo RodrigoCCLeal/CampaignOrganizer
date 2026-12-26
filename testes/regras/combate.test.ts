@@ -692,7 +692,7 @@ describe("como é guardado", () => {
     const antes = combate();
     const [aria, goblin] = [idDoParticipante("Aria"), idDoParticipante("Goblin")];
     expect(lerArquivo()).toMatchObject({
-      versaoDoFormato: 4,
+      versaoDoFormato: 5,
       combate: {
         nome: null,
         inicio: [
