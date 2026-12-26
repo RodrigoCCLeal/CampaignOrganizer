@@ -4,6 +4,25 @@ A campanha pronta para usar é gerada por um script, com o código real das regr
 
 O Pacote `maldicao-de-strahd`, com os Inimigos e itens próprios do livro, é outra coisa: sai do processo de [Conversão dos livros](conversao-dos-livros.md).
 
+## Usar no app
+
+1. Em Biblioteca, com "Importar Pacote…", importe os cinco Pacotes de que ela precisa. Cada um é o `pacote.json` da pasta indicada, em `livros/conversao/`:
+
+   | Pacote | Pasta | O que a campanha usa dele |
+   | --- | --- | --- |
+   | Curse of Strahd | `maldicao-de-strahd` | Inimigos e itens próprios do livro |
+   | Manual dos Monstros | `manual-dos-monstros` | A maior parte dos Inimigos |
+   | Van Richten’s Guide to Ravenloft | `guia-de-van-richten` | O homem-corvo, na versão mais recente |
+   | Livro do Jogador | `livro-do-jogador` | Magias e equipamentos citados nos textos |
+   | Guia do Mestre | `guia-do-mestre` | Itens mágicos citados nos textos |
+
+2. Em Início, com "Importar Campanha…", escolha `livros/campanha-strahd/pronta/Curse of Strahd.zip` e uma pasta vazia.
+3. Cadastre os PCs em Personagens, com classe e nível: a dificuldade dos Encontros depende deles. O andamento da mesa vai em Notas e nas anotações dos Marcadores.
+
+A ordem entre 1 e 2 não importa. Se faltar um Pacote, o app diz qual ao importar, e o que vem dele aparece como "ausente", com o nome do Pacote, até você o importar. Um Inimigo ausente fica fora da dificuldade e do Combate. Os outros Pacotes não são necessários e não atrapalham.
+
+Não abra a pasta `pronta/Curse of Strahd` para jogar: `gerar.mjs` a apaga.
+
 ## Comandos
 
 Na raiz do repositório, sem internet:
@@ -15,7 +34,7 @@ Na raiz do repositório, sem internet:
 | `python livros/campanha-strahd/mapas.py ajustar <mapa>…` | Põe cada ponto no centro do rótulo impresso mais próximo e mostra os duvidosos. Serve para rótulos em disco claro com aro vermelho |
 | `python livros/campanha-strahd/mapas.py desenhar <pasta> [mapa…]` | Desenha os Marcadores sobre as imagens, para conferir a olho. A pasta fica fora do repositório |
 | `node livros/campanha-strahd/gerar.mjs` | Gera `pronta/Curse of Strahd/`, a pasta que o app abre, e `pronta/Curse of Strahd.zip`, que ele importa |
-| `node livros/campanha-strahd/conferir.mjs` | Importa o `.zip` em um disco em memória, reabre e confere tudo: Personagens, Fichas, Mapas, Marcadores, Notas, Encontros, imagens, links, a lista de áreas esperadas e as ligações entre Mapas, nos dois sentidos |
+| `node livros/campanha-strahd/conferir.mjs` | Importa o `.zip` em um disco em memória, reabre e confere tudo: Personagens, Fichas, Mapas, Marcadores, Notas, Encontros, imagens, links, a lista de áreas esperadas e as ligações entre Mapas, nos dois sentidos. Também confere que os Pacotes declarados no `.zip` bastam e que nenhum sobra |
 | `node livros/campanha-strahd/comparar.mjs 33-48 95-125 [marcador…]` | Compara tamanho, números e nomes próprios de cada área, e de cada página impressa, com o texto em inglês. Só aponta suspeitas; com o id de um Marcador, mostra os dois textos |
 
 `gerar.mjs` apaga e refaz `pronta/`. O resultado é sempre igual, byte a byte, para o mesmo conteúdo. Os dois scripts em Node leem o SRD e todos os `livros/conversao/*/pacote.json`: refaça o Pacote antes, se ele mudou.
