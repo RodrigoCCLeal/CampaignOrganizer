@@ -116,10 +116,12 @@ import {
   type ModoDaRolagem,
   type OpcoesDaRolagem,
   type ResultadoDaRolagem,
+  type Rolagem,
   type ResultadoDoPreparo,
   type RolagemAchada,
 } from "./rolagens";
 import { sistemas, type Sistema } from "./sistemas";
+import { resultadoDoTeste, type ResultadoDoTeste } from "./testes-contra-a-morte";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
 import type { ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
@@ -143,6 +145,7 @@ export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
 export type { Atributo, Condicao, Descanso, TipoDeDano } from "./dnd5e";
 export type { ParcelaDeDano } from "./dano";
 export type {
+  AlvoDaAplicacao,
   AlvoDoPedido,
   AplicacaoNoCombate,
   CondicaoNosAlvos,
@@ -161,9 +164,12 @@ export type { LembreteDoCombate } from "./lembretes-do-combate";
 export type {
   CombateDescrito,
   CondicaoNoCombate,
+  LendariasNoCombate,
+  MorteDescrita,
   ParticipanteDescrito,
   ResumoDoParticipante,
 } from "./descricao-do-combate";
+export type { ResultadoDoTeste } from "./testes-contra-a-morte";
 export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
@@ -546,7 +552,8 @@ export interface Acoes {
   voltarTurno(): Resultado;
   /**
    * Causa dano ou cura a um ou mais Participantes de uma vez, com o valor que o Mestre confirmou para
-   * cada um; antes, mostre `consultas.sugestaoNoCombate`. Em um Personagem, muda a própria Ficha.
+   * cada um; antes, mostre `consultas.sugestaoNoCombate`. `critico` conta em quem já tem
+   * 0 PV. Em um Personagem, muda a própria Ficha.
    */
   aplicarNoCombate(aplicacao: AplicacaoNoCombate): Resultado;
   /**
@@ -563,6 +570,28 @@ export interface Acoes {
   /** Resolve um teste sem perder a concentração. `teste` é o do lembrete. */
   manterConcentracao(participante: string, teste: number): Resultado;
   encerrarConcentracao(participante: string): Resultado;
+  /**
+   * Só para lembrar: usar de novo não é impedido. A reação volta sozinha no começo do próximo turno
+   * dele; com `false`, antes.
+   */
+  marcarReacao(participante: string, usada: boolean): Resultado;
+  /**
+   * `usadas` é o total, com o custo de cada uma; pode passar do limite. Elas voltam sozinhas no começo
+   * do próximo turno dele.
+   */
+  marcarAcoesLendarias(participante: string, usadas: number): Resultado;
+  /**
+   * O que deu o dado de quem está com 0 PV, como em `consultas.testeContraAMorte`. Os testes que
+   * faltam vêm em `lembretes`, em `consultas.combate`.
+   */
+  registrarTesteContraAMorte(participante: string, resultado: ResultadoDoTeste): Resultado;
+  /**
+   * Um PC já os faz. Nas regras de 2014, um NPC morre com 0 PV, e o Mestre pode tratar um importante
+   * como PC, até o fim do Combate.
+   */
+  usarTestesContraAMorte(participante: string): Resultado;
+  /** Sem o dado, como em um teste de Medicina. Ele para de fazer testes até sofrer dano. */
+  estabilizarNoCombate(participante: string): Resultado;
   /**
    * Tira a última ação do Combate, uma por vez, até o início dele. O que ela mudou em uma Ficha
    * também volta, menos o que mudou de novo desde então: isso fica como está, e o `aviso` diz.
@@ -722,6 +751,8 @@ export interface Consultas {
    * vulnerabilidade; uma defesa que só vale às vezes não é descontada, e vem em `avisos`.
    */
   sugestaoNoCombate(pedido: PedidoNoCombate): ResultadoDaSugestao;
+  /** O que registrar, em `acoes.registrarTesteContraAMorte`, com o que deu a rolagem do lembrete. */
+  testeContraAMorte(rolagem: Rolagem): ResultadoDoTeste;
   /** Os danos que um Participante tem para rolar, com `acoes.rolar`. */
   danosNoCombate(participante: string): readonly DanoParaRolar[];
   /**
@@ -1024,6 +1055,12 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       concentrarNoCombate: (participante, magia) => combates.concentrar(participante, magia),
       manterConcentracao: (participante, teste) => combates.manterConcentracao(participante, teste),
       encerrarConcentracao: (participante) => combates.encerrarConcentracao(participante),
+      marcarReacao: (participante, usada) => combates.marcarReacao(participante, usada),
+      marcarAcoesLendarias: (participante, usadas) => combates.marcarAcoesLendarias(participante, usadas),
+      registrarTesteContraAMorte: (participante, resultado) =>
+        combates.registrarTesteContraAMorte(participante, resultado),
+      usarTestesContraAMorte: (participante) => combates.usarTestesContraAMorte(participante),
+      estabilizarNoCombate: (participante) => combates.estabilizar(participante),
       desfazerNoCombate: () => combates.desfazer(),
       encerrarCombate: (xp) => combates.encerrar(xp),
       excluir: (id) => lixeira.excluir(id),
@@ -1091,6 +1128,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       },
       combate: () => combates.descrever(),
       sugestaoNoCombate: (pedido) => combates.sugerir(pedido),
+      testeContraAMorte: resultadoDoTeste,
       danosNoCombate: (participante) => combates.danos(participante),
       resumoNoCombate: (participante) => combates.resumo(participante),
       xpDoCombate: (ajustes) => combates.xp(ajustes),

@@ -386,7 +386,7 @@ describe("aplicar", () => {
     aplicar("cura", { Aria: 3, Goblin: 0, Ogro: 4 });
     await regras.acoes.salvarPendencias();
     const { versaoDoFormato, combate } = lerArquivo();
-    expect(versaoDoFormato).toBe(5);
+    expect(versaoDoFormato).toBe(6);
     const goblin = idNoCombate("Goblin");
     expect(combate.acoes).toEqual([
       {

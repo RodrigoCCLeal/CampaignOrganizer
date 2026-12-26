@@ -466,7 +466,7 @@ describe("o arquivo", () => {
     regras.acoes.tirarDoCombate(idNoCombate("Goblin"));
     await regras.acoes.salvarPendencias();
     const arquivo = lerArquivo();
-    expect(arquivo.versaoDoFormato).toBe(5);
+    expect(arquivo.versaoDoFormato).toBe(6);
     expect(await abrirCom({ ...arquivo, versaoDoFormato: 4 })).toEqual(feito);
     expect(combate()).toMatchObject({ rodada: 1, atual: mago, lembretes: [], ultimaAcao: "saída de Goblin" });
     expect(participante("Mago")).toMatchObject({ estado: { pvAtuais: 36 }, condicoes: [], concentracao: null });

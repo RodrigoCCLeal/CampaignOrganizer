@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import type { CombateDescrito, Resultado, ResultadoDeDesfazer } from "../regras";
+  import type { CombateDescrito, ParticipanteDescrito, Resultado, ResultadoDeDesfazer } from "../regras";
   import { obterBarra } from "./barra.svelte";
   import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
   import CampoDeIniciativa from "./CampoDeIniciativa.svelte";
@@ -76,6 +76,9 @@
     const destino = foco?.isConnected ? foco : document.querySelector("main");
     if (destino instanceof HTMLElement) destino.focus({ preventScroll: true });
   }
+
+  const temEtiquetas = ({ condicoes, concentracao, lendarias, morte }: ParticipanteDescrito) =>
+    condicoes.length > 0 || concentracao !== null || lendarias !== null || morte !== null;
 
   function desfazer(): void {
     if (combate.ultimaAcao !== null) void fazer(() => acoes.desfazerNoCombate());
@@ -197,13 +200,23 @@
 
   <ol aria-label="Ordem dos turnos" bind:this={lista}>
     {#each combate.participantes as participante, posicao (participante.id)}
-      {const { id, nome, detalhe, iniciativa, empatado, estado, aviso } = $derived(participante)}
+      {const { id, nome, detalhe, iniciativa, empatado, estado, reacaoUsada, aviso } = $derived(participante)}
       <li aria-current={id === combate.atual ? "step" : undefined}>
         <button type="button" class="nome" onclick={() => mostrar(id)}>
           {nome}
           <small>{detalhe}</small>
         </button>
         <span class="pv">{estado ? escreverPv(estado) : "PV —"}</span>
+        <button
+          type="button"
+          class={{ reacao: true, usada: reacaoUsada }}
+          aria-pressed={reacaoUsada}
+          aria-label={`Reação de ${nome} usada`}
+          title={reacaoUsada ? "Reação usada: volta no começo do turno" : "Marcar a reação como usada"}
+          onclick={() => fazer(() => acoes.marcarReacao(id, !reacaoUsada))}
+        >
+          Reação
+        </button>
         <div class="iniciativa">
           <CampoDeIniciativa {id} {nome} valor={iniciativa} />
           <BotaoDeRolagem
@@ -243,7 +256,7 @@
             <Icone nome="fechar" />
           </button>
         </div>
-        {#if participante.condicoes.length > 0 || participante.concentracao}
+        {#if temEtiquetas(participante)}
           <CondicoesDoParticipante {participante} {fazer} />
         {/if}
         {#if empatado}<p>Empate na iniciativa: use as setas para decidir quem age antes.</p>{/if}
@@ -278,7 +291,7 @@
   {/if}
 </div>
 
-<EncerrarCombate bind:this={encerramento} {aoEncerrar} />
+<EncerrarCombate bind:this={encerramento} {combate} {aoEncerrar} />
 
 <style>
   .tela {
@@ -395,6 +408,17 @@
 
   .pv {
     min-width: 6rem;
+  }
+
+  .reacao {
+    padding: 0.125rem 0.5rem;
+    font-size: 0.9375rem;
+  }
+
+  .usada {
+    border-style: dashed;
+    color: var(--texto-discreto);
+    text-decoration: line-through;
   }
 
   .iniciativa,

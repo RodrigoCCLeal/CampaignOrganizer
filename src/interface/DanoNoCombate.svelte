@@ -12,11 +12,16 @@
     origem: string | null;
   }
 
+  interface Alvo {
+    metade: boolean;
+    critico: boolean;
+  }
+
   interface EmPreparo {
     efeito: "dano" | "cura";
     parcelas: Parcela[];
-    /** Pelo id do Participante: os escolhidos, e se recebem só a metade. */
-    alvos: Record<string, { metade: boolean }>;
+    /** Pelo id do Participante: os escolhidos, se recebem só a metade e se foi acerto crítico. */
+    alvos: Record<string, Alvo>;
     /** O que o Mestre pôs no lugar do sugerido; `null` com o campo em branco. */
     corrigidos: Record<string, number | null>;
   }
@@ -39,7 +44,7 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { CombateDescrito, DanoParaRolar, Resultado } from "../regras";
+  import type { CombateDescrito, DanoParaRolar, MorteDescrita, Resultado } from "../regras";
   import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
   import { escreverPv } from "./escrever-pv";
   import Icone from "./Icone.svelte";
@@ -67,9 +72,9 @@
     ehDano && atual ? ler((consultas) => consultas.danosNoCombate(atual.id)) : [],
   );
   const escolhidos = $derived(
-    combate.participantes.flatMap(({ id }) => {
+    combate.participantes.flatMap(({ id, morte }) => {
       const alvo = preparo.alvos[id];
-      return alvo ? [{ participante: id, metade: alvo.metade }] : [];
+      return alvo ? [{ participante: id, metade: alvo.metade, critico: alvo.critico && fazTestes(morte) }] : [];
     }),
   );
   const sugestao = $derived.by(() => {
@@ -91,6 +96,9 @@
     secao.scrollIntoView({ block: "nearest" });
     secao.querySelector<HTMLElement>('input[type="number"]')?.focus({ preventScroll: true });
   });
+
+  /** Só neles o acerto crítico muda algo: são duas falhas. */
+  const fazTestes = (morte: MorteDescrita | null) => morte?.situacao === "caido" || morte?.situacao === "estavel";
 
   /** Uma correção vale para o dano em que foi feita, não para outro. */
   function mudou(): void {
@@ -129,14 +137,14 @@
   }
 
   function escolher(id: string, escolhido: boolean): void {
-    if (escolhido) preparo.alvos[id] = { metade: false };
+    if (escolhido) preparo.alvos[id] = { metade: false, critico: false };
     else delete preparo.alvos[id];
     delete preparo.corrigidos[id];
     erro = "";
   }
 
-  function mudarMetade(id: string, metade: boolean): void {
-    preparo.alvos[id] = { metade };
+  function mudarMetade(id: string, alvo: Alvo, metade: boolean): void {
+    alvo.metade = metade;
     delete preparo.corrigidos[id];
     erro = "";
   }
@@ -149,7 +157,11 @@
     if (!pronto) return;
     const resultado: Resultado = acoes.aplicarNoCombate({
       tipo: preparo.efeito,
-      alvos: escolhidos.map(({ participante }) => ({ participante, valor: valorDe(participante) ?? Number.NaN })),
+      alvos: escolhidos.map(({ participante, critico }) => ({
+        participante,
+        valor: valorDe(participante) ?? Number.NaN,
+        critico: ehDano && critico,
+      })),
     });
     if (!resultado.ok) {
       erro = resultado.erro.mensagem;
@@ -268,7 +280,7 @@
     </div>
 
     <ul aria-label="Alvos">
-      {#each combate.participantes as { id, nome, estado } (id)}
+      {#each combate.participantes as { id, nome, estado, morte } (id)}
         {const alvo = $derived(preparo.alvos[id])}
         {const sugerido = $derived(sugeridos.get(id))}
         <li class={{ escolhido: alvo }}>
@@ -287,10 +299,16 @@
                 type="checkbox"
                 aria-label={`Metade para ${nome}`}
                 checked={alvo.metade}
-                onchange={({ currentTarget }) => mudarMetade(id, currentTarget.checked)}
+                onchange={({ currentTarget }) => mudarMetade(id, alvo, currentTarget.checked)}
               />
               Metade
             </label>
+            {#if ehDano && fazTestes(morte)}
+              <label class="metade">
+                <input type="checkbox" aria-label={`Acerto crítico em ${nome}`} bind:checked={alvo.critico} />
+                Crítico
+              </label>
+            {/if}
           {/if}
           {#if sugerido}
             <label class="final">

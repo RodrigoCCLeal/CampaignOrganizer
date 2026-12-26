@@ -42,6 +42,7 @@ import { chavesDe, comObservacao, semRepetir } from "./escrita";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
 import { LIMITE_DE_SINTONIZACAO } from "./inventario";
 import type { PvDigitado } from "./pv-digitados";
+import { SALVAGUARDA_CONTRA_A_MORTE } from "./rolagens-do-inimigo";
 import { idNaBiblioteca } from "./tipos-da-biblioteca";
 
 /** Uma parte de um valor e de onde ela vem. A soma das parcelas é sempre o valor. */
@@ -99,6 +100,8 @@ export interface ValoresDaFicha {
   /** Com a armadura e o escudo que ele usa. */
   readonly ca: ValorDaFicha;
   readonly iniciativa: ValorDaFicha;
+  /** Sem o modificador de um atributo: só o que vale em toda salvaguarda. É só para rolar. */
+  readonly testeContraAMorte: ValorDaFicha;
   /** Quantos itens mágicos podem estar sintonizados. */
   readonly limiteDeSintonizacao: number;
   /** Um por modo que o Personagem tem. O de caminhada vem sempre, e é o primeiro. */
@@ -143,7 +146,10 @@ export interface ListaDaFicha {
 }
 
 export const todasAsPericias = chavesDe(pericias).map((pericia) => `pericia:${pericia}`);
-const todasAsSalvaguardas = chavesDe(atributos).map((atributo) => `salvaguarda:${atributo}`);
+const todasAsSalvaguardas = [
+  ...chavesDe(atributos).map((atributo) => `salvaguarda:${atributo}`),
+  SALVAGUARDA_CONTRA_A_MORTE,
+];
 const todosOsDeslocamentos = chavesDe(deslocamentos).map((modo) => `deslocamento:${modo}`);
 /** As chaves dos que um Efeito pode mudar por si, sem contar os que dependem deles. */
 export const todosOsValores: readonly string[] = [
@@ -411,6 +417,13 @@ export function calcularFicha(
       comSinal,
       [modificadorDe("des"), ...somarBonus(({ em }) => em === "iniciativa")],
       ressalvasDe("iniciativa"),
+    ),
+    testeContraAMorte: somar(
+      SALVAGUARDA_CONTRA_A_MORTE,
+      "Teste contra a morte",
+      comSinal,
+      somarBonus((bonus) => bonus.em === "salvaguarda" && bonus.atributo === "todas"),
+      ressalvasDe(SALVAGUARDA_CONTRA_A_MORTE),
     ),
     limiteDeSintonizacao: somarBonus(({ em }) => em === "sintonizacao").reduce(
       (limite, { valor }) => limite + (valor ?? 0),

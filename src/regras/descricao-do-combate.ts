@@ -1,7 +1,9 @@
 import {
   acharNoCombate,
+  gastoDe,
   podeVoltar,
   rodadasQueFaltam,
+  testesDe,
   type AcaoDoCombate,
   type Combate,
   type EstadoDoCombate,
@@ -13,9 +15,13 @@ import type { Concentracao } from "./concentracao";
 import { condicoes, type Condicao } from "./dnd5e";
 import { maiuscula } from "./escrita";
 import { descreverEstado, type EstadoDescrito } from "./estado-atual";
+import type { DadosDeInimigo } from "./inimigo";
 import { lembretesDe, type LembreteDoCombate } from "./lembretes-do-combate";
 import type { AvisoDoLink, ConteudoDoResumo } from "./links";
-import { nomeDoTipoDePersonagem, type Personagem } from "./personagem";
+import { fichaSimplesEmUso, nomeDoTipoDePersonagem, type Personagem } from "./personagem";
+import { SALVAGUARDA_CONTRA_A_MORTE } from "./rolagens-do-inimigo";
+import { escreverTestes, testesQueFaltam, type TestesContraAMorte } from "./testes-contra-a-morte";
+import type { ItemGuardado } from "./tipos-da-biblioteca";
 
 /** O que descrever um Combate usa do resto do aplicativo. */
 export interface FontesDaDescricaoDoCombate {
@@ -23,6 +29,8 @@ export interface FontesDaDescricaoDoCombate {
   /** O da Ficha em uso; `null` se o Personagem não existir. */
   estadoDaFicha(id: string): EstadoDescrito | null;
   avisoDoLink(id: string): AvisoDoLink | null;
+  /** Os dados de um item da Biblioteca. */
+  conteudo(id: string): ItemGuardado | null;
 }
 
 export interface ParticipanteDescrito {
@@ -43,8 +51,33 @@ export interface ParticipanteDescrito {
   readonly condicoes: readonly CondicaoNoCombate[];
   /** `null` se não se concentra em nada. `magia` é `null` se o Mestre não disse qual. */
   readonly concentracao: Pick<Concentracao, "magia"> | null;
+  /** Volta sozinha no começo do próximo turno dele. */
+  readonly reacaoUsada: boolean;
+  /** `null` se não tem nenhuma ou se o Inimigo não está na Biblioteca. */
+  readonly lendarias: LendariasNoCombate | null;
+  /** Só de um Personagem com 0 PV; `null` nos outros. */
+  readonly morte: MorteDescrita | null;
   /** Por que não dá para consultá-lo: foi excluído ou não está na Biblioteca deste computador. */
   readonly aviso: string | null;
+}
+
+export interface LendariasNoCombate {
+  /** Quantas pode usar até o começo do próximo turno dele, quando voltam. */
+  readonly quantidade: number;
+  /** Pode passar da quantidade: o Mestre é quem sabe. */
+  readonly usadas: number;
+  readonly opcoes: readonly { readonly nome: string; readonly custo: number }[];
+}
+
+export interface MorteDescrita extends Pick<TestesContraAMorte, "sucessos" | "falhas"> {
+  /** "sem-testes" é a de um NPC, até `acoes.usarTestesContraAMorte`. */
+  readonly situacao: TestesContraAMorte["situacao"] | "sem-testes";
+  /** Como "Caído: 1 sucesso, 2 falhas" ou "Estável"; vazio sem testes. */
+  readonly texto: string;
+  /** Quantos testes já deviam ter sido feitos. */
+  readonly faltam: number;
+  /** Para `acoes.rolar`. */
+  readonly rolagem: { readonly de: string; readonly chave: string };
 }
 
 export interface CondicaoNoCombate {
@@ -132,6 +165,12 @@ const descricoes: {
     `concentração de ${nomeDe(participante)}${magia === null ? "" : ` em ${magia}`}`,
   "manter-concentracao": ({ participante }, nomeDe) => `teste de concentração de ${nomeDe(participante)}`,
   "encerrar-concentracao": ({ participante }, nomeDe) => `fim da concentração de ${nomeDe(participante)}`,
+  "teste-contra-a-morte": ({ participante }, nomeDe) => `teste contra a morte de ${nomeDe(participante)}`,
+  reacao: ({ participante, usada }, nomeDe) => `reação ${usada ? "de" : "de volta para"} ${nomeDe(participante)}`,
+  lendarias: ({ participante, usadas }, nomeDe) =>
+    `ações lendárias de ${nomeDe(participante)}: ${usadas} ${usadas === 1 ? "usada" : "usadas"}`,
+  "usar-testes-contra-a-morte": ({ participante }, nomeDe) => `testes contra a morte para ${nomeDe(participante)}`,
+  estabilizar: ({ participante }, nomeDe) => `${nomeDe(participante)} estável`,
   entrar: ({ quem }, nomeDe) =>
     `entrada de ${quem.length === 1 ? nomeDe(quem[0]!.participante.id) : `${quem.length} Participantes`}`,
   sair: ({ participante }, nomeDe) => `saída de ${nomeDe(participante)}`,
@@ -170,6 +209,9 @@ export function descreverParticipante(
     estado: atual,
     condicoes: descreverCondicoes(atual, quem, combate),
     concentracao: quem.concentracao && { magia: quem.concentracao.magia },
+    reacaoUsada: gastoDe(quem, quem.reacao) > 0,
+    lendarias: descreverLendarias(quem, fontes),
+    morte: descreverMorte(atual, quem, combate),
   };
   if (participante.tipo === "inimigo") {
     const { tipo, nome, inimigo } = participante;
@@ -192,6 +234,50 @@ export function descreverParticipante(
     detalhe: nomeDoTipoDePersonagem(tipo) + (aliado ? ", aliado" : ""),
     item: id,
     aviso: fontes.avisoDoLink(id)?.mensagem ?? null,
+  };
+}
+
+function descreverLendarias(
+  quem: ParticipanteNaLuta,
+  fontes: FontesDaDescricaoDoCombate,
+): LendariasNoCombate | null {
+  const acoes = dadosDe(quem.participante, fontes)?.acoesLendarias;
+  if (!acoes) return null;
+  const { quantidade, opcoes } = acoes;
+  return {
+    quantidade,
+    usadas: gastoDe(quem, quem.lendarias),
+    opcoes: opcoes.map(({ nome, custo }) => ({ nome, custo })),
+  };
+}
+
+/** Os do Inimigo ou os da Ficha simples; `null` com uma Ficha completa ou se ele não existe mais. */
+function dadosDe(participante: Participante, fontes: FontesDaDescricaoDoCombate): DadosDeInimigo | null {
+  if (participante.tipo === "inimigo") {
+    const conteudo = fontes.conteudo(participante.inimigo);
+    return conteudo?.tipo === "inimigo" ? conteudo.dados : null;
+  }
+  const personagem = fontes.personagem(participante.id);
+  return (personagem && fichaSimplesEmUso(personagem)?.dados) ?? null;
+}
+
+function descreverMorte(
+  estado: EstadoDescrito | null,
+  quem: ParticipanteNaLuta,
+  combate: EstadoDoCombate,
+): MorteDescrita | null {
+  if (quem.participante.tipo === "inimigo" || estado?.pvAtuais !== 0) return null;
+  const rolagem = { de: quem.participante.id, chave: SALVAGUARDA_CONTRA_A_MORTE };
+  if (!quem.fazTestes) return { situacao: "sem-testes", sucessos: 0, falhas: 0, texto: "", faltam: 0, rolagem };
+  const testes = testesDe(combate, quem);
+  const { situacao, sucessos, falhas } = testes;
+  return {
+    situacao,
+    sucessos,
+    falhas,
+    texto: escreverTestes(testes),
+    faltam: testesQueFaltam(testes, quem.turnos),
+    rolagem,
   };
 }
 

@@ -31,6 +31,16 @@ import { chavesDe } from "./escrita";
 import { interpretar, serializar, type Lido } from "./formato";
 import { ehItemCitado, type ItemCitado } from "./itens-citados";
 import type { TipoDeFicha } from "./personagem";
+import {
+  aoCair,
+  aoMorrer,
+  estabilizar,
+  resultadosDoTeste,
+  sofrerCom0Pv,
+  testar,
+  type ResultadoDoTeste,
+  type TestesContraAMorte,
+} from "./testes-contra-a-morte";
 
 /**
  * A luta como é guardada: quem começou nela e, na ordem, o que o Mestre fez desde então. Tudo o
@@ -103,6 +113,16 @@ type AcaoNaLuta =
   /** Passou no teste, ou não precisa dele. `teste` é o lugar entre os que estavam à espera, a partir de 0. */
   | { readonly tipo: "manter-concentracao"; readonly participante: string; readonly teste: number }
   | { readonly tipo: "encerrar-concentracao"; readonly participante: string }
+  /** O que deu o dado de um Personagem com 0 PV. Quem volta com 1 PV está também em `fichas`. */
+  | { readonly tipo: "teste-contra-a-morte"; readonly participante: string; readonly resultado: ResultadoDoTeste }
+  /** `false` a devolve antes da hora. */
+  | { readonly tipo: "reacao"; readonly participante: string; readonly usada: boolean }
+  /** O total já usado, contando o custo de cada uma. */
+  | { readonly tipo: "lendarias"; readonly participante: string; readonly usadas: number }
+  /** Um NPC passa a fazer testes contra a morte como um PC. */
+  | { readonly tipo: "usar-testes-contra-a-morte"; readonly participante: string }
+  /** Sem o dado, como em um teste de Medicina. */
+  | { readonly tipo: "estabilizar"; readonly participante: string }
   /** Reforços, um ou mais de uma vez. */
   | { readonly tipo: "entrar"; readonly quem: readonly QuemEntrou[] }
   /** Fugiu, rendeu-se ou não luta mais por outro motivo. Se era o turno dele, passa ao próximo. */
@@ -121,6 +141,10 @@ export interface ValorNoAlvo {
 export interface DanoSofrido extends ValorNoAlvo {
   /** Quanto ainda sobrou dele com os PV em 0; o `valor` inteiro em quem já estava assim. */
   readonly excedente: number;
+  /** De um acerto crítico, que em quem está com 0 PV são duas falhas; ausente se não foi. */
+  readonly critico?: boolean;
+  /** De um Personagem, se o `excedente` chegou aos PV máximos que ele tinha: morre na hora. Ausente se não. */
+  readonly fatal?: boolean;
 }
 
 export interface CondicaoMarcada {
@@ -159,6 +183,16 @@ export interface ParticipanteNaLuta {
   readonly estado: EstadoAtual | null;
   /** A última rodada em que ele terminou um turno; 0 se nenhuma. */
   readonly agiuAte: number;
+  /** Quantos turnos ele já começou. Volta atrás com "Turno anterior". */
+  readonly turnos: number;
+  /** `null` se não a usou. O que já voltou não sai daqui: veja `gastoDe`. */
+  readonly reacao: GastoAteOTurno | null;
+  /** As ações lendárias, também por `gastoDe`; `null` se não usou nenhuma. */
+  readonly lendarias: GastoAteOTurno | null;
+  /** Se com 0 PV ele faz testes contra a morte: um PC, ou o NPC que o Mestre escolher. */
+  readonly fazTestes: boolean;
+  /** Só vale enquanto ele tiver 0 PV; `null` se não caiu neste Combate. */
+  readonly morte: TestesContraAMorte | null;
   /**
    * De cada condição com prazo, a rodada em que ela acaba: no fim do turno dele ou, se ele não tiver
    * um, no da rodada. Em um Personagem, a condição pode ter sido tirada direto na Ficha.
@@ -168,13 +202,27 @@ export interface ParticipanteNaLuta {
   readonly concentracao: Concentracao | null;
 }
 
+/** O que volta no começo do próximo turno dele. */
+export interface GastoAteOTurno {
+  readonly quanto: number;
+  /** Os `turnos` dele ao gastar. */
+  readonly turnos: number;
+}
+
+/** Quanto ainda está gasto. Com "Turno anterior", volta a estar o que estava. */
+export function gastoDe({ turnos }: ParticipanteNaLuta, gasto: GastoAteOTurno | null): number {
+  return gasto && gasto.turnos >= turnos ? gasto.quanto : 0;
+}
+
 export type Prazos = Readonly<Partial<Record<Condicao, number>>>;
 
 const MAXIMO_DE_RODADAS = 999;
+const MAXIMO_DE_LENDARIAS = 99;
 const MINIMO_DA_INICIATIVA = -99;
 const MAXIMO_DA_INICIATIVA = 999;
 const nivelMarcado = ouNada(inteiro(1, MAXIMO_DE_EXAUSTAO));
 const duracao = inteiro(1, MAXIMO_DE_RODADAS);
+const lendariasUsadas = inteiro(0, MAXIMO_DE_LENDARIAS);
 const iniciativa = inteiro(MINIMO_DA_INICIATIVA, MAXIMO_DA_INICIATIVA);
 
 export function ehIniciativa(valor: number | null): boolean {
@@ -190,6 +238,11 @@ export function ehNivelMarcado(nivel: number | null): boolean {
   return problemasDe(nivelMarcado, nivel).length === 0;
 }
 
+export function ehUsoDeLendarias(usadas: number): boolean {
+  return problemasDe(lendariasUsadas, usadas).length === 0;
+}
+
+export const LIMITES_DAS_LENDARIAS = `de 0 a ${MAXIMO_DE_LENDARIAS}`;
 export const LIMITES_DA_DURACAO = `de 1 a ${MAXIMO_DE_RODADAS} rodadas`;
 export const LIMITES_DA_INICIATIVA = `de −${-MINIMO_DA_INICIATIVA} a ${MAXIMO_DA_INICIATIVA}`;
 
@@ -236,22 +289,33 @@ const tiposDeAcao: TiposDeAcao = {
   },
   dano: {
     campos: {
-      alvos: comCondicao(lista(objeto({ ...valorNoAlvo, excedente: inteiro(0) }), { minimo: 1 }), naoRepete),
+      alvos: comCondicao(
+        lista(objeto({ ...valorNoAlvo, excedente: inteiro(0) }, { critico: logico, fatal: logico }), { minimo: 1 }),
+        naoRepete,
+      ),
     },
     aplicar: (estado, { alvos, fichas = [] }) =>
       alvos.reduce(
-        (outro, { participante, valor, excedente }) =>
+        (outro, { participante, valor, excedente, critico = false, fatal = false }) =>
           mudarUm(outro, participante, (quem) => {
             const naFicha = fichas.find(({ personagem }) => personagem === participante);
             const caiu = excedente > 0 || (quem.estado ?? naFicha?.depois)?.pvAtuais === 0;
-            return { ...quem, concentracao: quem.concentracao && sofrerDano(quem.concentracao, valor, caiu) };
+            return {
+              ...quem,
+              morte: morteAposDano(outro, quem, { excedente, critico, fatal }, naFicha?.depois.pvAtuais),
+              concentracao: quem.concentracao && sofrerDano(quem.concentracao, valor, caiu),
+            };
           }),
         mudarExemplares(estado, alvos, receberDano),
       ),
   },
   cura: {
     campos: { alvos: comCondicao(lista(objeto(valorNoAlvo), { minimo: 1 }), naoRepete) },
-    aplicar: (estado, { alvos }) => mudarExemplares(estado, alvos, receberCura),
+    aplicar: (estado, { alvos }) =>
+      alvos.reduce(
+        (outro, { participante }) => mudarUm(outro, participante, (quem) => ({ ...quem, morte: null })),
+        mudarExemplares(estado, alvos, receberCura),
+      ),
   },
   "tirar-condicao": {
     campos: { participante: texto, condicao: umaChaveDe(condicoes) },
@@ -302,6 +366,34 @@ const tiposDeAcao: TiposDeAcao = {
     aplicar: (estado, { participante }) =>
       mudarUm(estado, participante, (quem) => ({ ...quem, concentracao: null })),
   },
+  "teste-contra-a-morte": {
+    campos: { participante: texto, resultado: umDe(resultadosDoTeste) },
+    aplicar: (estado, { participante, resultado }) =>
+      mudarUm(estado, participante, (quem) => ({
+        ...quem,
+        morte: resultado === "volta" ? null : testar(testesDe(estado, quem), resultado, quem.turnos),
+      })),
+  },
+  reacao: {
+    campos: { participante: texto, usada: logico },
+    aplicar: (estado, { participante, usada }) =>
+      mudarUm(estado, participante, (quem) => ({ ...quem, reacao: usada ? { quanto: 1, turnos: quem.turnos } : null })),
+  },
+  lendarias: {
+    campos: { participante: texto, usadas: lendariasUsadas },
+    aplicar: (estado, { participante, usadas }) =>
+      mudarUm(estado, participante, (quem) => ({ ...quem, lendarias: { quanto: usadas, turnos: quem.turnos } })),
+  },
+  "usar-testes-contra-a-morte": {
+    campos: { participante: texto },
+    aplicar: (estado, { participante }) =>
+      mudarUm(estado, participante, (quem) => ({ ...quem, fazTestes: true, morte: null })),
+  },
+  estabilizar: {
+    campos: { participante: texto },
+    aplicar: (estado, { participante }) =>
+      mudarUm(estado, participante, (quem) => ({ ...quem, morte: estabilizar(quem.turnos) })),
+  },
   entrar: {
     campos: {
       quem: lista(objeto({ participante: regraDoParticipante, iniciativa: ouNada(iniciativa) }), { minimo: 1 }),
@@ -323,7 +415,7 @@ const tiposDeAcao: TiposDeAcao = {
       return {
         ...turno,
         participantes: turno.participantes.filter((outro) => outro !== quem),
-        sairam: [...estado.sairam, quem],
+        sairam: [...turno.sairam, quem],
       };
     },
   },
@@ -364,6 +456,11 @@ function aoEntrar(participante: Participante, iniciativa: number | null): Partic
     iniciativa,
     estado: participante.tipo === "inimigo" ? estadoInicial : null,
     agiuAte: 0,
+    turnos: 0,
+    reacao: null,
+    lendarias: null,
+    fazTestes: participante.tipo === "pc",
+    morte: null,
     prazos: {},
     concentracao: null,
   };
@@ -407,6 +504,25 @@ function mudarUm(
     ...estado,
     participantes: estado.participantes.map((quem) => (quem.participante.id === id ? mudar(quem) : quem)),
   };
+}
+
+/** Os que já fez ou, se os PV mudaram direto na Ficha, os de quem acaba de cair: falta só o deste turno. */
+export function testesDe({ atual }: EstadoDoCombate, { participante, turnos, morte }: ParticipanteNaLuta) {
+  return morte ?? aoCair(participante.id === atual ? turnos - 1 : turnos);
+}
+
+/** `pvAtuais` é com quantos a Ficha ficou, se eles mudaram: em quem já estava com 0, não mudam. */
+function morteAposDano(
+  estado: EstadoDoCombate,
+  quem: ParticipanteNaLuta,
+  { excedente, critico, fatal }: Required<Pick<DanoSofrido, "excedente" | "critico" | "fatal">>,
+  pvAtuais: number | null | undefined,
+): TestesContraAMorte | null {
+  if (!quem.fazTestes) return null;
+  if (fatal) return aoMorrer(quem.turnos);
+  if (pvAtuais !== undefined) return pvAtuais === 0 ? aoCair(quem.turnos) : null;
+  // Os PV temporários podem absorver tudo.
+  return excedente > 0 ? sofrerCom0Pv(testesDe(estado, quem), critico, quem.turnos) : quem.morte;
 }
 
 /** Só um exemplar de Inimigo: o que muda em um Personagem está em `fichas`. */
@@ -492,20 +608,39 @@ function andar(estado: EstadoDoCombate, passo: 1 | -1): EstadoDoCombate {
   const total = participantes.length;
   const onde = participantes.findIndex(({ participante }) => participante.id === atual);
   if (total === 0 || (passo === -1 && !podeVoltar(estado))) return estado;
-  if (onde === -1) return { ...estado, rodada: 1, atual: participantes[0]!.participante.id };
+  // Antes do primeiro turno, avançar começa o do primeiro da 1ª rodada.
   const seguinte = onde + passo;
-  const mudanca = seguinte < 0 ? -1 : seguinte === total ? 1 : 0;
+  const mudanca = onde === -1 || seguinte === total ? 1 : seguinte < 0 ? -1 : 0;
   const nova = rodada + mudanca;
   const quemAge = participantes[(seguinte + total) % total]!;
   return {
     ...estado,
     participantes: participantes.map((quem, lugar) => {
-      if (passo === 1) return lugar === onde ? { ...quem, agiuAte: rodada } : quem;
-      // De volta ao turno dele, que assim ainda não terminou.
-      return quem === quemAge ? { ...quem, agiuAte: Math.min(quem.agiuAte, nova - 1) } : quem;
+      const agia = lugar === onde;
+      const age = quem === quemAge;
+      if (passo === 1) {
+        return { ...quem, agiuAte: agia ? rodada : quem.agiuAte, turnos: quem.turnos + (age ? 1 : 0) };
+      }
+      return {
+        ...quem,
+        // De volta ao turno dele, que assim ainda não terminou.
+        agiuAte: age ? Math.min(quem.agiuAte, nova - 1) : quem.agiuAte,
+        // Quem perdeu a vez, porque mudou de lugar ou acabou de entrar, só agora começa o dele.
+        turnos: quem.turnos - (agia ? 1 : 0) + (age && quem.agiuAte < nova ? 1 : 0),
+      };
     }),
+    // Fora da luta, cada rodada vale por um turno, mas os testes contra a morte ficam com o Mestre.
+    sairam: mudanca === 0 ? estado.sairam : estado.sairam.map((quem) => passarForaDaLuta(quem, mudanca)),
     rodada: nova,
     atual: quemAge.participante.id,
+  };
+}
+
+function passarForaDaLuta({ turnos, morte, ...quem }: ParticipanteNaLuta, rodadas: 1 | -1): ParticipanteNaLuta {
+  return {
+    ...quem,
+    turnos: turnos + rodadas,
+    morte: morte && { ...morte, testadoAte: morte.testadoAte + rodadas },
   };
 }
 
@@ -517,9 +652,10 @@ export function podeVoltar({ participantes, rodada, atual }: EstadoDoCombate): b
 export const ARQUIVO_DO_COMBATE = "combate.json";
 /**
  * Na 1, as ações não tinham `fichas`; na 2, não havia dano nem cura; na 3, ninguém entrava nem saía;
- * na 4, não havia condições nem concentração. Nada nelas precisa mudar.
+ * na 4, não havia condições nem concentração; na 5, testes contra a morte, reações, ações lendárias
+ * nem acerto crítico. Nada nelas precisa mudar.
  */
-const VERSAO_DO_FORMATO = 5;
+const VERSAO_DO_FORMATO = 6;
 
 /** O que há no arquivo, que só existe depois do primeiro Combate. */
 export interface CombateGuardado {

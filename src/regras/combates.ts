@@ -7,13 +7,17 @@ import {
   ehDuracao,
   ehNivelMarcado,
   ehIniciativa,
+  ehUsoDeLendarias,
   estadoDo,
+  gastoDe,
   LIMITES_DA_DURACAO,
   LIMITES_DA_INICIATIVA,
+  LIMITES_DAS_LENDARIAS,
   participantesDe,
   podeVoltar,
   semCombate,
   serializarCombate,
+  testesDe,
   todosDoCombate,
   type AcaoDoCombate,
   type Combate,
@@ -67,6 +71,7 @@ import type { Pasta, Portas } from "./portas";
 import { falha, itemNaoEncontrado, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
 import { rolar, type DanoParaRolar, type RolagemAchada } from "./rolagens";
 import { danosDoInimigo, INICIATIVA, rolagensGerais } from "./rolagens-do-inimigo";
+import { mataNaHora, type ResultadoDoTeste } from "./testes-contra-a-morte";
 import { simplificar } from "./texto";
 import { xpNegativo } from "./xp";
 import {
@@ -141,7 +146,12 @@ export type ResultadoDaSugestao = { readonly ok: true; readonly alvos: readonly 
 /** O que o Mestre confirmou para cada um. */
 export interface AplicacaoNoCombate {
   readonly tipo: "dano" | "cura";
-  readonly alvos: readonly ValorNoAlvo[];
+  readonly alvos: readonly AlvoDaAplicacao[];
+}
+
+export interface AlvoDaAplicacao extends ValorNoAlvo {
+  /** Se o dano é de um acerto crítico. Só importa em quem já está com 0 PV. */
+  readonly critico?: boolean;
 }
 
 /** Uma condição para um ou mais Participantes de uma vez. */
@@ -382,15 +392,40 @@ export class Combates {
     for (const { participante, metade = false } of pedido.alvos) {
       const quem = acharNaLuta(estado, participante);
       if (!quem) return foraDoCombate;
+      const conta =
+        pedido.tipo === "dano"
+          ? this.#calcularDano(quem, pedido.parcelas, metade)
+          : calcularCura(pedido.valor, metade);
+      const daMorte = this.#avisarDaMorte(quem, estado, pedido.tipo, conta.valor);
       alvos.push({
         participante,
         nome: nomeNoCombate(participante, estado, this.#fontes),
-        ...(pedido.tipo === "dano"
-          ? this.#calcularDano(quem, pedido.parcelas, metade)
-          : calcularCura(pedido.valor, metade)),
+        ...conta,
+        avisos: daMorte === null ? conta.avisos : [...conta.avisos, daMorte],
       });
     }
     return { ok: true, alvos };
+  }
+
+  /** O que o valor fará nos testes contra a morte; `null` se nada, ou se ele não os faz. */
+  #avisarDaMorte(
+    quem: ParticipanteNaLuta,
+    combate: EstadoDoCombate,
+    tipo: PedidoNoCombate["tipo"],
+    valor: number,
+  ): string | null {
+    const estado = this.#fontes.estadoDaFicha(quem.participante.id);
+    if (!quem.fazTestes || !estado || valor === 0) return null;
+    const { situacao } = testesDe(combate, quem);
+    const morto = estado.pvAtuais === 0 && situacao === "morto";
+    if (tipo === "cura") return morto ? curaEmMorto : null;
+    const excedente = excedenteDoDano(estado, valor);
+    if (morto || excedente === 0) return null;
+    if (mataNaHora(excedente, estado.pvMaximos)) {
+      const maximos = `os PV máximos são ${estado.pvMaximos}`;
+      return `Com ${valor} de dano, sobram ${excedente}, e ${maximos}: é morte instantânea.`;
+    }
+    return estado.pvAtuais === 0 ? falhaPeloDano : null;
   }
 
   #calcularDano(
@@ -432,7 +467,7 @@ export class Combates {
       const sofridos: DanoSofrido[] = [];
       const curados: ValorNoAlvo[] = [];
       const fichas: MudancaNaFicha[] = [];
-      for (const { participante, valor } of alvos) {
+      for (const { participante, valor, critico = false } of alvos) {
         const quem = acharNaLuta(estado, participante);
         if (!quem) return foraDoCombate;
         if (valor === 0) continue;
@@ -442,8 +477,17 @@ export class Combates {
         if (!previsto.ok) return this.#dizerDeQuem(participante, estado, previsto);
         const { atual, muda, ficha } = previsto;
         // Um dano conta mesmo sem mudar nada, como em quem já está em 0.
-        if (tipo === "dano") sofridos.push({ participante, valor, excedente: excedenteDoDano(atual, valor) });
-        else if (muda) curados.push({ participante, valor });
+        if (tipo === "dano") {
+          const excedente = excedenteDoDano(atual, valor);
+          const fatal = quem.participante.tipo !== "inimigo" && mataNaHora(excedente, atual.pvMaximos);
+          sofridos.push({
+            participante,
+            valor,
+            excedente,
+            ...(critico ? { critico } : {}),
+            ...(fatal ? { fatal } : {}),
+          });
+        } else if (muda) curados.push({ participante, valor });
         if (ficha) fichas.push(ficha);
       }
       const nasFichas = fichas.length > 0 ? { fichas } : {};
@@ -522,6 +566,66 @@ export class Combates {
       if (!quem) return foraDoCombate;
       return quem.concentracao && { tipo: "encerrar-concentracao", participante };
     });
+  }
+
+  marcarReacao(participante: string, usada: boolean): Resultado {
+    return this.#registrar((estado) => {
+      const quem = acharNaLuta(estado, participante);
+      if (!quem) return foraDoCombate;
+      return gastoDe(quem, quem.reacao) > 0 === usada ? null : { tipo: "reacao", participante, usada };
+    });
+  }
+
+  marcarAcoesLendarias(participante: string, usadas: number): Resultado {
+    if (!ehUsoDeLendarias(usadas)) return lendariasInvalidas;
+    return this.#registrar((estado) => {
+      const quem = acharNaLuta(estado, participante);
+      if (!quem) return foraDoCombate;
+      const { lendarias } = descreverParticipante(quem, estado, this.#fontes);
+      if (!lendarias) return semLendarias;
+      return lendarias.usadas === usadas ? null : { tipo: "lendarias", participante, usadas };
+    });
+  }
+
+  registrarTesteContraAMorte(participante: string, resultado: ResultadoDoTeste): Resultado {
+    return this.#registrar((estado) => {
+      const caido = this.#preverVolta(participante, estado);
+      if (!caido.ok) return caido;
+      const fichas = resultado === "volta" && caido.ficha ? { fichas: [caido.ficha] } : {};
+      return { tipo: "teste-contra-a-morte", participante, resultado, ...fichas };
+    });
+  }
+
+  /** Para um NPC, que sem isso só fica com 0 PV. */
+  usarTestesContraAMorte(participante: string): Resultado {
+    return this.#registrar((estado) => {
+      const quem = acharNaLuta(estado, participante);
+      if (!quem) return foraDoCombate;
+      if (quem.participante.tipo === "inimigo") return soPersonagem;
+      return quem.fazTestes ? null : { tipo: "usar-testes-contra-a-morte", participante };
+    });
+  }
+
+  estabilizar(participante: string): Resultado {
+    return this.#registrar((estado) => {
+      const caido = this.#preverVolta(participante, estado);
+      return caido.ok ? { tipo: "estabilizar", participante } : caido;
+    });
+  }
+
+  /** O que seria, para quem ainda faz testes contra a morte, voltar com 1 PV. Recusa os outros. */
+  #preverVolta(
+    participante: string,
+    estado: EstadoDoCombate,
+  ): { readonly ok: true; readonly ficha: MudancaNaFicha | null } | Falha {
+    const quem = acharNaLuta(estado, participante);
+    if (!quem) return foraDoCombate;
+    if (!quem.fazTestes) return semTesteContraAMorte;
+    const previsto = this.#prever(quem, (atual, pvMaximos) => receberCura(atual, pvMaximos, 1));
+    if (!previsto.ok) return previsto;
+    const { atual, ficha } = previsto;
+    if (atual.pvAtuais !== 0 || testesDe(estado, quem).situacao !== "caido") return semTesteContraAMorte;
+    return { ok: true, ficha };
   }
 
   #dizerDeQuem(participante: string, estado: EstadoDoCombate, { erro: { codigo, mensagem } }: Falha): Falha {
@@ -794,6 +898,18 @@ const nivelInvalido = falha(
   `O nível de exaustão deve ser um número inteiro de 1 a ${MAXIMO_DE_EXAUSTAO}.`,
 );
 const semTeste = falha("item-nao-encontrado", "Este teste de concentração não está mais à espera.");
+const curaEmMorto =
+  "Está morto: uma cura comum não o levanta. Aplique só se algo o trouxe de volta à vida.";
+const falhaPeloDano =
+  "Já está com 0 PV: é uma falha contra a morte, ou duas se for acerto crítico. " +
+  "A até 1,5 m, todo ataque que acerta é crítico.";
+const lendariasInvalidas = falha(
+  "dados-invalidos",
+  `As ações lendárias usadas devem ser um número inteiro ${LIMITES_DAS_LENDARIAS}.`,
+);
+const semLendarias = falha("dados-invalidos", "Este Participante não tem ações lendárias.");
+const soPersonagem = falha("dados-invalidos", "Só um Personagem faz testes contra a morte.");
+const semTesteContraAMorte = falha("dados-invalidos", "Este Participante não precisa de testes contra a morte.");
 const posicaoInvalida = falha("dados-invalidos", "Esta posição não existe na ordem do Combate.");
 const nadaADesfazer = falha("dados-invalidos", "Não há o que desfazer: o Combate está no começo.");
 const primeiroTurno = falha("dados-invalidos", "Não há um turno antes deste para voltar.");

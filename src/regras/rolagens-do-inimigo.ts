@@ -27,6 +27,8 @@ import {
 export const INICIATIVA = "iniciativa";
 /** Também a mesma na Ficha completa. */
 export const SALVAGUARDA_DE_CONSTITUICAO = "salvaguarda:con";
+/** Também: a de quem está com 0 PV, que não é de um atributo. */
+export const SALVAGUARDA_CONTRA_A_MORTE = "salvaguarda:morte";
 
 /** Onde um Inimigo tem características. Faz parte da chave das rolagens delas. */
 export type LugarDaCaracteristica = "tracos" | "acoes" | "acoesBonus" | "reacoes" | "acoesLendarias";
@@ -75,6 +77,7 @@ export function rolagensDaCaracteristica(
 export function rolagemDoInimigo(inimigo: DadosDeInimigo, de: string, chave: string): RolagemAchada {
   const achada = [
     teste(INICIATIVA, "Iniciativa", "Iniciativa", modificador(inimigo.atributos.des)),
+    teste(SALVAGUARDA_CONTRA_A_MORTE, "Contra a morte", "Teste contra a morte", 0),
     ...salvaguardasDe(inimigo),
     ...periciasDe(inimigo),
     ...dasCaracteristicas(inimigo).flatMap(({ rolagens }) => rolagens),

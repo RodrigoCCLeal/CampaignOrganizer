@@ -9,6 +9,7 @@ export function rolagemDaFicha(ficha: ValoresDaFicha, de: string, chave: string)
     ...ficha.atributos.map(({ salvaguarda }) => salvaguarda),
     ...ficha.pericias,
     ficha.iniciativa,
+    ficha.testeContraAMorte,
     ...ficha.ataques.map(({ ataque }) => ataque),
     ...ficha.conjuracao.habilidades.map(({ ataque }) => ataque),
   ];

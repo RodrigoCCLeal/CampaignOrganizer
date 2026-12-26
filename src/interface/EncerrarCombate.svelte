@@ -1,16 +1,17 @@
 <script lang="ts">
-  import type { Resultado } from "../regras";
+  import type { CombateDescrito, Resultado } from "../regras";
   import Confirmacao from "./Confirmacao.svelte";
   import { escreverPv } from "./escrever-pv";
   import { obterRegras } from "./regras";
 
   /** A confirmação para encerrar e, em uma Campanha por XP, a divisão dele. Nada muda antes. */
   interface Props {
+    combate: CombateDescrito;
     /** Com sucesso, o Combate já não existe. */
     aoEncerrar: () => void;
   }
 
-  let { aoEncerrar }: Props = $props();
+  let { combate, aoEncerrar }: Props = $props();
 
   const { acoes, ler } = obterRegras();
   const numero = new Intl.NumberFormat("pt-BR");
@@ -32,6 +33,10 @@
     return ler((consultas) => consultas.xpDoCombate(ajustes));
   });
   const daXp = $derived(xp !== null && darXp && Object.keys(xp.valores).length > 0);
+  /** As Fichas só guardam os 0 PV: o resto acaba com o Combate. */
+  const caidos = $derived(
+    [...combate.participantes, ...combate.sairam].filter(({ morte }) => morte && morte.situacao !== "sem-testes"),
+  );
   const aliadosNaDivisao = $derived(xp?.aliados.filter(({ conta }) => conta).length ?? 0);
 
   export function abrir(): void {
@@ -75,6 +80,17 @@
     A ordem, a rodada e os exemplares de Inimigo são descartados. As Fichas dos PCs e NPCs ficam como estão.
     Não é possível desfazer.
   </p>
+  {#if caidos.length > 0}
+    <section class="caidos" aria-labelledby={`${base}-caidos`}>
+      <h3 id={`${base}-caidos`}>Com 0 PV</h3>
+      <ul>
+        {#each caidos as { id, nome, morte } (id)}
+          <li><span><strong>{nome}</strong> {morte?.texto}</span></li>
+        {/each}
+      </ul>
+      <p><small>A Ficha só guarda os 0 PV. Resolva antes de encerrar ou anote o que precisar.</small></p>
+    </section>
+  {/if}
   {#if xp}
     <div class="xp">
       <label>
@@ -208,6 +224,10 @@
 
   section {
     gap: 0.375rem;
+  }
+
+  .caidos {
+    margin-top: 1rem;
   }
 
   ul {

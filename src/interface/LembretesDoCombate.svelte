@@ -2,6 +2,7 @@
   import type { LembreteDoCombate, Resultado } from "../regras";
   import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
   import { obterRegras } from "./regras";
+  import TestesContraAMorte from "./TestesContraAMorte.svelte";
 
   /** O que o Mestre precisa resolver. Nada espera por isso: ele pode seguir com a luta. */
   interface Props {
@@ -16,7 +17,9 @@
 
   function chaveDe(lembrete: LembreteDoCombate): string {
     const { participante, tipo, texto } = lembrete;
-    return [participante, tipo, lembrete.tipo === "teste-de-concentracao" ? lembrete.teste : texto].join(" ");
+    if (lembrete.tipo === "teste-de-concentracao") return [participante, tipo, lembrete.teste].join(" ");
+    // O texto do teste contra a morte muda a cada resultado, e o lembrete é o mesmo.
+    return [participante, tipo, lembrete.tipo === "teste-contra-a-morte" ? "" : texto].join(" ");
   }
 </script>
 
@@ -50,6 +53,8 @@
                 >
                   Manter sem prazo
                 </button>
+              {:else if lembrete.tipo === "teste-contra-a-morte"}
+                <TestesContraAMorte {participante} {nome} rolagem={lembrete.rolagem} {fazer} />
               {:else if lembrete.tipo === "teste-de-concentracao"}
                 {const { teste, rolagem } = $derived(lembrete)}
                 <BotaoDeRolagem alvo={rolagem} rotulo={`Rolar a salvaguarda de Constituição de ${nome}`}>
@@ -138,7 +143,7 @@
     gap: 0.375rem;
   }
 
-  .acoes button {
+  .acoes :global(button) {
     padding: 0.25rem 0.625rem;
   }
 </style>

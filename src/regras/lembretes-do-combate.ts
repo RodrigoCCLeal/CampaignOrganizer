@@ -28,6 +28,12 @@ export type LembreteDoCombate = {
       readonly rolagem: { readonly de: string; readonly chave: string };
     }
   | {
+      /** Um só, mesmo que falte o de mais de um turno. Para `acoes.registrarTesteContraAMorte`. */
+      readonly tipo: "teste-contra-a-morte";
+      /** Para `acoes.rolar`. */
+      readonly rolagem: { readonly de: string; readonly chave: string };
+    }
+  | {
       /** Ficou com 0 PV ou incapacitado, e ela continua marcada. */
       readonly tipo: "fim-da-concentracao";
     }
@@ -37,10 +43,17 @@ type SemDono<Lembrete> = Lembrete extends unknown ? Omit<Lembrete, "participante
 
 /** Os de um Participante que está na luta. */
 export function lembretesDe(
-  { id, nome, estado, condicoes }: ParticipanteDescrito,
+  { id, nome, estado, condicoes, morte }: ParticipanteDescrito,
   concentracao: Concentracao | null,
 ): readonly LembreteDoCombate[] {
   const lembretes: SemDono<LembreteDoCombate>[] = [];
+  if (morte && morte.faltam > 0) {
+    lembretes.push({
+      tipo: "teste-contra-a-morte",
+      rolagem: morte.rolagem,
+      texto: `${morte.faltam === 1 ? "Teste" : `${morte.faltam} testes`} contra a morte. ${morte.texto}.`,
+    });
+  }
   if (concentracao) {
     const { magia, danos } = concentracao;
     const qual = `Concentração${magia === null ? "" : ` em ${magia}`}`;
