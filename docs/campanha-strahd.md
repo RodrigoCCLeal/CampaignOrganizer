@@ -65,9 +65,10 @@ Há cinco ratos: [[encontro-x1-ratos]].`),
 - **Área com mais de um rótulo.** Dê a lista de nomes em `pontos` e uma lista de pontos em `mapas.json`, na mesma ordem. Sai um Marcador em cada um, com o mesmo texto e os ids `marcador-x`, `marcador-x-2`…
 - **Área que atravessa andares** (escada, poço, torre). O livro repete o rótulo em cada Mapa. O texto inteiro fica no Marcador de um deles (`marcador-k18`); os outros (`marcador-k18-corte`) dizem aonde se chega e levam ao Mapa seguinte. Cada ligação entra em `ligacoes`, em `esperados.mjs`.
 - **Encontros.** Um por luta que o livro prevê. Quantidade variável entra pela média, com os dados nas anotações.
-- **Cartas.** O que depende da leitura das cartas fica sob o título "Cartas", na área.
+- **Cartas.** O que depende da leitura das cartas fica sob o título "Cartas", na área. A leitura em si é `nota-leitura-das-cartas`. `cap-01b` tem uma tabela só, com as 54 cartas: dela saem as Notas dos resultados, os Marcadores nos Mapas com as imagens das cartas (uma Nota só tem uma imagem, e no Mapa cada carta leva ao seu resultado) e o trecho "Cartas que indicam este lugar" de cada área. Para corrigir um resultado, mude a tabela.
+- **Casa da Morte.** O livro numera as áreas dela só com números; aqui os ids levam `casa-`, como `marcador-casa-15a`.
 
-Para um local que já tem Marcador, mas ainda não tem Mapa (`conferir.mjs` os lista como "ainda sem Mapa"), use `completar`: ele muda o Marcador, ou acrescenta texto a uma Nota, sem trocar o id, e os links que já existem continuam valendo. O texto entra no fim: se o alvo termina sob outro título, como "Cartas", comece por `# Veja também`.
+Para um local que já tem Marcador, mas ainda não tem Mapa (`conferir.mjs` os lista como "ainda sem Mapa"), use `completar`: ele muda o Marcador, ou acrescenta texto a uma Nota ou a um Encontro, sem trocar o id, e os links que já existem continuam valendo. O texto entra no fim: se o alvo termina sob outro título, como "Cartas", comece por `# Veja também`.
 
 Para acrescentar um trecho: escreva as áreas dele em `esperados.mjs`; ponha o recorte e os pontos em `mapas.json`; rode `mapas.py`, `ajustar` e `desenhar`, e olhe as imagens; escreva a parte; gere; e rode `conferir.mjs` e `comparar.mjs`. `gerar.mjs` para se faltar um ponto, sobrar outro ou houver id repetido.
 
