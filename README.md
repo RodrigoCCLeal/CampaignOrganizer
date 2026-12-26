@@ -12,7 +12,7 @@ Você precisa do instalador, `Campaign Organizer_<versão>_x64-setup.exe`. Se ai
 2. Siga as telas até o fim. Não precisa de administrador nem de internet.
 3. Abra o **Campaign Organizer** pelo menu Iniciar ou pelo atalho na área de trabalho.
 
-**Para atualizar**, abra o instalador novo por cima do antigo. Se ele perguntar, escolha reinstalar. Suas campanhas, a Biblioteca e as preferências ficam.
+**Para atualizar**, abra o instalador novo por cima do antigo. Se ele perguntar se deve desinstalar antes, qualquer opção serve. Se a versão for a mesma, escolha reinstalar. Suas campanhas, a Biblioteca e as preferências ficam.
 
 **Para desinstalar**, use "Aplicativos e recursos" do Windows. As campanhas e a Biblioteca não são apagadas.
 
