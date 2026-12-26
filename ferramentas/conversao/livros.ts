@@ -58,13 +58,13 @@ export const livros: readonly Livro[] = [
     deslocamento: 1,
   },
   {
-    // Só imagem: precisa de OCR, e o deslocamento ainda não foi conferido.
+    // Só imagem: o texto vem do comando `reconhecer`.
     id: "costa-da-espada",
     titulo: "Guia de Aventureiros da Costa da Espada",
     pdf: `${REGRAS}Dnd 5e - Costa Da Espada Guia De Aventureiros (Fundo Branco Biblioteca Elfica).pdf`,
     publicadoEm: "2015-11-03",
     idioma: "pt",
-    deslocamento: 0,
+    deslocamento: 1,
   },
   {
     id: "maldicao-de-strahd",

@@ -20,7 +20,7 @@ O texto dos livros é só para uso pessoal. Tudo o que a ferramenta grava fica e
 
 ## Passo a passo
 
-1. `extrair <livro>` grava o texto. Já foi feito para todos os que têm texto; repetir só é preciso se `extrair.py` mudar. Um PDF só de imagens é recusado, para não apagar um texto lido por OCR.
+1. `extrair <livro>` grava o texto. Já foi feito para todos os que têm texto; repetir só é preciso se `extrair.py` mudar. Um PDF só de imagens é recusado, para não apagar um texto lido por OCR: o desse vem de `reconhecer <livro>` (veja [Livro que é só imagem](#livro-que-é-só-imagem)).
 2. `paginas <livro>` compara o número impresso em cada página com o esperado. As divergências devem ser só números soltos lidos na margem.
 3. Escreva os itens do trecho em `<livro>/esperados.json`. Faça isso antes de converter, e a partir do índice do livro: é essa lista que mostra o que faltou.
 4. `dividir <livro>` cria os lotes do que ainda não tem um. Os que já existem não mudam, e por isso a lista pode crescer de uma issue para outra. Enquanto houver itens sem lote, os comandos avisam.
@@ -33,6 +33,23 @@ O texto dos livros é só para uso pessoal. Tudo o que a ferramenta grava fica e
 
 Para continuar em outra sessão, rode `situacao <livro>` e depois `proximo <livro>`. Nada depende da sessão anterior: um lote é "pronto" enquanto os itens, o texto das páginas e a lista de esperados dele forem os mesmos de quando foi concluído. Se algo mudar, ele aparece como mudado, volta a ser o próximo e impede `juntar`, até ser concluído de novo.
 
+## Livro que é só imagem
+
+`reconhecer <livro>` lê as páginas com o reconhecimento de texto do Windows, neste computador e sem internet, e grava `texto.json` como `extrair` faria. As imagens passam direto de um programa a outro: nada vai ao disco nem à rede. Um livro inteiro leva alguns minutos.
+
+- O idioma do livro precisa do reconhecimento de texto instalado no Windows. Sem ele, o comando avisa e não grava nada.
+- O comando chama um script do PowerShell. Se o Windows estiver configurado para bloquear scripts, ele falha sem gravar nada, conforme o terminal de onde é chamado; neste computador, funciona a partir de uma janela do PowerShell.
+- O OCR devolve linhas soltas, e a ferramenta as põe em ordem: uma coluna e depois a outra, com " | " entre as células de uma tabela. Ele não marca negrito nem parágrafo: veja-os na imagem.
+
+Revise o texto antes de converter, comparando com a imagem cada página de que sai um item. Das outras, basta saber que não têm item nenhum. O que estiver errado vai para `correcoes.json`. Os enganos mais comuns:
+
+- O "º" lido como número: "3º nível" vira "30" ou "32", e "17º", "170".
+- Letra no lugar de número nos dados e valores ("Id8", "a O pontos"), ou um espaço no meio ("1 d 12").
+- Título em versalete ilegível, acento perdido em maiúscula e letras soltas tiradas das ilustrações.
+- Uma célula de tabela que falta, quase sempre a primeira de uma linha.
+
+O registro da revisão, com as páginas vistas e o que se achou em cada uma, fica em `<livro>/revisao.json`.
+
 ## Arquivos
 
 Em `livros/conversao/`. Os escritos à mão são conferidos: um campo faltando ou com o nome errado é apontado.
@@ -40,10 +57,11 @@ Em `livros/conversao/`. Os escritos à mão são conferidos: um campo faltando o
 | Arquivo | Quem escreve | Conteúdo |
 | --- | --- | --- |
 | `glossario.json` | agente | `ingles`, `portugues`, `categoria` e, se houver, `tipo`, `pagina`, `evitar`, `livros`, `obs` |
-| `<livro>/texto.json` | ferramenta | O texto extraído, por página do PDF |
+| `<livro>/texto.json` | ferramenta | O texto extraído ou lido por OCR, por página do PDF |
 | `<livro>/esperados.json` | agente | `grupo`, `tipo`, `nome`, `nomeOriginal`, `pagina` e, se houver, `ate`, `tambem`, `confere` |
 | `<livro>/correcoes.json` | agente | `pagina`, `trecho`, `correto`, `motivo` |
 | `<livro>/original.py` | agente | As correções de `correcoes.json` que trocam a tradução pelo original em inglês (veja [Qual versão vale](#qual-versão-vale)) |
+| `<livro>/revisao.json` | agente | Só de livro lido por OCR: o que foi revisado contra a imagem |
 | `<livro>/lotes.json`, `progresso.json`, `aceitas.json` | ferramenta | Os lotes, o que foi concluído e as suspeitas aceitas |
 | `<livro>/lotes/<lote>.txt` | ferramenta | O que ler para converter o lote |
 | `<livro>/lotes/<lote>.json` | agente | Os itens |
@@ -139,15 +157,14 @@ O catálogo, com data de publicação e deslocamento, está em `ferramentas/conv
 | `maldicao-de-strahd` | Razoável, em inglês, com ruído de OCR | 1 | 62 de 258 | 8 de Inimigos e itens; os capítulos são Notas e Mapas, não Pacote |
 | `fizban-racas`, `-classes`, `-talentos`, `-magias` | Bom, mas tradução automática | 0 | sem número impresso | 6 nos quatro |
 | `baralho-das-surpresas` | Bom, em inglês | 0 | sem número impresso | Só apoio ao item do Guia do Mestre |
-| `costa-da-espada` | **Nenhum: só imagem** | a descobrir | — | 6, depois do OCR |
+| `costa-da-espada` | Bom, lido por OCR: o PDF é só imagem | 1 | 137 de 161 | 11 |
 
 - Onde o número impresso falta em muitas páginas, confira a página de cada item na imagem.
 - Na tradução automática, o texto é revisado, e por isso não é comparado com o do PDF; só os dados rolados são.
-- Ainda não há comando para OCR. O texto lido deve entrar por `conversao.guardarTexto`, com as mesmas `paginas` que `extrair.py` devolve: criá-lo é parte da issue 63.
 - A data de publicação decide qual versão de um item vale no app: o livro publicado por último vence.
 
 ## Código
 
-`ferramentas/conversao/index.ts` é a única interface: `criarConversao(portas)` recebe os arquivos, os livros e os Pacotes do app, e não acessa o disco nem os PDFs. Os testes, em `testes/conversao/`, usam arquivos em memória; "outra sessão" é criar a conversão de novo com os mesmos arquivos. `principal.mjs` é a linha de comando, `disco.mjs` é o único que grava e `extrair.py` lê o PDF.
+`ferramentas/conversao/index.ts` é a única interface: `criarConversao(portas)` recebe os arquivos, os livros e os Pacotes do app, e não acessa o disco nem os PDFs. Os testes, em `testes/conversao/`, usam arquivos em memória; "outra sessão" é criar a conversão de novo com os mesmos arquivos. `principal.mjs` é a linha de comando, `disco.mjs` é o único que grava, `extrair.py` lê o PDF e `reconhecer.ps1` faz o OCR.
 
 Um erro previsto é um `ErroDeConversao`, mostrado como mensagem. Qualquer outro é um defeito da ferramenta e aparece inteiro.

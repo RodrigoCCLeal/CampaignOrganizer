@@ -14,6 +14,7 @@ import {
   type CorrecaoConferida,
   type PaginaExtraida,
 } from "./paginas";
+import { lerReconhecida, type PaginaReconhecida } from "./reconhecimento";
 import {
   escreverRelatorio,
   montarRelatorio,
@@ -33,6 +34,7 @@ import {
 
 export { ErroDeConversao, type Arquivos } from "./arquivos";
 export { LIVRO_DO_GLOSSARIO, livros, type Livro } from "./livros";
+export { type LinhaReconhecida, type PaginaReconhecida } from "./reconhecimento";
 export { descreverLote, descreverSuspeita } from "./relatorio";
 
 export interface PortasDaConversao {
@@ -145,6 +147,10 @@ export function criarConversao(portas: PortasDaConversao) {
   return {
     guardarTexto(livro: string, paginas: readonly PaginaExtraida[]): void {
       Paginas.guardar(arquivos, livroDe(livro), paginas);
+    },
+    /** O texto de um livro que é só imagem, lido por OCR. */
+    guardarReconhecido(livro: string, paginas: readonly PaginaReconhecida[]): void {
+      Paginas.guardar(arquivos, livroDe(livro), paginas.map(lerReconhecida));
     },
     /** `pagina` é a impressa. O texto já vem com as correções anotadas. */
     textoDaPagina: (livro: string, pagina: number): string => paginasDe(livro).texto(pagina),

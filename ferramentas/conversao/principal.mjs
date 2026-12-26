@@ -49,6 +49,31 @@ function lerPdf(livro, ...argumentos) {
   return stdout;
 }
 
+/** Pontos por polegada das imagens para o OCR: a letra dos livros fica com uns 30 pontos de altura. */
+const DEFINICAO_DO_OCR = "300";
+/** As imagens vão ao OCR em grupos, para não juntar o livro inteiro na memória. */
+const PAGINAS_POR_VEZ = 10;
+const IDIOMA_DO_OCR = { pt: "pt-BR", en: "en-US" };
+
+/** O que o reconhecimento de texto do Windows lê nas páginas do PDF. Nada vai para o disco nem para a rede. */
+function reconhecer(livro, paginas) {
+  const imagens = paginas.map((pagina) =>
+    lerPdf(livro, "imagem", String(pagina), DEFINICAO_DO_OCR).toString("base64"),
+  );
+  const { error, status, stdout, stderr } = spawnSync(
+    "powershell",
+    ["-NoProfile", "-NonInteractive", "-File", join(aqui, "reconhecer.ps1"), "-Idioma", IDIOMA_DO_OCR[livro.idioma]],
+    { input: `${imagens.join("\n")}\n`, maxBuffer: 2 ** 30, encoding: "utf8" },
+  );
+  if (error) throw new ErroDeConversao(`O PowerShell não abriu: ${error.message}`);
+  if (status !== 0) throw new ErroDeConversao(`O OCR falhou: ${stderr.trim()}`);
+  const lidas = stdout.trim().split(/\r?\n/).map((linha) => JSON.parse(linha));
+  if (lidas.length !== paginas.length) {
+    throw new ErroDeConversao(`O OCR devolveu ${lidas.length} de ${paginas.length} páginas.`);
+  }
+  return lidas.map((lida, indice) => ({ pdf: paginas[indice], ...lida }));
+}
+
 function acharLivro(id) {
   const livro = livros.find((outro) => outro.id === id);
   if (livro) return livro;
@@ -140,6 +165,23 @@ const comandos = {
         dizer(`${livro.id}: ${paginas.length} páginas, ${letras} letras`);
         contarPaginas(livro.id);
       }
+    },
+  },
+  reconhecer: {
+    uso: "<livro>",
+    ajuda: "lê por OCR, neste computador, o texto de um PDF que é só imagem",
+    executar(id) {
+      const livro = acharLivro(id);
+      const total = Number(lerPdf(livro, "paginas").toString("utf8"));
+      const reconhecidas = [];
+      while (reconhecidas.length < total) {
+        const primeira = reconhecidas.length + 1;
+        const quantas = Math.min(PAGINAS_POR_VEZ, total - reconhecidas.length);
+        reconhecidas.push(...reconhecer(livro, Array.from({ length: quantas }, (_, n) => primeira + n)));
+        dizer(`  ${reconhecidas.length} de ${total} páginas`);
+      }
+      conversao.guardarReconhecido(id, reconhecidas);
+      contarPaginas(id);
     },
   },
   paginas: {

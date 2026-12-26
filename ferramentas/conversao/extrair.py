@@ -1,7 +1,8 @@
 """Lê um PDF com o PyMuPDF e devolve o texto ou a imagem de uma página pela saída padrão.
 
+    python extrair.py paginas <pdf>
     python extrair.py texto <pdf>
-    python extrair.py imagem <pdf> <página do PDF>
+    python extrair.py imagem <pdf> <página do PDF> [pontos por polegada]
 
 Não grava nada: quem chama decide onde guardar. Não usa a rede.
 """
@@ -209,11 +210,13 @@ def ler_pagina(pagina, indice):
 def principal():
     comando, caminho, *resto = sys.argv[1:]
     documento = pymupdf.open(caminho)
-    if comando == "texto":
+    if comando == "paginas":
+        print(len(documento))
+    elif comando == "texto":
         paginas = [ler_pagina(pagina, indice) for indice, pagina in enumerate(documento)]
         sys.stdout.buffer.write(json.dumps({"paginas": paginas}, ensure_ascii=False).encode("utf-8"))
     elif comando == "imagem":
-        imagem = documento[int(resto[0]) - 1].get_pixmap(dpi=110)
+        imagem = documento[int(resto[0]) - 1].get_pixmap(dpi=int(resto[1]) if len(resto) > 1 else 110)
         sys.stdout.buffer.write(imagem.tobytes("png"))
     else:
         sys.exit(f"Comando desconhecido: {comando}")
