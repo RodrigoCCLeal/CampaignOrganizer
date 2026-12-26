@@ -26,9 +26,9 @@
     dialogo.close();
   }
 
-  /** O navegador avisa depois, e o Mestre já pode tê-lo aberto de novo. */
+  /** O navegador avisa depois: o Mestre já pode tê-lo aberto de novo, ou a tela dele ter saído. */
   function aoFecharDialogo(): void {
-    if (!dialogo.open) aoFechar?.();
+    if (dialogo && !dialogo.open) aoFechar?.();
   }
 
   /** Esc fecha só o diálogo, não a barra lateral em que ele pode estar. */
