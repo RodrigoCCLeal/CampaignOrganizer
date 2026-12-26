@@ -155,11 +155,12 @@ O catálogo, com data de publicação e deslocamento, está em `ferramentas/conv
 | `tomo-de-mordenkainen` | Bom, em inglês; títulos com letras separadas | 1 | 77 de 258 | 35 inteiro; menos, sem o que foi republicado |
 | `guia-de-van-richten` | Bom, em inglês; títulos ruins | 1 | 165 de 259 | 15 |
 | `maldicao-de-strahd` | Razoável, em inglês, com ruído de OCR | 1 | 62 de 258 | 8 de Inimigos e itens; os capítulos são Notas e Mapas, não Pacote |
-| `fizban-racas`, `-classes`, `-talentos`, `-magias` | Bom, mas tradução automática | 0 | sem número impresso | 6 nos quatro |
+| `fizban-racas`, `-classes`, `-talentos`, `-magias` | Bom, mas tradução automática | 0 | sem número impresso | 9 nos quatro |
 | `baralho-das-surpresas` | Bom, em inglês | 0 | sem número impresso | Só apoio ao item do Guia do Mestre |
 | `costa-da-espada` | Bom, lido por OCR: o PDF é só imagem | 1 | 137 de 161 | 11 |
 
 - Onde o número impresso falta em muitas páginas, confira a página de cada item na imagem.
+- Em um PDF sem número impresso, o deslocamento é 0 e a página da Referência é a posição no arquivo, a mesma que o leitor de PDF mostra.
 - Na tradução automática, o texto é revisado, e por isso não é comparado com o do PDF; só os dados rolados são.
 - A data de publicação decide qual versão de um item vale no app: o livro publicado por último vence.
 
