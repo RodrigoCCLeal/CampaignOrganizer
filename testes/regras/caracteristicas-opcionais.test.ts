@@ -472,7 +472,7 @@ describe("uma que o Mestre liga no Personagem", () => {
     expect(ligar("x", "light-step")).toEqual({ ok: true });
     await reabrir(passoLeve);
     expect(situacoes("x")).toEqual(["Passo Leve: ligada"]);
-    expect(arquivo().versaoDoFormato).toBe(15);
+    expect(arquivo().versaoDoFormato).toBe(16);
   });
 
   test.each<[string, unknown]>([

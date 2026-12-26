@@ -55,6 +55,7 @@ describe("criar, editar e reabrir", () => {
       tipoDeFicha: "completa",
       fichaSimples: null,
       fichaCompleta: null,
+      xp: null,
       imagem: null,
     };
     const esperados = [

@@ -121,7 +121,7 @@ describe("os PV do novo nível", () => {
     ]);
     await reabrir();
     expect(valor(id, "pv").escrito).toBe("42");
-    expect(arquivo().versaoDoFormato).toBe(15);
+    expect(arquivo().versaoDoFormato).toBe(16);
     expect(arquivo().personagens[0].fichaCompleta.pvDigitados).toEqual([
       { classe: "classe:fighter", nivel: 3, valor: 9 },
       { classe: "classe:fighter", nivel: 5, valor: 1 },
@@ -206,7 +206,7 @@ describe("os PV do novo nível", () => {
     expect(regras.consultas.personagem("s")!.fichaCompleta).toBeNull();
     subir("x");
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(15);
+    expect(arquivo().versaoDoFormato).toBe(16);
   });
 
   const digitado = { classe: "classe:fighter", nivel: 3, valor: 9 };

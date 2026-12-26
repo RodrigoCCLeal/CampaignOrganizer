@@ -2,6 +2,7 @@ import type { Formato, Item } from "./colecao";
 import { ehFichaCompleta, linksDaFicha, type FichaCompleta } from "./ficha-completa";
 import { semMoedas } from "./inventario";
 import { ehFichaSimples, type FichaSimples } from "./ficha-simples";
+import { ouNada, problemasDe } from "./esquema";
 import { ehObjeto } from "./formato";
 import { falha } from "./resultado";
 import {
@@ -10,6 +11,7 @@ import {
   migrarTexto,
   type TextoFormatado,
 } from "./texto-formatado";
+import { regraDoXp } from "./xp";
 
 /** PC é do jogador; NPC, do Mestre. */
 export type TipoDePersonagem = "pc" | "npc";
@@ -27,6 +29,11 @@ export interface Personagem extends Item {
   readonly fichaSimples: FichaSimples | null;
   /** `null` se nada foi preenchido. Continua aqui quando um NPC passa a usar a simples. */
   readonly fichaCompleta: FichaCompleta | null;
+  /**
+   * O total de um PC; `null` se nunca foi registrado. Continua aqui se ele vira NPC ou se a Campanha
+   * passa a evoluir por marco.
+   */
+  readonly xp: number | null;
 }
 
 /** `null` se a Ficha em uso é a completa. */
@@ -74,16 +81,17 @@ function jaRecebidos({ classe, antecedente, inventario, moedas }: Record<string,
 export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 15,
+  versao: 16,
   campo: "personagens",
-  ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta }) =>
+  ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta, xp }) =>
     ehTipoDePersonagem(tipo) &&
     typeof nome === "string" &&
     nome.trim() !== "" &&
     ehTextoFormatado(anotacoes) &&
     (tipoDeFicha === "completa" || (tipoDeFicha === "simples" && fichaSimples !== null)) &&
     (fichaSimples === null || ehFichaSimples(fichaSimples)) &&
-    (fichaCompleta === null || ehFichaCompleta(fichaCompleta)),
+    (fichaCompleta === null || ehFichaCompleta(fichaCompleta)) &&
+    problemasDe(ouNada(regraDoXp), xp).length === 0,
   // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira; até a
   // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca; até a 5, a
   // Ficha completa não tinha conteúdo; na 6, ela não tinha subclasse, antecedente nem outras escolhas;
@@ -91,7 +99,7 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   // que foi gasto dos espaços de magia e dos recursos; até a 11, nem de quem recebeu o equipamento;
   // até a 12, a exaustão era só uma condição, sem nível, nas duas Fichas;
   // até a 13, os PV de todos os níveis depois do 1º eram a média; até a 14, não havia Características
-  // opcionais.
+  // opcionais; até a 15, nem XP.
   migrar: (original, versao) => {
     const personagem: Readonly<Record<string, unknown>> = {
       ...original,
@@ -103,6 +111,7 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
       ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
       ...(versao <= 3 && { tipoDeFicha: "completa", fichaSimples: null }),
       ...(versao <= 5 && { fichaCompleta: null }),
+      ...(versao <= 15 && { xp: null }),
       // Com limites: o que uma versão já traz não pode ser esvaziado.
       ...(versao >= 6 &&
         versao <= 14 &&

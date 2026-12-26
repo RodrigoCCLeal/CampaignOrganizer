@@ -528,7 +528,7 @@ describe("abrir o que está no disco", () => {
     disco.colocar(PASTA, "mapas.json", JSON.stringify({ versaoDoFormato: 3, mapas: [mapa] }));
     const antigo = { versaoDoFormato: 2, personagens: [personagem] };
     expect(await abrirCom("personagens.json", antigo)).toEqual({ ok: true });
-    const semFicha = { tipoDeFicha: "completa", fichaSimples: null, fichaCompleta: null };
+    const semFicha = { tipoDeFicha: "completa", fichaSimples: null, fichaCompleta: null, xp: null };
     expect(itens()).toEqual({ nota, personagem: { ...personagem, ...semFicha }, mapa });
     expect(regras.consultas.lixeira()).toEqual([]);
   });

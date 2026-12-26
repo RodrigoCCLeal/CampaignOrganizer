@@ -78,7 +78,7 @@
       {/if}
       {#if ficha.atribuicao}<p class="discreto">{ficha.atribuicao}</p>{/if}
     {:else}
-      <FichaCompleta {id} {ficha} />
+      <FichaCompleta {id} {ficha} aoSubirDeNivel={subirDeNivel} />
       {#if ficha.simplesGuardada}
         <p>
           A Ficha simples dele está guardada, como estava.

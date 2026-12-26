@@ -13,7 +13,7 @@ import {
   type OpcoesDeFiltro,
 } from "./biblioteca";
 import { BuscaGeral, type ResultadoDaBusca } from "./busca";
-import type { Campanha } from "./campanha";
+import type { Campanha, Evolucao } from "./campanha";
 import {
   CampanhaAberta,
   type AvisoDaAbertura,
@@ -120,6 +120,7 @@ import {
 import { sistemas, type Sistema } from "./sistemas";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
+import type { ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
 
 export type {
   AtribuicaoDePacote,
@@ -337,6 +338,8 @@ export type {
   ValorDeFiltro,
 } from "./tipos-da-biblioteca";
 
+export type { MudancaDeXp, ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
+
 export interface Aplicativo {
   readonly nome: string;
 }
@@ -445,6 +448,13 @@ export interface Acoes {
    * pendente na Ficha. Antes, mostre `consultas.subidaDeNivel` ao Mestre.
    */
   subirDeNivel(id: string, escolhas?: EscolhasDaSubida): Resultado;
+  /**
+   * Soma ao XP de cada PC o valor dele, pelo identificador: valem todos ou nenhum. Um valor negativo
+   * retira, até zero. Quem ainda não tem XP registrado parte do mínimo do nível dele.
+   */
+  darXp(valores: Readonly<Record<string, number>>): Resultado;
+  /** O total de XP de um PC, no lugar do que houver. `null` volta a ser algo não registrado. */
+  definirXp(id: string, xp: number | null): Resultado;
   /**
    * Rola os dados no app ou, com `digitados`, só soma o bônus ao que os dados físicos deram. Nada é
    * guardado: o resultado só existe no que é devolvido.
@@ -641,6 +651,10 @@ export interface Consultas {
   descanso(pedido: PedidoDeDescanso): ResultadoDoDescanso;
   /** O que o próximo nível pede e o que `acoes.subirDeNivel` faria com as mesmas escolhas, sem mudar nada. */
   subidaDeNivel(id: string, escolhas?: EscolhasDaSubida): ResultadoDaPreviaDaSubida;
+  /** O XP de um PC e o nível a que ele dá direito; `null` se for um NPC ou a Campanha evoluir por marco. */
+  xp(id: string): XpDescrito | null;
+  /** O total em partes iguais entre os `pcs`, arredondadas para baixo, sem mudar nada. */
+  divisaoDeXp(total: number, pcs: readonly string[]): ResultadoDaDivisaoDeXp;
   /** O que `acoes.rolar` vai rolar e o que pedir ao Mestre se ele digitar os dados. */
   rolagemPreparada(alvo: AlvoDaRolagem, modo?: ModoDaRolagem): ResultadoDoPreparo;
   /** Os da Campanha aberta, em ordem alfabética. */
@@ -786,6 +800,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       nomear: biblioteca.nomear,
       nomeDoLink: (id): string => links.nomeDoLink(id),
     },
+    (): Evolucao | null => campanha.atual?.evolucao ?? null,
     avisar,
   );
   const mapas = new Mapas(portas, gravador, citados, avisar);
@@ -913,6 +928,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       receberCura: (id, cura) => personagens.receberCura(id, cura),
       descansar: (pedido) => personagens.descansar(pedido),
       subirDeNivel: (id, escolhas) => personagens.subirDeNivel(id, escolhas),
+      darXp: (valores) => personagens.darXp(valores),
+      definirXp: (id, xp) => personagens.definirXp(id, xp),
       rolar: (alvo, opcoes = {}) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? rolar(achada.pronta, opcoes, portas.acaso) : achada;
@@ -984,6 +1001,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       condicoes: () => condicoesDescritas,
       descanso: (pedido) => personagens.preverDescanso(pedido),
       subidaDeNivel: (id, escolhas) => personagens.preverSubidaDeNivel(id, escolhas),
+      xp: (id) => personagens.xp(id),
+      divisaoDeXp: (total, pcs) => personagens.dividirXp(total, pcs),
       rolagemPreparada: (alvo, modo) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? { ok: true, preparada: preparar(achada.pronta, modo) } : achada;

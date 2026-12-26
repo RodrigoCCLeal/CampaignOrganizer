@@ -9,6 +9,7 @@
   import { obterRegras } from "./regras";
   import TipoDoPersonagem from "./TipoDoPersonagem.svelte";
   import { tiposDePersonagem } from "./tipos-de-personagem";
+  import XpDoGrupo from "./XpDoGrupo.svelte";
 
   const { acoes, ler } = obterRegras();
   const navegacao = obterNavegacao();
@@ -34,12 +35,13 @@
   const pcs = $derived(
     ler((consultas) => consultas.personagens({ tipo: "pc" })).map(({ id }) => id),
   );
+  const porXp = $derived(ler((consultas) => consultas.campanhaAberta())?.evolucao === "xp");
   const itens = $derived(
-    personagens.map(({ id, nome, tipo }) => ({
-      id,
-      nome,
-      detalhe: tiposDePersonagem.find(({ valor }) => valor === tipo)?.rotulo ?? "",
-    })),
+    personagens.map(({ id, nome, tipo }) => {
+      const rotulo = tiposDePersonagem.find(({ valor }) => valor === tipo)?.rotulo ?? "";
+      const xp = ler((consultas) => consultas.xp(id));
+      return { id, nome, detalhe: xp ? `${rotulo}, XP ${xp.escrito}` : rotulo };
+    }),
   );
 
   let erro = $state("");
@@ -77,6 +79,7 @@
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
 
   {#if pcs.length > 0}<Descanso ids={pcs} grupo />{/if}
+  {#if pcs.length > 0 && porXp}<XpDoGrupo ids={pcs} />{/if}
 
   {#if temAlgum}
     <div class="filtros" role="group" aria-label="Filtros">

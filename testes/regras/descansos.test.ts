@@ -109,7 +109,7 @@ describe("nível de exaustão", () => {
     }
     expect(estado("s")).toMatchObject({ exaustao: 0, condicoes: ["cego"] });
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(15);
+    expect(arquivo().versaoDoFormato).toBe(16);
   });
 
   test.each([undefined, 7, "1"])("um arquivo com o nível %s é dado como danificado", async (exaustao) => {

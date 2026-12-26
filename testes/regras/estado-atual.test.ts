@@ -324,7 +324,7 @@ describe("guardar o estado", () => {
     gastar("x", { "espacos:1": 1 });
     await reabrir(...itensDeTeste);
     expect(usos("x")[0]).toBe("Espaços de 1º nível: 3 de 4, usados 1");
-    expect(arquivo().versaoDoFormato).toBe(15);
+    expect(arquivo().versaoDoFormato).toBe(16);
   });
 
   test.each<[string, unknown]>([

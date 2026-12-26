@@ -13,11 +13,19 @@
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import ValorCalculado from "./ValorCalculado.svelte";
+  import XpDoPc from "./XpDoPc.svelte";
 
-  let { id, ficha }: { id: string; ficha: FichaCompletaDescrita } = $props();
+  interface Props {
+    id: string;
+    ficha: FichaCompletaDescrita;
+    aoSubirDeNivel: () => void;
+  }
+
+  let { id, ficha, aoSubirDeNivel }: Props = $props();
 
   const { acoes, ler } = obterRegras();
   const navegacao = obterNavegacao();
+  const xp = $derived(ler((consultas) => consultas.xp(id)));
   const opcoes = $derived(ler((consultas) => consultas.opcoesDaFichaCompleta(id)));
   /** As de um item do inventário ficam junto dele. */
   const decisoes = $derived(ficha.decisoes.filter(({ alvo }) => alvo.linha === undefined));
@@ -31,6 +39,7 @@
 </script>
 
 {#if ficha.descricao}<p><em>{ficha.descricao}</em></p>{/if}
+{#if xp}<XpDoPc {id} {xp} {aoSubirDeNivel} />{/if}
 {#each ficha.ausentes as ausente (ausente)}<p class="aviso">{ausente}</p>{/each}
 {#if ficha.pendencias.length > 0}
   <div class="aviso informacao">

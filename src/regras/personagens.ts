@@ -1,3 +1,4 @@
+import type { Evolucao } from "./campanha";
 import { Colecao, type Formato, type ItensGuardados } from "./colecao";
 import type { MudancaNaFicha } from "./combate";
 import {
@@ -22,6 +23,8 @@ import {
 import { defesasDoInimigo, type Defesa } from "./dano";
 import type { Atributo } from "./dnd5e";
 import { reabrirEquipamentoInicial, receberEquipamentoInicial } from "./equipamento-recebido";
+import { numero, semRepetir } from "./escrita";
+import { problemasDe } from "./esquema";
 import {
   compararEstados,
   descreverEstado,
@@ -92,6 +95,16 @@ import {
 import { contem } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import { mudarGastos, type Gastos } from "./usos";
+import {
+  descreverXp,
+  dividirXp,
+  MAXIMO_DE_XP,
+  regraDoXp,
+  somarXp,
+  xpDePartida,
+  type ResultadoDaDivisaoDeXp,
+  type XpDescrito,
+} from "./xp";
 
 export interface NovoPersonagem {
   readonly tipo: TipoDePersonagem;
@@ -161,14 +174,18 @@ export class Personagens {
 
   readonly #ids: Portas["ids"];
 
+  readonly #evolucao: () => Evolucao | null;
+
   constructor(
     portas: Portas,
     gravador: Gravador,
     citados: ItensCitados,
     biblioteca: BibliotecaDasFichas,
+    evolucao: () => Evolucao | null,
     aoMudar: () => void,
   ) {
     this.#biblioteca = biblioteca;
+    this.#evolucao = evolucao;
     this.#ids = portas.ids;
     const formato: Formato<Personagem> = {
       ...formatoDosPersonagens,
@@ -257,9 +274,14 @@ export class Personagens {
     const { dados, secoes, ...daFicha }: Partial<ConteudoDoResumo> = simples
       ? resumirFichaSimples(simples)
       : resumirFichaCompleta(fichaCompleta ?? fichaEmBranco, this.#biblioteca);
+    const xp = this.xp(personagem.id);
     return {
       ...daFicha,
-      dados: [{ rotulo: "Tipo", valor: nomeDoTipoDePersonagem(tipo) }, ...(dados ?? [])],
+      dados: [
+        { rotulo: "Tipo", valor: nomeDoTipoDePersonagem(tipo) },
+        ...(xp ? [{ rotulo: "XP", valor: xp.escrito }] : []),
+        ...(dados ?? []),
+      ],
       imagem,
       ...(secoes && { secoes, tituloDoTexto: "Anotações" }),
       texto: anotacoes,
@@ -301,6 +323,7 @@ export class Personagens {
       tipoDeFicha: ficha?.tipo ?? "completa",
       fichaSimples,
       fichaCompleta: null,
+      xp: null,
       imagem: null,
     }));
   }
@@ -563,6 +586,76 @@ export class Personagens {
     return this.#mudarFichaCompleta(id, (ficha) => subirDeNivel(ficha, escolhas, this.#biblioteca));
   }
 
+  /** `null` se ele não existir ou não evoluir por XP. */
+  xp(id: string): XpDescrito | null {
+    const achado = this.#comXp(id);
+    return achado.ok ? descreverXp(achado.item.xp, nivelDe(achado.item)) : null;
+  }
+
+  /** Para o que usa XP: só os PCs, e só em uma Campanha que evolui assim. */
+  #comXp(id: string): { readonly ok: true; readonly item: Personagem } | Falha {
+    const achado = this.#colecao.localizar(id);
+    if (!achado.ok) return achado;
+    if (this.#evolucao() === "marco") return porMarco;
+    const { tipo, nome } = achado.item;
+    if (tipo !== "pc") return falha("dados-invalidos", `Só um PC recebe XP, e ${nome} é NPC.`);
+    return achado;
+  }
+
+  /** O total, no lugar do que houver. */
+  definirXp(id: string, xp: number | null): Resultado {
+    const achado = this.#comXp(id);
+    if (!achado.ok) return achado;
+    if (xp !== null && problemasDe(regraDoXp, xp).length > 0) return xpInvalido;
+    return this.#colecao.trocar({ ...achado.item, xp });
+  }
+
+  /** O que cada um ganha, pelo identificador dele. Valem todos ou nenhum. */
+  darXp(valores: Readonly<Record<string, number>>): Resultado {
+    const somados = this.#somarXp(valores);
+    return somados.ok ? this.#colecao.trocar(...somados.itens) : somados;
+  }
+
+  /** O que `darXp` faria com o total dividido por igual entre eles. */
+  dividirXp(total: number, entre: readonly string[]): ResultadoDaDivisaoDeXp {
+    const pcs = semRepetir(entre);
+    if (pcs.length === 0) return ninguemRecebe;
+    if (!Number.isInteger(total) || total < 1) return totalInvalido;
+    const { cada, sobra } = dividirXp(total, pcs.length);
+    if (cada === 0) return poucoXp;
+    const valores = Object.fromEntries(pcs.map((id) => [id, cada]));
+    const somados = this.#somarXp(valores);
+    if (!somados.ok) return somados;
+    const mudancas = somados.itens.map((item) => {
+      const { id, nome, xp } = item;
+      const nivel = nivelDe(item);
+      return {
+        id,
+        nome,
+        antes: xpDePartida(this.achar(id)!.xp, nivel),
+        depois: xpDePartida(xp, nivel),
+        aviso: descreverXp(xp, nivel).aviso,
+      };
+    });
+    return { ok: true, cada, sobra, valores, mudancas };
+  }
+
+  /** Cada um como fica, sem gravar nada. */
+  #somarXp(
+    valores: Readonly<Record<string, number>>,
+  ): { readonly ok: true; readonly itens: readonly Personagem[] } | Falha {
+    const itens: Personagem[] = [];
+    for (const [id, valor] of Object.entries(valores)) {
+      const achado = this.#comXp(id);
+      if (!achado.ok) return achado;
+      const { nome, xp } = achado.item;
+      const somado = somarXp(nome, xp, nivelDe(achado.item), valor);
+      if (!somado.ok) return somado;
+      itens.push({ ...achado.item, xp: somado.xp });
+    }
+    return itens.length > 0 ? { ok: true, itens } : ninguemRecebe;
+  }
+
   /** Para as ações que mudam a Ficha completa, que precisa ser a que está em uso. */
   #comFichaCompleta(
     id: string,
@@ -604,6 +697,11 @@ export class Personagens {
   }
 }
 
+function nivelDe({ fichaCompleta }: Personagem): number | null {
+  return fichaCompleta?.nivel ?? null;
+}
+
+const porMarco = falha("dados-invalidos", "Esta Campanha evolui por marco, sem XP.");
 const nomeObrigatorio = falha("dados-invalidos", "Dê um nome ao Personagem.");
 const simplesSoDeNpc = falha(
   "dados-invalidos",
@@ -614,6 +712,13 @@ const jaTemFichaSimples = falha(
   "dados-invalidos",
   "Este NPC já tem uma Ficha simples. Para partir de um Inimigo, crie outro NPC.",
 );
+const xpInvalido = falha(
+  "dados-invalidos",
+  `O XP deve ser um número inteiro de 0 a ${numero.format(MAXIMO_DE_XP)}.`,
+);
+const totalInvalido = falha("dados-invalidos", "O XP a dividir deve ser um número inteiro, de pelo menos 1.");
+const poucoXp = falha("dados-invalidos", "Não dá nem 1 de XP para cada um.");
+const ninguemRecebe = falha("dados-invalidos", "Escolha quem recebe o XP.");
 const semFichaCompleta = falha("dados-invalidos", "Este Personagem não usa uma Ficha completa.");
 const semFichaSimples = falha("dados-invalidos", "Este Personagem não usa uma Ficha simples.");
 const tipoObrigatorio = falha("dados-invalidos", "Escolha se o Personagem é PC ou NPC.");
