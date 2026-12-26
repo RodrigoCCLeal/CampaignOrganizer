@@ -64,6 +64,6 @@ Suspeitas aceitas, vistas na imagem:
 - 8b22cb67 e 9bae36b7, Vladimir: os 2d6 vêm do Punho do ressurgido, do Manual dos Monstros.
 - b95171aa, Vladimir: o +9 é o impresso (Força 4, proficiência 3, arma 2).
 
-Achado fora do escopo: a Lâmina do Sol do Pacote do Guia do Mestre não diz que a luz dela é luz solar, como diz o original em inglês. O Pacote não foi alterado.
+Achado fora do escopo: a Lâmina do Sol do Pacote do Guia do Mestre não diz que a luz dela é luz solar, como diz o original em inglês. Corrigido depois, com o aval do usuário (veja a issue 53).
 
 Conferência: a CA, os alcances e os números de todas as 18 fichas foram vistos na imagem. A amostra do relatório (5 de 32) não tinha erro; fora dela, dois erros de tradução foram achados e corrigidos (Planador Asa de Dragão e Pastel dos Sonhos). As anotações de 13 NPCs sorteados foram comparadas com o texto do livro, sem erro. `importar.mjs` não deu falhas. A campanha foi exportada, importada em outro disco e reaberta: 124 NPCs, 488 links e 52 imagens, nenhum ausente. Gerar de novo dá os mesmos arquivos. Na interface, com a camada nativa simulada, foram vistos a importação, a lista, Strahd, Sir Godfrey, Clovin e o topo da tela de Ireena.

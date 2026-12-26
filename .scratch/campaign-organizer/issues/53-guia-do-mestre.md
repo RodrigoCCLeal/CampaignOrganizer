@@ -57,7 +57,7 @@ Para as próximas issues:
 
 Depois, pela regra do usuário (na divergência entre versões, vale a mais recente em inglês, só do D&D 5e de 2014):
 
-- 17 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (S) o SRD 5.1. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
+- 18 trechos desta parte foram corrigidos para o original, com a página entre parênteses, na lista abaixo. Fontes: (E) a errata oficial; (S) o SRD 5.1. Antes, depois e a fonte de cada um estão em `livros/correcoes-para-o-original.md`. Para desfazer um, veja "Qual versão vale" em `docs/conversao-dos-livros.md`.
 - Conferido: o relatório do livro não tem nada a resolver; os cinco Pacotes e as Fichas passam no código do app, sem falhas; e só mudaram os itens citados, em relação à cópia de antes, em `livros/conversao/backup/antes-do-original/`.
 
 - Anel de Invocação de Djinni (153): a distância é de 36 metros (120 pés) (S).
@@ -70,6 +70,7 @@ Depois, pela regra do usuário (na divergência entre versões, vale a mais rece
 - Flecha Assassina (184): o dano adicional é perfurante (S).
 - Frasco de Ferro (185): quem já foi preso antes tem vantagem (S).
 - Instrumento dos Bardos (187): último parágrafo trocado pela errata (E).
+- Lâmina do Sol (189): a luz da lâmina é luz solar (S). Corrigido depois da issue 65, com o aval do usuário.
 - Manto da Arraia (191): natação de 18 metros (60 pés) (S).
 - Pedra Iônica (195): a distância é de 1d3 pés (S).
 - Óleo Escorregadio (195): a área é um quadrado de 3 metros (10 pés) de lado (S).
