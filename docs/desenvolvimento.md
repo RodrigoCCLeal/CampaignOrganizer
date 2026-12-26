@@ -212,7 +212,9 @@ As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o 
 - `consultas.preparoDoCombate(encontro?)` dá de onde partir, e `acoes.iniciarCombate(novo)` começa a luta com o que o Mestre tiver mudado; o Encontro fica como está. Do Marcador, parte-se de um dos `consultas.encontrosDoMarcador(id)`.
 - A iniciativa é o total. Quem a recebe entra antes do primeiro com uma menor e, no empate, depois de quem já a tinha; o Mestre decide com `moverNoCombate`, que não muda o número. Mudar a ordem não tira o turno de quem está agindo.
 - A chave `iniciativa` de `acoes.rolar` serve a Personagens, Inimigos e Participantes, e o resultado traz o nome do exemplar. Na tela, `BotaoDeRolagem` recebe `aoRolar`, que leva o total a `definirIniciativa`.
-- `acoes.encerrarCombate()` só descarta o Combate, sem resumo nem XP.
+- `consultas.xpDoCombate(ajustes?)` dá a sugestão de XP, sem mudar nada, e é `null` em uma Campanha por marco. A conta está em `src/regras/xp-do-combate.ts`: a soma do XP dos adversários com 0 PV, sem o multiplicador, dividida entre os PCs que participaram e os NPCs aliados. O XP vem do Inimigo ou da Ficha simples, como nos Encontros. Em `ajustes`, `marcados` diz quem conta ou recebe, e `valores`, o que dar a um PC no lugar da parte dele. Quem não entra está em `foraDaConta`, com o motivo, e `avisos` diz por que não há XP a dar.
+- `acoes.encerrarCombate(xp?)` descarta o Combate e, com os `valores` da sugestão, dá o XP. Se um PC não puder recebê-lo, nada muda. As Fichas já estão atualizadas e não são tocadas.
+- Ao encerrar com XP, `combate.json` é gravado antes de `personagens.json`, por `Gravador.ordenar`: enquanto o primeiro não estiver em disco, mesmo por falha, o segundo espera. Uma queda entre os dois deixa o Combate encerrado sem o XP, que o Mestre dá em "Dividir XP"; nunca o Combate aberto com o XP já dado, que seria dado em dobro.
 
 ## Busca geral
 

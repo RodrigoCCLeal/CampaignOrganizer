@@ -4,8 +4,8 @@
   import { obterBarra } from "./barra.svelte";
   import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
   import CampoDeIniciativa from "./CampoDeIniciativa.svelte";
-  import Confirmacao from "./Confirmacao.svelte";
   import DanoNoCombate, { esquecerDano } from "./DanoNoCombate.svelte";
+  import EncerrarCombate from "./EncerrarCombate.svelte";
   import { escreverPv } from "./escrever-pv";
   import { recomecarTela } from "./foco";
   import Icone from "./Icone.svelte";
@@ -20,7 +20,7 @@
 
   /** Uma recusa ou o que não voltou ao desfazer. */
   let erro = $state("");
-  let confirmacao: Confirmacao;
+  let encerramento: EncerrarCombate;
   let botaoDoDano: HTMLButtonElement;
   const navegacao = obterNavegacao();
   const painel = navegacao.lembrar("painel-de-dano", { aberto: false });
@@ -67,11 +67,9 @@
     botaoDoDano.focus({ preventScroll: true });
   }
 
-  async function encerrar(): Promise<void> {
-    confirmacao.fechar();
+  async function aoEncerrar(): Promise<void> {
     painel.aberto = false;
     esquecerDano(navegacao);
-    acoes.encerrarCombate();
     await tick();
     recomecarTela();
   }
@@ -80,7 +78,7 @@
 <div class="tela">
   <header>
     <h1>Combate{combate.nome === null ? "" : `: ${combate.nome}`}</h1>
-    <button type="button" onclick={() => confirmacao.abrir()}>Encerrar Combate</button>
+    <button type="button" onclick={() => encerramento.abrir()}>Encerrar Combate</button>
   </header>
 
   <div class="turno">
@@ -181,17 +179,7 @@
   </ol>
 </div>
 
-<Confirmacao
-  bind:this={confirmacao}
-  titulo="Encerrar o Combate?"
-  acao="Encerrar"
-  aoConfirmar={encerrar}
->
-  <p>
-    A ordem, a rodada e os exemplares de Inimigo são descartados. As Fichas dos PCs e NPCs ficam como estão.
-    Não é possível desfazer.
-  </p>
-</Confirmacao>
+<EncerrarCombate bind:this={encerramento} {aoEncerrar} />
 
 <style>
   .tela {

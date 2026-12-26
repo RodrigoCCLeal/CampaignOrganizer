@@ -102,6 +102,8 @@ import {
   regraDoXp,
   somarXp,
   xpDePartida,
+  type MudancaDeXp,
+  type MudancaPrevistaDeXp,
   type ResultadoDaDivisaoDeXp,
   type XpDescrito,
 } from "./xp";
@@ -610,10 +612,15 @@ export class Personagens {
     return this.#colecao.trocar({ ...achado.item, xp });
   }
 
-  /** O que cada um ganha, pelo identificador dele. Valem todos ou nenhum. */
-  darXp(valores: Readonly<Record<string, number>>): Resultado {
+  /**
+   * O que cada um ganha, pelo identificador dele. Valem todos ou nenhum. `antes` é o que fazer
+   * primeiro, só se todos puderem receber.
+   */
+  darXp(valores: Readonly<Record<string, number>>, antes: () => void = () => undefined): Resultado {
     const somados = this.#somarXp(valores);
-    return somados.ok ? this.#colecao.trocar(...somados.itens) : somados;
+    if (!somados.ok) return somados;
+    antes();
+    return this.#colecao.trocar(...somados.itens);
   }
 
   /** O que `darXp` faria com o total dividido por igual entre eles. */
@@ -626,18 +633,26 @@ export class Personagens {
     const valores = Object.fromEntries(pcs.map((id) => [id, cada]));
     const somados = this.#somarXp(valores);
     if (!somados.ok) return somados;
-    const mudancas = somados.itens.map((item) => {
-      const { id, nome, xp } = item;
-      const nivel = nivelDe(item);
-      return {
-        id,
-        nome,
-        antes: xpDePartida(this.achar(id)!.xp, nivel),
-        depois: xpDePartida(xp, nivel),
-        aviso: descreverXp(xp, nivel).aviso,
-      };
-    });
-    return { ok: true, cada, sobra, valores, mudancas };
+    return { ok: true, cada, sobra, valores, mudancas: somados.itens.map((item) => this.#compararXp(item)) };
+  }
+
+  /** O que `darXp` faria com um só. */
+  preverXp(id: string, valor: number): MudancaPrevistaDeXp | Falha {
+    const somados = this.#somarXp({ [id]: valor });
+    return somados.ok ? { ok: true, ...this.#compararXp(somados.itens[0]!) } : somados;
+  }
+
+  /** Do que está guardado para `item`. */
+  #compararXp(item: Personagem): MudancaDeXp {
+    const { id, nome, xp } = item;
+    const nivel = nivelDe(item);
+    return {
+      id,
+      nome,
+      antes: xpDePartida(this.achar(id)!.xp, nivel),
+      depois: xpDePartida(xp, nivel),
+      aviso: descreverXp(xp, nivel).aviso,
+    };
   }
 
   /** Cada um como fica, sem gravar nada. */

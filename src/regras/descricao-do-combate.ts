@@ -108,7 +108,7 @@ export function nomeNoCombate(id: string, estado: EstadoDoCombate, fontes: Fonte
   return fontes.personagem(id)?.nome ?? acharNaLuta(estado, id)?.participante.nome ?? "um Participante";
 }
 
-function descreverParticipante(
+export function descreverParticipante(
   { participante, iniciativa, estado }: ParticipanteNaLuta,
   fontes: FontesDaDescricaoDoCombate,
 ): Omit<ParticipanteDescrito, "empatado"> {

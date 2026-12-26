@@ -16,15 +16,19 @@ import { fichaSimplesEmUso, type Personagem } from "./personagem";
 import type { Bloco, Trecho } from "./texto-formatado";
 import type { ItemGuardado, SecaoDoItem } from "./tipos-da-biblioteca";
 
-/** O que um Encontro usa do resto do aplicativo. */
-export interface FontesDoEncontro {
+/** O que é preciso para saber o XP que alguém vale. */
+export interface FontesDaAvaliacao {
   personagem(id: string): Personagem | null;
-  /** Em ordem alfabética. */
-  pcs(): readonly Personagem[];
   /** Os dados de um item da Biblioteca. */
   conteudo(id: string): ItemGuardado | null;
-  nomeDoLink(id: string): string;
   avisoDoLink(id: string): AvisoDoLink | null;
+}
+
+/** O que um Encontro usa do resto do aplicativo. */
+export interface FontesDoEncontro extends FontesDaAvaliacao {
+  /** Em ordem alfabética. */
+  pcs(): readonly Personagem[];
+  nomeDoLink(id: string): string;
 }
 
 export interface AdversarioDescrito {
@@ -226,14 +230,14 @@ interface Avaliado {
   readonly motivo: string | null;
 }
 
-function avaliarInimigo(id: string, fontes: FontesDoEncontro): Avaliado {
+export function avaliarInimigo(id: string, fontes: FontesDaAvaliacao): Avaliado {
   const conteudo = fontes.conteudo(id);
   return conteudo?.tipo === "inimigo"
     ? { dados: conteudo.dados, motivo: null }
     : { dados: null, motivo: porQueNaoExiste(id, fontes) };
 }
 
-function avaliarNpc(id: string, aliado: boolean, fontes: FontesDoEncontro): Avaliado {
+export function avaliarNpc(id: string, aliado: boolean, fontes: FontesDaAvaliacao): Avaliado {
   const personagem = fontes.personagem(id);
   if (!personagem) return { dados: null, motivo: porQueNaoExiste(id, fontes) };
   if (personagem.tipo === "pc") return { dados: null, motivo: VIROU_PC };
@@ -242,7 +246,7 @@ function avaliarNpc(id: string, aliado: boolean, fontes: FontesDoEncontro): Aval
   return { dados, motivo: dados ? null : SEM_XP };
 }
 
-function porQueNaoExiste(id: string, fontes: FontesDoEncontro): string {
+function porQueNaoExiste(id: string, fontes: FontesDaAvaliacao): string {
   return fontes.avisoDoLink(id)?.mensagem ?? "Este item não existe mais.";
 }
 
@@ -277,7 +281,7 @@ function explicarMultiplicador(quantidade: number, pcs: number): string {
   }
 }
 
-function escreverDesafio({ nd, xp }: DadosDeInimigo, quantidade: number): string {
+export function escreverDesafio({ nd, xp }: DadosDeInimigo, quantidade: number): string {
   const cada = quantidade > 1 ? " cada" : "";
   return `ND ${escreverNivelDeDesafio(nd)}, ${numero.format(xp)} XP${cada}`;
 }

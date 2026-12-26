@@ -7,10 +7,12 @@
     acao: string;
     ocupado?: boolean;
     aoConfirmar: () => void;
+    /** Também quando o Mestre cancela. */
+    aoFechar?: () => void;
     children: Snippet;
   }
 
-  let { titulo, acao, ocupado = false, aoConfirmar, children }: Props = $props();
+  let { titulo, acao, ocupado = false, aoConfirmar, aoFechar, children }: Props = $props();
 
   const id = $props.id();
   let dialogo: HTMLDialogElement;
@@ -22,6 +24,11 @@
   /** O foco volta para o que abriu o diálogo, se ainda existir. */
   export function fechar(): void {
     dialogo.close();
+  }
+
+  /** O navegador avisa depois, e o Mestre já pode tê-lo aberto de novo. */
+  function aoFecharDialogo(): void {
+    if (!dialogo.open) aoFechar?.();
   }
 
   /** Esc fecha só o diálogo, não a barra lateral em que ele pode estar. */
@@ -36,6 +43,7 @@
   aria-labelledby={`${id}-titulo`}
   aria-describedby={`${id}-texto`}
   onkeydown={aoTeclar}
+  onclose={aoFecharDialogo}
   oncancel={(evento) => ocupado && evento.preventDefault()}
 >
   <h2 id={`${id}-titulo`}>{titulo}</h2>

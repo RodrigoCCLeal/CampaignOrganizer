@@ -27,6 +27,8 @@ export class Gravador {
   readonly #aoMudar: () => void;
   readonly #pendentes = new Map<string, Documento>();
   readonly #falhas = new Map<string, Erro>();
+  /** Quem espera, e por quem. */
+  readonly #esperas = new Map<string, string>();
   #emAndamento: Promise<void> | null = null;
   #segurada: Pasta | null = null;
 
@@ -50,6 +52,15 @@ export class Gravador {
   }
 
   /**
+   * Até o que há para gravar em `primeiro` estar em disco, `segundo` espera, mesmo que `primeiro`
+   * falhe. É para quando os dois mudam juntos e uma queda entre as gravações só pode deixar o
+   * primeiro mudado. Chame com `primeiro` já agendado e `segundo` ainda não.
+   */
+  ordenar(pasta: Pasta, primeiro: string, segundo: string): void {
+    this.#esperas.set(chaveDe({ pasta, arquivo: segundo }), chaveDe({ pasta, arquivo: primeiro }));
+  }
+
+  /**
    * O que for agendado para a pasta espera por `soltar`, a menos que seja descartado
    * antes. Chame sem nada pendente nela, e não chame `concluir` enquanto isso.
    */
@@ -67,10 +78,12 @@ export class Gravador {
     const chaves = () => this.#chavesPendentes(pasta);
     for (const chave of chaves()) this.#falhas.delete(chave);
     this.#aoMudar();
-    while (chaves().some((chave) => !this.#falhas.has(chave))) {
+    while (chaves().some((chave) => this.#podeGravar(chave))) {
       await (this.#emAndamento ??= this.#esvaziar());
     }
-    const erro = chaves().map((chave) => this.#falhas.get(chave))[0];
+    const erro = chaves()
+      .map((chave) => this.#falhas.get(chave))
+      .find((falha) => falha !== undefined);
     return erro ? { ok: false, erro } : sucesso;
   }
 
@@ -78,6 +91,7 @@ export class Gravador {
     for (const chave of this.#chavesPendentes(pasta)) {
       this.#pendentes.delete(chave);
       this.#falhas.delete(chave);
+      this.#esperas.delete(chave);
     }
     this.#aoMudar();
   }
@@ -89,8 +103,20 @@ export class Gravador {
   #proximo(): [string, Documento] | undefined {
     const segurada = this.#segurada && nomeDa(this.#segurada);
     return [...this.#pendentes].find(
-      ([chave, { pasta }]) => !this.#falhas.has(chave) && nomeDa(pasta) !== segurada,
+      ([chave, { pasta }]) => this.#podeGravar(chave) && nomeDa(pasta) !== segurada,
     );
+  }
+
+  #podeGravar(chave: string): boolean {
+    return !this.#falhas.has(chave) && !this.#esperas.has(chave);
+  }
+
+  /** Está em disco: quem esperava por ele já pode ir. */
+  #retirar(chave: string): void {
+    this.#pendentes.delete(chave);
+    for (const [segundo, primeiro] of this.#esperas) {
+      if (primeiro === chave) this.#esperas.delete(segundo);
+    }
   }
 
   #chavesPendentes(pasta?: Pasta): string[] {
@@ -120,7 +146,7 @@ export class Gravador {
       // Se o documento mudou (ou foi descartado) durante a gravação, este desfecho não vale mais.
       if (this.#pendentes.get(chave) === documento) {
         if (erro) this.#falhas.set(chave, erro);
-        else this.#pendentes.delete(chave);
+        else this.#retirar(chave);
       }
       this.#aoMudar();
     }
@@ -132,6 +158,6 @@ function nomeDa(pasta: Pasta): string {
   return pasta.tipo === "dados" ? "dados" : `campanha ${pasta.caminho}`;
 }
 
-function chaveDe({ pasta, arquivo }: Documento): string {
+function chaveDe({ pasta, arquivo }: Pick<Documento, "pasta" | "arquivo">): string {
   return `${nomeDa(pasta)}\n${arquivo}`;
 }

@@ -63,6 +63,13 @@ export interface MudancaDeXp {
   readonly aviso: string | null;
 }
 
+export type MudancaPrevistaDeXp = MudancaDeXp & { readonly ok: true };
+
+export const xpNegativo = falha(
+  "dados-invalidos",
+  "O XP a dar deve ser um número inteiro a partir de 0. Para retirar, use a Ficha do PC.",
+);
+
 /** Folga para quem continua a somar depois do 20º nível. */
 export const MAXIMO_DE_XP = 9_999_999;
 

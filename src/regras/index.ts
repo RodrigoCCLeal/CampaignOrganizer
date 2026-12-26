@@ -121,6 +121,7 @@ import { sistemas, type Sistema } from "./sistemas";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
 import type { ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
+import type { AjustesDoXp, XpDoCombate } from "./xp-do-combate";
 
 export type {
   AtribuicaoDePacote,
@@ -339,6 +340,7 @@ export type {
 } from "./tipos-da-biblioteca";
 
 export type { MudancaDeXp, ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
+export type { AdversarioNoXp, AjustesDoXp, PcNoXp, XpDoCombate } from "./xp-do-combate";
 
 export interface Aplicativo {
   readonly nome: string;
@@ -529,8 +531,12 @@ export interface Acoes {
    * também volta, menos o que mudou de novo desde então: isso fica como está, e o `aviso` diz.
    */
   desfazerNoCombate(): ResultadoDeDesfazer;
-  /** Peça confirmação antes. Os exemplares de Inimigo deixam de existir; as Fichas ficam como estão. */
-  encerrarCombate(): Resultado;
+  /**
+   * Peça confirmação antes. Os exemplares de Inimigo deixam de existir; as Fichas ficam como estão.
+   * Com `xp`, o de cada PC, como em `consultas.xpDoCombate`, dá também o XP: se um deles não puder
+   * recebê-lo, nada muda e o Combate continua.
+   */
+  encerrarCombate(xp?: Readonly<Record<string, number>>): Resultado;
   /**
    * Leva um item de qualquer tipo para a Lixeira. Os links para ele continuam nos
    * textos e nos Marcadores. Antes, mostre `consultas.citacoes` ao Mestre.
@@ -681,6 +687,11 @@ export interface Consultas {
   sugestaoNoCombate(pedido: PedidoNoCombate): ResultadoDaSugestao;
   /** Os danos que um Participante tem para rolar, com `acoes.rolar`. */
   danosNoCombate(participante: string): readonly DanoParaRolar[];
+  /**
+   * A sugestão de XP ao encerrar o Combate, já com os ajustes do Mestre, sem mudar nada. `null` sem
+   * Combate ou em uma Campanha por marco.
+   */
+  xpDoCombate(ajustes?: AjustesDoXp): XpDoCombate | null;
   tiposDeDano(): readonly Opcao<TipoDeDano>[];
   /**
    * De onde partir em `acoes.iniciarCombate`: quem está no Encontro ou, sem ele, só os PCs da
@@ -831,6 +842,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       preverMudanca: (id, mudar) => personagens.preverMudanca(id, mudar),
       defesasDaFicha: (id) => personagens.defesas(id),
       danosDaFicha: (id) => personagens.danos(id),
+      usaXp: (): boolean => campanha.atual?.evolucao === "xp",
+      preverXp: (pc, valor) => personagens.preverXp(pc, valor),
+      darXp: (valores, antes) => personagens.darXp(valores, antes),
       nomeDoLink: (id): string => links.nomeDoLink(id),
       avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
       rolagem: rolagemDoItem,
@@ -959,7 +973,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       voltarTurno: () => combates.voltar(),
       aplicarNoCombate: (aplicacao) => combates.aplicar(aplicacao),
       desfazerNoCombate: () => combates.desfazer(),
-      encerrarCombate: () => combates.encerrar(),
+      encerrarCombate: (xp) => combates.encerrar(xp),
       excluir: (id) => lixeira.excluir(id),
       restaurar: (id) => lixeira.restaurar(id),
       apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
@@ -1026,6 +1040,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       combate: () => combates.descrever(),
       sugestaoNoCombate: (pedido) => combates.sugerir(pedido),
       danosNoCombate: (participante) => combates.danos(participante),
+      xpDoCombate: (ajustes) => combates.xp(ajustes),
       tiposDeDano: () => opcoesDeDano,
       preparoDoCombate: (encontro) => combates.preparar(encontro),
       encontrosDoMarcador: (id) => {

@@ -31,7 +31,6 @@ import {
   descreverCombate,
   nomeNoCombate,
   type CombateDescrito,
-  type FontesDaDescricaoDoCombate,
 } from "./descricao-do-combate";
 import { ehQuantidade, quantidadeInvalida, type Encontro } from "./encontro";
 import {
@@ -45,14 +44,20 @@ import {
 } from "./estado-atual";
 import type { Gravador } from "./gravador";
 import type { ItensCitados } from "./itens-citados";
-import { nomeDoTipoDePersonagem, type Personagem, type TipoDePersonagem } from "./personagem";
+import { formatoDosPersonagens, nomeDoTipoDePersonagem, type Personagem, type TipoDePersonagem } from "./personagem";
 import type { DefesasConhecidas, FichaQueFicou, MudancaPrevistaNaFicha } from "./personagens";
 import type { Pasta, Portas } from "./portas";
 import { falha, itemNaoEncontrado, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
 import { rolar, type DanoParaRolar, type RolagemAchada } from "./rolagens";
 import { danosDoInimigo, INICIATIVA } from "./rolagens-do-inimigo";
 import { simplificar } from "./texto";
-import type { ItemGuardado } from "./tipos-da-biblioteca";
+import { xpNegativo } from "./xp";
+import {
+  descreverXpDoCombate,
+  type AjustesDoXp,
+  type FontesDoXpDoCombate,
+  type XpDoCombate,
+} from "./xp-do-combate";
 
 /** Quem vai lutar. Parte de `consultas.preparoDoCombate`, e o Mestre muda o que quiser. */
 export interface NovoCombate {
@@ -114,18 +119,20 @@ export interface AplicacaoNoCombate {
 }
 
 /** O que o Combate usa do resto do aplicativo. */
-export interface FontesDoCombate extends FontesDaDescricaoDoCombate {
+export interface FontesDoCombate extends FontesDoXpDoCombate {
   /** Em ordem alfabética. */
   pcs(): readonly Personagem[];
   encontro(id: string): Encontro | null;
-  /** Os dados de um item da Biblioteca. */
-  conteudo(id: string): ItemGuardado | null;
   /** Leva as Fichas a como uma ação as deixou ou as encontrou, e diz quais não mudaram. */
   trocarEstados(mudancas: readonly MudancaNaFicha[], para: "antes" | "depois"): readonly FichaQueFicou[];
   /** O que `mudar` faria na Ficha em uso, sem gravar. */
   preverMudanca(id: string, mudar: MudarEstado): MudancaPrevistaNaFicha | Falha;
   defesasDaFicha(id: string): DefesasConhecidas;
   danosDaFicha(id: string): readonly DanoParaRolar[];
+  /** `false` se a Campanha evolui por marco. */
+  usaXp(): boolean;
+  /** `antes` só é chamado se todos puderem receber, e antes de o XP mudar. */
+  darXp(valores: Readonly<Record<string, number>>, antes: () => void): Resultado;
   nomeDoLink(id: string): string;
   /** De um Personagem ou de um Inimigo; `null` se ele não existir. */
   rolagem(id: string, chave: string): RolagemAchada | null;
@@ -217,11 +224,30 @@ export class Combates {
     return sucesso;
   }
 
-  encerrar(): Resultado {
+  /** `null` sem Combate ou em uma Campanha por marco. */
+  xp(ajustes: AjustesDoXp = {}): XpDoCombate | null {
+    if (!this.#estado || !this.#fontes.usaXp()) return null;
+    return descreverXpDoCombate(this.#estado, ajustes, this.#fontes);
+  }
+
+  /** `valores` é o XP de cada PC. Se um deles não puder recebê-lo, o Combate continua. */
+  encerrar(valores: Readonly<Record<string, number>> = {}): Resultado {
     const andamento = this.#emAndamento();
     if (!andamento.ok) return andamento;
-    this.#gravar(andamento.pasta, null);
-    return sucesso;
+    const dados = Object.values(valores);
+    if (dados.some((valor) => valor < 0)) return xpNegativo;
+    const { pasta } = andamento;
+    const acabar = () => this.#gravar(pasta, null);
+    if (dados.length === 0) {
+      acabar();
+      return sucesso;
+    }
+    // O Combate antes das Fichas: se o app cair entre as duas gravações, falta dar o XP, o que se vê e
+    // se corrige. Ao contrário, o Combate voltaria com o XP já dado, e o Mestre o daria outra vez.
+    return this.#fontes.darXp(valores, () => {
+      acabar();
+      this.#gravador.ordenar(pasta, ARQUIVO_DO_COMBATE, formatoDosPersonagens.arquivo);
+    });
   }
 
   definirIniciativa(participante: string, iniciativa: number | null): Resultado {
