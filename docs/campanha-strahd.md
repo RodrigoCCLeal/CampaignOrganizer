@@ -15,7 +15,7 @@ Na raiz do repositório, sem internet:
 | `python livros/campanha-strahd/mapas.py ajustar <mapa>…` | Põe cada ponto no centro do rótulo impresso mais próximo e mostra os duvidosos. Serve para rótulos em disco claro com aro vermelho |
 | `python livros/campanha-strahd/mapas.py desenhar <pasta> [mapa…]` | Desenha os Marcadores sobre as imagens, para conferir a olho. A pasta fica fora do repositório |
 | `node livros/campanha-strahd/gerar.mjs` | Gera `pronta/Curse of Strahd/`, a pasta que o app abre, e `pronta/Curse of Strahd.zip`, que ele importa |
-| `node livros/campanha-strahd/conferir.mjs` | Importa o `.zip` em um disco em memória, reabre e confere tudo: Personagens, Fichas, Mapas, Marcadores, Notas, Encontros, imagens, links e a lista de áreas esperadas |
+| `node livros/campanha-strahd/conferir.mjs` | Importa o `.zip` em um disco em memória, reabre e confere tudo: Personagens, Fichas, Mapas, Marcadores, Notas, Encontros, imagens, links, a lista de áreas esperadas e as ligações entre Mapas, nos dois sentidos |
 | `node livros/campanha-strahd/comparar.mjs 33-48 95-125 [marcador…]` | Compara tamanho, números e nomes próprios de cada área, e de cada página impressa, com o texto em inglês. Só aponta suspeitas; com o id de um Marcador, mostra os dois textos |
 
 `gerar.mjs` apaga e refaz `pronta/`. O resultado é sempre igual, byte a byte, para o mesmo conteúdo. Os dois scripts em Node leem o SRD e todos os `livros/conversao/*/pacote.json`: refaça o Pacote antes, se ele mudou.
@@ -29,7 +29,8 @@ Na raiz do repositório, sem internet:
 | `partes/*.mjs` | Mapas, Notas, Encontros e Marcadores, por capítulo |
 | `mapas.json` | De cada Mapa, a página impressa, o recorte e os pontos dos Marcadores, em pixels da página a 150 dpi |
 | `mapas.py`, `mapas/` | O recorte das imagens dos Mapas e a conferência das posições |
-| `esperados.mjs` | As áreas do livro que precisam de Marcador, escritas a partir dos rótulos e títulos do livro, antes das partes |
+| `esperados.mjs` | As áreas do livro que precisam de Marcador, escritas a partir dos rótulos e títulos do livro, antes das partes. Traz também `ligacoes`: os pares de Marcadores que levam de um Mapa ao outro e voltam |
+| `castelo.mjs` | O que as partes do capítulo 4 têm em comum: os ids dos Mapas do castelo e os construtores das áreas que atravessam andares |
 | `auxiliares.mjs` | `npc`, os construtores das partes, `texto` (a marcação das anotações), `prepararFicha` e o rodapé com as referências |
 | `entrada.ts`, `zip.mjs` | O carregamento do código do app e a leitura e escrita do `.zip` |
 
@@ -62,16 +63,17 @@ Há cinco ratos: [[encontro-x1-ratos]].`),
 - **Tipos, cores e ícones.** Azul: a função do Marcador é levar a outro Mapa (porta, casa, torre ou bandeira). Vermelho: perigo (espadas se há Encontro, alerta para armadilha ou risco). Verde: NPC. Amarelo: tesouro. Roxo: missão. Branco: o resto. Quando mais de um serve, vale o que o Mestre mais precisa ver no Mapa.
 - **Mapas.** Um por andar. As escadas ligam os andares (`passagem`), e a saída volta ao Mapa de fora e diz a escala em metros (`saida`).
 - **Área com mais de um rótulo.** Dê a lista de nomes em `pontos` e uma lista de pontos em `mapas.json`, na mesma ordem. Sai um Marcador em cada um, com o mesmo texto e os ids `marcador-x`, `marcador-x-2`…
+- **Área que atravessa andares** (escada, poço, torre). O livro repete o rótulo em cada Mapa. O texto inteiro fica no Marcador de um deles (`marcador-k18`); os outros (`marcador-k18-corte`) dizem aonde se chega e levam ao Mapa seguinte. Cada ligação entra em `ligacoes`, em `esperados.mjs`.
 - **Encontros.** Um por luta que o livro prevê. Quantidade variável entra pela média, com os dados nas anotações.
 - **Cartas.** O que depende da leitura das cartas fica sob o título "Cartas", na área.
 
-Para um local que já tem Marcador, mas ainda não tem Mapa (`conferir.mjs` os lista como "ainda sem Mapa"), use `completar`: ele muda o Marcador sem trocar o id, e os links que já existem continuam valendo.
+Para um local que já tem Marcador, mas ainda não tem Mapa (`conferir.mjs` os lista como "ainda sem Mapa"), use `completar`: ele muda o Marcador, ou acrescenta texto a uma Nota, sem trocar o id, e os links que já existem continuam valendo.
 
 Para acrescentar um trecho: escreva as áreas dele em `esperados.mjs`; ponha o recorte e os pontos em `mapas.json`; rode `mapas.py`, `ajustar` e `desenhar`, e olhe as imagens; escreva a parte; gere; e rode `conferir.mjs` e `comparar.mjs`. `gerar.mjs` para se faltar um ponto, sobrar outro ou houver id repetido.
 
 ## Identificadores
 
-São escritos à mão e nunca mudam: `npc-<nome>` nos NPCs, `retrato-<nome>` nas imagens deles e `curse-of-strahd` na Campanha; `mapa-<local>-<andar>`, `nota-<assunto>`, `encontro-<área>-<quem>`, `marcador-<área do livro>`, `passagem-<de onde>-<para onde>` e `saida-<local>`. A imagem de um Mapa é `imagem-<id do Mapa>`. Os links dependem deles. Para corrigir um nome, mude só o texto do nome.
+São escritos à mão e nunca mudam: `npc-<nome>` nos NPCs, `retrato-<nome>` nas imagens deles e `curse-of-strahd` na Campanha; `mapa-<local>-<andar>`, `nota-<assunto>`, `encontro-<área>-<quem>`, `marcador-<área do livro>`, `passagem-<de onde>-para-<para onde>` e `saida-<local>`. A imagem de um Mapa é `imagem-<id do Mapa>`. Os links dependem deles. Para corrigir um nome, mude só o texto do nome.
 
 ## Levar uma versão nova para o app
 
