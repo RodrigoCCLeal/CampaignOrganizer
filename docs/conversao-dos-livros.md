@@ -154,7 +154,7 @@ O catálogo, com data de publicação e deslocamento, está em `ferramentas/conv
 | `guia-do-volo` | Bom; alguns títulos ilegíveis | 2 | 217 de 226 | 25 inteiro; menos, sem o que foi republicado |
 | `tomo-de-mordenkainen` | Bom, em inglês; títulos com letras separadas | 1 | 77 de 258 | 35 inteiro; menos, sem o que foi republicado |
 | `guia-de-van-richten` | Bom, em inglês; títulos ruins | 1 | 165 de 259 | 15 |
-| `maldicao-de-strahd` | Razoável, em inglês, com ruído de OCR | 1 | 62 de 258 | 8 de Inimigos e itens; os capítulos são Notas e Mapas, não Pacote |
+| `maldicao-de-strahd` | Razoável, em inglês, com ruído de OCR | 1 | 62 de 258 | 12 de Inimigos e itens; o resto vai para a [campanha](campanha-strahd.md), não para um Pacote |
 | `fizban-racas`, `-classes`, `-talentos`, `-magias` | Bom, mas tradução automática | 0 | sem número impresso | 9 nos quatro |
 | `baralho-das-surpresas` | Bom, em inglês | 0 | sem número impresso | Só apoio ao item do Guia do Mestre |
 | `costa-da-espada` | Bom, lido por OCR: o PDF é só imagem | 1 | 137 de 161 | 11 |
