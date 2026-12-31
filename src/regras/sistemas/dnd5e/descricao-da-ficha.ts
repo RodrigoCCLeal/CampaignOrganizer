@@ -10,7 +10,7 @@ import {
 } from "./calculo-da-ficha";
 import type { AtaqueDaFicha } from "./ataques";
 import { opcoesDeNivel } from "./caracteristicas";
-import { escreverMetros } from "../../deslocamento";
+import { escreverMetros } from "./deslocamento";
 import { atributos, deslocamentos, pericias, type ModoDeDeslocamento, type Pericia } from "../../dnd5e";
 import { rotuloDaConjuracao, type ConjuracaoDaFicha } from "./conjuracao";
 import { chavesDe, comObservacao, comSinal, semRepetir } from "../../escrita";
@@ -24,7 +24,7 @@ import {
 import { descreverMagias, type MagiasDescritas } from "./descricao-das-magias";
 import { descreverInventarioDaFicha, type InventarioDaFichaCompleta } from "../../descricao-do-inventario";
 import { descreverEquipamentoInicial, type EquipamentoInicialDescrito } from "./equipamento-recebido";
-import { descreverEstado, escreverEstado, type EstadoDescrito } from "../../estado-atual";
+import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
 import { donoDaOutraEscolha } from "./efeitos";
 import {
   escreverAlvo,
@@ -66,7 +66,7 @@ import type { ConteudoDoResumo, DadoDoResumo } from "../../links";
 import type { GrupoDeRolagens, RolagemDisponivel } from "../../rolagens";
 import { ehChaveGerada, type SecaoDoItem } from "../../tipos-da-biblioteca";
 import { descreverOpcionais, opcionaisAusentes, type OpcionalDaFicha } from "./opcionais-da-ficha";
-import { descreverUsos, type UsosDaFicha, type UsosDescritos } from "../../usos";
+import { descreverUsos, type UsosDaFicha, type UsosDescritos } from "./usos";
 import type { ValorDaFicha } from "../../valor-da-ficha";
 import { DESARMADO } from "../../valor-fixado";
 import { rotulosDaLinha } from "./valores-fixaveis";

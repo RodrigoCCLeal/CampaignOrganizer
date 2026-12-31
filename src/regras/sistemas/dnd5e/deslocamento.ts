@@ -1,7 +1,7 @@
-import { deslocamentos, type ModoDeDeslocamento } from "./dnd5e";
-import { comObservacao, maiuscula, numero } from "./escrita";
-import { lista, metros, objeto, texto, umaChaveDe } from "./esquema";
-import { campoDaObservacao, opcoesDe, type Campo } from "./formulario";
+import { deslocamentos, type ModoDeDeslocamento } from "../../dnd5e";
+import { comObservacao, maiuscula, numero } from "../../escrita";
+import { lista, metros, objeto, texto, umaChaveDe } from "../../esquema";
+import { campoDaObservacao, opcoesDe, type Campo } from "../../formulario";
 
 /** De uma criatura ou de uma raça, em metros. O primeiro é o principal. */
 export type Deslocamento = readonly {

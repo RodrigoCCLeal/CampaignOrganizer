@@ -1,7 +1,7 @@
 import { calcularAtaques, entraEmAlgumAtaque, type AtaqueDaFicha } from "./ataques";
 import { acharConjuracao, calcularConjuracao, type ConjuracaoDaFicha } from "./conjuracao";
 import { escreverNiveis } from "./caracteristicas";
-import { escreverMetros } from "../../deslocamento";
+import { escreverMetros } from "./deslocamento";
 import {
   armaduras,
   atributos,
@@ -19,7 +19,7 @@ import {
   type ModoDeDeslocamento,
   type Pericia,
 } from "../../dnd5e";
-import { defesasDosEfeitos, type Defesa } from "../../dano";
+import { defesasDosEfeitos, type Defesa } from "./dano";
 import type { DadosDeArmadura, EmUso, Peca } from "../../equipados";
 import {
   escreverEfeito,

@@ -4,6 +4,7 @@ import type { Problema, Regra } from "./esquema";
 import type { Campo, Rascunho } from "./formulario";
 import type { ConteudoDoResumo } from "./links";
 import type { Personagem } from "./personagem";
+import type { Falha } from "./resultado";
 import type { RolagemAchada } from "./rolagens";
 import type {
   ConteudoDoItem,
@@ -32,14 +33,11 @@ export interface DefinicaoDeSistema {
   readonly evolucoes: readonly Evolucao[];
   readonly biblioteca: BibliotecaDoSistema;
   readonly fichaCompleta: FichaCompletaDoSistema;
+  readonly fichaSimples: FichaSimplesDoSistema;
 }
 
-/**
- * O que o Personagem precisa da Ficha completa de um Sistema. Ele a guarda sem saber o que há nela, só
- * como um `object`; criá-la, mudá-la e mostrá-la são ações e consultas do próprio Sistema. Monte com
- * `definirFichaCompleta`.
- */
-export interface FichaCompletaDoSistema<Ficha = object, DaLinha = object> {
+/** O que é preciso de uma Ficha, completa ou simples, para ler e gravar `personagens.json`. */
+export interface FichaNoArquivo<Ficha = object> {
   /** Confere uma que veio de um arquivo. */
   readonly ehValida: (ficha: unknown) => boolean;
   /**
@@ -52,6 +50,16 @@ export interface FichaCompletaDoSistema<Ficha = object, DaLinha = object> {
   ) => Readonly<Record<string, unknown>>;
   /** Os itens da Biblioteca que ela cita, também os que não valem agora. */
   readonly linksDe: (ficha: Ficha) => readonly string[];
+}
+
+type ResumoDaFicha = Pick<ConteudoDoResumo, "descricao" | "dados" | "rolagens" | "secoes">;
+
+/**
+ * O que o Personagem precisa da Ficha completa de um Sistema. Ele a guarda sem saber o que há nela, só
+ * como um `object`; criá-la, mudá-la e mostrá-la são ações e consultas do próprio Sistema. Monte com
+ * `definirFichaCompleta`.
+ */
+export interface FichaCompletaDoSistema<Ficha = object, DaLinha = object> extends FichaNoArquivo<Ficha> {
   /** O que ela guarda de uma linha do Inventário, como as escolhas e os Valores fixados; `null` se nada. */
   readonly guardadoDaLinha: (ficha: Ficha, linha: string) => DaLinha | null;
   /** Sem o que ela guarda de uma linha que saiu do Inventário. */
@@ -64,7 +72,24 @@ export interface FichaCompletaDoSistema<Ficha = object, DaLinha = object> {
     fontes: FontesDoResumoDaFicha,
     /** Com tudo o que ela pode rolar. */
     paraRolar: boolean,
-  ) => Pick<ConteudoDoResumo, "descricao" | "dados" | "rolagens" | "secoes">;
+  ) => ResumoDaFicha;
+}
+
+/**
+ * Como `FichaCompletaDoSistema`, para a Ficha simples de um NPC, que tem o formato de um Inimigo. Monte
+ * com `definirFichaSimples`.
+ */
+export interface FichaSimplesDoSistema<Ficha = object> extends FichaNoArquivo<Ficha> {
+  /** O começo de uma que não parte de um Inimigo, já válida. */
+  readonly doZero: Ficha;
+  /** Uma cópia de um Inimigo da Biblioteca, sem nada que a ligue a ele. */
+  readonly copiar: (
+    inimigo: string,
+    /** A do Sistema da Campanha aberta. */
+    biblioteca: Biblioteca,
+  ) => { readonly ok: true; readonly ficha: Ficha } | Falha;
+  /** O que mostrar dela na barra lateral, com tudo o que ela pode rolar se for `paraRolar`. */
+  readonly resumir: (ficha: Ficha, paraRolar: boolean) => ResumoDaFicha;
 }
 
 export interface FontesDoResumoDaFicha {
@@ -164,6 +189,13 @@ export function definirFichaCompleta<Ficha extends object, DaLinha extends objec
   ficha: FichaCompletaDoSistema<Ficha, DaLinha>,
 ): FichaCompletaDoSistema {
   return ficha as unknown as FichaCompletaDoSistema;
+}
+
+/** Como `definirFichaCompleta`. */
+export function definirFichaSimples<Ficha extends object>(
+  ficha: FichaSimplesDoSistema<Ficha>,
+): FichaSimplesDoSistema {
+  return ficha as unknown as FichaSimplesDoSistema;
 }
 
 /** O de um item que já foi conferido, ou que a tela tirou da lista deste Sistema. */

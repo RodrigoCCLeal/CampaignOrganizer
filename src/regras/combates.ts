@@ -38,7 +38,7 @@ import {
   defesasDoInimigo,
   type ContaDoDano,
   type ParcelaDeDano,
-} from "./dano";
+} from "./sistemas/dnd5e/dano";
 import {
   descreverCombate,
   descreverParticipante,
@@ -60,18 +60,18 @@ import {
   type EstadoAtual,
   type EstadoDescrito,
   type MudarEstado,
-} from "./estado-atual";
+} from "./sistemas/dnd5e/estado-atual";
 import type { Condicao } from "./dnd5e";
 import type { Gravador } from "./gravador";
 import type { ItensCitados } from "./itens-citados";
 import type { ConteudoDoResumo } from "./links";
 import { ARQUIVO_DOS_PERSONAGENS, nomeDoTipoDePersonagem, type Personagem, type TipoDePersonagem } from "./personagem";
-import type { DefesasConhecidas, FichaQueFicou, MudancaPrevistaNaFicha } from "./personagens";
+import type { DefesasConhecidas, FichaQueFicou, MudancaPrevistaNaFicha } from "./sistemas/dnd5e/fichas-em-uso";
 import type { Pasta, Portas } from "./portas";
 import { falha, itemNaoEncontrado, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
 import { rolar, type DanoParaRolar, type RolagemAchada } from "./rolagens";
 import { danosDoInimigo, INICIATIVA, rolagensGerais } from "./rolagens-do-inimigo";
-import { mataNaHora, type ResultadoDoTeste } from "./testes-contra-a-morte";
+import { mataNaHora, type ResultadoDoTeste } from "./sistemas/dnd5e/testes-contra-a-morte";
 import { simplificar } from "./texto";
 import { xpNegativo } from "./sistemas/dnd5e/xp";
 import {

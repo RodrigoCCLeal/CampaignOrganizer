@@ -9,7 +9,7 @@ import {
   type TipoDeDano,
 } from "./dnd5e";
 import { chavesDe, comObservacao, comSinal } from "./escrita";
-import type { Caracteristica, DadosDeInimigo } from "./inimigo";
+import type { Caracteristica, DadosDeInimigo } from "./sistemas/dnd5e/inimigo";
 import {
   escreverFormula,
   interpretarFormula,

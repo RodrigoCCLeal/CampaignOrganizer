@@ -11,7 +11,7 @@ import {
   escreverDeslocamento,
   regraDoDeslocamento,
   type Deslocamento,
-} from "../../deslocamento";
+} from "./deslocamento";
 import { tamanhos, type TamanhoDeCriatura } from "../../dnd5e";
 import { chave, umaChaveDe } from "../../esquema";
 import { opcoesDe, type Campo } from "../../formulario";

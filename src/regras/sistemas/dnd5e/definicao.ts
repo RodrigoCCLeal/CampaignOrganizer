@@ -1,6 +1,6 @@
 import type { DefinicaoDeSistema } from "../../definicao-de-sistema";
 import { biblioteca } from "./biblioteca";
-import { fichaCompleta } from "./ficha-do-personagem";
+import { fichaCompleta, fichaSimples } from "./ficha-do-personagem";
 import { sistema } from "./sistema";
 
 export const dnd5e: DefinicaoDeSistema = {
@@ -8,4 +8,5 @@ export const dnd5e: DefinicaoDeSistema = {
   evolucoes: ["xp", "marco"],
   biblioteca,
   fichaCompleta,
+  fichaSimples,
 };

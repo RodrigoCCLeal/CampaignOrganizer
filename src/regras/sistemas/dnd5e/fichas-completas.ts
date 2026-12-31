@@ -53,8 +53,7 @@ import {
   type XpDescrito,
 } from "./xp";
 
-/** As ações públicas que só há em uma Campanha de D&D 5e. Nas outras, são recusadas. */
-export interface AcoesDoDnd5e {
+export interface AcoesDaFichaCompleta {
   /**
    * As escolhas da Ficha completa em uso, da raça aos atributos. Só o que for dado muda, e
    * `null` volta a ser algo por escolher. Em `fixados`, põe um Valor fixado no lugar do
@@ -98,8 +97,7 @@ export interface AcoesDoDnd5e {
   definirXp(id: string, xp: number | null): Resultado;
 }
 
-/** As consultas públicas que só há em uma Campanha de D&D 5e. Nas outras, é como se não houvesse Ficha. */
-export interface ConsultasDoDnd5e {
+export interface ConsultasDaFichaCompleta {
   /** O que oferecer em cada escolha; `null` se o Personagem não usa uma Ficha completa. */
   opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null;
   /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
@@ -124,7 +122,7 @@ export interface ConsultasDoDnd5e {
 /** Onde os Personagens da Campanha aberta estão. */
 type GuardaDosPersonagens = Pick<Personagens, "achar" | "localizar" | "trocar">;
 
-export class FichasCompletas implements AcoesDoDnd5e, ConsultasDoDnd5e {
+export class FichasCompletas implements AcoesDaFichaCompleta, ConsultasDaFichaCompleta {
   readonly #ids: GeradorDeIds;
   readonly #biblioteca: BibliotecaDoDnd5e;
   readonly #personagens: GuardaDosPersonagens;

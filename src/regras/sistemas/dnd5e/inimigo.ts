@@ -16,7 +16,7 @@ import {
   type TamanhoDeCriatura,
   type TipoDeCriatura,
   type TipoDeDano,
-} from "./dnd5e";
+} from "../../dnd5e";
 import {
   campoDoDeslocamento,
   escreverDeslocamento,
@@ -24,7 +24,7 @@ import {
   type Deslocamento,
 } from "./deslocamento";
 import { opcoesDeDano } from "./dano";
-import { chavesDe, comObservacao, comSinal, maiuscula, numero } from "./escrita";
+import { chavesDe, comObservacao, comSinal, maiuscula, numero } from "../../escrita";
 import {
   formula,
   inteiro,
@@ -36,18 +36,18 @@ import {
   textoFormatadoSemLinks,
   umaChaveDe,
   umDe,
-} from "./esquema";
-import { campoDaObservacao, opcoesDe, type Campo } from "./formulario";
+} from "../../esquema";
+import { campoDaObservacao, opcoesDe, type Campo } from "../../formulario";
 import {
   bonusDaPericia,
   bonusDaSalvaguarda,
   rolagensDaCaracteristica,
   rolagensGerais,
   type LugarDaCaracteristica,
-} from "./rolagens-do-inimigo";
-import type { TextoFormatado } from "./texto-formatado";
-import type { DadoDoResumo } from "./links";
-import type { ConteudoDoItem, DestaquesDoItem, SecaoDoItem } from "./tipos-da-biblioteca";
+} from "../../rolagens-do-inimigo";
+import type { TextoFormatado } from "../../texto-formatado";
+import type { DadoDoResumo } from "../../links";
+import type { ConteudoDoItem, DestaquesDoItem, SecaoDoItem } from "../../tipos-da-biblioteca";
 
 /**
  * Os dados de jogo de um Inimigo. Guarda as escolhas, não as contas:

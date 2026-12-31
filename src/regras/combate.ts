@@ -1,4 +1,4 @@
-import { concentrarEm, sofrerCondicao, sofrerDano, type Concentracao } from "./concentracao";
+import { concentrarEm, sofrerCondicao, sofrerDano, type Concentracao } from "./sistemas/dnd5e/concentracao";
 import { condicoes, type Condicao } from "./dnd5e";
 import {
   estadoInicial,
@@ -12,7 +12,7 @@ import {
   type EstadoMudado,
   type MudarEstado,
   type TrocaDoEstado,
-} from "./estado-atual";
+} from "./sistemas/dnd5e/estado-atual";
 import {
   comCondicao,
   inteiro,
@@ -40,7 +40,7 @@ import {
   testar,
   type ResultadoDoTeste,
   type TestesContraAMorte,
-} from "./testes-contra-a-morte";
+} from "./sistemas/dnd5e/testes-contra-a-morte";
 
 /**
  * A luta como é guardada: quem começou nela e, na ordem, o que o Mestre fez desde então. Tudo o

@@ -11,21 +11,24 @@ import {
   type ParticipanteNaLuta,
   type ValorNoAlvo,
 } from "./combate";
-import type { Concentracao } from "./concentracao";
+import type { Concentracao } from "./sistemas/dnd5e/concentracao";
 import { condicoes, type Condicao } from "./dnd5e";
 import { maiuscula } from "./escrita";
-import { descreverEstado, type EstadoDescrito } from "./estado-atual";
-import type { DadosDeInimigo } from "./inimigo";
+import { descreverEstado, type EstadoDescrito } from "./sistemas/dnd5e/estado-atual";
+import type { FichaSimples } from "./sistemas/dnd5e/ficha-simples";
+import type { DadosDeInimigo } from "./sistemas/dnd5e/inimigo";
 import { lembretesDe, type LembreteDoCombate } from "./lembretes-do-combate";
 import type { AvisoDoLink, ConteudoDoResumo } from "./links";
-import { fichaSimplesEmUso, nomeDoTipoDePersonagem, type Personagem } from "./personagem";
+import { nomeDoTipoDePersonagem, type Personagem } from "./personagem";
 import { SALVAGUARDA_CONTRA_A_MORTE } from "./rolagens-do-inimigo";
-import { escreverTestes, testesQueFaltam, type TestesContraAMorte } from "./testes-contra-a-morte";
+import { escreverTestes, testesQueFaltam, type TestesContraAMorte } from "./sistemas/dnd5e/testes-contra-a-morte";
 import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
 
 /** O que descrever um Combate usa do resto do aplicativo. */
 export interface FontesDaDescricaoDoCombate {
   personagem(id: string): Personagem | null;
+  /** `null` se não é a que ele usa. */
+  fichaSimplesDe(personagem: Personagem): FichaSimples | null;
   /** O da Ficha em uso; `null` se o Personagem não existir. */
   estadoDaFicha(id: string): EstadoDescrito | null;
   avisoDoLink(id: string): AvisoDoLink | null;
@@ -258,7 +261,7 @@ function dadosDe(participante: Participante, fontes: FontesDaDescricaoDoCombate)
     return conteudo?.tipo === "inimigo" ? conteudo.dados : null;
   }
   const personagem = fontes.personagem(participante.id);
-  return (personagem && fichaSimplesEmUso(personagem)?.dados) ?? null;
+  return (personagem && fontes.fichaSimplesDe(personagem)?.dados) ?? null;
 }
 
 function descreverMorte(

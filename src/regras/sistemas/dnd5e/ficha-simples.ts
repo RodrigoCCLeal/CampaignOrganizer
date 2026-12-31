@@ -6,11 +6,11 @@ import {
   type EstadoAtual,
   type EstadoDescrito,
 } from "./estado-atual";
-import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
-import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
-import type { Inventario } from "./inventario";
-import { objeto, problemasDe, texto, textoFormatadoSemLinks } from "./esquema";
-import { preencher, type Campo, type Rascunho } from "./formulario";
+import { descreverInventario, type InventarioDescrito } from "../../descricao-do-inventario";
+import type { BibliotecaDaFicha } from "./ficha-completa";
+import type { Inventario } from "../../inventario";
+import { objeto, problemasDe, texto, textoFormatadoSemLinks } from "../../esquema";
+import { preencher, type Campo, type Rascunho } from "../../formulario";
 import {
   camposDoInimigo,
   descreverInimigo,
@@ -19,11 +19,11 @@ import {
   secoesDasAcoes,
   type DadosDeInimigo,
 } from "./inimigo";
-import type { ConteudoDoResumo } from "./links";
-import { montarDoRascunho } from "./preenchimento";
-import type { Falha } from "./resultado";
-import type { TextoFormatado } from "./texto-formatado";
-import type { ConteudoDoItem } from "./tipos-da-biblioteca";
+import type { ConteudoDoResumo } from "../../links";
+import { montarDoRascunho } from "../../preenchimento";
+import type { Falha } from "../../resultado";
+import type { TextoFormatado } from "../../texto-formatado";
+import type { ConteudoDoItem } from "../../tipos-da-biblioteca";
 
 /**
  * A Ficha de um NPC no formato de um Inimigo. A que nasce de um é uma cópia: não

@@ -1,4 +1,4 @@
-import { cdDaConcentracao, motivoDoFim, type Concentracao } from "./concentracao";
+import { cdDaConcentracao, motivoDoFim, type Concentracao } from "./sistemas/dnd5e/concentracao";
 import { condicoes as nomes, type Condicao } from "./dnd5e";
 import type { ParticipanteDescrito } from "./descricao-do-combate";
 import { SALVAGUARDA_DE_CONSTITUICAO } from "./rolagens-do-inimigo";

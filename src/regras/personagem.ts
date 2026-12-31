@@ -1,5 +1,5 @@
 import type { Formato, Item } from "./colecao";
-import type { FichaCompletaDoSistema } from "./definicao-de-sistema";
+import type { FichaNoArquivo } from "./definicao-de-sistema";
 import {
   ehInventario,
   inventarioVazio,
@@ -7,8 +7,6 @@ import {
   semMoedas,
   type Inventario,
 } from "./inventario";
-import { comExaustao } from "./estado-atual";
-import { ehFichaSimples, type FichaSimples } from "./ficha-simples";
 import { chavesDe } from "./escrita";
 import { inteiro, ouNada, problemasDe } from "./esquema";
 import { ehObjeto } from "./formato";
@@ -33,8 +31,11 @@ export interface Personagem extends Item {
   readonly anotacoes: TextoFormatado;
   /** A que usa enquanto é NPC. Um PC usa sempre a completa: veja `fichaSimplesEmUso`. */
   readonly tipoDeFicha: TipoDeFicha;
-  /** `null` se nunca teve uma. Continua aqui quando ele passa a usar a completa. */
-  readonly fichaSimples: FichaSimples | null;
+  /**
+   * Como a completa, só o Sistema sabe o que há nela: veja `FichaSimplesDoSistema`. `null` se nunca teve
+   * uma. Continua aqui quando ele passa a usar a completa.
+   */
+  readonly fichaSimples: object | null;
   /**
    * O que há nela só o Sistema da Campanha sabe: veja `FichaCompletaDoSistema`. `null` se nada foi
    * preenchido. Continua aqui quando um NPC passa a usar a simples.
@@ -57,7 +58,7 @@ export const MAXIMO_DE_XP = 9_999_999;
 export const regraDoXp = inteiro(0, MAXIMO_DE_XP);
 
 /** `null` se a Ficha em uso é a completa. */
-export function fichaSimplesEmUso(personagem: Personagem): FichaSimples | null {
+export function fichaSimplesEmUso(personagem: Personagem): object | null {
   const { tipo, tipoDeFicha, fichaSimples } = personagem;
   return tipo === "npc" && tipoDeFicha === "simples" ? fichaSimples : null;
 }
@@ -95,15 +96,18 @@ function comVendas(personagem: Readonly<Record<string, unknown>>): Readonly<Reco
 
 export const ARQUIVO_DOS_PERSONAGENS = "personagens.json";
 
-/** O que é preciso da Ficha completa do Sistema para ler e gravar o arquivo. */
-export type FichaNoFormato = Pick<FichaCompletaDoSistema, "ehValida" | "migrar" | "linksDe">;
+/** O que é preciso das Fichas do Sistema para ler e gravar o arquivo. */
+export interface FichasDoArquivo {
+  readonly fichaCompleta: FichaNoArquivo;
+  readonly fichaSimples: FichaNoArquivo;
+}
 
 /**
- * O dos de uma Campanha, com a Ficha completa do Sistema dela, que por isso é preciso conhecer antes de
- * ler o arquivo. Sem `resumir`, que depende da Biblioteca: veja `Personagens`.
+ * O dos de uma Campanha, com as Fichas do Sistema dela, que por isso é preciso conhecer antes de ler o
+ * arquivo. Sem `resumir`, que depende da Biblioteca: veja `Personagens`.
  */
 export const formatoDosPersonagens = (
-  daFicha: () => FichaNoFormato,
+  doSistema: () => FichasDoArquivo,
 ): Omit<Formato<Personagem>, "resumir"> => ({
   tipo: "personagem",
   arquivo: ARQUIVO_DOS_PERSONAGENS,
@@ -115,27 +119,28 @@ export const formatoDosPersonagens = (
     nome.trim() !== "" &&
     ehTextoFormatado(anotacoes) &&
     (tipoDeFicha === "completa" || (tipoDeFicha === "simples" && fichaSimples !== null)) &&
-    (fichaSimples === null || ehFichaSimples(fichaSimples)) &&
-    (fichaCompleta === null || daFicha().ehValida(fichaCompleta)) &&
+    (fichaSimples === null || doSistema().fichaSimples.ehValida(fichaSimples)) &&
+    (fichaCompleta === null || doSistema().fichaCompleta.ehValida(fichaCompleta)) &&
     ehInventario(inventario) &&
     (tipo === "npc" || inventario.moedas !== null) &&
     problemasDe(regraDoAjuste, ajusteDePrecos).length === 0 &&
     problemasDe(ouNada(regraDoXp), xp).length === 0,
   // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira; até a
   // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca; até a 5, a
-  // Ficha completa não tinha conteúdo; até a 12, a exaustão era só uma condição, sem nível; até a 15,
-  // não havia XP; até a 16, o Inventário era da Ficha completa; até a 17, nada ficava À venda, e todo
-  // dinheiro era controlado. O que mudou dentro da Ficha completa, o Sistema dela sabe.
+  // Ficha completa não tinha conteúdo; até a 15, não havia XP; até a 16, o Inventário era da Ficha
+  // completa; até a 17, nada ficava À venda, e todo dinheiro era controlado. O que mudou dentro das
+  // Fichas, o Sistema delas sabe.
   migrar: (personagem, versao) => {
     const { fichaSimples, fichaCompleta } = personagem;
     const migrado: Readonly<Record<string, unknown>> = {
       ...personagem,
       ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
-      // Com limite: depois, o nível já está em `exaustao`, sem a condição, e seria zerado.
-      ...(versao <= 12 && ehObjeto(fichaSimples) && { fichaSimples: comExaustao(fichaSimples) }),
       ...(versao <= 3 && { fichaSimples: null }),
+      ...(versao >= 4 &&
+        ehObjeto(fichaSimples) && { fichaSimples: doSistema().fichaSimples.migrar(fichaSimples, versao) }),
       ...(versao <= 5 && { fichaCompleta: null }),
-      ...(versao >= 6 && ehObjeto(fichaCompleta) && { fichaCompleta: daFicha().migrar(fichaCompleta, versao) }),
+      ...(versao >= 6 &&
+        ehObjeto(fichaCompleta) && { fichaCompleta: doSistema().fichaCompleta.migrar(fichaCompleta, versao) }),
       ...(versao <= 3 && { tipoDeFicha: "completa" }),
       ...(versao <= 15 && { xp: null }),
     };
@@ -146,11 +151,12 @@ export const formatoDosPersonagens = (
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,
   distinguir: ({ tipo }) => nomeDoTipoDePersonagem(tipo),
-  linksDe: ({ anotacoes, fichaCompleta, inventario }) => [
+  linksDe: ({ anotacoes, fichaSimples, fichaCompleta, inventario }) => [
     {
       links: [
         ...linksDoTexto(anotacoes),
-        ...(fichaCompleta ? daFicha().linksDe(fichaCompleta) : []),
+        ...(fichaSimples ? doSistema().fichaSimples.linksDe(fichaSimples) : []),
+        ...(fichaCompleta ? doSistema().fichaCompleta.linksDe(fichaCompleta) : []),
         ...linksDoInventario(inventario),
       ],
     },

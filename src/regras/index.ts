@@ -28,7 +28,6 @@ import {
 } from "./copias-de-seguranca";
 import { Gravador, type Gravacao } from "./gravador";
 import type { Campo, Opcao, Rascunho } from "./formulario";
-import { condicoesDescritas, type CondicaoDescrita } from "./condicoes";
 import { quemEstaEm, type Encontro } from "./encontro";
 import {
   Encontros,
@@ -47,12 +46,10 @@ import {
   type ResultadoDaSugestao,
   type ResultadoDeDesfazer,
 } from "./combates";
-import { opcoesDeDano } from "./dano";
+import { opcoesDeDano } from "./sistemas/dnd5e/dano";
 import type { CombateDescrito, ResumoDoParticipante } from "./descricao-do-combate";
 import type { EncontroDescrito } from "./descricao-do-encontro";
 import type { Sistema } from "./definicao-de-sistema";
-import type { PedidoDeDescanso, ResultadoDoDescanso } from "./descanso";
-import type { MudancaDoEstado } from "./estado-atual";
 import type { Condicao, TipoDeDano } from "./dnd5e";
 import type { BasesDoInventario, InventarioDescrito } from "./descricao-do-inventario";
 import {
@@ -68,7 +65,6 @@ import type { PreviaDaDivisao } from "./divisao-do-dinheiro";
 import { Inventarios, type TransferenciaADesfazer } from "./inventarios";
 import type { PrecosDeVenda, PrecosNaBiblioteca } from "./precos-de-venda";
 import { moedasDosPrecos, type Quantia } from "./valor-em-moedas";
-import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Exportador, nomeParaExportar } from "./exportador";
 import {
@@ -90,7 +86,6 @@ import { Notas, type FiltroDeNotas, type MudancaDeNota, type NovaNota } from "./
 import type { Personagem } from "./personagem";
 import {
   Personagens,
-  type FichaDescrita,
   type FiltroDePersonagens,
   type MudancaDePersonagem,
   type NovaFicha,
@@ -124,14 +119,13 @@ import {
   type RolagemAchada,
 } from "./rolagens";
 import { definicaoDe, sistemas } from "./sistemas";
-import { resultadoDoTeste, type ResultadoDoTeste } from "./testes-contra-a-morte";
+import { resultadoDoTeste, type ResultadoDoTeste } from "./sistemas/dnd5e/testes-contra-a-morte";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { bibliotecaDasFichas } from "./sistemas/dnd5e/biblioteca-da-ficha";
-import {
-  FichasCompletas,
-  type AcoesDoDnd5e,
-  type ConsultasDoDnd5e,
-} from "./sistemas/dnd5e/fichas-completas";
+import type { AcoesDoDnd5e, ConsultasDoDnd5e } from "./sistemas/dnd5e/acoes-e-consultas";
+import { FichasCompletas } from "./sistemas/dnd5e/fichas-completas";
+import { FichasEmUso } from "./sistemas/dnd5e/fichas-em-uso";
+import { FichasSimples } from "./sistemas/dnd5e/fichas-simples";
 import type { TipoDaBiblioteca } from "./tipos-da-biblioteca";
 import type { OQuePassa, Transferencia } from "./transferencia";
 import type { AjustesDoXp, XpDoCombate } from "./xp-do-combate";
@@ -152,7 +146,7 @@ export type { AvisoDaAbertura, MudancaDeCampanha, NovaCampanha } from "./campanh
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
 export type { Atributo, Condicao, Descanso, TipoDeDano } from "./dnd5e";
-export type { ParcelaDeDano } from "./dano";
+export type { ParcelaDeDano } from "./sistemas/dnd5e/dano";
 export type {
   AlvoDaAplicacao,
   AlvoDoPedido,
@@ -178,7 +172,7 @@ export type {
   ParticipanteDescrito,
   ResumoDoParticipante,
 } from "./descricao-do-combate";
-export type { ResultadoDoTeste } from "./testes-contra-a-morte";
+export type { ResultadoDoTeste } from "./sistemas/dnd5e/testes-contra-a-morte";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
 export type {
@@ -228,22 +222,22 @@ export type { FiltroDeMarcadores, MarcadorNoMapa, MudancaDeMarcador } from "./ma
 export type { Nota } from "./nota";
 export type { FiltroDeNotas, MudancaDeNota, NovaNota } from "./notas";
 export type { Personagem, TipoDeFicha, TipoDePersonagem } from "./personagem";
+export type { FichaDescrita } from "./sistemas/dnd5e/fichas-em-uso";
 export type {
-  FichaDescrita,
   FiltroDePersonagens,
   MudancaDePersonagem,
   NovaFicha,
   CompradorDaVenda,
   NovoPersonagem,
 } from "./personagens";
-export type { CondicaoDescrita } from "./condicoes";
-export type { EstadoDescrito, MudancaDoEstado } from "./estado-atual";
+export type { CondicaoDescrita } from "./sistemas/dnd5e/condicoes";
+export type { EstadoDescrito, MudancaDoEstado } from "./sistemas/dnd5e/estado-atual";
 export type {
   DadosDeVidaNoDescanso,
   DescansoDescrito,
   PedidoDeDescanso,
   ResultadoDoDescanso,
-} from "./descanso";
+} from "./sistemas/dnd5e/descanso";
 export type { MudancaPrevista } from "./previa";
 export type {
   EscolhasDaSubida,
@@ -252,7 +246,7 @@ export type {
   ResultadoDaPreviaDaSubida,
   SubidaDescrita,
 } from "./sistemas/dnd5e/subida-de-nivel";
-export type { DadosDeVidaDescritos, UsosDaFicha, UsosDescritos } from "./usos";
+export type { DadosDeVidaDescritos, UsosDaFicha, UsosDescritos } from "./sistemas/dnd5e/usos";
 export type {
   AtributoDaFicha,
   EfeitoForaDoCalculo,
@@ -305,7 +299,7 @@ export type {
   InventarioDescrito,
   LinhaDescrita,
 } from "./descricao-do-inventario";
-export type { FichaSimplesDescrita } from "./ficha-simples";
+export type { FichaSimplesDescrita } from "./sistemas/dnd5e/ficha-simples";
 export type {
   AlvoDaRolagem,
   CampoDeDado,
@@ -436,11 +430,6 @@ export interface Acoes extends AcoesDoDnd5e {
    */
   escolherFicha(id: string, ficha: NovaFicha): Resultado;
   /**
-   * Os dados da Ficha simples em uso; o estado não muda. O `rascunho` parte de
-   * `consultas.rascunhoDaFicha`.
-   */
-  alterarFichaSimples(id: string, rascunho: Rascunho): Resultado;
-  /**
    * Põe um item da Biblioteca, ou só um nome, no Inventário do Personagem, qualquer que seja a Ficha
    * dele. Sempre em uma linha nova, com o `id` devolvido. Nesta e nas outras ações de Inventário,
    * `INVENTARIO_DO_GRUPO` no lugar do `id` do Personagem muda o do grupo.
@@ -486,17 +475,6 @@ export interface Acoes extends AcoesDoDnd5e {
    * excluído ou se a Campanha foi aberta de novo. Não há como refazer.
    */
   desfazerTransferencia(): Resultado;
-  /** PV atuais, PV temporários, condições e nível de exaustão da Ficha em uso. Só o que for dado muda. */
-  alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado;
-  /** Tira o `dano`, já com resistências e metades, dos PV temporários e, depois, dos atuais. */
-  receberDano(id: string, dano: number): Resultado;
-  /** Soma a `cura` aos PV atuais, até o máximo. Os temporários não mudam. */
-  receberCura(id: string, cura: number): Resultado;
-  /**
-   * Aplica o descanso a todos os do pedido de uma vez, ou a nenhum se algo estiver errado. Quem tem um
-   * impedimento fica como estava. Antes, mostre `consultas.descanso` ao Mestre.
-   */
-  descansar(pedido: PedidoDeDescanso): Resultado;
   /**
    * Rola os dados no app ou, com `digitados`, só soma o bônus ao que os dados físicos deram. Nada é
    * guardado: o resultado só existe no que é devolvido.
@@ -715,8 +693,6 @@ export interface Consultas extends ConsultasDoDnd5e {
   /** Os da Campanha aberta, em ordem alfabética. */
   personagens(filtro?: FiltroDePersonagens): readonly Personagem[];
   personagem(id: string): Personagem | null;
-  /** A Ficha em uso, pronta para a tela; `null` se o Personagem não existir. */
-  ficha(id: string): FichaDescrita | null;
   /**
    * O da Campanha aberta; vazio se nenhuma está. Nada nele está equipado nem sintonizado. O de um
    * Personagem vem na `ficha` dele.
@@ -762,14 +738,6 @@ export interface Consultas extends ConsultasDoDnd5e {
   ): readonly ItemDaBiblioteca[];
   /** O que mostrar de um item que um desses campos já tem. */
   itemCitado(tipo: TipoDaBiblioteca, chave: string): NomeCitado;
-  /** O que pedir em uma Ficha simples, como `formularioDaBiblioteca`. */
-  formularioDaFicha(): readonly Campo[];
-  /** Os valores do formulário; `null` se o Personagem não usa uma Ficha simples. */
-  rascunhoDaFicha(id: string): Rascunho | null;
-  /** Todas as que podem ser marcadas em uma Ficha, com o texto de cada uma. */
-  condicoes(): readonly CondicaoDescrita[];
-  /** O que `acoes.descansar` faria com o mesmo pedido, na ordem dele, sem mudar nada. */
-  descanso(pedido: PedidoDeDescanso): ResultadoDoDescanso;
   /** O que `acoes.rolar` vai rolar e o que pedir ao Mestre se ele digitar os dados. */
   rolagemPreparada(alvo: AlvoDaRolagem, modo?: ModoDaRolagem): ResultadoDoPreparo;
   /** Os da Campanha aberta, em ordem alfabética. */
@@ -930,24 +898,23 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const nomeDoLink = (id: string): string => links.nomeDoLink(id);
   const evolucao = (): Evolucao | null => campanha.atual?.evolucao ?? null;
   const bibliotecaDaFicha = bibliotecaDasFichas(bibliotecaAtual, nomeDoLink);
-  const fichasCompletas = new FichasCompletas(
-    portas.ids,
-    bibliotecaDaFicha,
-    {
-      achar: (id): Personagem | null => personagens.achar(id),
-      localizar: (id): ReturnType<Personagens["localizar"]> => personagens.localizar(id),
-      trocar: (...novos): Resultado => personagens.trocar(...novos),
-    },
-    evolucao,
-  );
+  const guardaDosPersonagens = {
+    achar: (id: string): Personagem | null => personagens.achar(id),
+    localizar: (id: string): ReturnType<Personagens["localizar"]> => personagens.localizar(id),
+    trocar: (...novos: readonly Personagem[]): Resultado => personagens.trocar(...novos),
+    trocarSemAvisar: (...novos: readonly Personagem[]): Resultado => personagens.trocarSemAvisar(...novos),
+  };
+  const fichasCompletas = new FichasCompletas(portas.ids, bibliotecaDaFicha, guardaDosPersonagens, evolucao);
+  const fichasSimples = new FichasSimples(bibliotecaDaFicha, guardaDosPersonagens);
+  const fichasEmUso = new FichasEmUso(guardaDosPersonagens, fichasCompletas, fichasSimples);
   const personagens = new Personagens(
     portas,
     gravador,
     citados,
-    () => definicaoDe(bibliotecaAtual().sistema).fichaCompleta,
+    () => definicaoDe(bibliotecaAtual().sistema),
     () => ({ biblioteca: bibliotecaAtual(), nomeDoLink, evolucao: evolucao() }),
-    bibliotecaDaFicha,
     fichasCompletas,
+    fichasSimples,
     avisar,
   );
   const mapas = new Mapas(portas, gravador, citados, avisar);
@@ -959,6 +926,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagem: (id) => personagens.achar(id),
       pcs: () => personagens.listar({ tipo: "pc" }),
       nivelDe: (pc) => fichasCompletas.nivelDe(pc),
+      fichaSimplesDe: (npc) => fichasSimples.emUso(npc),
       conteudo: (id) => bibliotecaDaFicha.conteudo(id),
       nomeDoLink,
       avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
@@ -972,12 +940,13 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     {
       personagem: (id) => personagens.achar(id),
       pcs: () => personagens.listar({ tipo: "pc" }),
-      trocarEstados: (mudancas, para) => personagens.trocarEstados(mudancas, para),
-      estadoDaFicha: (id) => personagens.ficha(id)?.estado ?? null,
+      trocarEstados: (mudancas, para) => fichasEmUso.trocarEstados(mudancas, para),
+      fichaSimplesDe: (npc) => fichasSimples.emUso(npc),
+      estadoDaFicha: (id) => fichasEmUso.ficha(id)?.estado ?? null,
       encontro: (id) => encontros.achar(id),
       conteudo: (id) => bibliotecaDaFicha.conteudo(id),
-      preverMudanca: (id, mudar) => personagens.preverMudanca(id, mudar),
-      defesasDaFicha: (id) => personagens.defesas(id),
+      preverMudanca: (id, mudar) => fichasEmUso.preverMudanca(id, mudar),
+      defesasDaFicha: (id) => fichasEmUso.defesas(id),
       danosDaFicha: (id) => personagens.danos(id),
       usaXp: (): boolean => campanha.atual?.evolucao === "xp",
       preverXp: (pc, valor) => fichasCompletas.preverXp(pc, valor),
@@ -1102,7 +1071,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       criarPersonagem: (novo) => personagens.criar(novo),
       alterarPersonagem: (id, mudanca) => personagens.alterar(id, mudanca),
       escolherFicha: (id, ficha) => personagens.escolherFicha(id, ficha),
-      alterarFichaSimples: (id, rascunho) => personagens.alterarFichaSimples(id, rascunho),
+      alterarFichaSimples: (id, rascunho) => fichasSimples.alterarFichaSimples(id, rascunho),
       alterarFichaCompleta: (id, mudanca) => fichasCompletas.alterarFichaCompleta(id, mudanca),
       distribuirAtributo: (id, metodo, atributo, valor) =>
         fichasCompletas.distribuirAtributo(id, metodo, atributo, valor),
@@ -1118,10 +1087,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       receberEquipamentoInicial: (id, origem, opcoes) =>
         fichasCompletas.receberEquipamentoInicial(id, origem, opcoes),
       reabrirEquipamentoInicial: (id, origem) => fichasCompletas.reabrirEquipamentoInicial(id, origem),
-      alterarEstado: (id, mudanca) => personagens.alterarEstado(id, mudanca),
-      receberDano: (id, dano) => personagens.receberDano(id, dano),
-      receberCura: (id, cura) => personagens.receberCura(id, cura),
-      descansar: (pedido) => personagens.descansar(pedido),
+      alterarEstado: (id, mudanca) => fichasEmUso.alterarEstado(id, mudanca),
+      receberDano: (id, dano) => fichasEmUso.receberDano(id, dano),
+      receberCura: (id, cura) => fichasEmUso.receberCura(id, cura),
+      descansar: (pedido) => fichasEmUso.descansar(pedido),
       subirDeNivel: (id, escolhas) => fichasCompletas.subirDeNivel(id, escolhas),
       darXp: (valores) => fichasCompletas.darXp(valores),
       definirXp: (id, xp) => fichasCompletas.definirXp(id, xp),
@@ -1205,7 +1174,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       etiquetasDasNotas: () => notas.etiquetas(),
       personagens: (filtro) => personagens.listar(filtro),
       personagem: (id) => personagens.achar(id),
-      ficha: (id) => personagens.ficha(id),
+      ficha: (id) => fichasEmUso.ficha(id),
       opcoesDaFichaCompleta: (id) => fichasCompletas.opcoesDaFichaCompleta(id),
       inventarioDoGrupo: () => inventarioDoGrupo.descrever(),
       basesDoInventario: (id) => inventarios.bases(id),
@@ -1224,10 +1193,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       distribuicaoDeAtributos: (id, metodo) => fichasCompletas.distribuicaoDeAtributos(id, metodo),
       niveisDeMagia: () => fichasCompletas.niveisDeMagia(),
       magiasParaAFicha: (id, filtro) => fichasCompletas.magiasParaAFicha(id, filtro),
-      formularioDaFicha: () => camposDaFichaSimples,
-      rascunhoDaFicha: (id) => personagens.rascunhoDaFicha(id),
-      condicoes: () => condicoesDescritas,
-      descanso: (pedido) => personagens.preverDescanso(pedido),
+      formularioDaFicha: () => fichasSimples.formularioDaFicha(),
+      rascunhoDaFicha: (id) => fichasSimples.rascunhoDaFicha(id),
+      condicoes: () => fichasEmUso.condicoes(),
+      descanso: (pedido) => fichasEmUso.descanso(pedido),
       subidaDeNivel: (id, escolhas) => fichasCompletas.subidaDeNivel(id, escolhas),
       xp: (id) => fichasCompletas.xp(id),
       divisaoDeXp: (total, pcs) => fichasCompletas.divisaoDeXp(total, pcs),

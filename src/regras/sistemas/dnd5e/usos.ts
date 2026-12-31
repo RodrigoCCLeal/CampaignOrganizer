@@ -1,11 +1,11 @@
-import type { ValoresDaFicha } from "./sistemas/dnd5e/calculo-da-ficha";
-import { descansos, type Descanso } from "./dnd5e";
-import { chavesDe } from "./escrita";
-import { anotar, inteiro, problemasDe, type Regra } from "./esquema";
-import { ehObjeto } from "./formato";
-import { falha, type Falha } from "./resultado";
-import { ehChaveDeValor } from "./valor-fixado";
-import { valoresFixaveis } from "./sistemas/dnd5e/valores-fixaveis";
+import type { ValoresDaFicha } from "./calculo-da-ficha";
+import { descansos, type Descanso } from "../../dnd5e";
+import { chavesDe } from "../../escrita";
+import { anotar, inteiro, problemasDe, type Regra } from "../../esquema";
+import { ehObjeto } from "../../formato";
+import { falha, type Falha } from "../../resultado";
+import { ehChaveDeValor } from "../../valor-fixado";
+import { valoresFixaveis } from "./valores-fixaveis";
 
 /** A chave deles em `Gastos`. O total é o nível, que não é um valor da Ficha a fixar. */
 export const DADOS_DE_VIDA = "dados-de-vida";

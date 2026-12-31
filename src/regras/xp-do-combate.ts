@@ -12,7 +12,7 @@ import {
   type FontesDaAvaliacao,
   type ForaDaConta,
 } from "./descricao-do-encontro";
-import type { EstadoDescrito } from "./estado-atual";
+import type { EstadoDescrito } from "./sistemas/dnd5e/estado-atual";
 import type { Falha } from "./resultado";
 import { dividirXp, xpNegativo, type MudancaPrevistaDeXp } from "./sistemas/dnd5e/xp";
 

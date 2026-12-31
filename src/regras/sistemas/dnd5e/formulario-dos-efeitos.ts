@@ -24,7 +24,7 @@ import {
   type Efeito,
   type Escolha,
 } from "./efeitos";
-import { opcoesDeDano } from "../../dano";
+import { opcoesDeDano } from "./dano";
 import { comObservacao, maiuscula, semRepetir } from "../../escrita";
 import type { Lugar, Problema } from "../../esquema";
 import { ehObjeto } from "../../formato";

@@ -1,9 +1,10 @@
-/** A Ficha completa do D&D 5e como o Personagem a guarda, sem a conhecer. */
-import { definirFichaCompleta } from "../../definicao-de-sistema";
-import { comExaustao } from "../../estado-atual";
+/** As Fichas do D&D 5e como o Personagem as guarda, sem as conhecer. */
+import { definirFichaCompleta, definirFichaSimples } from "../../definicao-de-sistema";
+import { comExaustao, estadoInicial } from "./estado-atual";
 import { ehObjeto } from "../../formato";
 import { semMoedas } from "../../inventario";
-import type { Personagem } from "../../personagem";
+import { fichaSimplesEmUso, type Personagem } from "../../personagem";
+import { foraDaBiblioteca } from "../../resultado";
 import { bibliotecaDasFichas } from "./biblioteca-da-ficha";
 import { resumirFichaCompleta } from "./descricao-da-ficha";
 import {
@@ -17,11 +18,14 @@ import {
   type FichaGuardada,
   type GuardadoDaLinha,
 } from "./ficha-completa";
+import { ehFichaSimples, fichaDoZero, resumirFichaSimples, type FichaSimples } from "./ficha-simples";
+import { comoItemDoDnd5e } from "./itens";
+import { rolagensGerais } from "../../rolagens-do-inimigo";
 import { descreverXp } from "./xp";
 
 export const fichaCompleta = definirFichaCompleta<FichaGuardada, GuardadoDaLinha>({
   ehValida: ehFichaCompleta,
-  migrar,
+  migrar: migrarFichaCompleta,
   linksDe: linksDaFicha,
   guardadoDaLinha,
   semLinha,
@@ -36,13 +40,43 @@ export const fichaCompleta = definirFichaCompleta<FichaGuardada, GuardadoDaLinha
   },
 });
 
+export const fichaSimples = definirFichaSimples<FichaSimples>({
+  ehValida: ehFichaSimples,
+  // Até a versão 12, a exaustão era só uma condição, sem nível. Com limite: depois, o nível já está em
+  // `exaustao`, sem a condição, e seria zerado.
+  migrar: (ficha, versao) => (versao <= 12 ? comExaustao(ficha) : ficha),
+  // O texto e as ações dela não aceitam links.
+  linksDe: () => [],
+  doZero: fichaDoZero,
+  copiar(id, biblioteca) {
+    const guardado = biblioteca.conteudo(id);
+    const item = guardado && comoItemDoDnd5e(guardado);
+    if (item?.tipo !== "inimigo") return foraDaBiblioteca;
+    const { dados, texto } = item;
+    const atribuicao = biblioteca.atribuicaoDe(id);
+    return {
+      ok: true,
+      ficha: { dados, texto, ...(atribuicao !== null && { atribuicao }), estado: estadoInicial },
+    };
+  },
+  resumir: (ficha, paraRolar) => ({
+    ...resumirFichaSimples(ficha),
+    ...(paraRolar && { rolagens: rolagensGerais(ficha.dados) }),
+  }),
+});
+
+/** A simples que ele usa; `null` se usa a completa. Como `comoFichaDoDnd5e`, só para uma Campanha de D&D 5e. */
+export function fichaSimplesDe(personagem: Personagem): FichaSimples | null {
+  return fichaSimplesEmUso(personagem) as FichaSimples | null;
+}
+
 /** Como as contas a usam, em branco se nada foi preenchido. */
 export function fichaDe({ fichaCompleta, inventario }: Pick<Personagem, "fichaCompleta" | "inventario">): FichaCompleta {
   return { ...(fichaCompleta ? comoFichaDoDnd5e(fichaCompleta) : fichaEmBranco), inventario };
 }
 
 /**
- * O único ponto em que a Ficha de um Personagem volta a ter os tipos do D&D 5e. Só para os de uma
+ * O único ponto em que a Ficha completa de um Personagem volta a ter os tipos do D&D 5e. Só para os de uma
  * Campanha dele: cada uma passou por `ehValida` ao abri-la ou nasceu de uma ação do D&D 5e.
  */
 function comoFichaDoDnd5e(ficha: object): FichaGuardada {
@@ -57,7 +91,7 @@ function comoFichaDoDnd5e(ficha: object): FichaGuardada {
  * não havia Características opcionais. O inventário e as moedas, que até a 16 estavam aqui, ficam: é o
  * Personagem que os tira.
  */
-function migrar(
+function migrarFichaCompleta(
   original: Readonly<Record<string, unknown>>,
   versao: number,
 ): Readonly<Record<string, unknown>> {

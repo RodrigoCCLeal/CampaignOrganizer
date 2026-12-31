@@ -1,13 +1,10 @@
 import type { Biblioteca } from "../../biblioteca";
-import { estadoInicial } from "../../estado-atual";
 import type { BibliotecaDaFicha, ItemDoTipo } from "./ficha-completa";
-import type { BibliotecaDasFichas } from "../../personagens";
-import { foraDaBiblioteca } from "../../resultado";
 import { comoItemDoDnd5e, type TipoDoDnd5e } from "./itens";
 import { sistema } from "./sistema";
 
 /** Com o que só o próprio Sistema precisa saber. */
-export interface BibliotecaDoDnd5e extends BibliotecaDasFichas {
+export interface BibliotecaDoDnd5e extends BibliotecaDaFicha {
   /** Se a Campanha aberta é deste Sistema. */
   ehDoDnd5e(): boolean;
 }
@@ -35,15 +32,5 @@ export function bibliotecaDasFichas(
         .filter((item): item is ItemDoTipo<Tipo> => item.tipo === tipo),
     nomear: (...oQue) => bibliotecaAtual().nomear(...oQue),
     nomeDoLink,
-    copiarInimigo(id) {
-      const item = conteudo(id);
-      if (item?.tipo !== "inimigo") return foraDaBiblioteca;
-      const { dados, texto } = item;
-      const atribuicao = bibliotecaAtual().atribuicaoDe(id);
-      return {
-        ok: true,
-        ficha: { dados, texto, ...(atribuicao !== null && { atribuicao }), estado: estadoInicial },
-      };
-    },
   };
 }

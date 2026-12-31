@@ -13,6 +13,7 @@ import {
   semCombate,
   type CombateGuardado,
 } from "./combate";
+import type { FichaNoArquivo } from "./definicao-de-sistema";
 import type { Lido } from "./formato";
 import {
   ARQUIVO_DO_INVENTARIO_DO_GRUPO,
@@ -23,7 +24,7 @@ import {
 import type { ItemCitado } from "./itens-citados";
 import { formatoDosMapas, type Mapa } from "./mapa";
 import { formatoDasNotas, type Nota } from "./nota";
-import { ARQUIVO_DOS_PERSONAGENS, formatoDosPersonagens, type FichaNoFormato, type Personagem } from "./personagem";
+import { ARQUIVO_DOS_PERSONAGENS, formatoDosPersonagens, type FichasDoArquivo, type Personagem } from "./personagem";
 import { ehTextoInvalido, type Armazenamento, type Pasta } from "./portas";
 import { definicaoDe } from "./sistemas";
 
@@ -98,12 +99,13 @@ export type Interpretados =
   | { readonly situacao: "sem-campanha" }
   | { readonly situacao: "danificado" | "versao-mais-nova"; readonly arquivo: string };
 
-/** Sem o arquivo principal, não se sabe de que Sistema são as Fichas completas: só o resto é conferido. */
-const fichaSemSistema: FichaNoFormato = {
+/** Sem o arquivo principal, não se sabe de que Sistema são as Fichas: só o resto é conferido. */
+const fichaSemSistema: FichaNoArquivo = {
   ehValida: () => true,
   migrar: (ficha) => ficha,
   linksDe: () => [],
 };
+const fichasSemSistema: FichasDoArquivo = { fichaCompleta: fichaSemSistema, fichaSimples: fichaSemSistema };
 
 /** `caminho` é o da pasta da Campanha, que os arquivos não guardam. */
 export function interpretarArquivos(
@@ -128,10 +130,10 @@ export function interpretarArquivos(
     ler(formato.arquivo, (texto) => interpretarItens(formato, texto)) ?? nadaGuardado;
 
   const campanha = ler(ARQUIVO_DA_CAMPANHA, (texto) => interpretarCampanha(texto, caminho));
-  const daFicha = campanha ? definicaoDe(campanha.sistema).fichaCompleta : fichaSemSistema;
+  const doSistema = campanha ? definicaoDe(campanha.sistema) : fichasSemSistema;
   const itens: Itens = {
     notas: itensDe(formatoDasNotas),
-    personagens: itensDe(formatoDosPersonagens(() => daFicha)),
+    personagens: itensDe(formatoDosPersonagens(() => doSistema)),
     mapas: itensDe(formatoDosMapas),
     encontros: itensDe(formatoDosEncontros),
   };

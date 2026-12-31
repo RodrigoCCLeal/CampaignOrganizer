@@ -1,9 +1,9 @@
-import { condicoes, type Condicao } from "./dnd5e";
-import { chavesDe, comObservacao } from "./escrita";
-import { comCondicao, inteiro, lista, objeto, umaChaveDe, problemasDe, type Campos, type Regra } from "./esquema";
-import { ehObjeto } from "./formato";
-import type { DadoDoResumo } from "./links";
-import { falha, type Falha } from "./resultado";
+import { condicoes, type Condicao } from "../../dnd5e";
+import { chavesDe, comObservacao } from "../../escrita";
+import { comCondicao, inteiro, lista, objeto, umaChaveDe, problemasDe, type Campos, type Regra } from "../../esquema";
+import { ehObjeto } from "../../formato";
+import type { DadoDoResumo } from "../../links";
+import { falha, type Falha } from "../../resultado";
 import type { Gastos } from "./usos";
 
 /** O que muda em jogo. Fica à parte dos dados da Ficha, que dizem como o Personagem é. */

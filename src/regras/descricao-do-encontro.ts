@@ -10,9 +10,10 @@ import {
 import { escreverNivelDeDesafio } from "./dnd5e";
 import type { Encontro } from "./encontro";
 import { numero } from "./escrita";
-import type { DadosDeInimigo } from "./inimigo";
+import type { FichaSimples } from "./sistemas/dnd5e/ficha-simples";
+import type { DadosDeInimigo } from "./sistemas/dnd5e/inimigo";
 import type { AvisoDoLink, ConteudoDoResumo } from "./links";
-import { fichaSimplesEmUso, type Personagem } from "./personagem";
+import type { Personagem } from "./personagem";
 import type { Bloco, Trecho } from "./texto-formatado";
 import type { SecaoDoItem } from "./tipos-da-biblioteca";
 import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
@@ -20,6 +21,8 @@ import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
 /** O que é preciso para saber o XP que alguém vale. */
 export interface FontesDaAvaliacao {
   personagem(id: string): Personagem | null;
+  /** `null` se não é a que ele usa. */
+  fichaSimplesDe(npc: Personagem): FichaSimples | null;
   /** Os dados de um item da Biblioteca. */
   conteudo(id: string): ItemDoDnd5e | null;
   avisoDoLink(id: string): AvisoDoLink | null;
@@ -244,7 +247,7 @@ export function avaliarNpc(id: string, aliado: boolean, fontes: FontesDaAvaliaca
   const personagem = fontes.personagem(id);
   if (!personagem) return { dados: null, motivo: porQueNaoExiste(id, fontes) };
   if (personagem.tipo === "pc") return { dados: null, motivo: VIROU_PC };
-  const dados = fichaSimplesEmUso(personagem)?.dados ?? null;
+  const dados = fontes.fichaSimplesDe(personagem)?.dados ?? null;
   if (aliado) return { dados, motivo: ALIADO };
   return { dados, motivo: dados ? null : SEM_XP };
 }

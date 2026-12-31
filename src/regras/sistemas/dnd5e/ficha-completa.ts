@@ -13,7 +13,7 @@ import {
   type MudancaDasMagias,
 } from "./magias-da-ficha";
 import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "../../dnd5e";
-import { camposDoEstado, estadoInicial, type EstadoAtual } from "../../estado-atual";
+import { camposDoEstado, estadoInicial, type EstadoAtual } from "./estado-atual";
 import {
   ehDaBiblioteca,
   ehOAlvo,
@@ -43,7 +43,7 @@ import { ligarOpcionais, regraDasOpcionais, type MudancaDasOpcionais } from "./o
 import { regraDosPvDigitados, type PvDigitado } from "./pv-digitados";
 import { falha, type Falha } from "../../resultado";
 import { identificadorDe, idNaBiblioteca, type Nomear } from "../../tipos-da-biblioteca";
-import { regraDosGastos, type Gastos } from "../../usos";
+import { regraDosGastos, type Gastos } from "./usos";
 import {
   fixadosDaLinha,
   problemaDoFixado,

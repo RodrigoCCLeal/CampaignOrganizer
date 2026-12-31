@@ -1,6 +1,6 @@
 /** Os testes contra a morte de quem está com 0 PV, pelas regras de 2014. */
 
-import type { Rolagem } from "./rolagens";
+import type { Rolagem } from "../../rolagens";
 
 export interface TestesContraAMorte {
   readonly situacao: "caido" | "estavel" | "morto";

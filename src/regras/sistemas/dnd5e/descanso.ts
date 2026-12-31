@@ -1,11 +1,11 @@
-import type { FichaCompletaDescrita } from "./sistemas/dnd5e/descricao-da-ficha";
-import type { Descanso } from "./dnd5e";
-import { comSinal } from "./escrita";
-import { inteiro, problemasDe } from "./esquema";
+import type { FichaCompletaDescrita } from "./descricao-da-ficha";
+import type { Descanso } from "../../dnd5e";
+import { comSinal } from "../../escrita";
+import { inteiro, problemasDe } from "../../esquema";
 import { descreverEstado, MAXIMO_DE_EXAUSTAO, receberCura, type EstadoDescrito } from "./estado-atual";
-import type { EstadoDaFichaCompleta } from "./sistemas/dnd5e/ficha-completa";
-import type { MudancaPrevista } from "./previa";
-import { falha, type Falha } from "./resultado";
+import type { EstadoDaFichaCompleta } from "./ficha-completa";
+import type { MudancaPrevista } from "../../previa";
+import { falha, type Falha } from "../../resultado";
 import { DADOS_DE_VIDA, descreverUsos, type Gastos, type UsosDaFicha, type UsosDescritos } from "./usos";
 
 /** Um descanso de um ou mais Personagens. O mesmo pedido serve à prévia e à ação. */

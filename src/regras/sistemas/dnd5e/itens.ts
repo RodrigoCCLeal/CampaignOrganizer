@@ -51,7 +51,7 @@ import {
   regraDoInimigo,
   resumirInimigo,
   type DadosDeInimigo,
-} from "../../inimigo";
+} from "./inimigo";
 import {
   camposDoItemMagico,
   descreverItemMagico,
