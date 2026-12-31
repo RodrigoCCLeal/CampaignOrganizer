@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { TipoDePersonagem } from "../regras";
+  import { INVENTARIO_DO_GRUPO, type TipoDePersonagem } from "../regras";
   import { lerEscolha, type FichaEscolhida } from "./escolha-da-ficha";
   import Descanso from "./Descanso.svelte";
   import EscolhaDaFicha from "./EscolhaDaFicha.svelte";
@@ -63,7 +63,12 @@
 </script>
 
 <div class="tela">
-  <h1>Personagens</h1>
+  <header>
+    <h1>Personagens</h1>
+    <button type="button" onclick={() => navegacao.abrir("personagens", INVENTARIO_DO_GRUPO)}>
+      Inventário do grupo
+    </button>
+  </header>
 
   <form onsubmit={criar}>
     <div class="linha">
@@ -117,6 +122,17 @@
     display: grid;
     gap: 1.25rem;
     max-width: 60rem;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.75rem 1rem;
+  }
+
+  h1 {
+    flex: 1;
   }
 
   h1,

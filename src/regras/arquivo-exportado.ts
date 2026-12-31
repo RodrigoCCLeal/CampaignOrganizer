@@ -11,7 +11,11 @@ import { idNaBiblioteca } from "./tipos-da-biblioteca";
  * e este arquivo, com o que a Campanha precisa e que não está na pasta dela.
  */
 export const ARQUIVO_DA_EXPORTACAO = "exportacao.json";
-const VERSAO_DO_FORMATO = 1;
+/**
+ * Sobe também quando a Campanha ganha um arquivo, que uma versão anterior do app estranharia. Na 1,
+ * não havia Inventário do grupo. Nada nela precisa mudar.
+ */
+const VERSAO_DO_FORMATO = 2;
 
 export interface Exportacao {
   /** Em ISO 8601. */

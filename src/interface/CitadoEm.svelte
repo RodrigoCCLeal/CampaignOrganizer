@@ -4,7 +4,7 @@
   import ListaDeItens from "./ListaDeItens.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
-  import { descreverCitacao, tiposDeItem } from "./tipos-de-item";
+  import { descreverCitacao, tiposDeCitacao } from "./tipos-de-item";
 
   /** O item citado, de qualquer tipo. */
   let { id }: { id: string } = $props();
@@ -23,7 +23,7 @@
       return;
     }
     const item = citacoes.find((citacao) => citacao.id === aberto);
-    if (item) navegacao.abrir(tiposDeItem[item.tipo].tela, item.id);
+    if (item) navegacao.abrir(tiposDeCitacao[item.tipo].tela, item.id);
   }
 </script>
 

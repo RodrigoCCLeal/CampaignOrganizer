@@ -25,6 +25,7 @@ import {
 } from "./copias-de-seguranca";
 import type { Encontros } from "./encontros";
 import type { Gravador } from "./gravador";
+import { inventarioDoGrupoVazio, type InventarioDoGrupo } from "./inventario-do-grupo";
 import type { Mapas } from "./mapas";
 import { explicarFalha } from "./mensagens";
 import type { Notas } from "./notas";
@@ -68,6 +69,7 @@ export class CampanhaAberta {
   readonly #mapas: Mapas;
   readonly #encontros: Encontros;
   readonly #combates: Combates;
+  readonly #inventarioDoGrupo: InventarioDoGrupo;
   readonly #copias: Copias;
   readonly #aoMudar: () => void;
   #atual: Campanha | null = null;
@@ -84,6 +86,7 @@ export class CampanhaAberta {
       readonly mapas: Mapas;
       readonly encontros: Encontros;
       readonly combates: Combates;
+      readonly inventarioDoGrupo: InventarioDoGrupo;
     },
     aoMudar: () => void,
   ) {
@@ -95,6 +98,7 @@ export class CampanhaAberta {
     this.#mapas = itens.mapas;
     this.#encontros = itens.encontros;
     this.#combates = itens.combates;
+    this.#inventarioDoGrupo = itens.inventarioDoGrupo;
     this.#aoMudar = aoMudar;
   }
 
@@ -347,7 +351,7 @@ export class CampanhaAberta {
   }
 
   #trocar(conteudo: ConteudoDaCampanha | null): void {
-    const { campanha, itens, combate } = conteudo ?? { campanha: null, ...nadaNela };
+    const { campanha, itens, combate, inventarioDoGrupo } = conteudo ?? { campanha: null, ...nadaNela };
     const pasta = campanha && pastaDeCampanha(campanha.pasta);
     this.#atual = campanha;
     this.#abertura += 1;
@@ -357,6 +361,7 @@ export class CampanhaAberta {
     this.#mapas.trocarCampanha(pasta, itens.mapas);
     this.#encontros.trocarCampanha(pasta, itens.encontros);
     this.#combates.trocarCampanha(pasta, combate);
+    this.#inventarioDoGrupo.trocarCampanha(pasta, inventarioDoGrupo);
     this.#aoMudar();
   }
 
@@ -371,7 +376,7 @@ export class CampanhaAberta {
   }
 }
 
-const nadaNela = { itens: semItens, combate: semCombate };
+const nadaNela = { itens: semItens, combate: semCombate, inventarioDoGrupo: inventarioDoGrupoVazio };
 const nomeObrigatorio = falha("dados-invalidos", "Dê um nome à Campanha.");
 const evolucaoObrigatoria = falha("dados-invalidos", "Escolha se a evolução é por XP ou por marco.");
 

@@ -1,4 +1,4 @@
-import { arquivosOpcionais, type Textos } from "./arquivos-da-campanha";
+import { arquivosOpcionais, citadosNa, type Textos } from "./arquivos-da-campanha";
 import type { Biblioteca } from "./biblioteca";
 import { ARQUIVO_DA_CAMPANHA, interpretarCampanha, type Campanha } from "./campanha";
 import type { CampanhaAberta, Substituida } from "./campanha-aberta";
@@ -13,7 +13,6 @@ import {
 import { maiuscula } from "./escrita";
 import type { Gravador } from "./gravador";
 import { extensaoDe } from "./imagens";
-import type { ItemCitado } from "./itens-citados";
 import { trocarTextos } from "./json";
 import { lerExportado, type Exportado } from "./leitor-do-exportado";
 import { explicarFalha } from "./mensagens";
@@ -271,11 +270,7 @@ export class Importador {
 
   /** Também os que só os itens citam: o arquivo pode ter sido feito por outro programa. */
   #pacotesAusentes({ exportacao, conteudo }: Exportado): readonly string[] {
-    const guardados: readonly { readonly citados: readonly ItemCitado[] }[] = [
-      ...Object.values(conteudo.itens),
-      conteudo.combate,
-    ];
-    const citados = guardados.flatMap(({ citados }) => citados.flatMap(({ pacote }) => pacote ?? []));
+    const citados = citadosNa(conteudo).flatMap(({ pacote }) => pacote ?? []);
     const ausentes = [...exportacao.pacotes, ...citados].filter(
       ({ id }) => !this.#biblioteca.temPacote(id),
     );

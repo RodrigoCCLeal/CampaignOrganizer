@@ -1,6 +1,7 @@
 import type { ItemDaBiblioteca } from "./biblioteca";
 import type { FonteDaBusca } from "./busca";
 import { ordemAlfabetica } from "./colecao";
+import type { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
 import type { ItensCitados, PacoteDoItem } from "./itens-citados";
 import { ehDeConteudoProprio } from "./pacote";
 import type { GrupoDeRolagens } from "./rolagens";
@@ -60,20 +61,34 @@ export interface OrigemDeLinks {
   readonly links: readonly string[];
 }
 
-/** Um item que tem um link para outro. Se o link está em um Marcador, o item é o Mapa. */
-export interface Citacao extends ItemDaCampanha {
+/** Um item da Campanha ou, com `marcador`, um Marcador dele: o item é o Mapa. */
+export interface ItemOuMarcador extends ItemDaCampanha {
   readonly marcador?: MarcadorDoLink;
 }
 
-/** De onde vêm os itens de um tipo. `Colecao` é uma. */
-export interface FonteDeItens extends FonteDaBusca {
-  itens(): readonly ItemDaCampanha[];
-  item(id: string): ItemDaCampanha | null;
-  resumo(id: string): Resumo | null;
+/** O Inventário do grupo cita os itens que tem, mas não é um item: nenhum link leva a ele. */
+export interface CitacaoDoGrupo {
+  readonly tipo: typeof INVENTARIO_DO_GRUPO;
+  readonly id: typeof INVENTARIO_DO_GRUPO;
+  readonly nome: string;
+}
+
+/** O que tem um link para um item. */
+export type Citacao = ItemOuMarcador | CitacaoDoGrupo;
+
+/** O que tem links para outros itens. */
+export interface FonteDeCitacoes {
   /** Uma citação por lugar com um link para este item. */
   queCitam(id: string): readonly Citacao[];
   /** A Biblioteca mudou: grava de novo o que se guarda dos itens dela, se for outro. */
   atualizarCitados(): void;
+}
+
+/** De onde vêm os itens de um tipo. `Colecao` é uma. */
+export interface FonteDeItens extends FonteDaBusca, FonteDeCitacoes {
+  itens(): readonly ItemDaCampanha[];
+  item(id: string): ItemDaCampanha | null;
+  resumo(id: string): Resumo | null;
   /** Passa a chamar `aoAlterar` com os itens que o Mestre criar ou alterar. */
   acompanharAlteracoes(aoAlterar: (ids: readonly string[]) => void): void;
 }
@@ -119,16 +134,20 @@ const RESERVA_DA_BIBLIOTECA = 3;
 /** Liga os itens da Campanha entre si e aos da Biblioteca. As citações saem sempre dos links, sem ser gravadas. */
 export class Links {
   readonly #fontes: readonly FonteDeItens[];
+  /** As `#fontes` e o Inventário do grupo. */
+  readonly #fontesDeCitacoes: readonly FonteDeCitacoes[];
   readonly #biblioteca: BibliotecaParaLinks;
   readonly #citados: ItensCitados;
 
   /** Uma fonte por tipo, para nenhum ficar de fora ao ser criado. */
   constructor(
     fontes: Readonly<Record<TipoDeItem, FonteDeItens>>,
+    inventarioDoGrupo: FonteDeCitacoes,
     biblioteca: BibliotecaParaLinks,
     citados: ItensCitados,
   ) {
     this.#fontes = Object.values(fontes);
+    this.#fontesDeCitacoes = [...this.#fontes, inventarioDoGrupo];
     this.#biblioteca = biblioteca;
     this.#citados = citados;
   }
@@ -220,7 +239,7 @@ export class Links {
   }
 
   citacoes(id: string): readonly Citacao[] {
-    return this.#fontes
+    return this.#fontesDeCitacoes
       .flatMap((fonte) => fonte.queCitam(id))
       .filter((item) => item.id !== id)
       .sort((a, b) => ordemAlfabetica.compare(nomeDaCitacao(a), nomeDaCitacao(b)));
@@ -228,7 +247,7 @@ export class Links {
 
   /** Quando a Biblioteca muda. */
   atualizarCitados(): void {
-    for (const fonte of this.#fontes) fonte.atualizarCitados();
+    for (const fonte of this.#fontesDeCitacoes) fonte.atualizarCitados();
   }
 
   /** Cada link vira o nome atual do item. */
@@ -263,7 +282,7 @@ export class Links {
 }
 
 /** O que a identifica para o Mestre. */
-export function nomeDaCitacao({ nome, marcador }: Pick<Citacao, "nome" | "marcador">): string {
+export function nomeDaCitacao({ nome, marcador }: Pick<ItemOuMarcador, "nome" | "marcador">): string {
   return marcador?.titulo ?? nome;
 }
 

@@ -2,6 +2,7 @@ import { createContext } from "svelte";
 
 export type Tela =
   | "inicio"
+  /** O `item` é um Personagem ou `INVENTARIO_DO_GRUPO`. */
   | "personagens"
   | "mapas"
   | "notas"

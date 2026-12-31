@@ -1,11 +1,11 @@
 import type { ItemDaBiblioteca } from "./biblioteca";
 import { ordemAlfabetica } from "./colecao";
-import { nomeDaCitacao, type Citacao, type ConteudoDoResumo, type TipoDeItem } from "./links";
+import { nomeDaCitacao, type ConteudoDoResumo, type ItemOuMarcador, type TipoDeItem } from "./links";
 import { acharPelosNomes } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 
-/** Um resultado da busca geral. Como em uma `Citacao`, se for um Marcador, o item é o Mapa. */
-export type AchadoNaBusca = (Citacao | ItemDaBiblioteca) & {
+/** Um resultado da busca geral. */
+export type AchadoNaBusca = (ItemOuMarcador | ItemDaBiblioteca) & {
   /** O que o separa de outro de mesmo nome, além do tipo; vazio se nada. */
   readonly distincao: string;
 };
@@ -20,7 +20,7 @@ export interface ResultadoDaBusca {
 
 /** Algo que a busca geral encontra. */
 export interface Procuravel {
-  readonly achado: Citacao | ItemDaBiblioteca;
+  readonly achado: ItemOuMarcador | ItemDaBiblioteca;
   /** Já por `simplificar`. */
   readonly nomesParaBusca: readonly string[];
   /** Veja `AchadoNaBusca.distincao`. Só é pedido para o que aparece. */

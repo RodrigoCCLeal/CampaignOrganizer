@@ -89,7 +89,7 @@ test("o arquivo tem a Campanha salva e as imagens dela, também as da Lixeira", 
     expect(texto(arquivo)).toBe(disco.conteudo(PASTA, arquivo));
   }
   expect(manifesto).toMatchObject({
-    versaoDoFormato: 1,
+    versaoDoFormato: 2,
     exportadaEm: "2026-01-10T20:00:00.000Z",
     pacotes: [],
     conteudoProprio: [],

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { Campanha, TipoDaBiblioteca } from "../regras";
+  import { INVENTARIO_DO_GRUPO, type Campanha, type TipoDaBiblioteca } from "../regras";
   import AreaCentral from "./AreaCentral.svelte";
   import { Barra, fornecerBarra, ID_DA_BARRA } from "./barra.svelte";
   import BandejaDeRolagens from "./BandejaDeRolagens.svelte";
@@ -22,6 +22,7 @@
   import TelaDeNotas from "./TelaDeNotas.svelte";
   import TelaDePersonagens from "./TelaDePersonagens.svelte";
   import TelaDoEncontro from "./TelaDoEncontro.svelte";
+  import TelaDoInventarioDoGrupo from "./TelaDoInventarioDoGrupo.svelte";
   import TelaDoItemDaBiblioteca from "./TelaDoItemDaBiblioteca.svelte";
   import TelaDoMapa from "./TelaDoMapa.svelte";
   import TelaDoPersonagem from "./TelaDoPersonagem.svelte";
@@ -36,7 +37,7 @@
   const rolador = fornecerRolador(new Rolador(regras));
 
   // Só a página de um item conta como abri-lo; um resumo na barra, não. O que não é um item, como o
-  // tipo de um cadastro, é recusado.
+  // tipo de um cadastro ou o Inventário do grupo, é recusado.
   $effect(() => {
     const { item } = navegacao.atual;
     if (item !== null) regras.acoes.marcarComoAberto(item);
@@ -99,7 +100,9 @@
         {#if navegacao.atual.tela === "inicio"}
           {#if campanha}<TelaDaCampanha {campanha} />{:else}<TelaInicial />{/if}
         {:else if navegacao.atual.tela === "personagens"}
-          {#if navegacao.atual.item}
+          {#if navegacao.atual.item === INVENTARIO_DO_GRUPO}
+            <TelaDoInventarioDoGrupo />
+          {:else if navegacao.atual.item}
             <TelaDoPersonagem id={navegacao.atual.item} />
           {:else}
             <TelaDePersonagens />

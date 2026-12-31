@@ -7,7 +7,7 @@
   import EstadoAtual from "./EstadoAtual.svelte";
   import FichaCompleta from "./FichaCompleta.svelte";
   import { abrirCriacaoGuiada } from "./guia-da-criacao";
-  import InventarioDoPersonagem from "./InventarioDoPersonagem.svelte";
+  import Inventario from "./Inventario.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import { abrirSubidaDeNivel } from "./subida-de-nivel";
@@ -80,7 +80,7 @@
       {#if ficha.atribuicao}<p class="discreto">{ficha.atribuicao}</p>{/if}
       <section class="inventario" aria-labelledby={`${titulo}-inventario`}>
         <h3 id={`${titulo}-inventario`}>Inventário</h3>
-        <InventarioDoPersonagem {id} {ficha} />
+        <Inventario {id} {ficha} />
       </section>
     {:else}
       <FichaCompleta {id} {ficha} aoSubirDeNivel={subirDeNivel} />

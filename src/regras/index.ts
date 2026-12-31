@@ -56,8 +56,8 @@ import type { MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
 import type { Atributo, Condicao, TipoDeDano } from "./dnd5e";
-import type { BasesDoInventario } from "./descricao-do-inventario";
-import type { MudancaDaFichaCompleta } from "./ficha-completa";
+import type { BasesDoInventario, InventarioDescrito } from "./descricao-do-inventario";
+import type { BibliotecaDaFicha, MudancaDaFichaCompleta } from "./ficha-completa";
 import {
   metodosDeAtributos,
   type DistribuicaoDeAtributos,
@@ -71,6 +71,7 @@ import {
   type MudancaNoInventario,
   type NovoItemDoInventario,
 } from "./inventario";
+import { INVENTARIO_DO_GRUPO, InventarioDoGrupo } from "./inventario-do-grupo";
 import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Exportador, nomeParaExportar } from "./exportador";
@@ -278,6 +279,7 @@ export type {
   MetodoDeDistribuicao,
 } from "./metodos-de-atributos";
 export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
+export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
 export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./conjuracao";
 export type {
   FiltroDeMagias,
@@ -446,7 +448,8 @@ export interface Acoes {
   ): Resultado;
   /**
    * Põe um item da Biblioteca, ou só um nome, no Inventário do Personagem, qualquer que seja a Ficha
-   * dele. Sempre em uma linha nova, com o `id` devolvido.
+   * dele. Sempre em uma linha nova, com o `id` devolvido. Nesta e nas outras ações de Inventário,
+   * `INVENTARIO_DO_GRUPO` no lugar do `id` do Personagem muda o do grupo.
    */
   acrescentarAoInventario(id: string, novo: NovoItemDoInventario): ResultadoDaCriacao;
   /** Só o que for dado muda. Nada que o Personagem não deveria poder usar é impedido, só avisado. */
@@ -710,7 +713,12 @@ export interface Consultas {
   ficha(id: string): FichaDescrita | null;
   /** O que oferecer em cada escolha; `null` se o Personagem não usa uma Ficha completa. */
   opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null;
-  /** Do Inventário dele, com as duas Fichas; vazias se o Personagem não existir. */
+  /**
+   * O da Campanha aberta; vazio se nenhuma está. Nada nele está equipado nem sintonizado. O de um
+   * Personagem vem na `ficha` dele.
+   */
+  inventarioDoGrupo(): InventarioDescrito;
+  /** Do Inventário dele, com as duas Fichas, ou do grupo; vazias se o Personagem não existir. */
   basesDoInventario(id: string): BasesDoInventario;
   /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
   metodosDeAtributos(): readonly Opcao<MetodoDeAtributos>[];
@@ -901,17 +909,17 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   });
   const citados = new ItensCitados((id) => biblioteca.citar(id));
   const notas = new Notas(portas, gravador, citados, avisar);
+  const bibliotecaDaFicha: BibliotecaDaFicha = {
+    conteudo: (id) => biblioteca.conteudo(id),
+    doTipo: (tipo) => biblioteca.doTipo(tipo),
+    nomear: biblioteca.nomear,
+    nomeDoLink: (id) => links.nomeDoLink(id),
+  };
   const personagens = new Personagens(
     portas,
     gravador,
     citados,
-    {
-      copiarInimigo: (id) => biblioteca.copiarInimigo(id),
-      conteudo: (id) => biblioteca.conteudo(id),
-      doTipo: (tipo) => biblioteca.doTipo(tipo),
-      nomear: biblioteca.nomear,
-      nomeDoLink: (id): string => links.nomeDoLink(id),
-    },
+    { ...bibliotecaDaFicha, copiarInimigo: (id) => biblioteca.copiarInimigo(id) },
     (): Evolucao | null => campanha.atual?.evolucao ?? null,
     avisar,
   );
@@ -954,16 +962,17 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     },
     avisar,
   );
+  const inventarioDoGrupo = new InventarioDoGrupo(portas, gravador, citados, bibliotecaDaFicha, avisar);
   const fontes = {
     nota: notas.fonte,
     personagem: personagens.fonte,
     mapa: mapas.fonte,
     encontro: encontros.fonte,
   };
-  const links = new Links(fontes, biblioteca, citados);
+  const links = new Links(fontes, inventarioDoGrupo, biblioteca, citados);
   const buscaGeral = new BuscaGeral(fontes, biblioteca, (texto) => links.textoPuro(texto));
   const copias = new Copias(portas);
-  const itens = { notas, personagens, mapas, encontros, combates };
+  const itens = { notas, personagens, mapas, encontros, combates, inventarioDoGrupo };
   const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar);
   const lixeira = new Lixeira(
     fontes,
@@ -1059,10 +1068,22 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarFichaCompleta: (id, mudanca) => personagens.alterarFichaCompleta(id, mudanca),
       distribuirAtributo: (id, metodo, atributo, valor) =>
         personagens.distribuirAtributo(id, metodo, atributo, valor),
-      acrescentarAoInventario: (id, novo) => personagens.acrescentarAoInventario(id, novo),
-      alterarNoInventario: (id, linha, mudanca) => personagens.alterarNoInventario(id, linha, mudanca),
-      retirarDoInventario: (id, linha) => personagens.retirarDoInventario(id, linha),
-      alterarMoedas: (id, moedas) => personagens.alterarMoedas(id, moedas),
+      acrescentarAoInventario: (id, novo) =>
+        id === INVENTARIO_DO_GRUPO
+          ? inventarioDoGrupo.acrescentar(novo)
+          : personagens.acrescentarAoInventario(id, novo),
+      alterarNoInventario: (id, linha, mudanca) =>
+        id === INVENTARIO_DO_GRUPO
+          ? inventarioDoGrupo.alterar(linha, mudanca)
+          : personagens.alterarNoInventario(id, linha, mudanca),
+      retirarDoInventario: (id, linha) =>
+        id === INVENTARIO_DO_GRUPO
+          ? inventarioDoGrupo.retirar(linha)
+          : personagens.retirarDoInventario(id, linha),
+      alterarMoedas: (id, moedas) =>
+        id === INVENTARIO_DO_GRUPO
+          ? inventarioDoGrupo.alterarMoedas(moedas)
+          : personagens.alterarMoedas(id, moedas),
       receberEquipamentoInicial: (id, origem, opcoes) =>
         personagens.receberEquipamentoInicial(id, origem, opcoes),
       reabrirEquipamentoInicial: (id, origem) => personagens.reabrirEquipamentoInicial(id, origem),
@@ -1154,7 +1175,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagem: (id) => personagens.achar(id),
       ficha: (id) => personagens.ficha(id),
       opcoesDaFichaCompleta: (id) => personagens.opcoesDaFichaCompleta(id),
-      basesDoInventario: (id) => personagens.basesDoInventario(id),
+      inventarioDoGrupo: () => inventarioDoGrupo.descrever(),
+      basesDoInventario: (id) =>
+        id === INVENTARIO_DO_GRUPO ? inventarioDoGrupo.bases() : personagens.basesDoInventario(id),
       metodosDeAtributos: () => metodosDeAtributos,
       distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),
       niveisDeMagia: () => opcoesDeNivelDeMagia,

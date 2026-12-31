@@ -17,8 +17,10 @@
   import ResumoDoItem from "./ResumoDoItem.svelte";
 
   interface Props {
+    /** O do Personagem ou `INVENTARIO_DO_GRUPO`. */
     id: string;
-    ficha: FichaDescrita;
+    /** A do Personagem. O grupo não tem uma, e nada do que é dele pode ser equipado. */
+    ficha?: FichaDescrita;
     /** Só com a Ficha completa: as escolhas que um item pede são dela. */
     opcoes?: OpcoesDaFicha;
   }
@@ -27,11 +29,13 @@
 
   const { acoes, ler } = obterRegras();
   const barra = obterBarra();
-  const inventario = $derived(ficha.inventario);
+  const inventario = $derived(
+    ficha ? ficha.inventario : ler((consultas) => consultas.inventarioDoGrupo()),
+  );
   const bases = $derived(ler((consultas) => consultas.basesDoInventario(id)));
-  /** As que os itens pedem; nenhuma com a Ficha simples. */
-  const decisoes = $derived(ficha.tipo === "completa" ? ficha.decisoes : []);
-  const sintonizacao = $derived(ficha.tipo === "completa" ? ficha.inventario.sintonizacao : null);
+  /** As que os itens pedem; só a Ficha completa as tem. */
+  const decisoes = $derived(ficha?.tipo === "completa" ? ficha.decisoes : []);
+  const sintonizacao = $derived(ficha?.tipo === "completa" ? ficha.inventario.sintonizacao : null);
   let campo: CampoDeItens;
   /** O que ainda não foi acrescentado continua aqui se o Mestre sair e voltar. */
   const digitado = obterNavegacao().lembrar("item fora da Biblioteca", { nome: "" });
@@ -90,7 +94,7 @@
 <p class="discreto">
   {#if sintonizacao}
     Sintonização: <strong>{sintonizacao.usados} de {sintonizacao.limite}</strong> itens.
-  {:else}
+  {:else if ficha}
     Equipar um item não muda os números da Ficha simples.
   {/if}
   Peso total: <strong>{inventario.peso.total}</strong>, com as moedas.
@@ -126,11 +130,13 @@
           </div>
         {/if}
         <span class="peso">{linha.peso ?? "—"}</span>
-        {@render marca("Equipado", linha.equipado, (equipado) => tentar(linha, { equipado }))}
-        {#if linha.precisaDeSintonizacao || linha.sintonizado}
-          {@render marca("Sintonizado", linha.sintonizado, (sintonizado) =>
-            tentar(linha, { sintonizado }),
-          )}
+        {#if ficha}
+          {@render marca("Equipado", linha.equipado, (equipado) => tentar(linha, { equipado }))}
+          {#if linha.precisaDeSintonizacao || linha.sintonizado}
+            {@render marca("Sintonizado", linha.sintonizado, (sintonizado) =>
+              tentar(linha, { sintonizado }),
+            )}
+          {/if}
         {/if}
         <button
           type="button"

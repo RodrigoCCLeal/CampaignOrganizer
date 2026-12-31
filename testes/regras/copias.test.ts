@@ -12,6 +12,7 @@ const ARQUIVOS = [
   "mapas.json",
   "encontros.json",
   "combate.json",
+  "inventario-do-grupo.json",
 ];
 
 const barovia = {
@@ -544,7 +545,7 @@ describe("restauração interrompida", () => {
     return regras;
   }
 
-  const PONTOS = Array.from({ length: 14 }, (_, ponto) => ponto);
+  const PONTOS = Array.from({ length: 15 }, (_, ponto) => ponto);
 
   test.each(PONTOS)("encerrada na mudança %i, a próxima abertura mostra um estado inteiro", async (ponto) => {
     const regras = await preparar();

@@ -14,6 +14,13 @@ import {
   type CombateGuardado,
 } from "./combate";
 import type { Lido } from "./formato";
+import {
+  ARQUIVO_DO_INVENTARIO_DO_GRUPO,
+  inventarioDoGrupoVazio,
+  interpretarInventarioDoGrupo,
+  type InventarioDoGrupoGuardado,
+} from "./inventario-do-grupo";
+import type { ItemCitado } from "./itens-citados";
 import { formatoDosMapas, type Mapa } from "./mapa";
 import { formatoDasNotas, type Nota } from "./nota";
 import { formatoDosPersonagens, type Personagem } from "./personagem";
@@ -30,6 +37,7 @@ export interface ConteudoDaCampanha {
   readonly campanha: Campanha;
   readonly itens: Itens;
   readonly combate: CombateGuardado;
+  readonly inventarioDoGrupo: InventarioDoGrupoGuardado;
 }
 
 export const semItens: Itens = {
@@ -39,12 +47,16 @@ export const semItens: Itens = {
   encontros: nadaGuardado,
 };
 
-/** Só existem depois do primeiro item do tipo ou do primeiro Combate. */
+/**
+ * Só existem depois do primeiro item do tipo, do primeiro Combate ou da primeira mudança no
+ * Inventário do grupo.
+ */
 export const arquivosOpcionais: readonly string[] = [
   ...[formatoDasNotas, formatoDosPersonagens, formatoDosMapas, formatoDosEncontros].map(
     ({ arquivo }) => arquivo,
   ),
   ARQUIVO_DO_COMBATE,
+  ARQUIVO_DO_INVENTARIO_DO_GRUPO,
 ];
 
 /** Todos os JSON de uma Campanha, os mesmos que uma cópia de segurança leva. */
@@ -114,9 +126,16 @@ export function interpretarArquivos(
     encontros: itensDe(formatoDosEncontros),
   };
   const combate = ler(ARQUIVO_DO_COMBATE, interpretarCombate) ?? semCombate;
+  const inventarioDoGrupo =
+    ler(ARQUIVO_DO_INVENTARIO_DO_GRUPO, interpretarInventarioDoGrupo) ?? inventarioDoGrupoVazio;
   if (problema) return problema;
   if (!campanha) return { situacao: "sem-campanha" };
-  return { situacao: "valido", conteudo: { campanha, itens, combate } };
+  return { situacao: "valido", conteudo: { campanha, itens, combate, inventarioDoGrupo } };
+}
+
+/** Os itens da Biblioteca que a Campanha cita, como cada arquivo os guarda. Podem se repetir. */
+export function citadosNa({ itens, combate, inventarioDoGrupo }: ConteudoDaCampanha): readonly ItemCitado[] {
+  return [...Object.values(itens), combate, inventarioDoGrupo].flatMap(({ citados }) => citados);
 }
 
 export function mesmosTextos(uns: Textos, outros: Textos): boolean {
