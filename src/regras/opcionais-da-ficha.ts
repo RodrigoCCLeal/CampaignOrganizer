@@ -3,9 +3,10 @@ import { comCondicao, lista } from "./esquema";
 import type { BibliotecaDaFicha, FichaCompleta, FichaMudada, ItensDaFicha } from "./ficha-completa";
 import { falha } from "./resultado";
 import type { TextoFormatado } from "./texto-formatado";
-import { idNaBiblioteca, identificadorDe, type ItemGuardado } from "./tipos-da-biblioteca";
+import { idNaBiblioteca, identificadorDe } from "./tipos-da-biblioteca";
+import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
 
-export type CaracteristicaOpcional = Extract<ItemGuardado, { tipo: "caracteristica-opcional" }>;
+export type CaracteristicaOpcional = Extract<ItemDoDnd5e, { tipo: "caracteristica-opcional" }>;
 
 /** Pelo identificador de cada uma: se o Mestre a liga ou a desliga. */
 export type MudancaDasOpcionais = Readonly<Record<string, boolean>>;

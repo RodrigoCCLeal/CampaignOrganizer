@@ -129,7 +129,13 @@ describe("um Pacote que não pode ser importado", () => {
     ["não é JSON", "olá", ["não é um Pacote"]],
     ["é de uma versão mais nova", livro([], { versaoDoFormato: 99 }), ["versão mais nova"]],
     ["não tem data", livro([], { publicadoEm: undefined }), ["Livro A", "publicadoEm: falta"]],
-    ["é de outro Sistema", livro([], { sistema: "dnd5e-2024" }), ["Livro A", "sistema: "]],
+    [
+      "é de um Sistema desconhecido",
+      livro([], { sistema: "dnd5e-2024" }),
+      ['O Pacote "Livro A" não foi carregado', '"dnd5e-2024"', "este aplicativo não conhece"],
+    ],
+    ["não diz o Sistema", livro([], { sistema: undefined }), ["Livro A", "sistema: falta"]],
+    ["diz o Sistema com algo que não é texto", livro([], { sistema: 5 }), ["Livro A", "sistema: "]],
     [
       "tem um item inválido entre os bons",
       livro([talento("tough", "Resistente"), talento("mobile", "Ágil", { texto: [] })]),
@@ -203,6 +209,80 @@ describe("um Pacote que não pode ser importado", () => {
     expect(await importar(`\uFEFF${JSON.stringify(inicial)}`)).toMatchObject({ ok: true });
     expect((await abrir()).inicio).toEqual({ ok: true });
   });
+});
+
+describe("um Pacote de um Sistema desconhecido", () => {
+  const DESCONHECIDO = "sistema-de-amanha";
+  const bom = pacote("bom", "Livro Bom", "2014-08-19", [talento("lucky", "Sortudo")]);
+  // Os itens são de um tipo que só aquele Sistema tem.
+  const alheio = pacote("alheio", "Livro Alheio", "2014-08-19", [item("poder", "x", "X", {})], {
+    sistema: DESCONHECIDO,
+  });
+
+  test("a mensagem diz só isso, e não o que há de errado nos campos", async () => {
+    const semVersao = { ...alheio, versao: undefined };
+    for (const dados of [alheio, semVersao]) {
+      expect(await importar(dados)).toEqual({
+        ok: false,
+        erro: {
+          codigo: "pacote-invalido",
+          mensagem: `O Pacote "Livro Alheio" não foi carregado: ele é do Sistema "${DESCONHECIDO}", que este aplicativo não conhece.`,
+        },
+      });
+    }
+    expect(disco.arquivos("dados")).not.toContain("pacote-alheio.json");
+  });
+
+  test("entre vários, não impede os outros", async () => {
+    disco.colocarPacoteNoComputador("C:/alheio.json", JSON.stringify(alheio));
+    disco.colocarPacoteNoComputador("C:/bom.json", JSON.stringify(bom));
+    const [recusado, aceito] = await regras.acoes.importarPacotes(["C:/alheio.json", "C:/bom.json"]);
+    expect(mensagem(recusado!)).toContain(`alheio.json: O Pacote "Livro Alheio"`);
+    expect(aceito).toMatchObject({ ok: true });
+    expect(nomes()).toContain("Sortudo");
+  });
+
+  describe("que já está na pasta de dados", () => {
+    const ARQUIVO = "pacote-alheio.json";
+    let reaberto: { regras: ModuloDeRegras; inicio: Resultado };
+
+    beforeEach(async () => {
+      await importar(bom);
+      disco.colocar("dados", ARQUIVO, JSON.stringify(alheio));
+      reaberto = await abrir();
+    });
+
+    test("fica como está, os outros são carregados, e o aviso não manda importar de novo", async () => {
+      const aviso = mensagem(reaberto.inicio);
+      expect(aviso).toContain(`do Sistema "${DESCONHECIDO}", que este aplicativo não conhece`);
+      expect(aviso).toContain(ARQUIVO);
+      expect(aviso).not.toContain("importe o Pacote de novo");
+      expect(nomes(reaberto.regras)).toEqual(["Agarrador do SRD", "Alerta do SRD", "Sortudo"]);
+      await reaberto.regras.acoes.salvarPendencias();
+      expect(disco.conteudo("dados", ARQUIVO)).toBe(JSON.stringify(alheio));
+    });
+
+    test("não é substituído por um de outro Sistema com a mesma identificação", async () => {
+      const outro = pacote("alheio", "Livro Novo", "2014-08-19", [talento("tough", "Resistente")]);
+      const resultado = await importar(outro, reaberto.regras);
+      expect(mensagem(resultado)).toContain(`"Livro Novo" não foi importado`);
+      expect(mensagem(resultado)).toContain("outro Sistema");
+      expect(disco.conteudo("dados", ARQUIVO)).toBe(JSON.stringify(alheio));
+      expect(nomes(reaberto.regras)).not.toContain("Resistente");
+    });
+  });
+});
+
+test("nem o de uma versão mais nova do app é substituído pelo de outro Sistema", async () => {
+  const deAmanha = { sistema: "sistema-de-amanha", versaoDoFormato: 99 };
+  const guardado = JSON.stringify(pacote("alheio", "Livro Alheio", "2014-08-19", [], deAmanha));
+  disco.colocar("dados", "pacote-alheio.json", guardado);
+  const { regras: reaberto, inicio } = await abrir();
+  expect(mensagem(inicio)).toContain("versão mais nova");
+  expect(mensagem(inicio)).not.toContain("importe o Pacote de novo");
+  const outro = pacote("alheio", "Livro Novo", "2014-08-19", []);
+  expect(mensagem(await importar(outro, reaberto))).toContain("outro Sistema");
+  expect(disco.conteudo("dados", "pacote-alheio.json")).toBe(guardado);
 });
 
 describe("vários Pacotes de uma vez", () => {

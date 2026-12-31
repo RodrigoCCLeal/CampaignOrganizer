@@ -64,12 +64,12 @@ import {
 } from "./equipados";
 import type { Opcao } from "./formulario";
 import type { ConteudoDoResumo, DadoDoResumo } from "./links";
-import { ehChaveGerada } from "./pacote";
 import type { GrupoDeRolagens, RolagemDisponivel } from "./rolagens";
-import type { ItemGuardado, SecaoDoItem } from "./tipos-da-biblioteca";
+import { ehChaveGerada, type SecaoDoItem } from "./tipos-da-biblioteca";
 import { descreverOpcionais, opcionaisAusentes, type OpcionalDaFicha } from "./opcionais-da-ficha";
 import { descreverUsos, type UsosDaFicha, type UsosDescritos } from "./usos";
 import { DESARMADO, rotulosDaLinha } from "./valor-fixado";
+import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
 
 /** O que a tela mostra de uma Ficha completa. */
 export interface FichaCompletaDescrita extends ValoresDaFicha {
@@ -659,7 +659,7 @@ export function resumirFichaCompleta(
 
 export function opcoesDaFicha(ficha: FichaCompleta, biblioteca: BibliotecaDaFicha): OpcoesDaFicha {
   /** A escolhida entra mesmo que não esteja na Biblioteca, para a tela a mostrar. */
-  const montar = (itens: readonly ItemGuardado[], escolhida: string | null): Opcao<string>[] => {
+  const montar = (itens: readonly ItemDoDnd5e[], escolhida: string | null): Opcao<string>[] => {
     const opcoes = itens.map(opcaoDoItem);
     if (escolhida === null || biblioteca.conteudo(escolhida)) return opcoes;
     return [{ valor: escolhida, rotulo: biblioteca.nomeDoLink(escolhida) }, ...opcoes];

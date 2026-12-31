@@ -474,7 +474,7 @@ describe("validar um Pacote", () => {
     ["sem nome", pacote([], { nome: " " }), "nome: "],
     ["sem versão", pacote([], { versao: undefined }), "versao: falta"],
     ["com versão que não é inteira", pacote([], { versao: 1.5 }), "versao: "],
-    ["de um Sistema que não existe", pacote([], { sistema: "dnd5e-2024" }), "sistema: "],
+    ["de um Sistema que não existe", pacote([], { sistema: "dnd5e-2024" }), "não conhece"],
     ["sem livro", pacote([], { livro: "" }), "livro: "],
     ["sem data de publicação", pacote([], { publicadoEm: undefined }), "publicadoEm: falta"],
     ["com data impossível", pacote([], { publicadoEm: "2014-02-30" }), "publicadoEm: "],

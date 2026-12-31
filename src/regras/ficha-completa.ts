@@ -14,7 +14,6 @@ import {
 } from "./magias-da-ficha";
 import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "./dnd5e";
 import { camposDoEstado, estadoInicial, type EstadoAtual } from "./estado-atual";
-import type { Nomear } from "./efeitos";
 import {
   ehDaBiblioteca,
   ehOAlvo,
@@ -43,12 +42,7 @@ import { ehObjeto } from "./formato";
 import { ligarOpcionais, regraDasOpcionais, type MudancaDasOpcionais } from "./opcionais-da-ficha";
 import { regraDosPvDigitados, type PvDigitado } from "./pv-digitados";
 import { falha, type Falha } from "./resultado";
-import {
-  idNaBiblioteca,
-  identificadorDe,
-  type ItemGuardado,
-  type TipoDaBiblioteca,
-} from "./tipos-da-biblioteca";
+import { identificadorDe, idNaBiblioteca, type Nomear } from "./tipos-da-biblioteca";
 import { regraDosGastos, type Gastos } from "./usos";
 import {
   fixadosDaLinha,
@@ -57,6 +51,7 @@ import {
   semFixadosDaLinha,
   type Fixados,
 } from "./valor-fixado";
+import type { ItemDoDnd5e, TipoDoDnd5e } from "./sistemas/dnd5e/itens";
 
 /**
  * O que o Mestre escolheu e o que muda em jogo. O que se calcula disso nunca é guardado: veja
@@ -140,7 +135,7 @@ export interface MudancaDaFichaCompleta
 const nivel = inteiro(1, NIVEL_MAXIMO);
 const valorDeAtributo = inteiro(1, MAXIMO_DE_UM_ATRIBUTO);
 
-function itemDoTipo(tipo: TipoDaBiblioteca): Regra {
+function itemDoTipo(tipo: TipoDoDnd5e): Regra {
   return ouNada(identificadorDe(tipo));
 }
 
@@ -203,14 +198,14 @@ export function ehFichaCompleta(valor: unknown): valor is FichaGuardada {
   return problemasDe(regraDaFichaCompleta, valor).length === 0;
 }
 
-type ItemDoTipo<Tipo extends TipoDaBiblioteca> = Extract<ItemGuardado, { tipo: Tipo }>;
+export type ItemDoTipo<Tipo extends TipoDoDnd5e> = Extract<ItemDoDnd5e, { tipo: Tipo }>;
 
 /** O que o cálculo da Ficha usa da Biblioteca. */
 export interface BibliotecaDaFicha {
   /** `null` se o item não está nela. */
-  conteudo(id: string): ItemGuardado | null;
+  conteudo(id: string): ItemDoDnd5e | null;
   /** Em ordem alfabética. */
-  doTipo<Tipo extends TipoDaBiblioteca>(tipo: Tipo): readonly ItemDoTipo<Tipo>[];
+  doTipo<Tipo extends TipoDoDnd5e>(tipo: Tipo): readonly ItemDoTipo<Tipo>[];
   readonly nomear: Nomear;
   /** Pelo identificador; de um item ausente, diz também em qual Pacote ele está. */
   nomeDoLink(id: string): string;
@@ -228,7 +223,7 @@ export interface ItensDaFicha {
 
 export function acharItens(ficha: FichaCompleta, biblioteca: BibliotecaDaFicha): ItensDaFicha {
   const { raca, subRaca, classe, antecedente } = ficha;
-  const achar = <Tipo extends TipoDaBiblioteca>(tipo: Tipo, id: string | null) => {
+  const achar = <Tipo extends TipoDoDnd5e>(tipo: Tipo, id: string | null) => {
     const item = id === null ? null : biblioteca.conteudo(id);
     return item?.tipo === tipo ? (item as ItemDoTipo<Tipo>) : null;
   };
@@ -362,7 +357,7 @@ export function mudarFichaCompleta(
     atributos: { ...ficha.atributos, ...digitados },
   };
   // A escolha anterior pode estar ausente da Biblioteca; uma nova, não.
-  const foraDela = (tipo: TipoDaBiblioteca, id: string | null, antes: string | null) =>
+  const foraDela = (tipo: TipoDoDnd5e, id: string | null, antes: string | null) =>
     id !== null && id !== antes && biblioteca.conteudo(id)?.tipo !== tipo;
   if (
     foraDela("raca", nova.raca, ficha.raca) ||

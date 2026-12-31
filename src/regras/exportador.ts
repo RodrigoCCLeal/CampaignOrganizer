@@ -7,6 +7,7 @@ import {
   type Textos,
 } from "./arquivos-da-campanha";
 import type { Biblioteca } from "./biblioteca";
+import type { Bibliotecas } from "./bibliotecas";
 import type { Campanha } from "./campanha";
 import { ordemAlfabetica } from "./colecao";
 import type { ItemProprio } from "./conteudo-proprio";
@@ -22,12 +23,12 @@ import { falha, nenhumaCampanhaAberta, type ResultadoComMensagem } from "./resul
 export class Exportador {
   readonly #portas: Portas;
   readonly #gravador: Gravador;
-  readonly #biblioteca: Biblioteca;
+  readonly #bibliotecas: Bibliotecas;
 
-  constructor(portas: Portas, gravador: Gravador, biblioteca: Biblioteca) {
+  constructor(portas: Portas, gravador: Gravador, bibliotecas: Bibliotecas) {
     this.#portas = portas;
     this.#gravador = gravador;
-    this.#biblioteca = biblioteca;
+    this.#bibliotecas = bibliotecas;
   }
 
   /** A Campanha não pode ser trocada enquanto isso: use pela fila de ações. */
@@ -56,7 +57,7 @@ export class Exportador {
     const textos: Textos = {
       [ARQUIVO_DA_EXPORTACAO]: serializarExportacao({
         exportadaEm: this.#portas.relogio.agora().toISOString(),
-        ...this.#necessarios(conteudo),
+        ...necessarios(this.#bibliotecas.de(campanha.sistema.id), conteudo),
       }),
       ...lidos.textos,
     };
@@ -89,36 +90,39 @@ export class Exportador {
       this.#gravador.soltar();
     }
   }
+}
 
-  /**
-   * O que o Combate, o Inventário do grupo e os itens, também os da Lixeira, citam da Biblioteca em
-   * qualquer campo. O que um item de Conteúdo próprio cita também é necessário.
-   */
-  #necessarios(conteudo: ConteudoDaCampanha): {
-    readonly pacotes: readonly PacoteDoItem[];
-    readonly conteudoProprio: readonly ItemProprio[];
-  } {
-    const pacotes = new Map<string, PacoteDoItem>();
-    // Os que não estão neste computador só aparecem aqui.
-    for (const { pacote } of citadosNa(conteudo)) if (pacote) pacotes.set(pacote.id, pacote);
-    const proprios = new Set<ItemProprio>();
-    const usar = (id: string): void => {
-      const pacote = this.#biblioteca.citar(id)?.pacote;
-      if (pacote) pacotes.set(pacote.id, pacote);
-      const proprio = this.#biblioteca.proprio(id);
-      if (!proprio || proprios.has(proprio)) return;
-      proprios.add(proprio);
-      this.#biblioteca.citadosPor(proprio).forEach(usar);
-    };
-    const { itens, combate, inventarioDoGrupo } = conteudo;
-    for (const texto of textosEm([itens, combate, inventarioDoGrupo])) usar(texto);
-    return {
-      pacotes: [...pacotes.values()]
-        .map(({ id, nome }) => ({ id, nome }))
-        .sort((a, b) => ordemAlfabetica.compare(a.nome, b.nome)),
-      conteudoProprio: [...proprios],
-    };
-  }
+/**
+ * O que o Combate, o Inventário do grupo e os itens, também os da Lixeira, citam da Biblioteca em
+ * qualquer campo. O que um item de Conteúdo próprio cita também é necessário.
+ */
+function necessarios(
+  biblioteca: Biblioteca,
+  conteudo: ConteudoDaCampanha,
+): {
+  readonly pacotes: readonly PacoteDoItem[];
+  readonly conteudoProprio: readonly ItemProprio[];
+} {
+  const pacotes = new Map<string, PacoteDoItem>();
+  // Os que não estão neste computador só aparecem aqui.
+  for (const { pacote } of citadosNa(conteudo)) if (pacote) pacotes.set(pacote.id, pacote);
+  const proprios = new Set<ItemProprio>();
+  const usar = (id: string): void => {
+    const pacote = biblioteca.citar(id)?.pacote;
+    if (pacote) pacotes.set(pacote.id, pacote);
+    const proprio = biblioteca.proprio(id);
+    if (!proprio || proprios.has(proprio)) return;
+    proprios.add(proprio);
+    biblioteca.citadosPor(proprio).forEach(usar);
+  };
+  const { itens, combate, inventarioDoGrupo } = conteudo;
+  for (const texto of textosEm([itens, combate, inventarioDoGrupo])) usar(texto);
+  return {
+    pacotes: [...pacotes.values()]
+      .map(({ id, nome }) => ({ id, nome }))
+      .sort((a, b) => ordemAlfabetica.compare(a.nome, b.nome)),
+    conteudoProprio: [...proprios],
+  };
 }
 
 /** Como sugerir ao Mestre o nome do arquivo de uma Campanha. */

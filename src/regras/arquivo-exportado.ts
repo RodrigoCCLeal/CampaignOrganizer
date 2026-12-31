@@ -1,6 +1,7 @@
 import type { Itens } from "./arquivos-da-campanha";
 import type { Item, ItensGuardados } from "./colecao";
 import { lerItemProprio, type ItemProprio } from "./conteudo-proprio";
+import type { BibliotecaDoSistema } from "./definicao-de-sistema";
 import { ehObjeto, interpretar, serializar } from "./formato";
 import { mesmaImagem } from "./imagens";
 import type { PacoteDoItem } from "./itens-citados";
@@ -41,8 +42,13 @@ export function imagensDosItens(itens: Itens): readonly string[] {
   return imagens;
 }
 
+/** O Conteúdo próprio só pode ser conferido quando se sabe o Sistema, que é o da Campanha. */
+export type ExportacaoSemConferir = Omit<Exportacao, "conteudoProprio"> & {
+  readonly conteudoProprio: readonly unknown[];
+};
+
 export type ExportacaoLida =
-  | { readonly situacao: "valido"; readonly exportacao: Exportacao }
+  | { readonly situacao: "valido"; readonly exportacao: ExportacaoSemConferir }
   | { readonly situacao: "danificado" | "versao-mais-nova" };
 
 export function interpretarExportacao(texto: string): ExportacaoLida {
@@ -52,10 +58,19 @@ export function interpretarExportacao(texto: string): ExportacaoLida {
   if (typeof exportadaEm !== "string" || Number.isNaN(Date.parse(exportadaEm))) return danificado;
   if (!Array.isArray(pacotes) || !pacotes.every(ehPacote)) return danificado;
   if (!Array.isArray(conteudoProprio)) return danificado;
-  const itens = conteudoProprio.map(lerItemProprio).filter((item) => item !== null);
-  const repetidos = itens.length - new Set(itens.map(idNaBiblioteca)).size;
-  if (itens.length !== conteudoProprio.length || repetidos > 0) return danificado;
-  return { situacao: "valido", exportacao: { exportadaEm, pacotes, conteudoProprio: itens } };
+  return { situacao: "valido", exportacao: { exportadaEm, pacotes, conteudoProprio } };
+}
+
+/** `null` se algum dos itens de Conteúdo próprio não serve ou se repete. */
+export function conferirExportacao(
+  exportacao: ExportacaoSemConferir,
+  biblioteca: BibliotecaDoSistema,
+): Exportacao | null {
+  const conteudoProprio = exportacao.conteudoProprio.flatMap(
+    (item) => lerItemProprio(biblioteca, item) ?? [],
+  );
+  const diferentes = new Set(conteudoProprio.map(idNaBiblioteca)).size;
+  return diferentes === exportacao.conteudoProprio.length ? { ...exportacao, conteudoProprio } : null;
 }
 
 const danificado = { situacao: "danificado" } as const;

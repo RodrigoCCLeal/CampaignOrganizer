@@ -38,7 +38,7 @@ import {
 import { ehObjeto } from "./formato";
 import { escreverNivelDaMagia } from "./magia";
 import type { TextoFormatado } from "./texto-formatado";
-import type { TipoDaBiblioteca } from "./tipos-da-biblioteca";
+import type { EfeitoDescrito, Nomear } from "./tipos-da-biblioteca";
 
 /**
  * O que o aplicativo sabe calcular na Ficha. A lista é fechada: não há fórmulas
@@ -225,26 +225,8 @@ interface Opcao {
   readonly efeitos?: readonly Efeito[];
 }
 
-/**
- * O nome de um item da Biblioteca pela chave; a própria chave, se ele não estiver nela. Com `escolha`,
- * o da escolha dele que tem essa chave, ou `ESCOLHA_SEM_NOME`.
- */
-export type Nomear = (tipo: TipoDaBiblioteca, chave: string, escolha?: string) => string;
-
+/** O que `Nomear` devolve para uma escolha que não acha. */
 export const ESCOLHA_SEM_NOME = "uma escolha que não está na Biblioteca";
-
-/** Um Efeito como a tela o mostra. */
-export interface EfeitoDescrito {
-  readonly texto: string;
-  /** O que há para escolher; vazio se o texto já diz tudo. */
-  readonly opcoes: readonly OpcaoDescrita[];
-}
-
-export interface OpcaoDescrita {
-  readonly nome: string;
-  readonly texto: TextoFormatado;
-  readonly efeitos: readonly EfeitoDescrito[];
-}
 
 const opcionais = { nivel: inteiro(1, NIVEL_MAXIMO) };
 /** O campo já conferido por `variante`. */

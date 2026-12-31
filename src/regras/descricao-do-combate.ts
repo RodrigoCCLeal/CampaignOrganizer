@@ -21,7 +21,7 @@ import type { AvisoDoLink, ConteudoDoResumo } from "./links";
 import { fichaSimplesEmUso, nomeDoTipoDePersonagem, type Personagem } from "./personagem";
 import { SALVAGUARDA_CONTRA_A_MORTE } from "./rolagens-do-inimigo";
 import { escreverTestes, testesQueFaltam, type TestesContraAMorte } from "./testes-contra-a-morte";
-import type { ItemGuardado } from "./tipos-da-biblioteca";
+import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
 
 /** O que descrever um Combate usa do resto do aplicativo. */
 export interface FontesDaDescricaoDoCombate {
@@ -30,7 +30,7 @@ export interface FontesDaDescricaoDoCombate {
   estadoDaFicha(id: string): EstadoDescrito | null;
   avisoDoLink(id: string): AvisoDoLink | null;
   /** Os dados de um item da Biblioteca. */
-  conteudo(id: string): ItemGuardado | null;
+  conteudo(id: string): ItemDoDnd5e | null;
 }
 
 export interface ParticipanteDescrito {

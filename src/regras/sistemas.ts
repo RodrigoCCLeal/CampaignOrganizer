@@ -1,8 +1,12 @@
 /** A lista dos Sistemas. Só aqui o que é comum importa a definição de cada um. */
 import type { DefinicaoDeSistema, Sistema } from "./definicao-de-sistema";
 import { dnd5e } from "./sistemas/dnd5e/definicao";
+import type { TipoDoDnd5e } from "./sistemas/dnd5e/itens";
 
-const definicoes: readonly DefinicaoDeSistema[] = [dnd5e];
+/** Os nomes dos tipos de item de todos os Sistemas. Quais são os de um, a definição dele diz. */
+export type TipoDaBiblioteca = TipoDoDnd5e;
+
+export const definicoes: readonly DefinicaoDeSistema[] = [dnd5e];
 
 export const sistemas: readonly Sistema[] = definicoes.map(({ sistema }) => sistema);
 

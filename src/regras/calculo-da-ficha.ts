@@ -26,7 +26,6 @@ import {
   escreverEfeito,
   escreverFormaDeConjurar,
   type Bonus,
-  type Nomear,
   type Proficiencias,
   type Quantidade,
   type SituacaoDaArmadura,
@@ -43,7 +42,7 @@ import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-com
 import { LIMITE_DE_SINTONIZACAO } from "./inventario";
 import type { PvDigitado } from "./pv-digitados";
 import { SALVAGUARDA_CONTRA_A_MORTE } from "./rolagens-do-inimigo";
-import { idNaBiblioteca } from "./tipos-da-biblioteca";
+import { idNaBiblioteca, type Nomear } from "./tipos-da-biblioteca";
 
 /** Uma parte de um valor e de onde ela vem. A soma das parcelas é sempre o valor. */
 export interface Parcela {

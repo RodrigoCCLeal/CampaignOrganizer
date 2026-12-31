@@ -20,7 +20,6 @@ import {
   type Atributo,
   type Descanso,
 } from "./dnd5e";
-import type { Nomear } from "./efeitos";
 import {
   campoDoEquipamentoInicial,
   regraDoEquipamentoInicial,
@@ -31,7 +30,13 @@ import { chave, inteiro, lista, objeto, texto, umaChaveDe, umDe, type Regra } fr
 import { comObservacao, maiuscula } from "./escrita";
 import { opcoesDe, type Campo } from "./formulario";
 import type { DadoDoResumo } from "./links";
-import type { ConteudoDoItem, DestaquesDoItem, ItensParaCitar, TabelaDoItem } from "./tipos-da-biblioteca";
+import type {
+  ConteudoDoItem,
+  DestaquesDoItem,
+  ItensParaCitar,
+  Nomear,
+  TabelaDoItem,
+} from "./tipos-da-biblioteca";
 
 export interface DadosDeClasse extends ComCaracteristicas<CaracteristicaPorNivel> {
   /** Os lados do dado de vida. Os PV de cada nível saem dele. */

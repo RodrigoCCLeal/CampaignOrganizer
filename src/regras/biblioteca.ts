@@ -1,8 +1,5 @@
 import type { FonteDaBusca, Procuravel } from "./busca";
-import { todosOsEfeitosEm } from "./caracteristicas";
 import { ordemAlfabetica } from "./colecao";
-import { classesConjuradoras } from "./dnd5e";
-import { ESCOLHA_SEM_NOME, type Nomear } from "./efeitos";
 import {
   camposDoItem,
   ConteudoProprio,
@@ -11,54 +8,43 @@ import {
   montarItem,
   type ItemProprio,
 } from "./conteudo-proprio";
-import { semRepetir } from "./escrita";
-import { estadoInicial } from "./estado-atual";
-import type { FichaSimples } from "./ficha-simples";
-import { completarChaves, emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
-import { ehObjeto } from "./formato";
 import {
-  acharReferencias,
-  comChavesNovas,
-  donosDasEscolhas,
-  escolhasDeOutros,
-  nomeDaEscolhaEm,
-  temEscolha,
-} from "./formulario-dos-efeitos";
+  ehTipoDe,
+  tipoDeItem,
+  tiposDe,
+  type Acervo,
+  type BibliotecaDoSistema,
+  type DefinicaoDeSistema,
+  type Sistema,
+  type TipoDeItem,
+} from "./definicao-de-sistema";
+import { completarChaves, emBranco, opcoesDe, type Campo, type Opcao, type Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
-import { congelar } from "./imutavel";
 import type { ItemCitado, PacoteDoItem } from "./itens-citados";
 import { textosEm } from "./json";
 import { MAXIMO_DE_SUGESTOES, type CondicoesDasSugestoes, type Resumo } from "./links";
 import type { Portas } from "./portas";
 import { nomeDaCopia } from "./nome-da-copia";
-import { ehChaveGerada, PREFIXO_DO_PROPRIO } from "./pacote";
-import { Pacotes } from "./pacotes";
+import type { Pacote } from "./pacote";
 import {
   falha,
-  juntar,
   sucesso,
   type Falha,
   type Resultado,
   type ResultadoDaCriacao,
-  type ResultadoComMensagem,
 } from "./resultado";
 import { rolagemInexistente, type RolagemAchada } from "./rolagens";
-import { rolagemDoInimigo } from "./rolagens-do-inimigo";
-import { sistemas } from "./sistemas";
 import { acharPelosNomes, contem, simplificar } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import {
-  descrever,
-  destacar,
-  filtrosDe,
+  chaveNaBiblioteca,
+  ehChaveGerada,
   idNaBiblioteca,
-  itensCitadosNosDados,
-  pluralDe,
-  resumir,
-  tiposDaBiblioteca,
-  valoresNoFiltro,
+  itensCitadosEm,
+  PREFIXO_DO_PROPRIO,
   type ConteudoDoItem,
   type ItemGuardado,
+  type Nomear,
   type TipoDaBiblioteca,
   type ValorDeFiltro,
 } from "./tipos-da-biblioteca";
@@ -137,60 +123,61 @@ interface Entrada extends Origem {
   readonly nomesParaBusca: readonly string[];
 }
 
-/** O único Sistema que o aplicativo conhece. */
-const SISTEMA = sistemas[0]!.id;
-
 /**
- * O conteúdo do Sistema, comum a todas as Campanhas. O Conteúdo base só muda ao importar um
+ * O conteúdo de um Sistema, comum a todas as Campanhas dele. O Conteúdo base só muda ao importar um
  * Pacote; o próprio, só quando o Mestre o altera.
  */
 export class Biblioteca implements FonteDaBusca {
+  readonly sistema: Sistema;
+  readonly #doSistema: BibliotecaDoSistema;
   readonly #portas: Portas;
   readonly #aoMudar: () => void;
   readonly #proprio: ConteudoProprio;
-  readonly #pacotes: Pacotes;
+  /** Do que mais vale para o que menos vale; `null` antes de serem carregados. */
+  #pacotes: readonly Pacote[] | null = null;
   /** Em ordem alfabética, como `#entradas`. */
   #base: readonly Entrada[] = [];
   #entradas: readonly Entrada[] = [];
+  #conteudos: readonly ItemGuardado[] = [];
   #porId: ReadonlyMap<string, Entrada> = new Map();
   #procuraveis: readonly Procuravel[] = [];
+  /** O que o cadastro de um item vê desta Biblioteca. */
+  readonly #acervo: Acervo = {
+    item: (tipo, chave) => this.conteudo(idNaBiblioteca({ tipo, chave })),
+    itens: () => this.itens(),
+    citar: (tipo) => this.#opcoesPara(tipo),
+    nomear: (tipo, chave, parte) => this.nomear(tipo, chave, parte),
+  };
   /** O que um formulário oferece para citar, por tipo. Ele o pede a cada mudança do Mestre. */
   readonly #paraCitar = new Map<TipoDaBiblioteca, readonly Opcao<string>[]>();
   /** Os que um item pode citar, pelo identificador, já antes de haver `#porId`. */
   #citaveis: ReadonlyMap<string, ItemGuardado> = new Map();
 
-  constructor(portas: Portas, gravador: Gravador, aoMudar: () => void) {
+  constructor(
+    portas: Portas,
+    gravador: Gravador,
+    definicao: DefinicaoDeSistema,
+    aoMudar: () => void,
+  ) {
+    this.sistema = definicao.sistema;
+    this.#doSistema = definicao.biblioteca;
     this.#portas = portas;
     this.#aoMudar = aoMudar;
-    this.#pacotes = new Pacotes(portas);
-    this.#proprio = new ConteudoProprio(portas, gravador, SISTEMA);
+    this.#proprio = new ConteudoProprio(portas, gravador, definicao);
   }
 
-  /** Um Pacote recusado não impede os outros, nem o Conteúdo próprio. */
-  async carregar(): Promise<Resultado> {
-    const proprio = await this.#proprio.carregar();
-    const pacotes = await this.#pacotes.carregar();
-    this.#juntarPacotes();
-    return juntar(proprio, pacotes);
+  /** Só passa a valer com os Pacotes, em `receberPacotes`. */
+  carregarProprio(): Promise<Resultado> {
+    return this.#proprio.carregar();
   }
 
-  /** Na ordem das `origens`. Um Pacote recusado não impede os outros. */
-  async importar(origens: readonly string[]): Promise<readonly ResultadoComMensagem[]> {
-    const resultados: ResultadoComMensagem[] = [];
-    for (const origem of origens) resultados.push(await this.#pacotes.importar(origem));
-    if (resultados.some(({ ok }) => ok)) this.#juntarPacotes();
-    if (origens.length === 1) return resultados;
-    return resultados.map((resultado, indice) =>
-      resultado.ok
-        ? resultado
-        : falha(resultado.erro.codigo, `${nomeDoArquivo(origens[indice]!)}: ${resultado.erro.mensagem}`),
-    );
-  }
-
-  /** Refaz o que depende dos Pacotes. */
-  #juntarPacotes(): void {
+  /** Os deste Sistema, do que mais vale para o que menos vale. Com os mesmos de antes, nada muda. */
+  receberPacotes(pacotes: readonly Pacote[]): void {
+    const antes = this.#pacotes;
+    if (antes?.length === pacotes.length && antes.every((pacote, i) => pacote === pacotes[i])) return;
+    this.#pacotes = pacotes;
     const porId = new Map<string, Origem>();
-    for (const { id: idDoPacote, nome, livro, atribuicao = null, itens } of this.#pacotes.lista) {
+    for (const { id: idDoPacote, nome, livro, atribuicao = null, itens } of pacotes) {
       const pacote = { id: idDoPacote, nome };
       for (const conteudo of itens) {
         const id = idNaBiblioteca(conteudo);
@@ -223,10 +210,11 @@ export class Biblioteca implements FonteDaBusca {
     );
     this.#juntarCitaveis([...this.#base, ...proprias]);
     // Só depois deles: o resumo de um item pode citar outro.
-    this.#entradas = comAsListasDasClasses([
+    this.#entradas = this.#completar([
       ...this.#base,
       ...proprias.map((origem) => this.#entrar(origem)).sort(porNome),
     ]).sort(porNome);
+    this.#conteudos = this.#entradas.map(({ conteudo }) => conteudo);
     this.#porId = new Map(this.#entradas.map((entrada) => [entrada.item.id, entrada]));
     this.#procuraveis = this.#entradas.map(({ item, nomesParaBusca }) => ({
       achado: item,
@@ -238,6 +226,19 @@ export class Biblioteca implements FonteDaBusca {
     this.#aoMudar();
   }
 
+  /** Com o que uns itens acrescentam aos outros. O `proprio` continua como o Mestre o escreveu. */
+  #completar(entradas: readonly Entrada[]): Entrada[] {
+    const completos = this.#doSistema.completar(entradas.map(({ conteudo }) => conteudo));
+    return entradas.map((entrada, indice) => {
+      const conteudo = completos[indice]!;
+      return conteudo === entrada.conteudo ? entrada : { ...entrada, conteudo };
+    });
+  }
+
+  #tipo(tipo: TipoDaBiblioteca): TipoDeItem {
+    return tipoDeItem(this.#doSistema, tipo);
+  }
+
   #entrar(origem: Origem): Entrada {
     const { conteudo, referencia, proprio } = origem;
     const item = Object.freeze({
@@ -247,23 +248,20 @@ export class Biblioteca implements FonteDaBusca {
       nomeOriginal: conteudo.nomeOriginal,
       livro: referencia.livro ?? null,
       proprio: proprio !== null,
-      detalhe: resumir(conteudo, this.nomear),
+      detalhe: this.#tipo(conteudo.tipo).resumir(conteudo.dados, this.nomear),
     });
     const nomes = new Set([simplificar(conteudo.nome), simplificar(conteudo.nomeOriginal)]);
     return { ...origem, item, nomesParaBusca: [...nomes] };
   }
 
   /** O nome de um item pela chave; a própria chave, se ele não estiver aqui e ela disser algo. */
-  readonly nomear: Nomear = (tipo, chave, escolha) => {
+  readonly nomear: Nomear = (tipo, chave, parte) => {
     const item = this.#citaveis.get(idNaBiblioteca({ tipo, chave }));
-    if (escolha !== undefined) return nomeDaEscolhaEm(item?.dados, escolha) ?? ESCOLHA_SEM_NOME;
-    return (
-      item?.nome ??
-      (tipo === "classe" && Object.hasOwn(classesConjuradoras, chave)
-        ? classesConjuradoras[chave]
-        : undefined) ??
-      (ehChaveGerada(chave) ? "Item de Conteúdo próprio" : chave)
-    );
+    if (parte !== undefined) return this.#doSistema.nomearParte(item?.dados, parte);
+    if (item) return item.nome;
+    const conhecidos = this.#doSistema.nomesConhecidos[tipo] ?? {};
+    if (Object.hasOwn(conhecidos, chave)) return conhecidos[chave]!;
+    return ehChaveGerada(chave) ? "Item de Conteúdo próprio" : chave;
   };
 
   rascunhoNovo(tipo: TipoDaBiblioteca): Rascunho {
@@ -277,7 +275,8 @@ export class Biblioteca implements FonteDaBusca {
 
   cadastrar(tipo: TipoDaBiblioteca, rascunho: Rascunho): ResultadoDaCriacao {
     const completo = this.completar(tipo, rascunho);
-    const montado = montarItem(this.formulario(tipo), completo, { tipo, chave: this.chaveNova() });
+    const identidade = { tipo, chave: this.chaveNova() };
+    const montado = montarItem(this.#doSistema, this.formulario(tipo), completo, identidade);
     return montado.ok ? this.#acrescentar(montado.item) : montado;
   }
 
@@ -290,14 +289,17 @@ export class Biblioteca implements FonteDaBusca {
   rascunhoDe(id: string): Rascunho | null {
     const achado = this.#acharProprio(id);
     if (!achado.ok) return null;
-    return desmontarItem(this.formulario(achado.item.tipo), achado.item, this.#herdadosPor(achado.item));
+    const { item } = achado;
+    const dados = this.#doSistema.cadastro.abrir(item, this.#acervo);
+    return desmontarItem(this.formulario(item.tipo), item, dados);
   }
 
   alterar(id: string, rascunho: Rascunho): Resultado {
     const achado = this.#acharProprio(id);
     if (!achado.ok) return achado;
     const { tipo } = achado.item;
-    const montado = montarItem(this.formulario(tipo), this.completar(tipo, rascunho), achado.item);
+    const completo = this.completar(tipo, rascunho);
+    const montado = montarItem(this.#doSistema, this.formulario(tipo), completo, achado.item);
     if (!montado.ok) return montado;
     this.#proprio.trocar(achado.item, montado.item);
     this.#juntarProprio();
@@ -308,9 +310,9 @@ export class Biblioteca implements FonteDaBusca {
     const original = this.#porId.get(id);
     if (!original) return foraDaBiblioteca;
     const { conteudo } = original;
-    const dados = comChavesNovas(conteudo.dados, this.#herdadosPor(conteudo), () => this.chaveNova());
+    const dados = this.#doSistema.cadastro.renovarChaves(conteudo, this.#acervo, () => this.chaveNova());
     const nome = nomeDaCopia(conteudo.nome, this.nomesDoTipo(conteudo.tipo));
-    const renovado = { ...original, conteudo: { ...conteudo, dados } as ItemGuardado };
+    const renovado = { ...original, conteudo: { ...conteudo, dados } };
     return this.#acrescentar(copiarItem(renovado, this.chaveNova(), nome));
   }
 
@@ -327,16 +329,12 @@ export class Biblioteca implements FonteDaBusca {
   citadosPor({ dados }: ItemProprio): readonly string[] {
     // As chaves de Conteúdo próprio não se repetem nem entre tipos: servem em qualquer campo.
     const proprios = new Set(textosEm(dados));
-    // A de um Pacote pode ser a mesma em várias classes, e o Personagem já traz a dele.
-    const escolhas = escolhasDeOutros(dados).filter(ehChaveGerada);
+    const { usaParteDe, camposQueCitam } = this.#doSistema;
     return [
       ...this.#proprio.itens
-        .filter(
-          (item) =>
-            proprios.has(item.chave) || escolhas.some((escolha) => temEscolha(item.dados, escolha)),
-        )
+        .filter((item) => proprios.has(item.chave) || usaParteDe(dados, item.dados))
         .map(idNaBiblioteca),
-      ...itensCitadosNosDados(dados).filter((id) => this.#porId.has(id)),
+      ...itensCitadosEm(dados, camposQueCitam).filter((id) => this.#porId.has(id)),
     ];
   }
 
@@ -369,43 +367,9 @@ export class Biblioteca implements FonteDaBusca {
     return entrada.proprio ? { ok: true, item: entrada.proprio } : conteudoBase;
   }
 
-  /** Com um `rascunho`, os Efeitos também podem citar o que já está nele. */
+  /** O `rascunho` é o de agora: um campo pode depender do que já está nos outros. */
   formulario(tipo: TipoDaBiblioteca, rascunho?: Rascunho): readonly Campo[] {
-    const dados = rascunho?.dados;
-    const donos = this.#donosDe(tipo, dados);
-    const alheios = donosDasEscolhas(dados).flatMap((dono) => this.conteudo(idNaBiblioteca(dono)) ?? []);
-    return camposDoItem({
-      tipo,
-      citar: (citado) => this.#opcoesPara(citado),
-      nomear: this.nomear,
-      referencias: acharReferencias(dados, {
-        donos,
-        comEscolhas: tiposDeQualquerPersonagem.includes(tipo)
-          ? this.#itensComEscolhas()
-          : [...new Set([...donos, ...alheios])],
-      }),
-    });
-  }
-
-  /** Os itens de que este faz parte, como a classe de uma subclasse: o Personagem tem os dois. */
-  #donosDe(tipo: TipoDaBiblioteca, dados: unknown): readonly ItemGuardado[] {
-    if (!ehObjeto(dados)) return [];
-    return Object.entries(camposDosDonos[tipo] ?? {}).flatMap(([campo, doDono]) =>
-      [dados[campo]].flat().flatMap((chave) => {
-        const dono = typeof chave === "string" && this.conteudo(idNaBiblioteca({ tipo: doDono, chave }));
-        return dono ? [dono] : [];
-      }),
-    );
-  }
-
-  #herdadosPor({ tipo, dados }: ItemGuardado): readonly unknown[] {
-    return this.#donosDe(tipo, dados).map((dono) => dono.dados);
-  }
-
-  #itensComEscolhas(): readonly ItemGuardado[] {
-    return this.#entradas
-      .map(({ conteudo }) => conteudo)
-      .filter(({ tipo }) => tiposComOpcoesParaOutros.includes(tipo));
+    return camposDoItem(this.#tipo(tipo).campos(rascunho?.dados, this.#acervo));
   }
 
   /** Os itens que outro pode citar, pela chave. */
@@ -419,9 +383,9 @@ export class Biblioteca implements FonteDaBusca {
     const itens = this.#entradas
       .filter(({ item }) => item.tipo === tipo)
       .map(({ conteudo }) => ({ valor: conteudo.chave, rotulo: conteudo.nome }));
-    if (tipo !== "classe") return itens;
-    // As magias citam também classes que a Biblioteca não tem.
-    const ausentes = opcoesDe(classesConjuradoras).filter(
+    const conhecidos = this.#doSistema.nomesConhecidos[tipo];
+    if (!conhecidos) return itens;
+    const ausentes = opcoesDe(conhecidos).filter(
       ({ valor }) => !itens.some((item) => item.valor === valor),
     );
     return [...itens, ...ausentes].sort((a, b) => ordemAlfabetica.compare(a.rotulo, b.rotulo));
@@ -436,10 +400,20 @@ export class Biblioteca implements FonteDaBusca {
           (origem === undefined || item.proprio === (origem === "proprio")) &&
           (livro === undefined || item.livro === livro) &&
           Object.entries(proprios).every(([chave, valor]) =>
-            valoresNoFiltro(conteudo, chave).includes(valor),
+            this.#valoresNoFiltro(conteudo, chave).includes(valor),
           ),
       )
       .map(({ item }) => item);
+  }
+
+  /** Vazio se o filtro não é do tipo do item. */
+  #valoresNoFiltro({ tipo, dados }: ItemGuardado, chave: string): readonly ValorDeFiltro[] {
+    return this.#tipo(tipo).filtros.find((filtro) => filtro.chave === chave)?.valores(dados) ?? [];
+  }
+
+  /** Como `chaveNaBiblioteca`, mas só para os tipos deste Sistema. */
+  chaveDe(id: string): string | null {
+    return ehTipoDe(this.#doSistema, id.split(":")[0]) ? chaveNaBiblioteca(id) : null;
   }
 
   item(id: string): ItemDaBiblioteca | null {
@@ -447,7 +421,7 @@ export class Biblioteca implements FonteDaBusca {
   }
 
   temPacote(id: string): boolean {
-    return this.#pacotes.lista.some((pacote) => pacote.id === id);
+    return this.#pacotes?.some((pacote) => pacote.id === id) ?? false;
   }
 
   /** O que a Campanha guarda de um item que cita, com o Pacote da versão que está valendo. */
@@ -467,7 +441,7 @@ export class Biblioteca implements FonteDaBusca {
     const serve = ({ id, tipo }: { readonly id: string; readonly tipo: string }) =>
       tipo === de &&
       Object.entries(filtros).every(([filtro, valor]) =>
-        valoresNoFiltro(this.conteudo(id)!, filtro).includes(valor),
+        this.#valoresNoFiltro(this.conteudo(id)!, filtro).includes(valor),
       );
     const escolhidos = exceto.map((chave) => idNaBiblioteca({ tipo: de, chave }));
     return this.sugestoes(busca, { serve, exceto: escolhidos }, MAXIMO_DE_SUGESTOES);
@@ -504,7 +478,9 @@ export class Biblioteca implements FonteDaBusca {
     const detalhes = this.achar(id);
     if (!entrada || !detalhes) return null;
     const { descricao, texto, referencia, atribuicao } = detalhes;
-    const { dados, secoes } = destacar(entrada.conteudo, this.nomear);
+    const { conteudo } = entrada;
+    const { destacar, descrever } = this.#tipo(conteudo.tipo);
+    const { dados, secoes } = (destacar ?? descrever)(conteudo.dados, this.nomear);
     const rodape = [referencia && `Referência: ${referencia}`, atribuicao].filter(
       (linha) => linha !== null,
     );
@@ -526,7 +502,7 @@ export class Biblioteca implements FonteDaBusca {
     const { item, conteudo, referencia, atribuicao, proprio } = entrada;
     return {
       ...item,
-      ...descrever(conteudo, this.nomear),
+      ...this.#tipo(conteudo.tipo).descrever(conteudo.dados, this.nomear),
       referencia: escreverReferencia(referencia),
       texto: conteudo.texto,
       // A licença do SRD pede que se diga que houve mudança.
@@ -539,56 +515,54 @@ export class Biblioteca implements FonteDaBusca {
     return this.#porId.get(id)?.conteudo ?? null;
   }
 
+  /** Os dados de jogo de todos, em ordem alfabética. */
+  itens(): readonly ItemGuardado[] {
+    return this.#conteudos;
+  }
+
   /** `null` se o item não existir. */
   rolagem(id: string, chave: string): RolagemAchada | null {
     const item = this.conteudo(id);
     if (!item) return null;
-    return item.tipo === "inimigo" ? rolagemDoInimigo(item.dados, item.nome, chave) : rolagemInexistente;
+    return this.#tipo(item.tipo).rolagem?.(item.dados, item.nome, chave) ?? rolagemInexistente;
   }
 
-  doTipo<Tipo extends TipoDaBiblioteca>(
-    tipo: Tipo,
-  ): readonly Extract<ItemGuardado, { tipo: Tipo }>[] {
-    return this.#entradas
-      .map(({ conteudo }) => conteudo)
-      .filter((conteudo): conteudo is Extract<ItemGuardado, { tipo: Tipo }> => conteudo.tipo === tipo);
+  /** A atribuição como veio do Pacote, para quem copia o item. */
+  atribuicaoDe(id: string): string | null {
+    return this.#porId.get(id)?.atribuicao ?? null;
   }
 
-  /** Para o NPC que nasce de um Inimigo. Os dados não mudam mais: a Ficha pode usar os mesmos. */
-  copiarInimigo(id: string): { readonly ok: true; readonly ficha: FichaSimples } | Falha {
-    const entrada = this.#porId.get(id);
-    if (entrada?.conteudo.tipo !== "inimigo") return foraDaBiblioteca;
-    const { conteudo, atribuicao } = entrada;
-    const { dados, texto } = conteudo;
-    return {
-      ok: true,
-      ficha: { dados, texto, ...(atribuicao !== null && { atribuicao }), estado: estadoInicial },
-    };
+  /** Os que podem ser cadastrados, mesmo que ainda não haja nenhum. */
+  tipos(): readonly Opcao<TipoDaBiblioteca>[] {
+    return tiposDe(this.#doSistema).map((tipo) => ({ valor: tipo, rotulo: this.singularDe(tipo) }));
+  }
+
+  singularDe(tipo: TipoDaBiblioteca): string {
+    return this.#tipo(tipo).singular;
   }
 
   /** Dos Pacotes carregados que exigem uma, na ordem em que foram carregados. */
   atribuicoes(): readonly AtribuicaoDePacote[] {
-    return this.#pacotes.lista.flatMap(({ nome, atribuicao }) =>
+    return (this.#pacotes ?? []).flatMap(({ nome, atribuicao }) =>
       atribuicao === undefined ? [] : [{ pacote: nome, texto: atribuicao }],
     );
   }
 
   opcoes(): OpcoesDeFiltro {
     return {
-      tipos: tiposDaBiblioteca.flatMap((tipo) => {
-        const conteudos = this.#entradas
-          .map(({ conteudo }) => conteudo)
-          .filter((conteudo) => conteudo.tipo === tipo);
+      tipos: tiposDe(this.#doSistema).flatMap((tipo) => {
+        const conteudos = this.#conteudos.filter((conteudo) => conteudo.tipo === tipo);
         if (conteudos.length === 0) return [];
-        const filtros = filtrosDe(tipo).map(({ chave, rotulo, escrever, ordem }) => {
-          const valores = conteudos.flatMap((conteudo) => valoresNoFiltro(conteudo, chave));
+        const { plural, filtros: proprios } = this.#tipo(tipo);
+        const filtros = proprios.map(({ chave, rotulo, escrever, ordem }) => {
+          const valores = conteudos.flatMap((conteudo) => this.#valoresNoFiltro(conteudo, chave));
           const opcoes = [...new Set(valores)].map((valor) => ({
             valor,
             rotulo: escrever(valor, this.nomear),
           }));
           return { chave, rotulo, opcoes: opcoes.sort(comparador(ordem)) };
         });
-        return [{ valor: tipo, rotulo: pluralDe(tipo), filtros }];
+        return [{ valor: tipo, rotulo: plural, filtros }];
       }),
       livros: [...new Set(this.#entradas.flatMap(({ item }) => item.livro ?? []))].sort(
         ordemAlfabetica.compare,
@@ -606,27 +580,9 @@ export interface NomeCitado {
   readonly ausente: boolean;
 }
 
-/** Dos tipos que fazem parte de outro item, os campos que dizem de qual, com o tipo dele. */
-const camposDosDonos: Partial<Record<TipoDaBiblioteca, Readonly<Record<string, TipoDaBiblioteca>>>> = {
-  subclasse: { classe: "classe" },
-  "sub-raca": { raca: "raca" },
-  "caracteristica-opcional": { classes: "classe", subclasses: "subclasse" },
-};
-
-/** Podem estar com um Personagem de qualquer raça e classe. */
-const tiposDeQualquerPersonagem: readonly TipoDaBiblioteca[] = ["antecedente", "talento", "item-magico"];
-/** Onde a Ficha procura as opções que um item toma de outro. */
-const tiposComOpcoesParaOutros: readonly TipoDaBiblioteca[] = [
-  "raca",
-  "sub-raca",
-  "classe",
-  "subclasse",
-  "antecedente",
-];
-
 const AVISO_DE_COPIA = "Este item é uma cópia e pode ter sido alterado.";
 
-const foraDaBiblioteca = falha("item-nao-encontrado", "Este item não está mais na Biblioteca.");
+export const foraDaBiblioteca = falha("item-nao-encontrado", "Este item não está mais na Biblioteca.");
 const conteudoBase = falha(
   "conteudo-base",
   "Este item é Conteúdo base e não pode ser alterado. Duplique-o e altere a cópia.",
@@ -640,37 +596,8 @@ function comparador(ordem: readonly ValorDeFiltro[] | undefined) {
   };
 }
 
-/**
- * As magias com todas as classes que as têm na lista, também as que as trazem de outro livro. O
- * `proprio` continua como o Mestre o escreveu.
- */
-function comAsListasDasClasses(entradas: readonly Entrada[]): Entrada[] {
-  const classesPorMagia = new Map<string, readonly string[]>();
-  for (const { conteudo } of entradas) {
-    if (conteudo.tipo !== "classe") continue;
-    for (const efeito of todosOsEfeitosEm(conteudo.dados)) {
-      if (efeito.tipo !== "lista-de-magias") continue;
-      for (const magia of efeito.magias) {
-        classesPorMagia.set(magia, [...(classesPorMagia.get(magia) ?? []), conteudo.chave]);
-      }
-    }
-  }
-  return entradas.map((entrada) => {
-    const { conteudo } = entrada;
-    if (conteudo.tipo !== "magia") return entrada;
-    const outras = classesPorMagia.get(conteudo.chave);
-    if (!outras) return entrada;
-    const classes = semRepetir([...conteudo.dados.classes, ...outras]);
-    return { ...entrada, conteudo: congelar({ ...conteudo, dados: { ...conteudo.dados, classes } }) };
-  });
-}
-
 function porNome(a: Entrada, b: Entrada): number {
   return ordemAlfabetica.compare(a.item.nome, b.item.nome);
-}
-
-function nomeDoArquivo(caminho: string): string {
-  return caminho.split(/[\\/]/).at(-1)!;
 }
 
 function escreverReferencia({ livro, pagina }: ItemProprio["referencia"]): string | null {

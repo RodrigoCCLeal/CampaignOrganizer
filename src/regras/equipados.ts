@@ -3,10 +3,11 @@ import type { DadosDeEquipamento } from "./equipamento";
 import type { BibliotecaDaFicha } from "./ficha-completa";
 import type { Opcao } from "./formulario";
 import type { LinhaDoInventario } from "./inventario";
-import { idNaBiblioteca, type ItemGuardado } from "./tipos-da-biblioteca";
+import { idNaBiblioteca } from "./tipos-da-biblioteca";
+import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
 
-type Equipamento = Extract<ItemGuardado, { tipo: "equipamento" }>;
-type ItemMagico = Extract<ItemGuardado, { tipo: "item-magico" }>;
+type Equipamento = Extract<ItemDoDnd5e, { tipo: "equipamento" }>;
+type ItemMagico = Extract<ItemDoDnd5e, { tipo: "item-magico" }>;
 export type DadosDeArma = Extract<DadosDeEquipamento, { categoria: "arma" }>;
 export type DadosDeArmadura = Extract<DadosDeEquipamento, { categoria: "armadura" }>;
 
@@ -53,7 +54,7 @@ function baseDaLinha(
   return !escolhida || ehDaCategoria(escolhida, tipo) ? base : null;
 }
 
-function ehDaCategoria(item: ItemGuardado, tipo: TipoDeBase): boolean {
+function ehDaCategoria(item: ItemDoDnd5e, tipo: TipoDeBase): boolean {
   return item.tipo === "equipamento" && item.dados.categoria === tipo;
 }
 

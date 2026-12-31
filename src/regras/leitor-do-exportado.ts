@@ -1,5 +1,6 @@
 import {
   ARQUIVO_DA_EXPORTACAO,
+  conferirExportacao,
   imagensDosItens,
   interpretarExportacao,
   type Exportacao,
@@ -22,6 +23,7 @@ import {
   type EntradaDoExportado,
 } from "./portas";
 import { falha, sucesso, type Falha, type Resultado } from "./resultado";
+import { acharDefinicao } from "./sistemas";
 
 /** O que veio em um arquivo exportado, já conferido. Nada foi extraído. */
 export interface Exportado {
@@ -82,6 +84,10 @@ export async function lerExportado(
     }
 
     const { conteudo } = interpretados;
+    // A Campanha de um Sistema desconhecido já foi recusada.
+    const { biblioteca } = acharDefinicao(conteudo.campanha.sistema.id)!;
+    const exportacao = conferirExportacao(lida.exportacao, biblioteca);
+    if (!exportacao) return recusarArquivo("danificado", ARQUIVO_DA_EXPORTACAO);
     const usadas = new Set(imagensDosItens(conteudo.itens).map((imagem) => imagem.toLowerCase()));
     const imagens = nomes.filter((nome) => nome.startsWith(PASTA_DAS_IMAGENS));
     const sobrando = imagens.find((imagem) => !usadas.has(imagem.toLowerCase()));
@@ -89,7 +95,7 @@ export async function lerExportado(
     return {
       ok: true,
       exportado: {
-        exportacao: lida.exportacao,
+        exportacao,
         textos,
         conteudo,
         imagens,

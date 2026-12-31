@@ -3,11 +3,10 @@ import type { FonteDaBusca } from "./busca";
 import { ordemAlfabetica } from "./colecao";
 import type { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
 import type { ItensCitados, PacoteDoItem } from "./itens-citados";
-import { ehDeConteudoProprio } from "./pacote";
 import type { GrupoDeRolagens } from "./rolagens";
 import { proximidade } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
-import { chaveNaBiblioteca, type SecaoDoItem } from "./tipos-da-biblioteca";
+import { ehDeConteudoProprio, type SecaoDoItem } from "./tipos-da-biblioteca";
 
 /** Os tipos de item que podem ser citados em um texto e citar outros. */
 export type TipoDeItem = "nota" | "personagem" | "mapa" | "encontro";
@@ -104,6 +103,8 @@ export interface BibliotecaParaLinks {
   item(id: string): ItemDaBiblioteca | null;
   resumo(id: string): Resumo | null;
   temPacote(id: string): boolean;
+  /** Do identificador de um item dela, esteja lá ou não; `null` se não é o de um. */
+  chaveDe(id: string): string | null;
   /** Até `maximo`, do nome mais próximo da busca para o menos. */
   sugestoes(
     busca: string,
@@ -136,20 +137,25 @@ export class Links {
   readonly #fontes: readonly FonteDeItens[];
   /** As `#fontes` e o Inventário do grupo. */
   readonly #fontesDeCitacoes: readonly FonteDeCitacoes[];
-  readonly #biblioteca: BibliotecaParaLinks;
+  readonly #bibliotecaAtual: () => BibliotecaParaLinks;
   readonly #citados: ItensCitados;
 
   /** Uma fonte por tipo, para nenhum ficar de fora ao ser criado. */
   constructor(
     fontes: Readonly<Record<TipoDeItem, FonteDeItens>>,
     inventarioDoGrupo: FonteDeCitacoes,
-    biblioteca: BibliotecaParaLinks,
+    /** A da Campanha aberta. */
+    bibliotecaAtual: () => BibliotecaParaLinks,
     citados: ItensCitados,
   ) {
     this.#fontes = Object.values(fontes);
     this.#fontesDeCitacoes = [...this.#fontes, inventarioDoGrupo];
-    this.#biblioteca = biblioteca;
+    this.#bibliotecaAtual = bibliotecaAtual;
     this.#citados = citados;
+  }
+
+  get #biblioteca(): BibliotecaParaLinks {
+    return this.#bibliotecaAtual();
   }
 
   item(id: string): ItemParaLigar | null {
@@ -196,7 +202,7 @@ export class Links {
 
   /** O que se sabe de um item da Biblioteca que não está nela; `null` se o link não é para uma. */
   #ausente(id: string): ItemAusente | null {
-    const chave = chaveNaBiblioteca(id);
+    const chave = this.#biblioteca.chaveDe(id);
     if (chave === null) return null;
     const citado = this.#citados.achar(id);
     return {

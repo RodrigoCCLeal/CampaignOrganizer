@@ -2,16 +2,16 @@
  * Interface pública do módulo de regras. A interface gráfica e os testes usam
  * só o que é exportado aqui.
  */
-import {
-  Biblioteca,
-  type AtribuicaoDePacote,
-  type CampoQueCita,
-  type DetalhesDoItem,
-  type FiltroDaBiblioteca,
-  type ItemDaBiblioteca,
-  type NomeCitado,
-  type OpcoesDeFiltro,
+import type {
+  AtribuicaoDePacote,
+  CampoQueCita,
+  DetalhesDoItem,
+  FiltroDaBiblioteca,
+  ItemDaBiblioteca,
+  NomeCitado,
+  OpcoesDeFiltro,
 } from "./biblioteca";
+import { Bibliotecas } from "./bibliotecas";
 import { BuscaGeral, type ResultadoDaBusca } from "./busca";
 import { evolucoesDoSistema, type Campanha, type Evolucao } from "./campanha";
 import {
@@ -58,7 +58,7 @@ import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
 import type { Atributo, Condicao, TipoDeDano } from "./dnd5e";
 import type { BasesDoInventario, InventarioDescrito } from "./descricao-do-inventario";
-import type { BibliotecaDaFicha, MudancaDaFichaCompleta } from "./ficha-completa";
+import type { MudancaDaFichaCompleta } from "./ficha-completa";
 import {
   metodosDeAtributos,
   type DistribuicaoDeAtributos,
@@ -137,7 +137,8 @@ import {
 import { sistemas } from "./sistemas";
 import { resultadoDoTeste, type ResultadoDoTeste } from "./testes-contra-a-morte";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
-import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
+import { bibliotecaDasFichas } from "./sistemas/dnd5e/biblioteca-da-ficha";
+import type { TipoDaBiblioteca } from "./tipos-da-biblioteca";
 import type { OQuePassa, Transferencia } from "./transferencia";
 import type { ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
 import type { AjustesDoXp, XpDoCombate } from "./xp-do-combate";
@@ -185,7 +186,6 @@ export type {
   ResumoDoParticipante,
 } from "./descricao-do-combate";
 export type { ResultadoDoTeste } from "./testes-contra-a-morte";
-export type { EfeitoDescrito, OpcaoDescrita } from "./efeitos";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
 export type {
@@ -376,10 +376,12 @@ export { ehTextoFormatado } from "./texto-formatado";
 export { comSinal, modificador, proficienciaPorDesafio } from "./dnd5e";
 export { escreverProblema, type Lugar } from "./esquema";
 export { problemasDoPacote, type ProblemaDoPacote } from "./pacote";
-export { itensCitadosNosDados } from "./tipos-da-biblioteca";
+export { itensCitadosNosDados } from "./sistemas/dnd5e/itens";
 export type {
   AtributoDoItem,
   CaracteristicaDescrita,
+  EfeitoDescrito,
+  OpcaoDescrita,
   SecaoDoItem,
   TabelaDoItem,
   TipoDaBiblioteca,
@@ -980,24 +982,25 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     for (const observador of observadores) observador();
   };
   const gravador = new Gravador(portas.armazenamento, avisar);
-  const biblioteca = new Biblioteca(portas, gravador, () => {
-    links.atualizarCitados();
-    combates.atualizarCitados();
-    avisar();
-  });
-  const citados = new ItensCitados((id) => biblioteca.citar(id));
+  const bibliotecas = new Bibliotecas(
+    portas,
+    gravador,
+    (): string | null => campanha.atual?.sistema.id ?? null,
+    () => {
+      links.atualizarCitados();
+      combates.atualizarCitados();
+      avisar();
+    },
+  );
+  const bibliotecaAtual = () => bibliotecas.atual;
+  const citados = new ItensCitados(bibliotecaAtual);
   const notas = new Notas(portas, gravador, citados, avisar);
-  const bibliotecaDaFicha: BibliotecaDaFicha = {
-    conteudo: (id) => biblioteca.conteudo(id),
-    doTipo: (tipo) => biblioteca.doTipo(tipo),
-    nomear: biblioteca.nomear,
-    nomeDoLink: (id) => links.nomeDoLink(id),
-  };
+  const daFicha = bibliotecaDasFichas(bibliotecaAtual, (id) => links.nomeDoLink(id));
   const personagens = new Personagens(
     portas,
     gravador,
     citados,
-    { ...bibliotecaDaFicha, copiarInimigo: (id) => biblioteca.copiarInimigo(id) },
+    daFicha,
     (): Evolucao | null => campanha.atual?.evolucao ?? null,
     avisar,
   );
@@ -1009,7 +1012,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     {
       personagem: (id) => personagens.achar(id),
       pcs: () => personagens.listar({ tipo: "pc" }),
-      conteudo: (id) => biblioteca.conteudo(id),
+      conteudo: (id) => daFicha.conteudo(id),
       nomeDoLink: (id): string => links.nomeDoLink(id),
       avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
     },
@@ -1025,7 +1028,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       trocarEstados: (mudancas, para) => personagens.trocarEstados(mudancas, para),
       estadoDaFicha: (id) => personagens.ficha(id)?.estado ?? null,
       encontro: (id) => encontros.achar(id),
-      conteudo: (id) => biblioteca.conteudo(id),
+      conteudo: (id) => daFicha.conteudo(id),
       preverMudanca: (id, mudar) => personagens.preverMudanca(id, mudar),
       defesasDaFicha: (id) => personagens.defesas(id),
       danosDaFicha: (id) => personagens.danos(id),
@@ -1035,20 +1038,24 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       nomeDoLink: (id): string => links.nomeDoLink(id),
       avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
       rolagem: rolagemDoItem,
-      resumo: (id) => biblioteca.resumo(id),
+      resumo: (id) => bibliotecas.atual.resumo(id),
       resumoParaRolar: (id) => personagens.resumoParaRolar(id),
     },
     avisar,
   );
-  const inventarioDoGrupo = new InventarioDoGrupo(gravador, citados, bibliotecaDaFicha, avisar);
+  const inventarioDoGrupo = new InventarioDoGrupo(gravador, citados, daFicha, avisar);
   const fontes = {
     nota: notas.fonte,
     personagem: personagens.fonte,
     mapa: mapas.fonte,
     encontro: encontros.fonte,
   };
-  const links = new Links(fontes, inventarioDoGrupo, biblioteca, citados);
-  const buscaGeral = new BuscaGeral(fontes, biblioteca, (texto) => links.textoPuro(texto));
+  const links = new Links(fontes, inventarioDoGrupo, bibliotecaAtual, citados);
+  const buscaGeral = new BuscaGeral(
+    fontes,
+    { procuraveis: () => bibliotecas.atual.procuraveis() },
+    (texto) => links.textoPuro(texto),
+  );
   const copias = new Copias(portas);
   const itens = { notas, personagens, mapas, encontros, combates, inventarioDoGrupo };
   const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar);
@@ -1058,14 +1065,14 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     gravador,
     pastaAberta,
     () => campanha.abertura,
-    bibliotecaDaFicha,
+    daFicha,
     personagens,
     inventarioDoGrupo,
   );
   const lixeira = new Lixeira(fontes, portas.armazenamento, pastaAberta);
-  const exportador = new Exportador(portas, gravador, biblioteca);
+  const exportador = new Exportador(portas, gravador, bibliotecas);
   const recentes = new Recentes(portas, gravador, avisar);
-  const importador = new Importador(portas, gravador, biblioteca, campanha, recentes);
+  const importador = new Importador(portas, gravador, bibliotecas, campanha, recentes);
   const itensRecentes = new ItensRecentes(
     portas,
     gravador,
@@ -1107,7 +1114,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   }
 
   function rolagemDoItem(id: string, chave: string): RolagemAchada | null {
-    return personagens.rolagem(id, chave) ?? biblioteca.rolagem(id, chave);
+    return personagens.rolagem(id, chave) ?? bibliotecas.atual.rolagem(id, chave);
   }
 
   function registrarCriacao(criacao: ResultadoDaCriacao): ResultadoDaCriacao {
@@ -1122,7 +1129,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
             await recentes.carregar(),
             await itensRecentes.carregar(),
             await preferencias.carregar(),
-            await biblioteca.carregar(),
+            await bibliotecas.carregar(),
           ),
         ),
       criarCampanha: (nova) => naFila(() => registrar(() => campanha.criar(nova))),
@@ -1218,16 +1225,16 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       excluir: (id) => lixeira.excluir(id),
       restaurar: (id) => lixeira.restaurar(id),
       apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
-      cadastrarNaBiblioteca: (tipo, rascunho) => registrarCriacao(biblioteca.cadastrar(tipo, rascunho)),
+      cadastrarNaBiblioteca: (tipo, rascunho) => registrarCriacao(bibliotecas.atual.cadastrar(tipo, rascunho)),
       alterarNaBiblioteca: (id, rascunho) => {
-        const resultado = biblioteca.alterar(id, rascunho);
+        const resultado = bibliotecas.atual.alterar(id, rascunho);
         if (resultado.ok) itensRecentes.registrar([id]);
         return resultado;
       },
-      completarRascunho: (tipo, rascunho) => biblioteca.completar(tipo, rascunho),
-      duplicarNaBiblioteca: (id) => registrarCriacao(biblioteca.duplicar(id)),
-      importarPacote: async (origem) => (await naFila(() => biblioteca.importar([origem])))[0]!,
-      importarPacotes: (origens) => naFila(() => biblioteca.importar(origens)),
+      completarRascunho: (tipo, rascunho) => bibliotecas.atual.completar(tipo, rascunho),
+      duplicarNaBiblioteca: (id) => registrarCriacao(bibliotecas.atual.duplicar(id)),
+      importarPacote: async (origem) => (await naFila(() => bibliotecas.importar([origem])))[0]!,
+      importarPacotes: (origens) => naFila(() => bibliotecas.importar(origens)),
       exportarCampanha: (destino) =>
         naFila(() => exportador.exportar(campanha.atual, destino)),
       examinarExportado: (origem, pasta) =>
@@ -1289,8 +1296,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       encontros: () => encontros.lista,
       encontro: (id) => encontros.achar(id),
       encontroDescrito: (id) => encontros.descrever(id),
-      sugestoesParaCitar: (campo, busca, exceto = []) => biblioteca.sugestoesParaCitar(campo, busca, exceto),
-      itemCitado: (tipo, chave) => biblioteca.itemCitado(tipo, chave),
+      sugestoesParaCitar: (campo, busca, exceto = []) => bibliotecas.atual.sugestoesParaCitar(campo, busca, exceto),
+      itemCitado: (tipo, chave) => bibliotecas.atual.itemCitado(tipo, chave),
       sugestoesParaInventario: (busca) => links.sugestoes(busca, { serve: vaiNoInventario }),
       sugestoesParaEncontro: (id, busca) => {
         const encontro = encontros.achar(id);
@@ -1336,16 +1343,15 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       textoDaCopia: (conteudo) => interpretarCopia(conteudo, campanha.atual?.id ?? null),
       extensoesDeImagem: () => extensoesDeImagem,
       extensoesDeMapa: () => extensoesDeMapa,
-      biblioteca: (filtro) => biblioteca.listar(filtro),
-      itemDaBiblioteca: (id) => biblioteca.achar(id),
-      tiposDaBiblioteca: () =>
-        tiposDaBiblioteca.map((tipo) => ({ valor: tipo, rotulo: singularDe(tipo) })),
-      formularioDaBiblioteca: (tipo, rascunho) => biblioteca.formulario(tipo, rascunho),
-      rascunhoDaBiblioteca: (tipo) => biblioteca.rascunhoNovo(tipo),
-      rascunhoDoItem: (id) => biblioteca.rascunhoDe(id),
-      impedimentoDaBiblioteca: () => biblioteca.impedimento,
-      atribuicoesDaBiblioteca: () => biblioteca.atribuicoes(),
-      filtrosDaBiblioteca: () => biblioteca.opcoes(),
+      biblioteca: (filtro) => bibliotecas.atual.listar(filtro),
+      itemDaBiblioteca: (id) => bibliotecas.atual.achar(id),
+      tiposDaBiblioteca: () => bibliotecas.atual.tipos(),
+      formularioDaBiblioteca: (tipo, rascunho) => bibliotecas.atual.formulario(tipo, rascunho),
+      rascunhoDaBiblioteca: (tipo) => bibliotecas.atual.rascunhoNovo(tipo),
+      rascunhoDoItem: (id) => bibliotecas.atual.rascunhoDe(id),
+      impedimentoDaBiblioteca: () => bibliotecas.atual.impedimento,
+      atribuicoesDaBiblioteca: () => bibliotecas.atual.atribuicoes(),
+      filtrosDaBiblioteca: () => bibliotecas.atual.opcoes(),
       nomeParaExportar: () => nomeParaExportar(campanha.atual?.nome ?? ""),
       tema: () => preferencias.tema,
       gravacao: () => gravador.situacao(),

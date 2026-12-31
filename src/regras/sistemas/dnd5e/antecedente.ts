@@ -5,18 +5,17 @@ import {
   secaoDasCaracteristicas,
   secaoDosEfeitos,
   type ComCaracteristicas,
-} from "./caracteristicas";
-import type { Pericia } from "./dnd5e";
-import type { Nomear } from "./efeitos";
+} from "../../caracteristicas";
+import type { Pericia } from "../../dnd5e";
 import {
   campoDoEquipamentoInicial,
   regraDoEquipamentoInicial,
   secaoDoEquipamento,
   type EquipamentoInicial,
-} from "./equipamento-inicial";
-import { texto } from "./esquema";
-import type { Campo } from "./formulario";
-import type { ConteudoDoItem, ItensParaCitar } from "./tipos-da-biblioteca";
+} from "../../equipamento-inicial";
+import { texto } from "../../esquema";
+import type { Campo } from "../../formulario";
+import type { ConteudoDoItem, ItensParaCitar, Nomear } from "../../tipos-da-biblioteca";
 
 export interface DadosDeAntecedente extends ComCaracteristicas {
   /** Como "dois à sua escolha". */

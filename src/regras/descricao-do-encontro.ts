@@ -14,13 +14,14 @@ import type { DadosDeInimigo } from "./inimigo";
 import type { AvisoDoLink, ConteudoDoResumo } from "./links";
 import { fichaSimplesEmUso, type Personagem } from "./personagem";
 import type { Bloco, Trecho } from "./texto-formatado";
-import type { ItemGuardado, SecaoDoItem } from "./tipos-da-biblioteca";
+import type { SecaoDoItem } from "./tipos-da-biblioteca";
+import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
 
 /** O que é preciso para saber o XP que alguém vale. */
 export interface FontesDaAvaliacao {
   personagem(id: string): Personagem | null;
   /** Os dados de um item da Biblioteca. */
-  conteudo(id: string): ItemGuardado | null;
+  conteudo(id: string): ItemDoDnd5e | null;
   avisoDoLink(id: string): AvisoDoLink | null;
 }
 

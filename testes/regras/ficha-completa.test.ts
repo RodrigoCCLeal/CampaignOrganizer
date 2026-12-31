@@ -737,6 +737,14 @@ describe("abrir o que está no disco", () => {
     ["com uma subclasse que não é uma", (ficha) => (ficha.subclasses = { "classe:fighter": "raca:elf" })],
     ["com uma escolha sem nível", (ficha) => (ficha.decisoes = [{ ...decisao, nivel: null }])],
     ["com uma escolha sem opções", (ficha) => (ficha.decisoes = [{ ...decisao, opcoes: [] }])],
+    [
+      "com uma escolha de um tipo de item que não existe",
+      (ficha) => (ficha.decisoes = [{ ...decisao, origem: "poder:fighter" }]),
+    ],
+    [
+      "com uma opção de um tipo de item que não existe",
+      (ficha) => (ficha.decisoes = [{ ...decisao, opcoes: ["poder:x"] }]),
+    ],
     ["com a mesma escolha duas vezes", (ficha) => (ficha.decisoes = [decisao, decisao])],
     ["sem o estado", (ficha) => delete ficha.estado],
     ["com um nível que não existe", (ficha) => (ficha.nivel = 0)],

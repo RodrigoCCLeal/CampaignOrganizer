@@ -1,5 +1,6 @@
 import { arquivosOpcionais, citadosNa, type Textos } from "./arquivos-da-campanha";
 import type { Biblioteca } from "./biblioteca";
+import type { Bibliotecas } from "./bibliotecas";
 import { ARQUIVO_DA_CAMPANHA, interpretarCampanha, type Campanha } from "./campanha";
 import type { CampanhaAberta, Substituida } from "./campanha-aberta";
 import { ordemAlfabetica } from "./colecao";
@@ -63,22 +64,27 @@ export interface EscolhasDaImportacao {
 export class Importador {
   readonly #portas: Portas;
   readonly #gravador: Gravador;
-  readonly #biblioteca: Biblioteca;
+  readonly #bibliotecas: Bibliotecas;
   readonly #campanha: CampanhaAberta;
   readonly #recentes: Recentes;
 
   constructor(
     portas: Portas,
     gravador: Gravador,
-    biblioteca: Biblioteca,
+    bibliotecas: Bibliotecas,
     campanha: CampanhaAberta,
     recentes: Recentes,
   ) {
     this.#portas = portas;
     this.#gravador = gravador;
-    this.#biblioteca = biblioteca;
+    this.#bibliotecas = bibliotecas;
     this.#campanha = campanha;
     this.#recentes = recentes;
+  }
+
+  /** A do Sistema da Campanha que está no arquivo, que pode não ser o da aberta. */
+  #bibliotecaDe({ conteudo }: Exportado): Biblioteca {
+    return this.#bibliotecas.de(conteudo.campanha.sistema.id);
   }
 
   /** Não muda nada. */
@@ -97,7 +103,7 @@ export class Importador {
       exame: {
         nome: campanha.nome,
         existentes,
-        conteudoDiferente: conteudoDiferente(this.#biblioteca, exportado.exportacao.conteudoProprio),
+        conteudoDiferente: conteudoDiferente(this.#bibliotecaDe(exportado), exportado.exportacao.conteudoProprio),
         pacotesAusentes: this.#pacotesAusentes(exportado),
         imagensAusentes: exportado.imagensAusentes,
         problemaDaPasta: serve.ok ? null : serve.erro.mensagem,
@@ -115,16 +121,17 @@ export class Importador {
     if (!lido.ok) return lido;
     const { exportado } = lido;
     const { conteudoProprio } = exportado.exportacao;
+    const biblioteca = this.#bibliotecaDe(exportado);
     const existentes = await this.#existentes(exportado.conteudo.campanha.id, destino.pasta);
     const serve = await this.#conferirDestino(destino, existentes);
     if (!serve.ok) return serve;
-    if (!escolha && conteudoDiferente(this.#biblioteca, conteudoProprio).length > 0) {
+    if (!escolha && conteudoDiferente(biblioteca, conteudoProprio).length > 0) {
       return faltaEscolherConteudo;
     }
     const salva = await this.#campanha.salvar();
     if (!salva.ok) return falha(salva.erro.codigo, `${NAO_IMPORTADA} ${salva.erro.mensagem}`);
 
-    const conteudo = resolverConteudo(this.#biblioteca, conteudoProprio, escolha ?? "manter");
+    const conteudo = resolverConteudo(biblioteca, conteudoProprio, escolha ?? "manter");
     const desfazer: (() => Promise<unknown>)[] = [];
     const posta = await this.#porNoLugar(origem, exportado, destino, existentes, conteudo, desfazer);
     if (!posta.ok) {
@@ -141,12 +148,13 @@ export class Importador {
   /** Acrescenta a `desfazer` cada passo que deu certo ou que pode ter ficado pelo meio. */
   async #porNoLugar(
     origem: string,
-    { textos, imagens }: Exportado,
+    exportado: Exportado,
     { tipo, pasta: caminho }: EscolhasDaImportacao["destino"],
     existentes: readonly CampanhaExistente[],
     conteudo: ConteudoResolvido,
     desfazer: (() => Promise<unknown>)[],
   ): Promise<Substituida> {
+    const { textos, imagens } = exportado;
     const { armazenamento, ids } = this.#portas;
     const pasta = pastaDeCampanha(caminho);
     try {
@@ -169,7 +177,7 @@ export class Importador {
       }
 
       if (conteudo.itens.length > 0) {
-        const desfazerConteudo = this.#biblioteca.receberProprios(conteudo.itens);
+        const desfazerConteudo = this.#bibliotecaDe(exportado).receberProprios(conteudo.itens);
         if (typeof desfazerConteudo !== "function") {
           const { codigo, mensagem } = desfazerConteudo.erro;
           return falha(codigo, `${NAO_IMPORTADA} ${mensagem}`);
@@ -269,10 +277,12 @@ export class Importador {
   }
 
   /** Também os que só os itens citam: o arquivo pode ter sido feito por outro programa. */
-  #pacotesAusentes({ exportacao, conteudo }: Exportado): readonly string[] {
+  #pacotesAusentes(exportado: Exportado): readonly string[] {
+    const { exportacao, conteudo } = exportado;
+    const biblioteca = this.#bibliotecaDe(exportado);
     const citados = citadosNa(conteudo).flatMap(({ pacote }) => pacote ?? []);
     const ausentes = [...exportacao.pacotes, ...citados].filter(
-      ({ id }) => !this.#biblioteca.temPacote(id),
+      ({ id }) => !biblioteca.temPacote(id),
     );
     return [...new Map(ausentes.map(({ id, nome }) => [id, nome])).values()].sort(
       ordemAlfabetica.compare,

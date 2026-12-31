@@ -1,16 +1,16 @@
-import { objetoComEfeitos, secaoDosEfeitos } from "./caracteristicas";
+import { objetoComEfeitos, secaoDosEfeitos } from "../../caracteristicas";
 import {
   raridades,
   tiposDeItemMagico,
   type Raridade,
   type TipoDeItemMagico,
-} from "./dnd5e";
-import type { Efeito, Nomear } from "./efeitos";
-import { campoDoPeso, escreverPeso } from "./equipamento";
-import { comObservacao, maiuscula } from "./escrita";
-import { chave, medida, objeto, texto, umaChaveDe } from "./esquema";
-import { opcoesDe, type Campo } from "./formulario";
-import type { ConteudoDoItem, ItensParaCitar } from "./tipos-da-biblioteca";
+} from "../../dnd5e";
+import type { Efeito } from "../../efeitos";
+import { campoDoPeso, escreverPeso } from "../../equipamento";
+import { comObservacao, maiuscula } from "../../escrita";
+import { chave, medida, objeto, texto, umaChaveDe } from "../../esquema";
+import { opcoesDe, type Campo } from "../../formulario";
+import type { ConteudoDoItem, ItensParaCitar, Nomear } from "../../tipos-da-biblioteca";
 
 export interface DadosDeItemMagico {
   readonly tipoDeItem: TipoDeItemMagico;

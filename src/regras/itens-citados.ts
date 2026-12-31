@@ -1,3 +1,4 @@
+import type { Sistema } from "./definicao-de-sistema";
 import { ehObjeto } from "./formato";
 
 /**
@@ -16,22 +17,37 @@ export interface PacoteDoItem {
   readonly nome: string;
 }
 
+interface BibliotecaQueCita {
+  readonly sistema: Sistema;
+  citar(id: string): ItemCitado | null;
+}
+
 /**
  * Os itens da Biblioteca citados pela Campanha, também os ausentes. O que se soube de um
- * vale para qualquer arquivo e qualquer Campanha, porque o identificador é o mesmo em todas:
- * assim, recortar um link ausente de uma Nota e colá-lo em um Marcador não perde o nome.
+ * vale para qualquer arquivo e qualquer Campanha do mesmo Sistema, porque o identificador é o mesmo
+ * em todas: assim, recortar um link ausente de uma Nota e colá-lo em um Marcador não perde o nome.
  */
 export class ItensCitados {
-  readonly #naBiblioteca: (id: string) => ItemCitado | null;
-  readonly #conhecidos = new Map<string, ItemCitado>();
+  readonly #biblioteca: () => BibliotecaQueCita;
+  /** Por Sistema: o mesmo identificador pode ser o de outro item em cada um. */
+  readonly #porSistema = new Map<string, Map<string, ItemCitado>>();
 
-  constructor(naBiblioteca: (id: string) => ItemCitado | null) {
-    this.#naBiblioteca = naBiblioteca;
+  /** `biblioteca` é a da Campanha aberta. */
+  constructor(biblioteca: () => BibliotecaQueCita) {
+    this.#biblioteca = biblioteca;
+  }
+
+  get #conhecidos(): Map<string, ItemCitado> {
+    const { id } = this.#biblioteca().sistema;
+    const conhecidos = this.#porSistema.get(id) ?? new Map<string, ItemCitado>();
+    this.#porSistema.set(id, conhecidos);
+    return conhecidos;
   }
 
   /** O que estava gravado em um arquivo que foi aberto. */
   lembrar(itens: readonly ItemCitado[]): void {
-    for (const item of itens) this.#conhecidos.set(item.id, item);
+    const conhecidos = this.#conhecidos;
+    for (const item of itens) conhecidos.set(item.id, item);
   }
 
   /** O que gravar junto com estes links: cada item da Biblioteca uma vez. */
@@ -43,7 +59,7 @@ export class ItensCitados {
 
   /** `null` se não é da Biblioteca ou se nunca se soube nada dele. */
   achar(id: string): ItemCitado | null {
-    return this.#naBiblioteca(id) ?? this.#conhecidos.get(id) ?? null;
+    return this.#biblioteca().citar(id) ?? this.#conhecidos.get(id) ?? null;
   }
 }
 

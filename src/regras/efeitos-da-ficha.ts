@@ -18,9 +18,9 @@ import { acharDaLinha, estaAtivo, nomeDaLinha } from "./equipados";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
 import type { Opcao } from "./formulario";
 import { nivelDaOpcional, opcionaisLigadas, type CaracteristicaOpcional } from "./opcionais-da-ficha";
-import { ehChaveGerada, ehDeConteudoProprio } from "./pacote";
 import type { TextoFormatado } from "./texto-formatado";
-import { chaveNaBiblioteca, idNaBiblioteca, type ItemGuardado } from "./tipos-da-biblioteca";
+import { ehChaveGerada, ehDeConteudoProprio, idNaBiblioteca } from "./tipos-da-biblioteca";
+import { ehIdDoDnd5e, type ItemDoDnd5e } from "./sistemas/dnd5e/itens";
 
 /**
  * Qual é a escolha. A mesma `chave` pode voltar em outros níveis, e um item que se recebe duas
@@ -140,7 +140,7 @@ type Caracteristica = CaracteristicaComEfeitos | CaracteristicaPorNivel;
 /** Um item que dá Efeitos à Ficha. */
 type ItemComEfeitos =
   | NonNullable<ItensDaFicha[keyof ItensDaFicha]>
-  | Extract<ItemGuardado, { tipo: "talento" | "item-magico" }>
+  | Extract<ItemDoDnd5e, { tipo: "talento" | "item-magico" }>
   | CaracteristicaOpcional;
 
 /** De onde sai o que se recebe em um ponto do percurso. */
@@ -406,7 +406,7 @@ interface OpcaoAchada {
   readonly efeitos?: readonly Efeito[];
   /** No lugar de `efeitos`, quando o que ela dá é um só. */
   readonly efeito?: EfeitoDireto;
-  readonly talento?: Extract<ItemGuardado, { tipo: "talento" }>;
+  readonly talento?: Extract<ItemDoDnd5e, { tipo: "talento" }>;
   /** De quem são os Efeitos, se não são do item da escolha. */
   readonly item?: CaracteristicaOpcional;
 }
@@ -467,7 +467,7 @@ function periciasEntre({ pericias: quais }: Extract<Fonte, { de: "pericias" }>):
 }
 
 function ehMagiaEntre(
-  item: ItemGuardado,
+  item: ItemDoDnd5e,
   { classe, nivelDaMagia }: Extract<Fonte, { de: "magias" }>,
 ): boolean {
   return (
@@ -496,7 +496,7 @@ export function decisoesSoltas(
 ): readonly DecisaoSolta[] {
   const { decisoes, inventario } = ficha;
   const emUso = new Set<unknown>([
-    ...Object.values(itens).flatMap((item: ItemGuardado | null) => (item ? [idNaBiblioteca(item)] : [])),
+    ...Object.values(itens).flatMap((item: ItemDoDnd5e | null) => (item ? [idNaBiblioteca(item)] : [])),
     ...opcionaisLigadas(ficha, itens, biblioteca).map(idNaBiblioteca),
     ...decisoes.flatMap(({ opcoes }) => opcoes),
   ]);
@@ -560,7 +560,7 @@ function escreverOpcao(opcao: string, biblioteca: BibliotecaDaFicha): string | n
 
 /** Se é um item, como uma magia, e não a chave de uma opção. */
 export function ehDaBiblioteca(opcao: string): boolean {
-  return chaveNaBiblioteca(opcao) !== null;
+  return ehIdDoDnd5e(opcao);
 }
 
 interface Tomada {
@@ -636,7 +636,7 @@ export function opcoesDasEscolhas(
 }
 
 /** Para uma lista de itens da Biblioteca. */
-export function opcaoDoItem(item: ItemGuardado): Opcao<string> {
+export function opcaoDoItem(item: ItemDoDnd5e): Opcao<string> {
   const valor = idNaBiblioteca(item);
   const observacao = ehDeConteudoProprio(valor) ? "Conteúdo próprio" : undefined;
   return { valor, rotulo: comObservacao(item.nome, observacao) };

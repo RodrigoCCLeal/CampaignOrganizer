@@ -1,11 +1,5 @@
 import { NIVEL_MAXIMO } from "./dnd5e";
-import {
-  descreverEfeitos,
-  problemasDasEscolhas,
-  regraDosEfeitos,
-  type Efeito,
-  type Nomear,
-} from "./efeitos";
+import { descreverEfeitos, problemasDasEscolhas, regraDosEfeitos, type Efeito } from "./efeitos";
 import { comObservacao } from "./escrita";
 import {
   comCondicao,
@@ -19,7 +13,7 @@ import {
 } from "./esquema";
 import type { Campo, Opcao } from "./formulario";
 import type { TextoFormatado } from "./texto-formatado";
-import type { SecaoDoItem } from "./tipos-da-biblioteca";
+import type { Nomear, SecaoDoItem } from "./tipos-da-biblioteca";
 
 /** Um traço de raça, uma característica de classe ou de antecedente. O texto diz tudo. */
 export interface CaracteristicaComEfeitos {

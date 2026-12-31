@@ -41,3 +41,15 @@ test("o que nem é um Pacote tem um problema só, com a mesma mensagem da import
     },
   ]);
 });
+
+test("de um Sistema desconhecido, diz só isso", () => {
+  const outros = { sistema: "dnd5e-2024", versao: 0 };
+  const conteudo = JSON.stringify(pacote("teste", "Livro", "2014-08-19", [{}], outros));
+  expect(problemasDoPacote(conteudo)).toEqual([
+    {
+      item: null,
+      texto:
+        'O Pacote "Livro" não foi carregado: ele é do Sistema "dnd5e-2024", que este aplicativo não conhece.',
+    },
+  ]);
+});

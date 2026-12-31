@@ -4,7 +4,7 @@ import type { ItemProprio } from "./conteudo-proprio";
 import { congelar } from "./imutavel";
 import { mesmoJson, textosEm, trocarTextos } from "./json";
 import { nomeDaCopia } from "./nome-da-copia";
-import { chaveNaBiblioteca, idNaBiblioteca, singularDe } from "./tipos-da-biblioteca";
+import { idNaBiblioteca } from "./tipos-da-biblioteca";
 
 /** Um item de Conteúdo próprio que está no arquivo e, de outro jeito, neste computador. */
 export interface ConteudoDiferente {
@@ -30,7 +30,7 @@ export function conteudoDiferente(
       const id = idNaBiblioteca(item);
       const daqui = biblioteca.proprio(id);
       if (!daqui || mesmoJson(daqui, item)) return [];
-      return { id, nome: item.nome, nomeAqui: daqui.nome, detalhe: singularDe(item.tipo) };
+      return { id, nome: item.nome, nomeAqui: daqui.nome, detalhe: biblioteca.singularDe(item.tipo) };
     })
     .sort((a, b) => ordemAlfabetica.compare(a.nome, b.nome));
 }
@@ -76,7 +76,7 @@ export function resolverConteudo(
   return {
     itens,
     trocarId(id) {
-      const chave = chaveNaBiblioteca(id);
+      const chave = biblioteca.chaveDe(id);
       const nova = chave === null ? undefined : chaves.get(chave);
       // Só um identificador inteiro: um texto que apenas comece como um não é link.
       return nova !== undefined && id.endsWith(`:${chave}`) ? id.replace(/[^:]*$/, nova) : id;

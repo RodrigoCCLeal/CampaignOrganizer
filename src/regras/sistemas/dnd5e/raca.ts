@@ -5,18 +5,17 @@ import {
   secaoDasCaracteristicas,
   secaoDosEfeitos,
   type ComCaracteristicas,
-} from "./caracteristicas";
+} from "../../caracteristicas";
 import {
   campoDoDeslocamento,
   escreverDeslocamento,
   regraDoDeslocamento,
   type Deslocamento,
-} from "./deslocamento";
-import { tamanhos, type TamanhoDeCriatura } from "./dnd5e";
-import type { Nomear } from "./efeitos";
-import { chave, umaChaveDe } from "./esquema";
-import { opcoesDe, type Campo } from "./formulario";
-import type { ConteudoDoItem, ItensParaCitar } from "./tipos-da-biblioteca";
+} from "../../deslocamento";
+import { tamanhos, type TamanhoDeCriatura } from "../../dnd5e";
+import { chave, umaChaveDe } from "../../esquema";
+import { opcoesDe, type Campo } from "../../formulario";
+import type { ConteudoDoItem, ItensParaCitar, Nomear } from "../../tipos-da-biblioteca";
 
 export interface DadosDeRaca extends ComCaracteristicas {
   readonly tamanho: TamanhoDeCriatura;

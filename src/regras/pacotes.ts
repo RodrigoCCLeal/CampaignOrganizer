@@ -1,15 +1,17 @@
 import { numero } from "./escrita";
 import { explicarFalha } from "./mensagens";
-import { lerPacote, type Pacote, type PacoteLido } from "./pacote";
+import { lerPacote, sistemaDeclarado, type Pacote, type PacoteLido } from "./pacote";
 import { ehTextoInvalido, type Pasta, type Portas } from "./portas";
 import {
   falha,
   juntar,
+  sucesso,
   type Erro,
   type Falha,
   type Resultado,
   type ResultadoComMensagem,
 } from "./resultado";
+import { acharDefinicao } from "./sistemas";
 import { simplificar } from "./texto";
 
 const DADOS: Pasta = { tipo: "dados" };
@@ -23,6 +25,8 @@ export class Pacotes {
   #doAplicativo: readonly Pacote[] = [];
   /** Pelo identificador. */
   readonly #importados = new Map<string, Pacote>();
+  /** O Sistema dos que estão na pasta de dados e não puderam ser carregados, pelo nome do arquivo. */
+  readonly #recusados = new Map<string, string>();
 
   constructor(portas: Portas) {
     this.#portas = portas;
@@ -30,10 +34,13 @@ export class Pacotes {
 
   /**
    * Do que mais vale para o que menos vale, quando trazem o mesmo item: os livros, do
-   * publicado por último para o mais antigo, e depois o que vem no aplicativo.
+   * publicado por último para o mais antigo, e depois o que vem no aplicativo. Só os de um Sistema:
+   * nunca há disputa entre os de Sistemas diferentes.
    */
-  get lista(): readonly Pacote[] {
-    return [...[...this.#importados.values()].sort(porPublicacao), ...this.#doAplicativo];
+  doSistema(sistema: string): readonly Pacote[] {
+    return [...[...this.#importados.values()].sort(porPublicacao), ...this.#doAplicativo].filter(
+      (pacote) => pacote.sistema === sistema,
+    );
   }
 
   async carregar(): Promise<Resultado> {
@@ -63,12 +70,18 @@ export class Pacotes {
   }
 
   async #lerImportado(arquivo: string): Promise<PacoteLido> {
-    const recusar = ({ codigo, mensagem }: Erro) =>
-      falha(
+    let texto: string | null = null;
+    const recusar = ({ codigo, mensagem }: Erro) => {
+      const sistema = sistemaDeclarado(texto ?? "");
+      if (sistema !== null) this.#recusados.set(arquivo, sistema);
+      // O de um Sistema desconhecido seria recusado de novo.
+      const oQueFazer =
+        sistema !== null && !acharDefinicao(sistema) ? "" : " Para substituí-lo, importe o Pacote de novo.";
+      return falha(
         codigo,
-        `${mensagem} O arquivo é "${arquivo}", na pasta de dados do aplicativo, e os itens dele não aparecem na Biblioteca. Para substituí-lo, importe o Pacote de novo.`,
+        `${mensagem} O arquivo é "${arquivo}", na pasta de dados do aplicativo, e os itens dele não aparecem na Biblioteca.${oQueFazer}`,
       );
-    let texto: string | null;
+    };
     try {
       texto = await this.#portas.armazenamento.lerTexto(DADOS, arquivo);
     } catch (erro) {
@@ -92,14 +105,26 @@ export class Pacotes {
     const imitado = this.#doAplicativo.find(
       (outro) =>
         outro.id === pacote.id ||
-        [pacote.nome, pacote.livro].some((texto) =>
-          soLetrasENumeros(texto).startsWith(soLetrasENumeros(outro.livro)),
-        ),
+        (outro.sistema === pacote.sistema &&
+          [pacote.nome, pacote.livro].some((texto) =>
+            soLetrasENumeros(texto).startsWith(soLetrasENumeros(outro.livro)),
+          )),
     );
     if (!imitado) return { ok: true, pacote };
     return falha(
       "pacote-invalido",
       `O Pacote "${pacote.nome}" não foi carregado: a identificação, o nome ou o livro dele é o de "${imitado.nome}", que já vem no aplicativo.`,
+    );
+  }
+
+  /** A identificação nomeia o arquivo: o Pacote de um Sistema apagaria o de outro. */
+  #conferirLugar({ id, nome, sistema }: Pacote): Resultado {
+    const daqui = this.#importados.get(id);
+    if ((daqui?.sistema ?? this.#recusados.get(arquivoDe(id)) ?? sistema) === sistema) return sucesso;
+    const qual = daqui ? identificar(daqui) : `o do arquivo "${arquivoDe(id)}", na pasta de dados do aplicativo`;
+    return falha(
+      "pacote-invalido",
+      `O Pacote "${nome}" não foi importado: a identificação dele, "${id}", já é a de um Pacote de outro Sistema, ${qual}, que seria perdido.`,
     );
   }
 
@@ -123,6 +148,8 @@ export class Pacotes {
     if (!lido.ok) return lido;
     const conferido = this.#conferirOrigem(lido.pacote);
     if (!conferido.ok) return conferido;
+    const cabe = this.#conferirLugar(lido.pacote);
+    if (!cabe.ok) return cabe;
     // Direto, sem o `Gravador`: só vale o que já está em disco, e a falha é a desta ação.
     try {
       await armazenamento.gravarTexto(DADOS, arquivoDe(lido.pacote.id), texto);
