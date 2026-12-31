@@ -1,5 +1,6 @@
 import type { Biblioteca } from "../../biblioteca";
 import type { BibliotecaDaFicha, ItemDoTipo } from "./ficha-completa";
+import type { DadosDeInimigo } from "./inimigo";
 import { comoItemDoDnd5e, type TipoDoDnd5e } from "./itens";
 import { sistema } from "./sistema";
 
@@ -10,7 +11,7 @@ export interface BibliotecaDoDnd5e extends BibliotecaDaFicha {
 }
 
 /**
- * A Biblioteca como as Fichas, o Inventário, os Encontros e o Combate do D&D 5e a usam. Em uma Campanha
+ * A Biblioteca como as Fichas, o Inventário e o Combate do D&D 5e a usam. Em uma Campanha
  * de outro Sistema, não tem nenhum item: os de lá não são os que eles conhecem.
  */
 export function bibliotecaDasFichas(
@@ -33,4 +34,11 @@ export function bibliotecaDasFichas(
     nomear: (...oQue) => bibliotecaAtual().nomear(...oQue),
     nomeDoLink,
   };
+}
+
+/** `null` se não é um Inimigo da Biblioteca, que precisa ser a deste Sistema. */
+export function dadosDoInimigo(biblioteca: Biblioteca, id: string): DadosDeInimigo | null {
+  const guardado = biblioteca.conteudo(id);
+  const item = guardado && comoItemDoDnd5e(guardado);
+  return item?.tipo === "inimigo" ? item.dados : null;
 }

@@ -1,8 +1,9 @@
-import type { ValoresDaFicha } from "./sistemas/dnd5e/calculo-da-ficha";
-import type { ValorDaFicha } from "./valor-da-ficha";
-import { comObservacao } from "./escrita";
-import { falha } from "./resultado";
-import { interpretarFormula, rolagemInexistente, testeCom, type DanoParaRolar, type Formula, type RolagemAchada } from "./rolagens";
+import type { ValoresDaFicha } from "./calculo-da-ficha";
+import type { ValorDaFicha } from "../../valor-da-ficha";
+import { comObservacao } from "../../escrita";
+import { falha } from "../../resultado";
+import { interpretarFormula, rolagemInexistente, type Formula, type RolagemAchada } from "../../rolagens";
+import { testeCom, type DanoParaRolar } from "./rolagens";
 
 /** O que a Ficha completa de `de` rola pela `chave` de um valor dela, que pode ser um Valor fixado. */
 export function rolagemDaFicha(ficha: ValoresDaFicha, de: string, chave: string): RolagemAchada {

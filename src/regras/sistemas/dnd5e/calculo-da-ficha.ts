@@ -39,7 +39,7 @@ import {
 import { chavesDe, comObservacao, comSinal, semRepetir } from "../../escrita";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
 import type { PvDigitado } from "./pv-digitados";
-import { SALVAGUARDA_CONTRA_A_MORTE } from "../../rolagens-do-inimigo";
+import { SALVAGUARDA_CONTRA_A_MORTE } from "./rolagens-do-inimigo";
 import { idNaBiblioteca, type Nomear } from "../../tipos-da-biblioteca";
 import { citarFixado, somarCom, termoDe, type Somar, type Termo, type ValorDaFicha } from "../../valor-da-ficha";
 

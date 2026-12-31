@@ -1,13 +1,32 @@
 import type { Biblioteca } from "./biblioteca";
 import type { Evolucao } from "./campanha";
-import type { Problema, Regra } from "./esquema";
+import type {
+  AcaoDoSistema,
+  EstadoDoCombate,
+  Participante,
+  ParticipanteNaLuta,
+  TipoDeAcao,
+} from "./combate";
+import type { QuemEstaNoEncontro } from "./descricao-do-encontro";
+import type { Campos, Problema, Regra } from "./esquema";
 import type { Campo, Opcao, Rascunho } from "./formulario";
 import type { CargaDoInventario, LinhaDoSistema } from "./descricao-do-inventario";
 import type { Inventario, LinhaDoInventario } from "./inventario";
-import type { ConteudoDoResumo } from "./links";
+import type { AvisoDoLink, ConteudoDoResumo } from "./links";
 import type { Personagem } from "./personagem";
+import type { Acaso } from "./portas";
 import type { Falha } from "./resultado";
-import type { RolagemAchada } from "./rolagens";
+import type {
+  CampoDeDado,
+  DadosDaRolagem,
+  Formula,
+  GrupoDeDados,
+  ModoDaRolagem,
+  Rolagem,
+  RolagemAchada,
+  RolagemPronta,
+} from "./rolagens";
+import type { EncontroNoSistema, LembreteNoSistema, ParticipanteNoSistema } from "./sistemas";
 import type {
   ConteudoDoItem,
   DestaquesDoItem,
@@ -38,6 +57,9 @@ export interface DefinicaoDeSistema {
   readonly fichaCompleta: FichaCompletaDoSistema;
   readonly fichaSimples: FichaSimplesDoSistema;
   readonly inventario: InventarioDoSistema;
+  readonly rolagens: RolagensDoSistema;
+  readonly encontro: EncontroDoSistema;
+  readonly combate: CombateDoSistema;
 }
 
 /** O que é preciso de uma Ficha, completa ou simples, para ler e gravar `personagens.json`. */
@@ -54,6 +76,18 @@ export interface FichaNoArquivo<Ficha = object> {
   ) => Readonly<Record<string, unknown>>;
   /** Os itens da Biblioteca que ela cita, também os que não valem agora. */
   readonly linksDe: (ficha: Ficha) => readonly string[];
+}
+
+/** De um lado de uma `MudancaNaFicha` ao outro. */
+export interface TrocaDeLado<Lado = object> {
+  readonly de: Lado;
+  readonly para: Lado;
+}
+
+/** `ficaram` são os nomes do que não estava como em `de` e por isso não mudou. */
+export interface FichaTrocada<Ficha = object> {
+  readonly ficha: Ficha;
+  readonly ficaram: readonly string[];
 }
 
 type ResumoDaFicha = Pick<ConteudoDoResumo, "descricao" | "dados" | "rolagens" | "secoes">;
@@ -77,6 +111,14 @@ export interface FichaCompletaDoSistema<Ficha = object, DaLinha = object> extend
     /** Com tudo o que ela pode rolar. */
     paraRolar: boolean,
   ) => ResumoDaFicha;
+  /** Uma das rolagens dela, pela chave. */
+  readonly rolagem: (
+    personagem: Pick<Personagem, "nome" | "fichaSimples" | "fichaCompleta" | "inventario">,
+    chave: string,
+    fontes: Pick<FontesDoResumoDaFicha, "biblioteca" | "nomeDoLink">,
+  ) => RolagemAchada;
+  /** Leva o estado dela a como uma ação do Combate o deixou ou o encontrou. `null` se nada foi preenchido. */
+  readonly trocarEstado: (ficha: Ficha | null, troca: TrocaDeLado) => FichaTrocada<Ficha>;
 }
 
 /**
@@ -94,6 +136,10 @@ export interface FichaSimplesDoSistema<Ficha = object> extends FichaNoArquivo<Fi
   ) => { readonly ok: true; readonly ficha: Ficha } | Falha;
   /** O que mostrar dela na barra lateral, com tudo o que ela pode rolar se for `paraRolar`. */
   readonly resumir: (ficha: Ficha, paraRolar: boolean) => ResumoDaFicha;
+  /** Uma das rolagens dela, pela chave. `nome` é o do NPC. */
+  readonly rolagem: (ficha: Ficha, nome: string, chave: string) => RolagemAchada;
+  /** Como `FichaCompletaDoSistema.trocarEstado`. */
+  readonly trocarEstado: (ficha: Ficha, troca: TrocaDeLado) => FichaTrocada<Ficha>;
 }
 
 export interface FontesDoResumoDaFicha {
@@ -160,6 +206,107 @@ export interface ItensDoInventario {
   readonly descreverLinha: (linha: LinhaDoInventario) => LinhaDoSistema;
   /** `null` se o Sistema não mede a carga. */
   readonly medirCarga: (inventario: Inventario) => CargaDoInventario | null;
+}
+
+/**
+ * O que há entre os dados e o total. Digitados ou rolados pelo aplicativo, os dados são lidos do mesmo
+ * jeito. Quais rolagens existem, dizem as Fichas e os itens da Biblioteca.
+ */
+export interface RolagensDoSistema {
+  /** Se a fórmula pode ser rolada também nos outros modos, além de "normal". */
+  readonly aceitaModos: (formula: Formula) => boolean;
+  /** O que dizer de um modo em uma fórmula que não o aceita. */
+  readonly modoRecusado: Falha;
+  /** Como ler os dados de um grupo; `null` se é só somá-los. */
+  readonly lerGrupo: (grupo: GrupoDeDados, modo: ModoDaRolagem) => LeituraDoGrupo | null;
+  /** O que fazer da soma dos dados com o bônus. */
+  readonly totalizar: (soma: number, rolagem: RolagemPronta) => Pick<Rolagem, "total" | "aviso">;
+}
+
+export interface LeituraDoGrupo {
+  /** O que pedir para digitar os dados físicos: um para cada `obter` de `ler`, na mesma ordem. */
+  readonly campos: readonly CampoDeDado[];
+  /** `obter` dá o próximo dado, rolado ou digitado. */
+  readonly ler: (obter: () => number) => DadosDaRolagem["valores"];
+}
+
+/** De onde o Sistema tira o que precisa de quem está em um Encontro ou em um Combate. */
+export interface FontesDosParticipantes extends FontesDoInventario {
+  /** `null` se ele não existe mais. */
+  readonly personagem: (id: string) => Personagem | null;
+  /** Por que não dá para consultar um Personagem ou um Inimigo; `null` se dá. */
+  readonly avisoDoLink: (id: string) => AvisoDoLink | null;
+}
+
+/** O que o Sistema sabe de um Encontro, como a dificuldade dele. Quem está nele é comum. */
+export interface EncontroDoSistema {
+  /** O Encontro inteiro, pronto para a tela. */
+  readonly descrever: (quem: QuemEstaNoEncontro, fontes: FontesDosParticipantes) => EncontroNoSistema;
+  /** O que acrescentar ao resumo: os `dados`, antes dos PCs, e as `secoes`, depois de quem está nele. */
+  readonly resumir: (
+    quem: QuemEstaNoEncontro,
+    fontes: FontesDosParticipantes,
+  ) => Required<Pick<ConteudoDoResumo, "dados" | "secoes">>;
+}
+
+/**
+ * O que a condução do Combate precisa saber de um Sistema. Ela cuida de quem está na luta, da vez, da
+ * rodada e do desfazer; o resto são ações do próprio Sistema, que ela guarda e refaz por `acoes`. De cada
+ * Participante, o Sistema tem uma `Luta`, com tudo o que não é da Ficha. Monte com `definirCombate`.
+ */
+export interface CombateDoSistema<
+  Luta = object,
+  DoExemplar = object,
+  Acao extends AcaoDoSistema = AcaoDoSistema,
+  Descrito extends ParticipanteNoSistema = ParticipanteNoSistema,
+> {
+  /** Os campos que um exemplar de Inimigo guarda ao entrar, além dos comuns. */
+  readonly regraDoExemplar: Campos;
+  /** Os campos `antes` e `depois` de uma `MudancaNaFicha`. */
+  readonly regraDaTroca: Campos;
+  /** Pelo `tipo`, que vai no arquivo. Nenhum pode ser um dos da condução. */
+  readonly acoes: { readonly [Tipo in Acao["tipo"]]: TipoDeAcao<Extract<Acao, { tipo: Tipo }>, Luta> };
+  readonly ordem: OrdemDosTurnos;
+  /** O que guardar de um Inimigo ao entrar: uma mudança na Biblioteca não muda a luta. */
+  readonly dadosDoExemplar: (inimigo: ItemGuardado) => DoExemplar;
+  readonly aoEntrar: (participante: Participante<DoExemplar>) => Luta;
+  /** Quem saiu, com uma rodada a mais ou a menos. */
+  readonly passarForaDaLuta: (luta: Luta, rodadas: 1 | -1) => Luta;
+  /** Para dizer o que o "Desfazer" tira, como "dano de 5 em Aria". */
+  readonly descreverAcao: (acao: Acao, nomeDe: (participante: string) => string) => string;
+  /** O que mostrar de um Participante além de quem ele é e da vez dele. */
+  readonly descrever: (
+    quem: ParticipanteNaLuta<Luta>,
+    combate: EstadoDoCombate<Luta>,
+    fontes: FontesDosParticipantes,
+  ) => Descrito;
+  /** O que o Mestre precisa resolver nele. */
+  readonly lembrar: (quem: ParticipanteNaLuta<Luta>, descrito: Descrito) => readonly LembreteNoSistema[];
+  /** O que consultar de um exemplar. `inimigo` é `null` se ele não está na Biblioteca. */
+  readonly resumirExemplar: (
+    luta: Luta,
+    inimigo: { readonly item: ItemGuardado; readonly resumo: ConteudoDoResumo } | null,
+  ) => ConteudoDoResumo;
+}
+
+/** O número que põe cada um na ordem dos turnos, que os arquivos chamam de `iniciativa`. */
+export interface OrdemDosTurnos {
+  /** Confere um número, digitado ou de um arquivo. */
+  readonly regra: Regra;
+  /** O que dizer de um que não serve. */
+  readonly invalida: Falha;
+  /** Se quem chega à ordem fica antes de um que já está nela. Em um empate, o Mestre ainda pode trocar. */
+  readonly vemAntes: (quem: NaOrdem, outro: NaOrdem) => boolean;
+  /** O de quem ainda não tem, sem o Mestre digitar; `null` se só ele pode dizer. */
+  readonly obter: (quem: QuemPedeAVez, acaso: Acaso) => number | Falha | null;
+}
+
+export type NaOrdem = Pick<ParticipanteNaLuta, "iniciativa">;
+
+export interface QuemPedeAVez {
+  /** O de agora, que pode ter mudado desde que ele entrou. */
+  readonly tipo: Participante["tipo"];
+  readonly rolagem: (chave: string) => RolagemAchada;
 }
 
 /** O que a Biblioteca, os Pacotes e o Conteúdo próprio precisam saber dos itens de um Sistema. */
@@ -259,6 +406,16 @@ export function definirFichaSimples<Ficha extends object>(
   ficha: FichaSimplesDoSistema<Ficha>,
 ): FichaSimplesDoSistema {
   return ficha as unknown as FichaSimplesDoSistema;
+}
+
+/** Como `definirFichaCompleta`: a condução só entrega a um Sistema as lutas e as ações que são dele. */
+export function definirCombate<
+  Luta extends object,
+  DoExemplar extends object,
+  Acao extends AcaoDoSistema,
+  Descrito extends ParticipanteNoSistema,
+>(combate: CombateDoSistema<Luta, DoExemplar, Acao, Descrito>): CombateDoSistema {
+  return combate as unknown as CombateDoSistema;
 }
 
 /** O de um item que já foi conferido, ou que a tela tirou da lista deste Sistema. */

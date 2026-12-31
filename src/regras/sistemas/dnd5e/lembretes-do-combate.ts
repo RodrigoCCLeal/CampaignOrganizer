@@ -1,16 +1,14 @@
-import { cdDaConcentracao, motivoDoFim, type Concentracao } from "./sistemas/dnd5e/concentracao";
-import { condicoes as nomes, type Condicao } from "./dnd5e";
-import type { ParticipanteDescrito } from "./descricao-do-combate";
+import { cdDaConcentracao, motivoDoFim } from "./concentracao";
+import { condicoes as nomes, type Condicao } from "../../dnd5e";
+import type { ParticipanteDoDnd5e } from "./descricao-do-combate";
+import type { NaLuta } from "./luta";
 import { SALVAGUARDA_DE_CONSTITUICAO } from "./rolagens-do-inimigo";
 
 /**
  * O que o Mestre precisa resolver em um Participante, e que nada impede de deixar para depois. Cada
  * um se refaz do estado do Combate e some quando deixa de valer. Um tipo novo entra aqui.
  */
-export type LembreteDoCombate = {
-  readonly participante: string;
-  /** O dele, para a lista. */
-  readonly nome: string;
+export type LembreteDoDnd5e = {
   readonly texto: string;
 } & (
   | {
@@ -39,14 +37,12 @@ export type LembreteDoCombate = {
     }
 );
 
-type SemDono<Lembrete> = Lembrete extends unknown ? Omit<Lembrete, "participante" | "nome"> : never;
-
 /** Os de um Participante que está na luta. */
 export function lembretesDe(
-  { id, nome, estado, condicoes, morte }: ParticipanteDescrito,
-  concentracao: Concentracao | null,
-): readonly LembreteDoCombate[] {
-  const lembretes: SemDono<LembreteDoCombate>[] = [];
+  { participante: { id }, noSistema: { concentracao } }: NaLuta,
+  { estado, condicoes, morte }: ParticipanteDoDnd5e,
+): readonly LembreteDoDnd5e[] {
+  const lembretes: LembreteDoDnd5e[] = [];
   if (morte && morte.faltam > 0) {
     lembretes.push({
       tipo: "teste-contra-a-morte",
@@ -78,5 +74,5 @@ export function lembretesDe(
   for (const { condicao, nome: qual, acabou } of condicoes) {
     if (acabou) lembretes.push({ tipo: "condicao", condicao, texto: `${qual}: acabou.` });
   }
-  return lembretes.map((lembrete) => ({ ...lembrete, participante: id, nome }));
+  return lembretes;
 }

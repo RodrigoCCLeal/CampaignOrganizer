@@ -46,6 +46,8 @@ export const itemNaoEncontrado = falha(
 
 export const foraDaLixeira = falha("item-nao-encontrado", "Este item não está mais na Lixeira.");
 
+export const foraDoCombate = falha("item-nao-encontrado", "Este Participante não está mais no Combate.");
+
 export const foraDaBiblioteca = falha("item-nao-encontrado", "Este item não está mais na Biblioteca.");
 
 export const semFichaCompleta = falha("dados-invalidos", "Este Personagem não usa uma Ficha completa.");

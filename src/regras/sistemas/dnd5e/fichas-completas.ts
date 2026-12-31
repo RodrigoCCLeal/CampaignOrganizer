@@ -13,7 +13,6 @@ import type { GeradorDeIds } from "../../portas";
 import { falha, semFichaCompleta, type Falha, type Resultado } from "../../resultado";
 import type { BibliotecaDoDnd5e } from "./biblioteca-da-ficha";
 import {
-  descreverFichaCompleta,
   opcoesDaFicha,
   type FichaCompletaDescrita,
   type OpcoesDaFicha,
@@ -27,7 +26,7 @@ import {
   type FichaMudada,
   type MudancaDaFichaCompleta,
 } from "./ficha-completa";
-import { fichaDe } from "./ficha-do-personagem";
+import { descreverCompleta, fichaDe, nivelDe } from "./ficha-do-personagem";
 import { opcoesDeNivelDeMagia } from "./magia";
 import {
   descreverDistribuicao,
@@ -155,13 +154,12 @@ export class FichasCompletas implements AcoesDaFichaCompleta, ConsultasDaFichaCo
   descrever(personagem: Personagem): FichaCompletaDescrita | null {
     const emUso = this.emUso(personagem);
     if (!emUso.ok) return null;
-    return descreverFichaCompleta(emUso.ficha, this.#biblioteca, personagem.fichaSimples !== null);
+    return descreverCompleta(personagem, this.#biblioteca);
   }
 
   /** `null` se ainda não foi escolhido ou se ele não usa a completa. */
   nivelDe(personagem: Personagem): number | null {
-    const emUso = this.emUso(personagem);
-    return emUso.ok ? emUso.ficha.nivel : null;
+    return this.#biblioteca.ehDoDnd5e() ? nivelDe(personagem) : null;
   }
 
   metodosDeAtributos(): readonly Opcao<MetodoDeAtributos>[] {

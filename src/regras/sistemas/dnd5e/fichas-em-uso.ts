@@ -22,26 +22,22 @@ import {
   mudarEstado,
   receberCura,
   receberDano,
-  trocarEstado,
   type EstadoAtual,
   type EstadoDescrito,
   type MudancaDoEstado,
   type MudarEstado,
+  type TrocaDoEstado,
 } from "./estado-atual";
 import type { FichaSimplesDescrita } from "./ficha-simples";
 import type { FichasCompletas } from "./fichas-completas";
 import type { FichasSimples } from "./fichas-simples";
+import type { DanoParaRolar } from "./rolagens";
+import { danosDaFicha } from "./rolagens-da-ficha";
+import { danosDoInimigo } from "./rolagens-do-inimigo";
 import { mudarGastos, type Gastos } from "./usos";
 
 /** O que a tela mostra da Ficha em uso. */
 export type FichaDescrita = FichaCompletaDescrita | FichaSimplesDescrita;
-
-/** Uma Ficha que não mudou, ao menos em parte, e por quê. */
-export interface FichaQueFicou {
-  readonly personagem: string;
-  /** Para depois do nome dele: "foi excluído". */
-  readonly motivo: string;
-}
 
 /** O que uma mudança no estado de uma Ficha faria. */
 export interface MudancaPrevistaNaFicha {
@@ -49,7 +45,7 @@ export interface MudancaPrevistaNaFicha {
   /** Como o estado está agora. */
   readonly atual: EstadoDescrito;
   /** `null` se nada mudaria. */
-  readonly mudanca: MudancaNaFicha | null;
+  readonly mudanca: MudancaNaFicha<TrocaDoEstado> | null;
 }
 
 /** O que protege alguém de dano. */
@@ -83,7 +79,7 @@ export interface ConsultasDaFichaEmUso {
 }
 
 /** Onde os Personagens da Campanha aberta estão. */
-type GuardaDosPersonagens = Pick<Personagens, "achar" | "localizar" | "trocar" | "trocarSemAvisar">;
+type GuardaDosPersonagens = Pick<Personagens, "achar" | "localizar" | "trocar">;
 
 export class FichasEmUso implements AcoesDaFichaEmUso, ConsultasDaFichaEmUso {
   readonly #personagens: GuardaDosPersonagens;
@@ -121,6 +117,15 @@ export class FichasEmUso implements AcoesDaFichaEmUso, ConsultasDaFichaEmUso {
     };
   }
 
+  /** Os danos que ele pode rolar. */
+  danos(id: string): readonly DanoParaRolar[] {
+    const ficha = this.#personagens.achar(id);
+    const simples = ficha && this.#simples.emUso(ficha);
+    if (simples) return danosDoInimigo(simples.dados);
+    const completa = ficha && this.#completas.descrever(ficha);
+    return completa ? danosDaFicha(completa) : [];
+  }
+
   alterarEstado(id: string, { gastos, ...mudanca }: MudancaDoEstado): Resultado {
     return this.#mudarEstado(id, (estado, pvMaximos) => mudarEstado(estado, pvMaximos, mudanca), gastos);
   }
@@ -133,7 +138,7 @@ export class FichasEmUso implements AcoesDaFichaEmUso, ConsultasDaFichaEmUso {
     return this.#mudarEstado(id, (estado, pvMaximos) => receberCura(estado, pvMaximos, cura));
   }
 
-  /** O que `mudar` faria no estado da Ficha em uso, sem gravar nada: quem grava é `trocarEstados`. */
+  /** O que `mudar` faria no estado da Ficha em uso, sem gravar nada: quem grava é a condução do Combate. */
   preverMudanca(id: string, mudar: MudarEstado): MudancaPrevistaNaFicha | Falha {
     const achado = this.#personagens.localizar(id);
     if (!achado.ok) return achado;
@@ -176,44 +181,6 @@ export class FichasEmUso implements AcoesDaFichaEmUso, ConsultasDaFichaEmUso {
     const mudado = mudar({ ...ficha.estado, gastos: gastou.gastos }, pv.valor);
     if (!mudado.ok) return mudado;
     return this.#personagens.trocar(this.#completas.comFicha(item, { ...ficha, estado: mudado.estado }));
-  }
-
-  /**
-   * Leva as Fichas, todas de uma vez, a como ficaram `depois` de uma ação do Combate ou a como
-   * eram `antes` dela. O que não está como a ação deixou ou encontrou não muda.
-   */
-  trocarEstados(mudancas: readonly MudancaNaFicha[], para: "antes" | "depois"): readonly FichaQueFicou[] {
-    const trocados: Personagem[] = [];
-    const queFicaram: FichaQueFicou[] = [];
-    for (const { personagem, ficha, antes, depois } of mudancas) {
-      const troca = para === "antes" ? { de: depois, para: antes } : { de: antes, para: depois };
-      const ficou = (motivo: string) => queFicaram.push({ personagem, motivo });
-      const item = this.#personagens.achar(personagem);
-      if (!item) {
-        ficou("foi excluído");
-        continue;
-      }
-      const simples = this.#simples.emUso(item);
-      const completa = this.#completas.emUso(item);
-      let ficaram: readonly string[];
-      if (ficha === "simples" && simples) {
-        const trocado = trocarEstado(simples.estado, troca);
-        trocados.push({ ...item, fichaSimples: { ...simples, estado: trocado.estado } });
-        ficaram = trocado.ficaram;
-      } else if (ficha === "completa" && completa.ok) {
-        const trocado = trocarEstado(completa.ficha.estado, troca);
-        trocados.push(this.#completas.comFicha(item, { ...completa.ficha, estado: trocado.estado }));
-        ficaram = trocado.ficaram;
-      } else {
-        ficou("passou a usar outra Ficha");
-        continue;
-      }
-      if (ficaram.length > 0) {
-        ficou(`ficou como está o que mudou depois dela (${ficaram.join(", ")})`);
-      }
-    }
-    if (trocados.length > 0) this.#personagens.trocarSemAvisar(...trocados);
-    return queFicaram;
   }
 
   descanso(pedido: PedidoDeDescanso): ResultadoDoDescanso {

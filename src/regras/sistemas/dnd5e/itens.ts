@@ -78,7 +78,7 @@ import {
   type DadosDeSubRaca,
 } from "./raca";
 import { maiuscula } from "../../escrita";
-import { rolagemDoInimigo } from "../../rolagens-do-inimigo";
+import { rolagemDoInimigo } from "./rolagens-do-inimigo";
 import { comEfeitos } from "./cadastro";
 import { camposDoTalento, descreverTalento, regraDoTalento, type DadosDeTalento } from "./talento";
 import {

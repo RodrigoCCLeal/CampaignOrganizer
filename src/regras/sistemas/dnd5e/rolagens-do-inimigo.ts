@@ -7,20 +7,19 @@ import {
   type Atributo,
   type Pericia,
   type TipoDeDano,
-} from "./dnd5e";
-import { chavesDe, comObservacao, comSinal } from "./escrita";
-import type { Caracteristica, DadosDeInimigo } from "./sistemas/dnd5e/inimigo";
+} from "../../dnd5e";
+import { chavesDe, comObservacao, comSinal } from "../../escrita";
+import type { Caracteristica, DadosDeInimigo } from "./inimigo";
 import {
   escreverFormula,
   interpretarFormula,
   rolagemInexistente,
-  testeCom,
-  type DanoParaRolar,
   type Formula,
   type GrupoDeRolagens,
   type RolagemAchada,
   type RolagemDisponivel,
-} from "./rolagens";
+} from "../../rolagens";
+import { testeCom, type DanoParaRolar } from "./rolagens";
 
 /** A `chave` da rolagem de iniciativa, a mesma na Ficha completa. */
 export const INICIATIVA = "iniciativa";

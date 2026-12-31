@@ -1,11 +1,6 @@
 import { Colecao, type Formato, type ItensGuardados } from "./colecao";
-import {
-  descreverEncontro,
-  nomearAdversarios,
-  resumirEncontro,
-  type EncontroDescrito,
-  type FontesDoEncontro,
-} from "./descricao-do-encontro";
+import type { EncontroDoSistema } from "./definicao-de-sistema";
+import { nomearAdversarios, resumirEncontro, type FontesDoEncontro } from "./descricao-do-encontro";
 import {
   ehQuantidade,
   formatoDosEncontros,
@@ -25,6 +20,7 @@ import {
   type Resultado,
   type ResultadoDaCriacao,
 } from "./resultado";
+import type { EncontroNoSistema } from "./sistemas";
 import type { TextoFormatado } from "./texto-formatado";
 
 export interface NovoEncontro {
@@ -48,20 +44,24 @@ export interface MudancaNoEncontro {
 /** Os Encontros da Campanha aberta. */
 export class Encontros {
   readonly #colecao: Colecao<Encontro>;
+  readonly #doSistema: () => EncontroDoSistema;
   readonly #fontes: FontesDoEncontro;
 
+  /** `doSistema` é o da Campanha aberta. Nunca o guarde: ele muda com a Campanha. */
   constructor(
     portas: Portas,
     gravador: Gravador,
     citados: ItensCitados,
+    doSistema: () => EncontroDoSistema,
     fontes: FontesDoEncontro,
     aoMudar: () => void,
   ) {
+    this.#doSistema = doSistema;
     this.#fontes = fontes;
     const formato: Formato<Encontro> = {
       ...formatoDosEncontros,
-      distinguir: (encontro) => nomearAdversarios(encontro, this.#fontes),
-      resumir: (encontro) => resumirEncontro(encontro, this.#fontes),
+      distinguir: (encontro) => nomearAdversarios(encontro, fontes.participantes),
+      resumir: (encontro) => resumirEncontro(encontro, this.#doSistema(), this.#fontes),
     };
     this.#colecao = new Colecao(formato, portas, gravador, citados, aoMudar);
   }
@@ -83,9 +83,10 @@ export class Encontros {
     return this.#colecao.lista;
   }
 
-  descrever(id: string): EncontroDescrito | null {
+  descrever(id: string): EncontroNoSistema | null {
     const encontro = this.achar(id);
-    return encontro && descreverEncontro(encontro, this.#fontes);
+    const { participantes, pcs } = this.#fontes;
+    return encontro && this.#doSistema().descrever({ ...encontro, pcs: pcs() }, participantes);
   }
 
   criar({ nome, anotacoes = [] }: NovoEncontro): ResultadoDaCriacao {
@@ -116,7 +117,7 @@ export class Encontros {
   /** Se o item pode entrar em um Encontro, ou em um Combate além dos PCs. */
   readonly aceita = (item: ItemParaLigar): boolean =>
     item.tipo === "inimigo" ||
-    (item.tipo === "personagem" && this.#fontes.personagem(item.id)?.tipo === "npc");
+    (item.tipo === "personagem" && this.#fontes.participantes.personagem(item.id)?.tipo === "npc");
 
   /** `item` é `null` quando não existe. */
   acrescentar(id: string, item: ItemParaLigar | null): Resultado {
@@ -180,7 +181,7 @@ export class Encontros {
   escolherPc(id: string, pc: string, participa: boolean): Resultado {
     const achado = this.#colecao.localizar(id);
     if (!achado.ok) return achado;
-    if (this.#fontes.personagem(pc)?.tipo !== "pc") return pcNaoEncontrado;
+    if (this.#fontes.participantes.personagem(pc)?.tipo !== "pc") return pcNaoEncontrado;
     const outros = achado.item.pcsDeFora.filter((deFora) => deFora !== pc);
     return this.#colecao.trocar({
       ...achado.item,

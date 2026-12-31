@@ -1,5 +1,6 @@
 import { Colecao, type Formato, type ItensGuardados } from "./colecao";
 import type { DefinicaoDeSistema, FichaSimplesDoSistema, FontesDoResumoDaFicha } from "./definicao-de-sistema";
+import type { MudancaNaFicha } from "./combate";
 import type { Gravador } from "./gravador";
 import { inventarioSemControle, inventarioVazio } from "./inventario";
 import type { GuardaDeInventarios, InventarioLocalizado, InventarioNovo } from "./inventarios";
@@ -25,11 +26,7 @@ import {
   type Resultado,
   type ResultadoDaCriacao,
 } from "./resultado";
-import type { DanoParaRolar, RolagemAchada } from "./rolagens";
-import { danosDaFicha, rolagemDaFicha } from "./rolagens-da-ficha";
-import { danosDoInimigo, rolagemDoInimigo } from "./rolagens-do-inimigo";
-import type { FichasCompletas } from "./sistemas/dnd5e/fichas-completas";
-import type { FichasSimples } from "./sistemas/dnd5e/fichas-simples";
+import type { RolagemAchada } from "./rolagens";
 import { contem } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 
@@ -66,12 +63,15 @@ export interface FiltroDePersonagens {
   readonly nome?: string;
 }
 
+/** Uma Ficha que uma ação do Combate não mudou, ao menos em parte, e por quê. */
+export interface FichaQueFicou {
+  readonly personagem: string;
+  /** Para depois do nome dele: "foi excluído". */
+  readonly motivo: string;
+}
+
 /** O que é preciso do Sistema. */
 type PartesDoSistema = Pick<DefinicaoDeSistema, "fichaCompleta" | "fichaSimples" | "inventario">;
-
-/** O que as rolagens usam das Fichas do D&D 5e, até também serem do Sistema. */
-type CompletasParaRolar = Pick<FichasCompletas, "descrever">;
-type SimplesParaRolar = Pick<FichasSimples, "emUso">;
 
 /** Os Personagens da Campanha aberta. */
 export class Personagens implements GuardaDeInventarios {
@@ -82,10 +82,6 @@ export class Personagens implements GuardaDeInventarios {
 
   readonly #fontesDoResumo: () => FontesDoResumoDaFicha;
 
-  readonly #completas: CompletasParaRolar;
-
-  readonly #simples: SimplesParaRolar;
-
   /** `doSistema` é o da Campanha aberta. Nunca o guarde: ele muda com a Campanha. */
   constructor(
     portas: Portas,
@@ -93,14 +89,10 @@ export class Personagens implements GuardaDeInventarios {
     citados: ItensCitados,
     doSistema: () => PartesDoSistema,
     fontesDoResumo: () => FontesDoResumoDaFicha,
-    completas: CompletasParaRolar,
-    simples: SimplesParaRolar,
     aoMudar: () => void,
   ) {
     this.#doSistema = doSistema;
     this.#fontesDoResumo = fontesDoResumo;
-    this.#completas = completas;
-    this.#simples = simples;
     const formato: Formato<Personagem> = {
       ...formatoDosPersonagens(doSistema),
       resumir: (personagem) => this.#resumir(personagem),
@@ -136,6 +128,39 @@ export class Personagens implements GuardaDeInventarios {
     return this.#colecao.trocarSemAvisar(...novos);
   }
 
+  /**
+   * Leva as Fichas, todas de uma vez, a como ficaram `depois` de uma ação do Combate ou a como
+   * eram `antes` dela. O que não está como a ação deixou ou encontrou não muda.
+   */
+  trocarEstados(mudancas: readonly MudancaNaFicha[], para: "antes" | "depois"): readonly FichaQueFicou[] {
+    const { fichaSimples, fichaCompleta } = this.#doSistema();
+    const trocados: Personagem[] = [];
+    const queFicaram: FichaQueFicou[] = [];
+    for (const { personagem, ficha, antes, depois } of mudancas) {
+      const troca = para === "antes" ? { de: depois, para: antes } : { de: antes, para: depois };
+      const ficou = (motivo: string) => queFicaram.push({ personagem, motivo });
+      const item = this.achar(personagem);
+      if (!item) {
+        ficou("foi excluído");
+        continue;
+      }
+      const simples = fichaSimplesEmUso(item);
+      if (ficha !== (simples ? "simples" : "completa")) {
+        ficou("passou a usar outra Ficha");
+        continue;
+      }
+      const trocada = simples
+        ? fichaSimples.trocarEstado(simples, troca)
+        : fichaCompleta.trocarEstado(item.fichaCompleta, troca);
+      trocados.push({ ...item, [simples ? "fichaSimples" : "fichaCompleta"]: trocada.ficha });
+      if (trocada.ficaram.length > 0) {
+        ficou(`ficou como está o que mudou depois dela (${trocada.ficaram.join(", ")})`);
+      }
+    }
+    if (trocados.length > 0) this.trocarSemAvisar(...trocados);
+    return queFicaram;
+  }
+
   listar({ tipo, nome = "" }: FiltroDePersonagens = {}): readonly Personagem[] {
     return this.#colecao.lista.filter(
       (personagem) =>
@@ -158,25 +183,15 @@ export class Personagens implements GuardaDeInventarios {
     return [...npcs.filter(({ lojista }) => lojista), ...npcs.filter(({ lojista }) => !lojista)];
   }
 
-  /** `null` se o Personagem não existir. */
+  /** Uma da Ficha em uso; `null` se o Personagem não existir. */
   rolagem(id: string, chave: string): RolagemAchada | null {
     const personagem = this.achar(id);
     if (!personagem) return null;
-    const { nome } = personagem;
-    const simples = this.#simples.emUso(personagem);
-    if (simples) return rolagemDoInimigo(simples.dados, nome, chave);
-    const completa = this.#completas.descrever(personagem);
-    return completa && rolagemDaFicha(completa, nome, chave);
-  }
-
-  /** Os danos que ele pode rolar. */
-  danos(id: string): readonly DanoParaRolar[] {
-    const personagem = this.achar(id);
-    if (!personagem) return [];
-    const simples = this.#simples.emUso(personagem);
-    if (simples) return danosDoInimigo(simples.dados);
-    const completa = this.#completas.descrever(personagem);
-    return completa ? danosDaFicha(completa) : [];
+    const { fichaSimples, fichaCompleta } = this.#doSistema();
+    const simples = fichaSimplesEmUso(personagem);
+    return simples
+      ? fichaSimples.rolagem(simples, personagem.nome, chave)
+      : fichaCompleta.rolagem(personagem, chave, this.#fontesDoResumo());
   }
 
   /** O resumo dele com tudo o que a Ficha em uso pode rolar. */

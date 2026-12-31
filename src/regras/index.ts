@@ -37,20 +37,13 @@ import {
 } from "./encontros";
 import {
   Combates,
-  type AplicacaoNoCombate,
-  type CondicaoNosAlvos,
   type NovoCombate,
-  type PedidoNoCombate,
   type PreparoDoCombate,
   type Reforcos,
-  type ResultadoDaSugestao,
   type ResultadoDeDesfazer,
 } from "./combates";
-import { opcoesDeDano } from "./sistemas/dnd5e/dano";
 import type { CombateDescrito, ResumoDoParticipante } from "./descricao-do-combate";
-import type { EncontroDescrito } from "./descricao-do-encontro";
-import type { Sistema } from "./definicao-de-sistema";
-import type { Condicao, TipoDeDano } from "./dnd5e";
+import type { FontesDosParticipantes, Sistema } from "./definicao-de-sistema";
 import type { BasesDoInventario, InventarioDescrito } from "./descricao-do-inventario";
 import type { MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 import type { Compra, PreviaDaCompra } from "./compra";
@@ -105,25 +98,22 @@ import {
   prepararLivre,
   rolar,
   type AlvoDaRolagem,
-  type DanoParaRolar,
   type ModoDaRolagem,
   type OpcoesDaRolagem,
   type ResultadoDaRolagem,
-  type Rolagem,
   type ResultadoDoPreparo,
   type RolagemAchada,
 } from "./rolagens";
-import { definicaoDe, sistemas } from "./sistemas";
-import { resultadoDoTeste, type ResultadoDoTeste } from "./sistemas/dnd5e/testes-contra-a-morte";
+import { definicaoDe, sistemas, type EncontroNoSistema } from "./sistemas";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { bibliotecaDasFichas } from "./sistemas/dnd5e/biblioteca-da-ficha";
 import type { AcoesDoDnd5e, ConsultasDoDnd5e } from "./sistemas/dnd5e/acoes-e-consultas";
+import { CombateDoDnd5e } from "./sistemas/dnd5e/combate-do-dnd5e";
 import { FichasCompletas } from "./sistemas/dnd5e/fichas-completas";
 import { FichasEmUso } from "./sistemas/dnd5e/fichas-em-uso";
 import { FichasSimples } from "./sistemas/dnd5e/fichas-simples";
 import type { TipoDaBiblioteca } from "./tipos-da-biblioteca";
 import type { OQuePassa, Transferencia } from "./transferencia";
-import type { AjustesDoXp, XpDoCombate } from "./xp-do-combate";
 
 export type {
   AtribuicaoDePacote,
@@ -143,30 +133,30 @@ export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
 export type { Atributo, Condicao, Descanso, TipoDeDano } from "./dnd5e";
 export type { ParcelaDeDano } from "./sistemas/dnd5e/dano";
 export type {
+  InimigoParaOCombate,
+  NovoCombate,
+  NpcParaOCombate,
+  PreparoDoCombate,
+  Reforcos,
+  ResultadoDeDesfazer,
+} from "./combates";
+export type {
+  CombateDescrito,
+  LembreteDoCombate,
+  ParticipanteDescrito,
+  ResumoDoParticipante,
+} from "./descricao-do-combate";
+export type {
   AlvoDaAplicacao,
   AlvoDoPedido,
   AplicacaoNoCombate,
   CondicaoNosAlvos,
-  InimigoParaOCombate,
-  NovoCombate,
-  NpcParaOCombate,
   PedidoNoCombate,
-  PreparoDoCombate,
-  Reforcos,
-  ResultadoDeDesfazer,
   ResultadoDaSugestao,
   ValorSugerido,
-} from "./combates";
-export type { ValorNoAlvo } from "./combate";
-export type { LembreteDoCombate } from "./lembretes-do-combate";
-export type {
-  CombateDescrito,
-  CondicaoNoCombate,
-  LendariasNoCombate,
-  MorteDescrita,
-  ParticipanteDescrito,
-  ResumoDoParticipante,
-} from "./descricao-do-combate";
+} from "./sistemas/dnd5e/combate-do-dnd5e";
+export type { ValorNoAlvo } from "./sistemas/dnd5e/luta";
+export type { CondicaoNoCombate, LendariasNoCombate, MorteDescrita } from "./sistemas/dnd5e/descricao-do-combate";
 export type { ResultadoDoTeste } from "./sistemas/dnd5e/testes-contra-a-morte";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
@@ -178,7 +168,7 @@ export type {
   InimigoDescrito,
   NpcDescrito,
   PcDoEncontro,
-} from "./descricao-do-encontro";
+} from "./sistemas/dnd5e/descricao-do-encontro";
 export {
   Enquadramento,
   vistaAjustada,
@@ -302,7 +292,6 @@ export type {
   AlvoDaRolagem,
   CampoDeDado,
   DadosDaRolagem,
-  DanoParaRolar,
   GrupoDeRolagens,
   ModoDaRolagem,
   OpcoesDaRolagem,
@@ -312,6 +301,7 @@ export type {
   RolagemDisponivel,
   RolagemPreparada,
 } from "./rolagens";
+export type { DanoParaRolar } from "./sistemas/dnd5e/rolagens";
 export {
   ErroDeArmazenamento,
   type Acaso,
@@ -373,7 +363,7 @@ export type {
 } from "./tipos-da-biblioteca";
 
 export type { MudancaDeXp, ResultadoDaDivisaoDeXp, XpDescrito } from "./sistemas/dnd5e/xp";
-export type { AdversarioNoXp, AjustesDoXp, PcNoXp, XpDoCombate } from "./xp-do-combate";
+export type { AdversarioNoXp, AjustesDoXp, PcNoXp, XpDoCombate } from "./sistemas/dnd5e/xp-do-combate";
 
 export interface Aplicativo {
   readonly nome: string;
@@ -550,48 +540,6 @@ export interface Acoes extends AcoesDoDnd5e {
   /** Recusa no primeiro turno da 1ª rodada. */
   voltarTurno(): Resultado;
   /**
-   * Causa dano ou cura a um ou mais Participantes de uma vez, com o valor que o Mestre confirmou para
-   * cada um; antes, mostre `consultas.sugestaoNoCombate`. `critico` conta em quem já tem
-   * 0 PV. Em um Personagem, muda a própria Ficha.
-   */
-  aplicarNoCombate(aplicacao: AplicacaoNoCombate): Resultado;
-  /**
-   * Marca uma condição em um ou mais Participantes; em um Personagem, na própria Ficha. Em quem já a
-   * tem, troca o prazo. Ao acabar, ela continua marcada, com um lembrete em `consultas.combate`.
-   */
-  marcarCondicaoNoCombate(condicao: CondicaoNosAlvos): Resultado;
-  tirarCondicaoNoCombate(participante: string, condicao: Condicao): Resultado;
-  /**
-   * Marca quem se concentra em uma magia, com o nome dela se o Mestre quiser. A anterior, se havia,
-   * acaba. Os testes e o fim dela vêm em `lembretes`, em `consultas.combate`.
-   */
-  concentrarNoCombate(participante: string, magia: string | null): Resultado;
-  /** Resolve um teste sem perder a concentração. `teste` é o do lembrete. */
-  manterConcentracao(participante: string, teste: number): Resultado;
-  encerrarConcentracao(participante: string): Resultado;
-  /**
-   * Só para lembrar: usar de novo não é impedido. A reação volta sozinha no começo do próximo turno
-   * dele; com `false`, antes.
-   */
-  marcarReacao(participante: string, usada: boolean): Resultado;
-  /**
-   * `usadas` é o total, com o custo de cada uma; pode passar do limite. Elas voltam sozinhas no começo
-   * do próximo turno dele.
-   */
-  marcarAcoesLendarias(participante: string, usadas: number): Resultado;
-  /**
-   * O que deu o dado de quem está com 0 PV, como em `consultas.testeContraAMorte`. Os testes que
-   * faltam vêm em `lembretes`, em `consultas.combate`.
-   */
-  registrarTesteContraAMorte(participante: string, resultado: ResultadoDoTeste): Resultado;
-  /**
-   * Um PC já os faz. Nas regras de 2014, um NPC morre com 0 PV, e o Mestre pode tratar um importante
-   * como PC, até o fim do Combate.
-   */
-  usarTestesContraAMorte(participante: string): Resultado;
-  /** Sem o dado, como em um teste de Medicina. Ele para de fazer testes até sofrer dano. */
-  estabilizarNoCombate(participante: string): Resultado;
-  /**
    * Tira a última ação do Combate, uma por vez, até o início dele. O que ela mudou em uma Ficha
    * também volta, menos o que mudou de novo desde então: isso fica como está, e o `aviso` diz.
    */
@@ -750,31 +698,16 @@ export interface Consultas extends ConsultasDoDnd5e {
   encontros(): readonly Encontro[];
   encontro(id: string): Encontro | null;
   /** Quem está no Encontro e a dificuldade dele, pronto para a tela; `null` se ele não existir. */
-  encontroDescrito(id: string): EncontroDescrito | null;
+  encontroDescrito(id: string): EncontroNoSistema | null;
   /** Como `sugestoesDeLink`, só com os Inimigos e NPCs que ainda não estão no Encontro. */
   sugestoesParaEncontro(id: string, busca: string): readonly ItemParaLigar[];
   /** O que está em andamento na Campanha aberta, pronto para a tela; `null` se nenhum. */
   combate(): CombateDescrito | null;
   /**
-   * O dano ou a cura de cada alvo, com o motivo. O dano considera metade, resistência, imunidade e
-   * vulnerabilidade; uma defesa que só vale às vezes não é descontada, e vem em `avisos`.
-   */
-  sugestaoNoCombate(pedido: PedidoNoCombate): ResultadoDaSugestao;
-  /** O que registrar, em `acoes.registrarTesteContraAMorte`, com o que deu a rolagem do lembrete. */
-  testeContraAMorte(rolagem: Rolagem): ResultadoDoTeste;
-  /** Os danos que um Participante tem para rolar, com `acoes.rolar`. */
-  danosNoCombate(participante: string): readonly DanoParaRolar[];
-  /**
    * Quem é e o que pode fazer um Participante, com os PV dele e as rolagens em seu nome; também de
    * quem saiu. `null` se ele não estiver no Combate.
    */
   resumoNoCombate(participante: string): ResumoDoParticipante | null;
-  /**
-   * A sugestão de XP ao encerrar o Combate, já com os ajustes do Mestre, sem mudar nada. `null` sem
-   * Combate ou em uma Campanha por marco.
-   */
-  xpDoCombate(ajustes?: AjustesDoXp): XpDoCombate | null;
-  tiposDeDano(): readonly Opcao<TipoDeDano>[];
   /**
    * De onde partir em `acoes.iniciarCombate`: quem está no Encontro ou, sem ele, só os PCs da
    * Campanha. `null` se o Encontro não existir ou sem Campanha aberta.
@@ -915,51 +848,48 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     citados,
     doSistema,
     () => ({ biblioteca: bibliotecaAtual(), nomeDoLink, evolucao: evolucao() }),
-    fichasCompletas,
-    fichasSimples,
     avisar,
   );
   const mapas = new Mapas(portas, gravador, citados, avisar);
+  const participantes: FontesDosParticipantes = {
+    get biblioteca() {
+      return bibliotecaAtual();
+    },
+    nomeDoLink,
+    personagem: (id) => personagens.achar(id),
+    avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
+  };
+  const pcs = () => personagens.listar({ tipo: "pc" });
   const encontros = new Encontros(
     portas,
     gravador,
     citados,
-    {
-      personagem: (id) => personagens.achar(id),
-      pcs: () => personagens.listar({ tipo: "pc" }),
-      nivelDe: (pc) => fichasCompletas.nivelDe(pc),
-      fichaSimplesDe: (npc) => fichasSimples.emUso(npc),
-      conteudo: (id) => bibliotecaDaFicha.conteudo(id),
-      nomeDoLink,
-      avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
-    },
+    () => doSistema().encontro,
+    { participantes, pcs },
     avisar,
   );
   const combates = new Combates(
     portas,
     gravador,
     citados,
+    () => doSistema().combate,
     {
-      personagem: (id) => personagens.achar(id),
-      pcs: () => personagens.listar({ tipo: "pc" }),
-      trocarEstados: (mudancas, para) => fichasEmUso.trocarEstados(mudancas, para),
-      fichaSimplesDe: (npc) => fichasSimples.emUso(npc),
-      estadoDaFicha: (id) => fichasEmUso.ficha(id)?.estado ?? null,
+      participantes,
+      pcs,
       encontro: (id) => encontros.achar(id),
-      conteudo: (id) => bibliotecaDaFicha.conteudo(id),
-      preverMudanca: (id, mudar) => fichasEmUso.preverMudanca(id, mudar),
-      defesasDaFicha: (id) => fichasEmUso.defesas(id),
-      danosDaFicha: (id) => personagens.danos(id),
-      usaXp: (): boolean => campanha.atual?.evolucao === "xp",
-      preverXp: (pc, valor) => fichasCompletas.preverXp(pc, valor),
-      darXp: (valores, antes) => fichasCompletas.darXp(valores, antes),
-      nomeDoLink,
-      avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
+      trocarEstados: (mudancas, para) => personagens.trocarEstados(mudancas, para),
       rolagem: rolagemDoItem,
-      resumo: (id) => bibliotecas.atual.resumo(id),
       resumoParaRolar: (id) => personagens.resumoParaRolar(id),
     },
     avisar,
+  );
+  const combateDoDnd5e = new CombateDoDnd5e(
+    combates,
+    bibliotecaDaFicha,
+    fichasCompletas,
+    fichasEmUso,
+    participantes,
+    () => evolucao() === "xp",
   );
   const inventarioDoGrupo = new InventarioDoGrupo(gravador, citados, inventarioDoSistema, itensDoInventario, avisar);
   const fontes = {
@@ -1099,7 +1029,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       definirXp: (id, xp) => fichasCompletas.definirXp(id, xp),
       rolar: (alvo, opcoes = {}) => {
         const achada = acharRolagem(alvo);
-        return achada.ok ? rolar(achada.pronta, opcoes, portas.acaso) : achada;
+        return achada.ok ? rolar(achada.pronta, opcoes, portas.acaso, doSistema().rolagens) : achada;
       },
       duplicarPersonagem: (id) => personagens.duplicar(id),
       escolherImagemDoPersonagem: (id, origem) =>
@@ -1127,20 +1057,22 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       trazerDeVolta: (participante) => combates.trazerDeVolta(participante),
       avancarTurno: () => combates.avancar(),
       voltarTurno: () => combates.voltar(),
-      aplicarNoCombate: (aplicacao) => combates.aplicar(aplicacao),
-      marcarCondicaoNoCombate: (condicao) => combates.marcarCondicao(condicao),
-      tirarCondicaoNoCombate: (participante, condicao) => combates.tirarCondicao(participante, condicao),
-      concentrarNoCombate: (participante, magia) => combates.concentrar(participante, magia),
-      manterConcentracao: (participante, teste) => combates.manterConcentracao(participante, teste),
-      encerrarConcentracao: (participante) => combates.encerrarConcentracao(participante),
-      marcarReacao: (participante, usada) => combates.marcarReacao(participante, usada),
-      marcarAcoesLendarias: (participante, usadas) => combates.marcarAcoesLendarias(participante, usadas),
+      aplicarNoCombate: (aplicacao) => combateDoDnd5e.aplicarNoCombate(aplicacao),
+      marcarCondicaoNoCombate: (condicao) => combateDoDnd5e.marcarCondicaoNoCombate(condicao),
+      tirarCondicaoNoCombate: (participante, condicao) =>
+        combateDoDnd5e.tirarCondicaoNoCombate(participante, condicao),
+      concentrarNoCombate: (participante, magia) => combateDoDnd5e.concentrarNoCombate(participante, magia),
+      manterConcentracao: (participante, teste) => combateDoDnd5e.manterConcentracao(participante, teste),
+      encerrarConcentracao: (participante) => combateDoDnd5e.encerrarConcentracao(participante),
+      marcarReacao: (participante, usada) => combateDoDnd5e.marcarReacao(participante, usada),
+      marcarAcoesLendarias: (participante, usadas) => combateDoDnd5e.marcarAcoesLendarias(participante, usadas),
       registrarTesteContraAMorte: (participante, resultado) =>
-        combates.registrarTesteContraAMorte(participante, resultado),
-      usarTestesContraAMorte: (participante) => combates.usarTestesContraAMorte(participante),
-      estabilizarNoCombate: (participante) => combates.estabilizar(participante),
+        combateDoDnd5e.registrarTesteContraAMorte(participante, resultado),
+      usarTestesContraAMorte: (participante) => combateDoDnd5e.usarTestesContraAMorte(participante),
+      estabilizarNoCombate: (participante) => combateDoDnd5e.estabilizarNoCombate(participante),
       desfazerNoCombate: () => combates.desfazer(),
-      encerrarCombate: (xp) => combates.encerrar(xp),
+      encerrarCombate: (xp = {}) =>
+        Object.keys(xp).length === 0 ? combates.encerrar() : combateDoDnd5e.encerrarComXp(xp),
       excluir: (id) => lixeira.excluir(id),
       restaurar: (id) => lixeira.restaurar(id),
       apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
@@ -1205,7 +1137,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       divisaoDeXp: (total, pcs) => fichasCompletas.divisaoDeXp(total, pcs),
       rolagemPreparada: (alvo, modo) => {
         const achada = acharRolagem(alvo);
-        return achada.ok ? { ok: true, preparada: preparar(achada.pronta, modo) } : achada;
+        return achada.ok ? { ok: true, preparada: preparar(achada.pronta, doSistema().rolagens, modo) } : achada;
       },
       mapas: () => mapas.lista,
       mapa: (id) => mapas.achar(id),
@@ -1227,12 +1159,12 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
         return links.sugestoes(busca, { exceto: quemEstaEm(encontro), serve: encontros.aceita });
       },
       combate: () => combates.descrever(),
-      sugestaoNoCombate: (pedido) => combates.sugerir(pedido),
-      testeContraAMorte: resultadoDoTeste,
-      danosNoCombate: (participante) => combates.danos(participante),
+      sugestaoNoCombate: (pedido) => combateDoDnd5e.sugestaoNoCombate(pedido),
+      testeContraAMorte: (rolagem) => combateDoDnd5e.testeContraAMorte(rolagem),
+      danosNoCombate: (participante) => combateDoDnd5e.danosNoCombate(participante),
       resumoNoCombate: (participante) => combates.resumo(participante),
-      xpDoCombate: (ajustes) => combates.xp(ajustes),
-      tiposDeDano: () => opcoesDeDano,
+      xpDoCombate: (ajustes) => combateDoDnd5e.xpDoCombate(ajustes),
+      tiposDeDano: () => combateDoDnd5e.tiposDeDano(),
       preparoDoCombate: (encontro) => combates.preparar(encontro),
       encontrosDoMarcador: (id) => {
         const marcador = mapas.marcadores.achar(id)?.marcador;

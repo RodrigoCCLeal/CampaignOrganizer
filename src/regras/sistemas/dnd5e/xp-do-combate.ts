@@ -3,18 +3,15 @@
  * que só mede a dificuldade, em partes iguais entre quem lutou contra eles.
  */
 
-import { todosDoCombate, type EstadoDoCombate, type ParticipanteNaLuta } from "./combate";
-import { descreverParticipante, type FontesDaDescricaoDoCombate } from "./descricao-do-combate";
-import {
-  avaliarInimigo,
-  avaliarNpc,
-  escreverDesafio,
-  type FontesDaAvaliacao,
-  type ForaDaConta,
-} from "./descricao-do-encontro";
-import type { EstadoDescrito } from "./sistemas/dnd5e/estado-atual";
-import type { Falha } from "./resultado";
-import { dividirXp, xpNegativo, type MudancaPrevistaDeXp } from "./sistemas/dnd5e/xp";
+import { todosDoCombate, type Participante } from "../../combate";
+import type { FontesDosParticipantes } from "../../definicao-de-sistema";
+import { identificar } from "../../descricao-do-combate";
+import type { Falha } from "../../resultado";
+import { estadoDe } from "./descricao-do-combate";
+import { avaliarParticipante, escreverDesafio, type ForaDaConta } from "./descricao-do-encontro";
+import type { EstadoDescrito } from "./estado-atual";
+import type { CombateNoDnd5e } from "./luta";
+import { dividirXp, xpNegativo, type MudancaPrevistaDeXp } from "./xp";
 
 /** O que o Mestre mudou na sugestão, pelo `id` do Participante. O que faltar fica como sugerido. */
 export interface AjustesDoXp {
@@ -84,28 +81,26 @@ export interface AliadoNoXp {
   readonly saiu: boolean;
 }
 
-export interface FontesDoXpDoCombate extends FontesDaDescricaoDoCombate, FontesDaAvaliacao {
-  /** O que daria somar o valor ao XP do PC, sem mudar nada. */
-  preverXp(pc: string, valor: number): MudancaPrevistaDeXp | Falha;
-}
-
 export function descreverXpDoCombate(
-  combate: EstadoDoCombate,
+  combate: CombateNoDnd5e,
   { marcados = {}, valores = {} }: AjustesDoXp,
-  fontes: FontesDoXpDoCombate,
+  fontes: FontesDosParticipantes,
+  /** O que daria somar o valor ao XP do PC, sem mudar nada. */
+  preverXp: (pc: string, valor: number) => MudancaPrevistaDeXp | Falha,
 ): XpDoCombate {
   const adversarios: (AdversarioNoXp & { readonly xp: number })[] = [];
   const participaram: Pick<PcNoXp, "id" | "nome" | "recebe" | "saiu">[] = [];
   const aliados: AliadoNoXp[] = [];
   const foraDaConta: ForaDaConta[] = [];
   for (const quem of todosDoCombate(combate)) {
-    const { id, nome, tipo, estado, aviso } = descreverParticipante(quem, combate, fontes);
-    const { dados, motivo } = avaliar(quem, fontes);
+    const { id, nome, tipo, aviso } = identificar(quem, fontes);
+    const { dados, motivo } = avaliarParticipante(quem.participante, fontes);
     const saiu = combate.sairam.includes(quem);
     if (aviso !== null) foraDaConta.push({ id, nome, motivo: aviso });
     else if (tipo === "pc") participaram.push({ id, nome, recebe: marcados[id] ?? true, saiu });
-    else if (ehDoGrupo(quem)) aliados.push({ id, nome, conta: marcados[id] ?? true, saiu });
+    else if (ehDoGrupo(quem.participante)) aliados.push({ id, nome, conta: marcados[id] ?? true, saiu });
     else if (dados && motivo === null) {
+      const estado = estadoDe(quem, fontes);
       const derrotado = estado?.pvAtuais === 0;
       const conta = marcados[id] ?? derrotado;
       const detalhe = escreverDesafio(dados, 1);
@@ -119,8 +114,8 @@ export function descreverXpDoCombate(
   const cada = pcsNaDivisao === 0 ? 0 : dividirXp(total, pcsNaDivisao + aliadosNaDivisao).cada;
   const pcs = participaram.map((pc): PcNoXp => {
     const valor = pc.recebe ? (valores[pc.id] ?? cada) : 0;
-    const previsto = valor < 0 ? xpNegativo : fontes.preverXp(pc.id, valor);
-    const possivel = previsto.ok ? previsto : fontes.preverXp(pc.id, 0);
+    const previsto = valor < 0 ? xpNegativo : preverXp(pc.id, valor);
+    const possivel = previsto.ok ? previsto : preverXp(pc.id, 0);
     const { antes, depois, aviso } = possivel.ok ? possivel : nadaMuda;
     return { ...pc, valor, antes, depois, aviso, recusa: previsto.ok ? null : previsto.erro.mensagem };
   });
@@ -145,14 +140,8 @@ export function descreverXpDoCombate(
 }
 
 /** Quem entrou como PC e virou NPC também lutou ao lado dos outros. */
-function ehDoGrupo({ participante }: ParticipanteNaLuta): boolean {
+function ehDoGrupo(participante: Participante): boolean {
   return participante.tipo === "pc" || (participante.tipo === "npc" && participante.aliado);
-}
-
-function avaliar({ participante }: ParticipanteNaLuta, fontes: FontesDaAvaliacao) {
-  return participante.tipo === "inimigo"
-    ? avaliarInimigo(participante.inimigo, fontes)
-    : avaliarNpc(participante.id, participante.aliado, fontes);
 }
 
 const semAdversarios = "Nenhum adversário deste Combate tem XP para somar.";

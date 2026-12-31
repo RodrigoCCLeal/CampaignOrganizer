@@ -13,7 +13,7 @@ import {
   semCombate,
   type CombateGuardado,
 } from "./combate";
-import type { FichaNoArquivo } from "./definicao-de-sistema";
+import type { CombateDoSistema, FichaNoArquivo } from "./definicao-de-sistema";
 import { texto } from "./esquema";
 import type { Lido } from "./formato";
 import {
@@ -101,19 +101,20 @@ export type Interpretados =
   | { readonly situacao: "sem-campanha" }
   | { readonly situacao: "danificado" | "versao-mais-nova"; readonly arquivo: string };
 
-/** Sem o arquivo principal, não se sabe de que Sistema são as Fichas e as moedas: só o resto é conferido. */
+/** Sem o arquivo principal, não se sabe de que Sistema são as Fichas, as moedas e o Combate: só o resto é conferido. */
 const fichaSemSistema: FichaNoArquivo = {
   ehValida: () => true,
   migrar: (ficha) => ficha,
   linksDe: () => [],
 };
-const semSistema: SistemaDoArquivo = {
+const semSistema: SistemaDoArquivo & { readonly combate: CombateDoSistema | null } = {
   fichaCompleta: fichaSemSistema,
   fichaSimples: fichaSemSistema,
   inventario: {
     regra: regraDoInventario({ item: texto, base: texto, moedas: () => undefined, idsReservados: [] }),
     dinheiro: { nenhum: {} },
   },
+  combate: null,
 };
 
 /** `caminho` é o da pasta da Campanha, que os arquivos não guardam. */
@@ -146,7 +147,7 @@ export function interpretarArquivos(
     mapas: itensDe(formatoDosMapas),
     encontros: itensDe(formatoDosEncontros),
   };
-  const combate = ler(ARQUIVO_DO_COMBATE, interpretarCombate) ?? semCombate;
+  const combate = ler(ARQUIVO_DO_COMBATE, (texto) => interpretarCombate(texto, doSistema.combate)) ?? semCombate;
   const inventarioDoGrupo = ler(ARQUIVO_DO_INVENTARIO_DO_GRUPO, (texto) =>
     interpretarInventarioDoGrupo(texto, doSistema.inventario),
   );

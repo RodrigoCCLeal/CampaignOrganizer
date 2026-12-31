@@ -44,7 +44,7 @@ import {
   rolagensDaCaracteristica,
   rolagensGerais,
   type LugarDaCaracteristica,
-} from "../../rolagens-do-inimigo";
+} from "./rolagens-do-inimigo";
 import type { TextoFormatado } from "../../texto-formatado";
 import type { DadoDoResumo } from "../../links";
 import type { ConteudoDoItem, DestaquesDoItem, SecaoDoItem } from "../../tipos-da-biblioteca";

@@ -1,9 +1,10 @@
-import type { TipoDeDano } from "./dnd5e";
+import type { RolagensDoSistema } from "./definicao-de-sistema";
 import { comSinal } from "./escrita";
 import type { Acaso } from "./portas";
 import { falha, type Falha } from "./resultado";
+import type { ModoDaRolagem } from "./sistemas";
 
-export type ModoDaRolagem = "normal" | "vantagem" | "desvantagem";
+export type { ModoDaRolagem } from "./sistemas";
 
 /** O que rolar. */
 export type AlvoDaRolagem =
@@ -27,12 +28,8 @@ export interface RolagemDisponivel {
   readonly chave: string;
   /** Onde o contexto já diz o resto, como "Ataque" ou "Furtividade". */
   readonly nome: string;
-  /** O bônus de um d20, como "+4", ou o dano inteiro, como "1d6+2 cortante". */
+  /** O que se soma aos dados de um teste, como "+4", ou o dano inteiro, como "1d6+2 cortante". */
   readonly escrito: string;
-}
-
-export interface DanoParaRolar extends RolagemDisponivel {
-  readonly tipo: TipoDeDano;
 }
 
 export interface GrupoDeRolagens {
@@ -47,7 +44,7 @@ export interface RolagemPreparada {
   readonly rotulo: string;
   /** Como "1d20+5". */
   readonly formula: string;
-  /** Vantagem e desvantagem valem só para um d20. */
+  /** Se aceita os modos do Sistema além de "normal": no D&D 5e, a vantagem e a desvantagem, só com um d20. */
   readonly aceitaVantagem: boolean;
   /** O que pedir para digitar os dados físicos. */
   readonly campos: readonly CampoDeDado[];
@@ -79,7 +76,7 @@ export interface Rolagem {
 export interface DadosDaRolagem {
   /** Como "2d6", ou "−1d4" se eles são subtraídos. */
   readonly dado: string;
-  /** Um por dado. Digitados, só a soma deles. O que não `vale` foi descartado pela vantagem ou desvantagem. */
+  /** Um por dado. Digitados, só a soma deles. O que não `vale` foi descartado pelo modo, como na vantagem. */
   readonly valores: readonly { readonly valor: number; readonly vale: boolean }[];
 }
 
@@ -87,7 +84,7 @@ export type ResultadoDaRolagem = { readonly ok: true; readonly rolagem: Rolagem 
 export type ResultadoDoPreparo = { readonly ok: true; readonly preparada: RolagemPreparada } | Falha;
 
 /** Dados do mesmo tipo, somados ou subtraídos juntos. */
-interface GrupoDeDados {
+export interface GrupoDeDados {
   readonly quantidade: number;
   readonly faces: number;
   readonly sinal: 1 | -1;
@@ -104,6 +101,7 @@ export interface RolagemPronta {
   readonly de: string | null;
   readonly rotulo: string;
   readonly formula: Formula;
+  /** Para o Sistema, que pode limitar o total de um dano. */
   readonly ehDano?: boolean;
   readonly avisos?: readonly string[];
 }
@@ -123,11 +121,6 @@ const formulaInvalida = falha(
   "dados-invalidos",
   `Escreva dados e números somados, como 2d6+3, com até ${MAXIMO_DE_DADOS} dados de 2 a ${MAXIMO_DE_FACES} lados.`,
 );
-
-/** Um d20 e o bônus dele, como em um ataque, uma perícia ou uma salvaguarda. */
-export function testeCom(bonus: number): Formula {
-  return { grupos: [{ quantidade: 1, faces: 20, sinal: 1 }], bonus };
-}
 
 export function prepararLivre(escrita: string): RolagemAchada {
   const formula = interpretarFormula(escrita);
@@ -164,15 +157,18 @@ export function escreverFormula({ grupos, bonus }: Formula): string {
 
 export function preparar(
   { de, rotulo, formula, avisos = [] }: RolagemPronta,
+  { aceitaModos, lerGrupo }: RolagensDoSistema,
   modo: ModoDaRolagem = "normal",
 ): RolagemPreparada {
-  const aceita = aceitaVantagem(formula);
+  const aceita = aceitaModos(formula);
   return {
     de,
     rotulo,
     formula: escreverFormula(formula),
     aceitaVantagem: aceita,
-    campos: formula.grupos.flatMap((grupo) => camposDe(grupo, aceita ? modo : "normal")),
+    campos: formula.grupos.flatMap(
+      (grupo) => lerGrupo(grupo, aceita ? modo : "normal")?.campos ?? [campoDaSoma(grupo)],
+    ),
     avisos,
   };
 }
@@ -181,13 +177,12 @@ export function rolar(
   pronta: RolagemPronta,
   { modo = "normal", digitados }: OpcoesDaRolagem,
   acaso: Acaso,
+  sistema: RolagensDoSistema,
 ): ResultadoDaRolagem {
-  const { de, rotulo, formula, ehDano = false } = pronta;
-  if (modo !== "normal" && !aceitaVantagem(formula)) {
-    return falha("dados-invalidos", "Vantagem e desvantagem valem só para uma rolagem com um só d20.");
-  }
+  const { de, rotulo, formula } = pronta;
+  if (modo !== "normal" && !sistema.aceitaModos(formula)) return sistema.modoRecusado;
   if (digitados) {
-    const problema = conferirDigitados(preparar(pronta, modo).campos, digitados);
+    const problema = conferirDigitados(preparar(pronta, sistema, modo).campos, digitados);
     if (problema) return problema;
   }
   const restantes = [...(digitados ?? [])];
@@ -195,15 +190,8 @@ export function rolar(
   const partes = formula.grupos.map((grupo) => {
     const { quantidade, faces, sinal } = grupo;
     const dado = escreverGrupo(grupo);
-    if (modo !== "normal" && ehD20(grupo)) {
-      const [primeiro, segundo] = [obter(faces), obter(faces)];
-      const valeOPrimeiro = modo === "vantagem" ? primeiro >= segundo : primeiro <= segundo;
-      const valores = [
-        { valor: primeiro, vale: valeOPrimeiro },
-        { valor: segundo, vale: !valeOPrimeiro },
-      ];
-      return { dado, sinal, valores };
-    }
+    const leitura = sistema.lerGrupo(grupo, modo);
+    if (leitura) return { dado, sinal, valores: leitura.ler(() => obter(faces)) };
     const quantos = digitados ? 1 : quantidade;
     return { dado, sinal, valores: Array.from({ length: quantos }, () => ({ valor: obter(faces), vale: true })) };
   });
@@ -212,7 +200,6 @@ export function rolar(
       valores.reduce((parcial, { valor, vale }) => parcial + (vale ? sinal * valor : 0), total),
     formula.bonus,
   );
-  const abaixoDeZero = ehDano && soma < 0;
   return {
     ok: true,
     rolagem: {
@@ -223,8 +210,7 @@ export function rolar(
       dados: partes.map(({ dado, valores }) => ({ dado, valores })),
       bonus: formula.bonus,
       bonusEscrito: comSinal(formula.bonus),
-      total: abaixoDeZero ? 0 : soma,
-      aviso: abaixoDeZero ? "O dano nunca fica abaixo de 0." : null,
+      ...sistema.totalizar(soma, pronta),
     },
   };
 }
@@ -243,23 +229,10 @@ function conferirDigitados(campos: readonly CampoDeDado[], digitados: readonly n
   return falha("dados-invalidos", `${rotulo}: digite um número inteiro de ${minimo} a ${maximo}.`);
 }
 
-function camposDe(grupo: GrupoDeDados, modo: ModoDaRolagem): CampoDeDado[] {
-  const { quantidade, faces } = grupo;
-  if (modo !== "normal" && ehD20(grupo)) {
-    return ["1º", "2º"].map((ordem) => ({ rotulo: `${ordem} d20`, minimo: 1, maximo: 20 }));
-  }
+function campoDaSoma({ quantidade, faces }: GrupoDeDados): CampoDeDado {
   const dado = `${quantidade}d${faces}`;
   const rotulo = quantidade === 1 ? dado : `Soma de ${dado}`;
-  return [{ rotulo, minimo: quantidade, maximo: quantidade * faces }];
-}
-
-function aceitaVantagem({ grupos }: Formula): boolean {
-  const comD20 = grupos.filter(({ faces }) => faces === 20);
-  return comD20.length === 1 && ehD20(comD20[0]!);
-}
-
-function ehD20({ quantidade, faces, sinal }: GrupoDeDados): boolean {
-  return quantidade === 1 && faces === 20 && sinal > 0;
+  return { rotulo, minimo: quantidade, maximo: quantidade * faces };
 }
 
 function escreverGrupo({ quantidade, faces, sinal }: GrupoDeDados): string {

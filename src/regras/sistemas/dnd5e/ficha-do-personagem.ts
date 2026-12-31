@@ -1,12 +1,24 @@
 /** As Fichas do D&D 5e como o Personagem as guarda, sem as conhecer. */
-import { definirFichaCompleta, definirFichaSimples } from "../../definicao-de-sistema";
-import { comExaustao, estadoInicial } from "./estado-atual";
+import {
+  definirFichaCompleta,
+  definirFichaSimples,
+  type FichaTrocada,
+  type TrocaDeLado,
+} from "../../definicao-de-sistema";
+import {
+  comExaustao,
+  descreverEstado,
+  estadoInicial,
+  trocarEstado,
+  type EstadoAtual,
+  type EstadoDescrito,
+} from "./estado-atual";
 import { ehObjeto } from "../../formato";
 import { fichaSimplesEmUso, type Personagem } from "../../personagem";
 import { foraDaBiblioteca } from "../../resultado";
 import { dinheiro } from "./dinheiro";
 import { bibliotecaDasFichas } from "./biblioteca-da-ficha";
-import { resumirFichaCompleta } from "./descricao-da-ficha";
+import { descreverFichaCompleta, resumirFichaCompleta, type FichaCompletaDescrita } from "./descricao-da-ficha";
 import {
   comLinha,
   ehFichaCompleta,
@@ -14,13 +26,15 @@ import {
   guardadoDaLinha,
   linksDaFicha,
   semLinha,
+  type BibliotecaDaFicha,
   type FichaCompleta,
   type FichaGuardada,
   type GuardadoDaLinha,
 } from "./ficha-completa";
 import { ehFichaSimples, fichaDoZero, resumirFichaSimples, type FichaSimples } from "./ficha-simples";
 import { comoItemDoDnd5e } from "./itens";
-import { rolagensGerais } from "../../rolagens-do-inimigo";
+import { rolagemDaFicha } from "./rolagens-da-ficha";
+import { rolagemDoInimigo, rolagensGerais } from "./rolagens-do-inimigo";
 import { descreverXp } from "./xp";
 
 export const fichaCompleta = definirFichaCompleta<FichaGuardada, GuardadoDaLinha>({
@@ -38,6 +52,11 @@ export const fichaCompleta = definirFichaCompleta<FichaGuardada, GuardadoDaLinha
     const xp = usaXp ? [{ rotulo: "XP", valor: descreverXp(personagem.xp, ficha.nivel).escrito }] : [];
     return { ...resto, dados: [...xp, ...dados] };
   },
+  rolagem(personagem, chave, { biblioteca, nomeDoLink }) {
+    const bibliotecaDaFicha = bibliotecaDasFichas(() => biblioteca, nomeDoLink);
+    return rolagemDaFicha(descreverCompleta(personagem, bibliotecaDaFicha), personagem.nome, chave);
+  },
+  trocarEstado: (guardada, troca) => trocarNaFicha(guardada ?? fichaEmBranco, troca),
 });
 
 export const fichaSimples = definirFichaSimples<FichaSimples>({
@@ -63,11 +82,34 @@ export const fichaSimples = definirFichaSimples<FichaSimples>({
     ...resumirFichaSimples(ficha),
     ...(paraRolar && { rolagens: rolagensGerais(ficha.dados) }),
   }),
+  rolagem: ({ dados }, nome, chave) => rolagemDoInimigo(dados, nome, chave),
+  trocarEstado: trocarNaFicha,
 });
+
+function trocarNaFicha<Ficha extends { readonly estado: EstadoAtual }>(
+  ficha: Ficha,
+  troca: TrocaDeLado<Partial<EstadoAtual>>,
+): FichaTrocada<Ficha> {
+  const { estado, ficaram } = trocarEstado(ficha.estado, troca);
+  return { ficha: { ...ficha, estado }, ficaram };
+}
 
 /** A simples que ele usa; `null` se usa a completa. Como `comoFichaDoDnd5e`, só para uma Campanha de D&D 5e. */
 export function fichaSimplesDe(personagem: Personagem): FichaSimples | null {
   return fichaSimplesEmUso(personagem) as FichaSimples | null;
+}
+
+/** A completa pronta para a tela, para quem a usa. */
+export function descreverCompleta(
+  personagem: Pick<Personagem, "fichaSimples" | "fichaCompleta" | "inventario">,
+  biblioteca: BibliotecaDaFicha,
+): FichaCompletaDescrita {
+  return descreverFichaCompleta(fichaDe(personagem), biblioteca, personagem.fichaSimples !== null);
+}
+
+/** `null` se ainda não foi escolhido ou se ele não usa a completa. */
+export function nivelDe(personagem: Personagem): number | null {
+  return fichaSimplesEmUso(personagem) ? null : fichaDe(personagem).nivel;
 }
 
 /** Como as contas a usam, em branco se nada foi preenchido. */
@@ -127,4 +169,11 @@ function jaRecebidos({ classe, antecedente, inventario, moedas }: Readonly<Recor
   return [classe, antecedente]
     .filter((origem) => typeof origem === "string")
     .map((origem) => ({ origem, textos: [] }));
+}
+
+/** O da Ficha em uso, pronto para a tela. */
+export function estadoDaFicha(personagem: Personagem, biblioteca: BibliotecaDaFicha): EstadoDescrito {
+  const simples = fichaSimplesDe(personagem);
+  if (simples) return descreverEstado(simples.estado, simples.dados.pv.media);
+  return descreverCompleta(personagem, biblioteca).estado;
 }
