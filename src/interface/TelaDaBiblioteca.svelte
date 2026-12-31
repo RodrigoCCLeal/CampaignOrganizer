@@ -25,8 +25,9 @@
     proprios: {},
   });
 
-  const novo = navegacao.lembrar<{ tipo: TipoDaBiblioteca }>("novo", { tipo: "inimigo" });
   const tipos = $derived(ler((consultas) => consultas.tiposDaBiblioteca()));
+  // svelte-ignore state_referenced_locally (é só o de partida, e o Sistema não muda com a tela aberta)
+  const novo = navegacao.lembrar<{ tipo: TipoDaBiblioteca }>("novo", { tipo: tipos[0]!.valor });
   const impedimento = $derived(ler((consultas) => consultas.impedimentoDaBiblioteca()));
 
   function cadastrar(evento: SubmitEvent): void {

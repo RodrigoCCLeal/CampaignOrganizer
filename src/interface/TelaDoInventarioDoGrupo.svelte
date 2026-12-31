@@ -1,6 +1,10 @@
 <script lang="ts">
   import { INVENTARIO_DO_GRUPO } from "../regras";
   import Inventario from "./Inventario.svelte";
+  import { obterRegras } from "./regras";
+
+  const { ler } = obterRegras();
+  const inventario = $derived(ler((consultas) => consultas.inventarioDoGrupo()));
 </script>
 
 <div class="tela">
@@ -8,7 +12,7 @@
   <p class="discreto">
     O que é de todos os PCs e de nenhum em particular, como um tesouro ainda por dividir.
   </p>
-  <Inventario id={INVENTARIO_DO_GRUPO} />
+  <Inventario id={INVENTARIO_DO_GRUPO} {inventario} />
 </div>
 
 <style>

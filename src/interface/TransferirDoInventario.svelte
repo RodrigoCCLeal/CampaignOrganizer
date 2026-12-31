@@ -63,9 +63,10 @@
       ...(inventario.controlaDinheiro ? [] : ["o dinheiro, que não é controlado"]),
     ].join(" nem "),
   );
-  /** `null` se ainda falta escolher ou se é o grupo, que sempre o controla. */
-  const destino = $derived(ler((consultas) => consultas.ficha(para)));
-  const naoSoma = $derived(destino !== null && !destino.inventario.controlaDinheiro);
+  const textos = $derived(ler((consultas) => consultas.inventarioNaTela()));
+  /** `null` se ainda falta escolher. */
+  const destino = $derived(ler((consultas) => consultas.inventario(para)));
+  const naoSoma = $derived(destino !== null && !destino.controlaDinheiro);
   const algo = $derived(
     Object.keys(linhas).length > 0 || Object.values(moedas).some((quantidade) => quantidade),
   );
@@ -205,7 +206,7 @@
     {/if}
     {#if dinheiro.length > 0}
       <section aria-labelledby={`${base}-moedas`}>
-        <h3 id={`${base}-moedas`}>Moedas</h3>
+        <h3 id={`${base}-moedas`}>{textos.moedas}</h3>
         <ul>
           {#each dinheiro as { moeda, nome, quantidade } (moeda)}
             <li>
@@ -236,10 +237,7 @@
         {/if}
       </section>
     {/if}
-    <p class="discreto">
-      O que passa chega desequipado, sem sintonização e fora de venda. Ao sair um item inteiro, saem
-      também as escolhas e os Valores fixados dele.
-    </p>
+    <p class="discreto">{textos.aoTransferir}</p>
     {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
   </div>
 </Confirmacao>

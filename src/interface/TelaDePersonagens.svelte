@@ -1,18 +1,17 @@
 <script lang="ts">
-  import { INVENTARIO_DO_GRUPO, type TipoDePersonagem } from "../regras";
+  import { INVENTARIO_DO_GRUPO, type NovaFicha, type TipoDePersonagem } from "../regras";
   import { lerEscolha, type FichaEscolhida } from "./escolha-da-ficha";
   import CompraDeLojista from "./CompraDeLojista.svelte";
-  import Descanso from "./Descanso.svelte";
   import EscolhaDaFicha from "./EscolhaDaFicha.svelte";
-  import { abrirCriacaoGuiada } from "./guia-da-criacao";
   import ListaDeItens from "./ListaDeItens.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
+  import { obterTelas } from "./telas-do-sistema";
   import TipoDoPersonagem from "./TipoDoPersonagem.svelte";
   import { tiposDePersonagem } from "./tipos-de-personagem";
-  import XpDoGrupo from "./XpDoGrupo.svelte";
 
   const { acoes, ler } = obterRegras();
+  const { ComOsPcs, aoCriar, detalhe: detalheDe } = obterTelas().personagem;
   const navegacao = obterNavegacao();
   const novo = navegacao.lembrar<{ tipo: TipoDePersonagem; nome: string }>("novo", {
     tipo: "npc",
@@ -36,13 +35,12 @@
   const pcs = $derived(
     ler((consultas) => consultas.personagens({ tipo: "pc" })).map(({ id }) => id),
   );
-  const porXp = $derived(ler((consultas) => consultas.campanhaAberta())?.evolucao === "xp");
   const itens = $derived(
     personagens.map(({ id, nome, tipo }) => {
       const rotulo = tiposDePersonagem.find(({ valor }) => valor === tipo)?.rotulo ?? "";
-      const xp = ler((consultas) => consultas.xp(id));
+      const doSistema = ler((consultas) => detalheDe(id, consultas));
       const lojista = ler((consultas) => consultas.ehLojista(id));
-      const detalhe = [rotulo, lojista && "Lojista", xp && `XP ${xp.escrito}`].filter(Boolean).join(", ");
+      const detalhe = [rotulo, lojista && "Lojista", doSistema].filter(Boolean).join(", ");
       return { id, nome, detalhe };
     }),
   );
@@ -51,17 +49,14 @@
 
   function criar(evento: SubmitEvent): void {
     evento.preventDefault();
-    const criacao = acoes.criarPersonagem({
-      ...novo,
-      ...(novo.tipo === "npc" && { ficha: lerEscolha(ficha) }),
-    });
+    const nova: NovaFicha = novo.tipo === "npc" ? lerEscolha(ficha) : { tipo: "completa" };
+    const criacao = acoes.criarPersonagem({ ...novo, ...(novo.tipo === "npc" && { ficha: nova }) });
     erro = criacao.ok ? "" : criacao.erro.mensagem;
     if (!criacao.ok) return;
     novo.nome = "";
     ficha.busca = ficha.inimigo = "";
     navegacao.abrir("personagens", criacao.id);
-    const usaCompleta = ler((consultas) => consultas.ficha(criacao.id))?.tipo === "completa";
-    if (usaCompleta) abrirCriacaoGuiada(navegacao);
+    if (nova.tipo === "completa") aoCriar(navegacao);
   }
 </script>
 
@@ -86,8 +81,7 @@
   </form>
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
 
-  {#if pcs.length > 0}<Descanso ids={pcs} grupo />{/if}
-  {#if pcs.length > 0 && porXp}<XpDoGrupo ids={pcs} />{/if}
+  {#if pcs.length > 0 && ComOsPcs}<ComOsPcs ids={pcs} />{/if}
 
   {#if temAlgum}
     <div class="filtros" role="group" aria-label="Filtros">

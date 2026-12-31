@@ -26,6 +26,8 @@ export interface MoedasDoSistema {
   readonly usuais: readonly string[];
   /** Como "1 pl e 3 pp", nas moedas que são. */
   readonly escrever: (moedas: Moedas) => string;
+  /** Uma moeda, pelo nome, no fim de "O destino não pode guardar…", como "tantas peças de ouro". */
+  readonly demais: (nome: string) => string;
 }
 
 export interface MoedaDoSistema {
@@ -69,11 +71,13 @@ export class Dinheiro {
   readonly dosPrecos: readonly Opcao<string>[];
   /** Como "1 pl e 3 pp", nas moedas que são. */
   readonly escreverMoedas: (moedas: Moedas) => string;
+  readonly #demais: MoedasDoSistema["demais"];
   readonly #termos: MoedasDoSistema["moedas"];
   readonly #usuais: readonly string[];
   readonly #daMaiorAMenor: readonly string[];
 
-  constructor({ moedas, usuais, escrever }: MoedasDoSistema) {
+  constructor({ moedas, usuais, escrever, demais }: MoedasDoSistema) {
+    this.#demais = demais;
     this.#termos = moedas;
     this.#usuais = usuais;
     this.escreverMoedas = escrever;
@@ -90,6 +94,11 @@ export class Dinheiro {
   /** No plural, como "peças de ouro". */
   nomeDe(moeda: string): string {
     return this.#termos[moeda]!.nome;
+  }
+
+  /** Como "tantas peças de ouro". */
+  demaisDe(moeda: string): string {
+    return this.#demais(this.nomeDe(moeda));
   }
 
   cadaMoeda(quantas: (moeda: string) => number): Record<string, number> {

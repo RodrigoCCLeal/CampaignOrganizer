@@ -18,7 +18,7 @@
   const ehLojista = $derived(ler((consultas) => consultas.ehLojista(id)));
   /** Uma lista pode ter dezenas de Lojistas: o diálogo só existe depois de aberto. */
   let montado = $state(false);
-  const inventario = $derived(montado ? ler((consultas) => consultas.ficha(id))?.inventario : null);
+  const inventario = $derived(montado ? ler((consultas) => consultas.inventario(id)) : null);
   /** Se a última Transferência saiu daqui e ainda pode ser desfeita. */
   const aDesfazer = $derived(ler((consultas) => consultas.transferenciaADesfazer())?.de === id);
   /** O que aconteceu, para o Mestre que já não vê o diálogo. */

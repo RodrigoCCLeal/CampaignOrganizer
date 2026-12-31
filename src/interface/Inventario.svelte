@@ -1,11 +1,12 @@
 <script lang="ts">
-  import type {
-    FichaDescrita,
-    LinhaDescrita,
-    MudancaNoInventario,
-    OpcoesDaFicha,
-    PrecoDeVenda,
-    Resultado,
+  import type { Snippet } from "svelte";
+  import {
+    INVENTARIO_DO_GRUPO,
+    type InventarioDescrito,
+    type LinhaDescrita,
+    type MudancaNoInventario,
+    type PrecoDeVenda,
+    type Resultado,
   } from "../regras";
   import { obterBarra } from "./barra.svelte";
   import CampoDeItens from "./CampoDeItens.svelte";
@@ -13,7 +14,6 @@
   import CampoDeNumero from "./CampoDeNumero.svelte";
   import CampoDePreco from "./CampoDePreco.svelte";
   import Confirmacao from "./Confirmacao.svelte";
-  import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import Icone from "./Icone.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
@@ -23,29 +23,30 @@
   interface Props {
     /** O do Personagem ou `INVENTARIO_DO_GRUPO`. */
     id: string;
-    /** A do Personagem. O grupo não tem uma, e nada do que é dele pode ser equipado. */
-    ficha?: FichaDescrita;
-    /** Só com a Ficha completa: as escolhas que um item pede são dela. */
-    opcoes?: OpcoesDaFicha;
+    /** Como a Ficha o descreve ou, se é o do grupo, como em `consultas.inventarioDoGrupo`. */
+    inventario: InventarioDescrito;
+    /** O que o Sistema diz antes da carga, como quantos itens estão sintonizados. */
+    uso?: Snippet;
+    /** O que há de errado nisso. */
+    avisoDoUso?: string | null;
+    /** O que a Ficha pede em uma linha, como as escolhas de um item. */
+    daLinha?: Snippet<[linha: string]>;
     /** Na criação guiada, o que há é só o equipamento com que ele começa: nada a transferir ou vender. */
     naCriacao?: boolean;
   }
 
-  let { id, ficha, opcoes, naCriacao = false }: Props = $props();
+  let { id, inventario, uso, avisoDoUso = null, daLinha, naCriacao = false }: Props = $props();
 
   const { acoes, ler } = obterRegras();
   const barra = obterBarra();
-  const inventario = $derived(
-    ficha ? ficha.inventario : ler((consultas) => consultas.inventarioDoGrupo()),
-  );
+  const textos = $derived(ler((consultas) => consultas.inventarioNaTela()));
+  /** Nada do que é do grupo pode ser equipado. */
+  const ehDoGrupo = $derived(id === INVENTARIO_DO_GRUPO);
   const bases = $derived(ler((consultas) => consultas.basesDoInventario(id)));
   /** `null` no do grupo, que não vende nada e tem sempre o dinheiro controlado. */
-  const personagem = $derived(ficha ? ler((consultas) => consultas.personagem(id)) : null);
+  const personagem = $derived(ehDoGrupo ? null : ler((consultas) => consultas.personagem(id)));
   const precos = $derived(naCriacao ? {} : ler((consultas) => consultas.precosDeVenda(id)));
   const itensSemLimite = $derived(inventario.itens.filter((linha) => linha.semLimite));
-  /** As que os itens pedem; só a Ficha completa as tem. */
-  const decisoes = $derived(ficha?.tipo === "completa" ? ficha.decisoes : []);
-  const sintonizacao = $derived(ficha?.tipo === "completa" ? ficha.inventario.sintonizacao : null);
   let campo: CampoDeItens;
   let confirmacao = $state<Confirmacao>();
   /** O que ainda não foi acrescentado continua aqui se o Mestre sair e voltar. */
@@ -124,23 +125,19 @@
 {/snippet}
 
 <p class="discreto">
-  {#if sintonizacao}
-    Sintonização: <strong>{sintonizacao.usados} de {sintonizacao.limite}</strong> itens.
-  {:else if ficha}
-    Equipar um item não muda os números da Ficha simples.
-  {/if}
-  {#if inventario.peso}
-    Peso total: <strong>{inventario.peso.total}</strong>, {inventario.controlaDinheiro
-      ? "com as moedas"
-      : "sem o dinheiro, que não é controlado"}.
+  {@render uso?.()}
+  {#if inventario.peso && textos.carga}
+    {textos.carga.total}: <strong>{inventario.peso.total}</strong>, {inventario.controlaDinheiro
+      ? textos.carga.comDinheiro
+      : textos.carga.semDinheiro}.
   {/if}
 </p>
-{#if sintonizacao?.aviso}<p class="aviso">{sintonizacao.aviso}</p>{/if}
-{#if inventario.peso && inventario.peso.semPeso.length > 0}
-  <p class="discreto">Fora do total, sem peso conhecido: {inventario.peso.semPeso.join(", ")}.</p>
+{#if avisoDoUso}<p class="aviso">{avisoDoUso}</p>{/if}
+{#if inventario.peso && textos.carga && inventario.peso.semPeso.length > 0}
+  <p class="discreto">{textos.carga.desconhecida}: {inventario.peso.semPeso.join(", ")}.</p>
 {/if}
 
-{#if itensSemLimite.length > 0}
+{#if inventario.peso && itensSemLimite.length > 0}
   <p class="discreto">
     Fora do total, sem limite de quantidade: {itensSemLimite.map(({ nome }) => nome).join(", ")}.
   </p>
@@ -165,7 +162,6 @@
 {#if inventario.itens.length > 0}
   <ul>
     {#each inventario.itens as linha (linha.id)}
-      {const daLinha = $derived(decisoes.filter(({ alvo }) => alvo.linha === linha.id))}
       {const basesDaLinha = $derived(bases[linha.id] ?? [])}
       {const preco = $derived(precos[linha.id])}
       <li aria-label={linha.nome}>
@@ -182,21 +178,21 @@
             />
           {/if}
         </div>
-        {#if linha.podeAnotarPeso}
+        {#if linha.podeAnotarPeso && textos.carga}
           <div class="numero">
             <CampoDeNumero
-              rotulo="Peso de um, em kg"
+              rotulo={textos.carga.deUm}
               valor={linha.pesoAnotado}
               decimal
               aoMudar={(peso) => mudar(linha, { peso })}
             />
           </div>
         {/if}
-        <span class="peso">{linha.peso ?? "—"}</span>
-        {#if ficha}
+        {#if textos.carga}<span class="peso">{linha.peso ?? "—"}</span>{/if}
+        {#if !ehDoGrupo}
           {@render marca("Equipado", linha.equipado, (equipado) => tentar(linha, { equipado }))}
-          {#if linha.precisaDeSintonizacao || linha.sintonizado}
-            {@render marca("Sintonizado", linha.sintonizado, (sintonizado) =>
+          {#if textos.sintonizado && (linha.precisaDeSintonizacao || linha.sintonizado)}
+            {@render marca(textos.sintonizado, linha.sintonizado, (sintonizado) =>
               tentar(linha, { sintonizado }),
             )}
           {/if}
@@ -228,24 +224,16 @@
             {/if}
           </div>
         {/if}
-        {#if basesDaLinha.length > 0}
+        {#if textos.base && basesDaLinha.length > 0}
           <label class="inteira">
-            Equipamento que ele é
+            {textos.base}
             <select bind:value={() => linha.base, (base) => tentar(linha, { base })}>
               <option value={null}>Escolha</option>
               {#each basesDaLinha as { valor, rotulo } (valor)}<option value={valor}>{rotulo}</option>{/each}
             </select>
           </label>
         {/if}
-        {#if opcoes && daLinha.length > 0}
-          <div class="inteira">
-            <DecisoesDaFicha
-              decisoes={daLinha}
-              opcoes={opcoes.decisoes}
-              aoDecidir={(decisao) => acoes.alterarFichaCompleta(id, { decisoes: [decisao] })}
-            />
-          </div>
-        {/if}
+        {@render daLinha?.(linha.id)}
         {#each linha.avisos as aviso (aviso)}<p class="aviso inteira">{aviso}</p>{/each}
         {#if recusa?.linha === linha.id}
           <p class="aviso inteira" role="alert">{recusa.mensagem}</p>
@@ -257,10 +245,10 @@
 
 <CampoDeItens
   bind:this={campo}
-  rotulo="Acrescentar um equipamento ou item mágico"
+  rotulo={textos.acrescentar.rotulo}
   procurar={(busca) => ler((consultas) => consultas.sugestoesParaInventario(busca))}
-  semNome="Nenhum equipamento ou item mágico com esse nome."
-  semItens="Não há equipamentos nem itens mágicos na Biblioteca."
+  semNome={textos.acrescentar.semNome}
+  semItens={textos.acrescentar.semItens}
   aoEscolher={(item) => acoes.acrescentarAoInventario(id, { item })}
 />
 <form onsubmit={acrescentar}>
@@ -275,7 +263,7 @@
 </form>
 {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
 
-<h4>Moedas</h4>
+<h4>{textos.moedas}</h4>
 {#if personagem?.tipo === "npc"}
   <label class="opcao">
     <input
@@ -291,7 +279,7 @@
     acao="Deixar de controlar"
     aoConfirmar={deixarDeControlar}
   >
-    <p>As moedas registradas deste NPC serão apagadas.</p>
+    <p>{textos.moedasApagadas}</p>
   </Confirmacao>
 {/if}
 {#if inventario.controlaDinheiro}
@@ -418,7 +406,7 @@
     font-size: 0.875rem;
   }
 
-  .discreto strong {
+  .discreto :global(strong) {
     color: var(--texto);
   }
 </style>

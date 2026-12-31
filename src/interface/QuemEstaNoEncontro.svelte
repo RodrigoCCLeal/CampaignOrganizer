@@ -1,21 +1,23 @@
 <script lang="ts">
-  import type { AdversarioDescrito, InimigoDescrito, NpcDescrito } from "../regras";
+  import type { EncontroDescrito } from "../regras";
   import { obterBarra } from "./barra.svelte";
   import CampoDeItens from "./CampoDeItens.svelte";
   import CampoDeNumero from "./CampoDeNumero.svelte";
   import Icone from "./Icone.svelte";
   import { obterRegras } from "./regras";
   import ResumoDoItem from "./ResumoDoItem.svelte";
+  import { obterTelas, type AdversarioNoEncontro } from "./telas-do-sistema";
 
   interface Props {
     id: string;
-    inimigos: readonly InimigoDescrito[];
-    npcs: readonly NpcDescrito[];
+    inimigos: EncontroDescrito["inimigos"];
+    npcs: EncontroDescrito["npcs"];
   }
 
   let { id, inimigos, npcs }: Props = $props();
 
   const { acoes, ler } = obterRegras();
+  const { OpcoesDoAdversario, notaDoAdversario } = obterTelas().encontro;
   const barra = obterBarra();
   const titulo = $props.id();
   let campo: CampoDeItens;
@@ -27,7 +29,7 @@
   }
 </script>
 
-{#snippet identificacao({ id: item, nome, detalhe }: AdversarioDescrito)}
+{#snippet identificacao({ id: item, nome, detalhe }: AdversarioNoEncontro)}
   {#if ler((consultas) => consultas.item(item))}
     <button type="button" class="nome" onclick={() => barra.mostrar(ResumoDoItem, { id: item })}>
       {nome}
@@ -38,21 +40,10 @@
   {/if}
 {/snippet}
 
-{#snippet multiplicador({ id: item, contaNoMultiplicador, xp }: AdversarioDescrito)}
-  {#if xp !== null}
-    <label class="opcao">
-      <input
-        type="checkbox"
-        checked={contaNoMultiplicador}
-        onchange={({ currentTarget }) =>
-          acoes.alterarNoEncontro(id, item, { contaNoMultiplicador: currentTarget.checked })}
-      />
-      Conta no multiplicador
-    </label>
-  {/if}
-{/snippet}
-
-{#snippet fim({ id: item, nome, motivo, sugestao }: AdversarioDescrito)}
+{#snippet fim(adversario: AdversarioNoEncontro)}
+  {const { id: item, nome } = $derived(adversario)}
+  {const nota = $derived(notaDoAdversario(adversario))}
+  {#if OpcoesDoAdversario}<OpcoesDoAdversario encontro={id} {adversario} />{/if}
   <button
     type="button"
     class="icone"
@@ -62,9 +53,7 @@
   >
     <Icone nome="fechar" />
   </button>
-  {#if motivo ?? sugestao}
-    <p>{motivo ? `Fora da conta. ${motivo}` : sugestao}</p>
-  {/if}
+  {#if nota}<p>{nota}</p>{/if}
 {/snippet}
 
 <section aria-labelledby={titulo}>
@@ -83,7 +72,6 @@
                 acoes.alterarNoEncontro(id, inimigo.id, { quantidade: quantidade ?? NaN })}
             />
           </div>
-          {@render multiplicador(inimigo)}
           {@render fim(inimigo)}
         </li>
       {/each}
@@ -99,7 +87,6 @@
             />
             Aliado dos PCs
           </label>
-          {@render multiplicador(npc)}
           {@render fim(npc)}
         </li>
       {/each}

@@ -15,11 +15,15 @@
   const nova = obterNavegacao().lembrar<{
     nome: string;
     sistema: string | null;
-    evolucao: Evolucao;
+    evolucao: Evolucao | null;
     pasta: string;
-  }>("nova Campanha", { nome: "", sistema: null, evolucao: "xp", pasta: "" });
+  }>("nova Campanha", { nome: "", sistema: null, evolucao: null, pasta: "" });
   const sistema = $derived(nova.sistema ?? sistemas[0]?.id ?? "");
   const evolucoes = $derived(ler((consultas) => consultas.evolucoesDoSistema(sistema)));
+  /** A escolhida, se este Sistema também a tem; senão, a primeira dele. Se nenhuma serve, as regras recusam. */
+  const evolucao = $derived(
+    (evolucoes.find(({ valor }) => valor === nova.evolucao) ?? evolucoes[0])?.valor ?? "marco",
+  );
 
   let ocupado = $state(false);
   let erroAoCriar = $state("");
@@ -52,7 +56,7 @@
 
   async function criar(evento: SubmitEvent): Promise<void> {
     evento.preventDefault();
-    erroAoCriar = await executar(() => acoes.criarCampanha({ ...nova, sistema }));
+    erroAoCriar = await executar(() => acoes.criarCampanha({ ...nova, sistema, evolucao }));
   }
 
   async function abrirPasta(): Promise<void> {
@@ -122,12 +126,22 @@
             {/each}
           </select>
         </label>
-        <fieldset>
-          <legend>Evolução dos PCs</legend>
-          {#each evolucoes as { valor, rotulo } (valor)}
-            <label><input type="radio" bind:group={nova.evolucao} value={valor} /> {rotulo}</label>
-          {/each}
-        </fieldset>
+        {#if evolucoes.length > 1}
+          <fieldset>
+            <legend>Evolução dos PCs</legend>
+            {#each evolucoes as { valor, rotulo } (valor)}
+              <label>
+                <input
+                  type="radio"
+                  value={valor}
+                  checked={evolucao === valor}
+                  onchange={() => (nova.evolucao = valor)}
+                />
+                {rotulo}
+              </label>
+            {/each}
+          </fieldset>
+        {/if}
         <div class="pasta">
           <span id="rotulo-pasta">Pasta</span>
           <output aria-labelledby="rotulo-pasta">{nova.pasta || "Nenhuma pasta escolhida"}</output>

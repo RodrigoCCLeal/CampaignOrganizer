@@ -41,6 +41,7 @@
   const { acoes, ler } = obterRegras();
   const barra = obterBarra();
   const base = $props.id();
+  const ordem = $derived(ler((consultas) => consultas.combateNaTela()).ordem);
   const preparo = lembrados(obterNavegacao());
   let erro = $state("");
   let secao: HTMLElement;
@@ -162,18 +163,20 @@
             {/if}
             <div class="iniciativa">
               <label>
-                Iniciativa
+                {ordem.nome}
                 <input
                   type="number"
-                  aria-label={`Iniciativa de ${nome}`}
+                  aria-label={ordem.de(nome)}
                   bind:value={() => escolhido.iniciativa, (nova) => (escolhido.iniciativa = nova ?? null)}
                 />
               </label>
-              <BotaoDeRolagem
-                alvo={{ de: escolhido.id, chave: "iniciativa" }}
-                rotulo={`Rolar a iniciativa de ${nome}`}
-                aoRolar={({ total }) => (escolhido.iniciativa = total)}
-              />
+              {#if ordem.rolar}
+                <BotaoDeRolagem
+                  alvo={{ de: escolhido.id, chave: "iniciativa" }}
+                  rotulo={ordem.rolar(nome)}
+                  aoRolar={({ total }) => (escolhido.iniciativa = total)}
+                />
+              {/if}
             </div>
             <button
               type="button"
@@ -190,10 +193,7 @@
     {/if}
     {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
     <div class="fim">
-      <p class="discreto">
-        A iniciativa vale para todos os exemplares do Inimigo. Em branco, entram no fim da ordem, até você
-        defini-la na lista.
-      </p>
+      <p class="discreto">{ordem.nosReforcos}</p>
       <button type="submit" class="principal">Colocar no Combate</button>
     </div>
   </form>

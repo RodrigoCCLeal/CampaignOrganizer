@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { FichaSimplesDescrita, DetalhesDoItem, TextoFormatado } from "../regras";
+  import type { DetalhesDoItem, TextoFormatado } from "../regras";
   import EfeitosDoItem from "./EfeitosDoItem.svelte";
+  import { obterRegras } from "./regras";
   import RolagensOferecidas from "./RolagensOferecidas.svelte";
   import TextoParaLer from "./TextoParaLer.svelte";
 
@@ -8,10 +9,12 @@
   interface Props {
     /** O do item ou o do Personagem dono da Ficha. */
     id: string;
-    conteudo: DetalhesDoItem | FichaSimplesDescrita;
+    conteudo: Pick<DetalhesDoItem, "dados" | "atributos" | "rolagens" | "texto" | "tabela" | "secoes">;
   }
 
   let { id, conteudo }: Props = $props();
+
+  const { ler } = obterRegras();
 </script>
 
 {#snippet textoDoItem(texto: TextoFormatado)}
@@ -30,7 +33,7 @@
   </dl>
 
   {#if conteudo.atributos.length > 0}
-    <dl class="atributos" aria-label="Atributos">
+    <dl class="atributos" aria-label={ler((consultas) => consultas.nomeDosAtributos())}>
       {#each conteudo.atributos as { nome, valor, modificador } (nome)}
         <div>
           <dt>{nome}</dt>

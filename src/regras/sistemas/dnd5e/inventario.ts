@@ -31,6 +31,27 @@ export const inventario: InventarioDoSistema = definirInventario({
     "Sugestão do Livro do Jogador, página 146: metade do preço da Biblioteca. Gemas, joias, obras de arte e " +
     "bens comerciais valem o preço inteiro: mude o valor final.",
   descontoDaCompra: ({ valor }) => valor,
+  naTela: {
+    carga: {
+      total: "Peso total",
+      comDinheiro: "com as moedas",
+      semDinheiro: "sem o dinheiro, que não é controlado",
+      desconhecida: "Fora do total, sem peso conhecido",
+      deUm: "Peso de um, em kg",
+    },
+    moedas: "Moedas",
+    moedasApagadas: "As moedas registradas deste NPC serão apagadas.",
+    sintonizado: "Sintonizado",
+    base: "Equipamento que ele é",
+    acrescentar: {
+      rotulo: "Acrescentar um equipamento ou item mágico",
+      semNome: "Nenhum equipamento ou item mágico com esse nome.",
+      semItens: "Não há equipamentos nem itens mágicos na Biblioteca.",
+    },
+    aoTransferir:
+      "O que passa chega desequipado, sem sintonização e fora de venda. Ao sair um item inteiro, saem " +
+      "também as escolhas e os Valores fixados dele.",
+  },
   comBiblioteca: ({ biblioteca, nomeDoLink }) =>
     itensDoInventario(bibliotecaDasFichas(() => biblioteca, nomeDoLink)),
 });

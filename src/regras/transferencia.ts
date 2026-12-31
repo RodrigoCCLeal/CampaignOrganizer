@@ -86,7 +86,7 @@ export function transferir(
     if (!vaiDe(0, passa, ha ?? Number.MAX_SAFE_INTEGER)) return moedasInvalidas(dinheiro.nomeDe(moeda), ha);
     if (saldo) saldo[moeda]! -= passa;
     if (recebido) recebido[moeda]! += passa;
-    if (recebido && !Number.isSafeInteger(recebido[moeda])) return moedasDemais(dinheiro.nomeDe(moeda));
+    if (recebido && !Number.isSafeInteger(recebido[moeda])) return moedasDemais(dinheiro.demaisDe(moeda));
   }
   if (marcadas.length === 0 && !saldo && !recebido) return nadaMudaria;
   return {
@@ -158,5 +158,6 @@ const moedasInvalidas = (nome: string, ha: number | null) =>
           : `“${maiuscula(nome)}” deve ser um número inteiro de 0 a ${numero.format(ha)}.`,
       );
 
-const moedasDemais = (nome: string) =>
-  falha("dados-invalidos", `O destino não pode guardar tantas ${nome}.`);
+/** `tantas` como em `Dinheiro.demaisDe`. */
+const moedasDemais = (tantas: string) =>
+  falha("dados-invalidos", `O destino não pode guardar ${tantas}.`);

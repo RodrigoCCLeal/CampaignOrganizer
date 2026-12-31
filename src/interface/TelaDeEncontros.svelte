@@ -2,16 +2,18 @@
   import ListaDeItens from "./ListaDeItens.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
+  import { obterTelas } from "./telas-do-sistema";
 
   const { acoes, ler } = obterRegras();
+  const { detalhe } = obterTelas().encontro;
   const navegacao = obterNavegacao();
   const novo = navegacao.lembrar("novo", { nome: "" });
 
   const itens = $derived(
     ler((consultas) =>
       consultas.encontros().map(({ id, nome }) => {
-        const dificuldade = consultas.encontroDescrito(id)?.dificuldade;
-        return { id, nome, detalhe: dificuldade?.nivel ? `Dificuldade: ${dificuldade.rotulo}` : "" };
+        const descrito = consultas.encontroDescrito(id);
+        return { id, nome, detalhe: descrito ? detalhe(descrito) : "" };
       }),
     ),
   );

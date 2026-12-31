@@ -1,26 +1,17 @@
 <script lang="ts">
-  import type { LembreteDoCombate, Resultado } from "../regras";
-  import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
-  import { obterRegras } from "./regras";
-  import TestesContraAMorte from "./TestesContraAMorte.svelte";
+  import type { LembreteDoCombate } from "../regras";
+  import { obterTelas, type Fazer } from "./telas-do-sistema";
 
   /** O que o Mestre precisa resolver. Nada espera por isso: ele pode seguir com a luta. */
   interface Props {
     lembretes: readonly LembreteDoCombate[];
-    fazer: (acao: () => Resultado) => void;
+    fazer: Fazer;
   }
 
   let { lembretes, fazer }: Props = $props();
 
-  const { acoes } = obterRegras();
+  const { chave, Acoes } = obterTelas().combate.lembrete;
   const base = $props.id();
-
-  function chaveDe(lembrete: LembreteDoCombate): string {
-    const { participante, tipo, texto } = lembrete;
-    if (lembrete.tipo === "teste-de-concentracao") return [participante, tipo, lembrete.teste].join(" ");
-    // O texto do teste contra a morte muda a cada resultado, e o lembrete é o mesmo.
-    return [participante, tipo, lembrete.tipo === "teste-contra-a-morte" ? "" : texto].join(" ");
-  }
 </script>
 
 <!-- Sempre na tela, para o leitor de tela anunciar o que chega. -->
@@ -29,60 +20,11 @@
     <section>
       <h2 id={`${base}-titulo`}>{lembretes.length === 1 ? "1 lembrete" : `${lembretes.length} lembretes`}</h2>
       <ul aria-labelledby={`${base}-titulo`}>
-        {#each lembretes as lembrete (chaveDe(lembrete))}
-          {const { participante, nome } = $derived(lembrete)}
+        {#each lembretes as lembrete (chave(lembrete))}
           <li>
-            <p><strong>{nome}</strong> {lembrete.texto}</p>
+            <p><strong>{lembrete.nome}</strong> {lembrete.texto}</p>
             <div class="acoes">
-              {#if lembrete.tipo === "condicao"}
-                {const { condicao } = $derived(lembrete)}
-                <button
-                  type="button"
-                  aria-label={`Tirar de ${nome}. ${lembrete.texto}`}
-                  onclick={() => fazer(() => acoes.tirarCondicaoNoCombate(participante, condicao))}
-                >
-                  Tirar
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Manter sem prazo em ${nome}. ${lembrete.texto}`}
-                  onclick={() =>
-                    fazer(() =>
-                      acoes.marcarCondicaoNoCombate({ participantes: [participante], condicao, rodadas: null }),
-                    )}
-                >
-                  Manter sem prazo
-                </button>
-              {:else if lembrete.tipo === "teste-contra-a-morte"}
-                <TestesContraAMorte {participante} {nome} rolagem={lembrete.rolagem} {fazer} />
-              {:else if lembrete.tipo === "teste-de-concentracao"}
-                {const { teste, rolagem } = $derived(lembrete)}
-                <BotaoDeRolagem alvo={rolagem} rotulo={`Rolar a salvaguarda de Constituição de ${nome}`}>
-                  Rolar
-                </BotaoDeRolagem>
-                <button
-                  type="button"
-                  aria-label={`${nome} manteve a concentração`}
-                  onclick={() => fazer(() => acoes.manterConcentracao(participante, teste))}
-                >
-                  Manteve
-                </button>
-                <button
-                  type="button"
-                  aria-label={`${nome} perdeu a concentração`}
-                  onclick={() => fazer(() => acoes.encerrarConcentracao(participante))}
-                >
-                  Perdeu
-                </button>
-              {:else}
-                <button
-                  type="button"
-                  aria-label={`Encerrar a concentração de ${nome}`}
-                  onclick={() => fazer(() => acoes.encerrarConcentracao(participante))}
-                >
-                  Encerrar
-                </button>
-              {/if}
+              <Acoes {lembrete} {fazer} />
             </div>
           </li>
         {/each}

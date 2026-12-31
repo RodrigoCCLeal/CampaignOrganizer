@@ -109,10 +109,13 @@ const descricoes: {
   readonly [Tipo in AcaoDaConducao["tipo"]]: (
     acao: Extract<AcaoDaConducao, { tipo: Tipo }>,
     nomeDe: NomeDe,
+    sistema: CombateDoSistema,
   ) => string;
 } = {
-  iniciativa: ({ valores }, nomeDe) =>
-    `iniciativa de ${valores.length === 1 ? nomeDe(valores[0]!.participante) : `${valores.length} Participantes`}`,
+  iniciativa: ({ valores }, nomeDe, { ordem }) =>
+    ordem.descrever(
+      valores.length === 1 ? nomeDe(valores[0]!.participante) : `${valores.length} Participantes`,
+    ),
   mover: ({ participante }, nomeDe) => `lugar de ${nomeDe(participante)} na ordem`,
   entrar: ({ quem }, nomeDe) =>
     `entrada de ${quem.length === 1 ? nomeDe(quem[0]!.participante.id) : `${quem.length} Participantes`}`,
@@ -125,8 +128,12 @@ const descricoes: {
 function descreverAcao(acao: AcaoDoCombate, sistema: CombateDoSistema, nomeDe: NomeDe): string {
   if (!ehDaConducao(acao)) return sistema.descreverAcao(acao, nomeDe);
   // Cada tipo só recebe as suas ações, o que o TypeScript não acompanha em uma tabela.
-  const descrever = descricoes[acao.tipo] as (acao: AcaoDaConducao, nomeDe: NomeDe) => string;
-  return descrever(acao, nomeDe);
+  const descrever = descricoes[acao.tipo] as (
+    acao: AcaoDaConducao,
+    nomeDe: NomeDe,
+    sistema: CombateDoSistema,
+  ) => string;
+  return descrever(acao, nomeDe, sistema);
 }
 
 export function nomeNoCombate(

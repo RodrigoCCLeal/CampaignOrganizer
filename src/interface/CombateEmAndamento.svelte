@@ -1,14 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import type { CombateDescrito, ParticipanteDescrito, Resultado, ResultadoDeDesfazer } from "../regras";
+  import type { CombateDescrito, Resultado, ResultadoDeDesfazer } from "../regras";
   import { obterBarra } from "./barra.svelte";
   import BotaoDeRolagem from "./BotaoDeRolagem.svelte";
   import CampoDeIniciativa from "./CampoDeIniciativa.svelte";
-  import CondicoesDoParticipante from "./CondicoesDoParticipante.svelte";
-  import CondicoesNoCombate, { esquecerCondicoes } from "./CondicoesNoCombate.svelte";
-  import DanoNoCombate, { esquecerDano } from "./DanoNoCombate.svelte";
   import EncerrarCombate from "./EncerrarCombate.svelte";
-  import { escreverPv } from "./escrever-pv";
   import { recomecarTela } from "./foco";
   import Icone from "./Icone.svelte";
   import LembretesDoCombate from "./LembretesDoCombate.svelte";
@@ -16,21 +12,23 @@
   import { obterRegras } from "./regras";
   import Reforcos, { esquecerReforcos } from "./Reforcos.svelte";
   import { acompanharTurno, esquecerParticipantes, mostrarParticipante, mostrarTurno } from "./resumo-do-turno";
+  import { obterTelas } from "./telas-do-sistema";
 
   let { combate }: { combate: CombateDescrito } = $props();
 
-  const { acoes } = obterRegras();
+  const { acoes, ler } = obterRegras();
+  const { Numeros, Situacao, paineis } = obterTelas().combate;
   const barra = obterBarra();
   const base = $props.id();
 
   /** Uma recusa ou o que não voltou ao desfazer. */
   let erro = $state("");
   let encerramento: EncerrarCombate;
-  type Painel = "dano" | "condicoes" | "reforcos";
-  const botoes: Partial<Record<Painel, HTMLButtonElement>> = {};
+  /** "reforcos" ou a chave de um painel do Sistema. */
+  const botoes = $state<Record<string, HTMLButtonElement>>({});
   const navegacao = obterNavegacao();
   /** Um por vez, para a lista continuar por perto. */
-  const painel = navegacao.lembrar<{ aberto: Painel | null }>("painel-do-combate", { aberto: null });
+  const painel = navegacao.lembrar<{ aberto: string | null }>("painel-do-combate", { aberto: null });
   let lista: HTMLOListElement;
   /** Da barra dos turnos, que cresce com os lembretes e cobre o alto da área. */
   let altura = $state(0);
@@ -38,8 +36,9 @@
 
   const idDoAtual = $derived(combate.atual);
   const atual = $derived(combate.participantes.find(({ id }) => id === combate.atual));
+  const ordem = $derived(ler((consultas) => consultas.combateNaTela()).ordem);
   const semIniciativa = $derived(combate.participantes.filter(({ iniciativa }) => iniciativa === null));
-  const faltamAoMestre = $derived(semIniciativa.some(({ tipo }) => tipo !== "pc"));
+  const faltamAoMestre = $derived(semIniciativa.some(({ tipo }) => tipo !== "pc" || !ordem.pcsDizem));
 
   $effect(() => {
     // Só ao mudar o turno: o resto do Combate muda com o Mestre em outro ponto da lista.
@@ -77,9 +76,6 @@
     if (destino instanceof HTMLElement) destino.focus({ preventScroll: true });
   }
 
-  const temEtiquetas = ({ condicoes, concentracao, lendarias, morte }: ParticipanteDescrito) =>
-    condicoes.length > 0 || concentracao !== null || lendarias !== null || morte !== null;
-
   function desfazer(): void {
     if (combate.ultimaAcao !== null) void fazer(() => acoes.desfazerNoCombate());
   }
@@ -102,15 +98,14 @@
     if (botao) botao.focus({ preventScroll: true });
   }
 
-  function alternarPainel(qual: Painel): void {
+  function alternarPainel(qual: string): void {
     if (painel.aberto === qual) fecharPainel();
     else painel.aberto = qual;
   }
 
   async function aoEncerrar(): Promise<void> {
     painel.aberto = null;
-    esquecerDano(navegacao);
-    esquecerCondicoes(navegacao);
+    for (const { esquecer } of paineis) esquecer(navegacao);
     esquecerReforcos(navegacao);
     esquecerParticipantes(barra);
     await tick();
@@ -139,17 +134,17 @@
           <strong>Rodada {combate.rodada}</strong>
           <span>Turno de {atual.nome}</span>
         {:else}
-          <strong>Iniciativas</strong>
+          <strong>{ordem.antesDoPrimeiroTurno}</strong>
           <span>
             {semIniciativa.length === 0
-              ? "Todas definidas."
-              : `${semIniciativa.length === 1 ? "Falta 1" : `Faltam ${semIniciativa.length}`}. Quem ficar sem iniciativa age por último.`}
+              ? ordem.todosTem
+              : `${semIniciativa.length === 1 ? "Falta 1" : `Faltam ${semIniciativa.length}`}. ${ordem.quemFicarSem}`}
           </span>
         {/if}
       </p>
       {#if faltamAoMestre}
         <button type="button" onclick={() => fazer(() => acoes.rolarIniciativas())}>
-          Rolar as que faltam, menos PCs
+          {ordem.obterAsQueFaltam}
         </button>
       {/if}
       <button
@@ -162,22 +157,16 @@
         Desfazer
         {#if combate.ultimaAcao !== null}<small>{combate.ultimaAcao}</small>{/if}
       </button>
-      <button
-        type="button"
-        aria-expanded={painel.aberto === "condicoes"}
-        bind:this={botoes.condicoes}
-        onclick={() => alternarPainel("condicoes")}
-      >
-        Condições
-      </button>
-      <button
-        type="button"
-        aria-expanded={painel.aberto === "dano"}
-        bind:this={botoes.dano}
-        onclick={() => alternarPainel("dano")}
-      >
-        Dano ou cura
-      </button>
+      {#each paineis as { chave, rotulo } (chave)}
+        <button
+          type="button"
+          aria-expanded={painel.aberto === chave}
+          bind:this={botoes[chave]}
+          onclick={() => alternarPainel(chave)}
+        >
+          {rotulo}
+        </button>
+      {/each}
       {#if atual}
         <button
           type="button"
@@ -194,36 +183,29 @@
     <LembretesDoCombate lembretes={combate.lembretes} {fazer} />
   </div>
   {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
-  {#if painel.aberto === "dano"}<DanoNoCombate {combate} aoFechar={fecharPainel} />{/if}
-  {#if painel.aberto === "condicoes"}<CondicoesNoCombate {combate} aoFechar={fecharPainel} />{/if}
+  {#each paineis as { chave, Painel } (chave)}
+    {#if painel.aberto === chave}<Painel {combate} aoFechar={fecharPainel} />{/if}
+  {/each}
   {#if painel.aberto === "reforcos"}<Reforcos {combate} aoFechar={fecharPainel} />{/if}
 
   <ol aria-label="Ordem dos turnos" bind:this={lista}>
     {#each combate.participantes as participante, posicao (participante.id)}
-      {const { id, nome, detalhe, iniciativa, empatado, estado, reacaoUsada, aviso } = $derived(participante)}
+      {const { id, nome, detalhe, iniciativa, empatado, aviso } = $derived(participante)}
       <li aria-current={id === combate.atual ? "step" : undefined}>
         <button type="button" class="nome" onclick={() => mostrar(id)}>
           {nome}
           <small>{detalhe}</small>
         </button>
-        <span class="pv">{estado ? escreverPv(estado) : "PV —"}</span>
-        <button
-          type="button"
-          class={{ reacao: true, usada: reacaoUsada }}
-          aria-pressed={reacaoUsada}
-          aria-label={`Reação de ${nome} usada`}
-          title={reacaoUsada ? "Reação usada: volta no começo do turno" : "Marcar a reação como usada"}
-          onclick={() => fazer(() => acoes.marcarReacao(id, !reacaoUsada))}
-        >
-          Reação
-        </button>
+        <Numeros {participante} {fazer} />
         <div class="iniciativa">
           <CampoDeIniciativa {id} {nome} valor={iniciativa} />
-          <BotaoDeRolagem
-            alvo={{ de: id, chave: "iniciativa" }}
-            rotulo={`Rolar a iniciativa de ${nome}`}
-            aoRolar={({ total }) => mostrarErro(acoes.definirIniciativa(id, total))}
-          />
+          {#if ordem.rolar}
+            <BotaoDeRolagem
+              alvo={{ de: id, chave: "iniciativa" }}
+              rotulo={ordem.rolar(nome)}
+              aoRolar={({ total }) => mostrarErro(acoes.definirIniciativa(id, total))}
+            />
+          {/if}
         </div>
         <div class="ordem">
           <button
@@ -256,10 +238,8 @@
             <Icone nome="fechar" />
           </button>
         </div>
-        {#if temEtiquetas(participante)}
-          <CondicoesDoParticipante {participante} {fazer} />
-        {/if}
-        {#if empatado}<p>Empate na iniciativa: use as setas para decidir quem age antes.</p>{/if}
+        <Situacao {participante} {fazer} />
+        {#if empatado}<p>{ordem.empate}</p>{/if}
         {#if aviso}<p>{aviso}</p>{/if}
       </li>
     {/each}
@@ -269,13 +249,14 @@
     <section aria-labelledby={`${base}-sairam`}>
       <h2 id={`${base}-sairam`}>Saíram do Combate</h2>
       <ul>
-        {#each combate.sairam as { id, nome, detalhe, estado, aviso } (id)}
+        {#each combate.sairam as participante (participante.id)}
+          {const { id, nome, detalhe, aviso } = $derived(participante)}
           <li>
             <button type="button" class="nome" onclick={() => mostrar(id)}>
               {nome}
               <small>{detalhe}</small>
             </button>
-            {#if estado}<span class="pv">{escreverPv(estado)}</span>{/if}
+            <Numeros {participante} saiu {fazer} />
             <button
               type="button"
               aria-label={`Trazer ${nome} de volta`}
@@ -404,21 +385,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .pv {
-    min-width: 6rem;
-  }
-
-  .reacao {
-    padding: 0.125rem 0.5rem;
-    font-size: 0.9375rem;
-  }
-
-  .usada {
-    border-style: dashed;
-    color: var(--texto-discreto);
-    text-decoration: line-through;
   }
 
   .iniciativa,

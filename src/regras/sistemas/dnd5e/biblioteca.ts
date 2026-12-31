@@ -11,6 +11,7 @@ import { camposQueCitam, comoItemDoDnd5e, tipos } from "./itens";
 
 export const biblioteca: BibliotecaDoSistema = {
   tipos,
+  nomeDosAtributos: "Atributos",
   camposQueCitam,
   // As magias citam também classes que nenhum Pacote traz.
   nomesConhecidos: { classe: classesConjuradoras },

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { ModoDaRolagem } from "../regras";
   import DadosDigitados from "./DadosDigitados.svelte";
   import Icone from "./Icone.svelte";
   import { obterRegras } from "./regras";
@@ -10,11 +9,9 @@
   const rolador = obterRolador();
   const base = $props.id();
 
-  const modos: { modo: ModoDaRolagem; rotulo: string }[] = [
-    { modo: "normal", rotulo: "Normal" },
-    { modo: "vantagem", rotulo: "Vantagem" },
-    { modo: "desvantagem", rotulo: "Desvantagem" },
-  ];
+  const modos = $derived(ler((consultas) => consultas.modosDaRolagem()));
+  const opcoes = $derived([{ valor: "normal", rotulo: "Normal" } as const, ...(modos?.opcoes ?? [])]);
+  const acharModo = (modo: string) => modos?.opcoes.find(({ valor }) => valor === modo);
   const origens = [
     { digitar: false, rotulo: "Rolar no app" },
     { digitar: true, rotulo: "Digitar os dados" },
@@ -88,20 +85,22 @@
         </label>
       {/each}
     </fieldset>
-    <fieldset>
-      <legend>Próximas rolagens de d20</legend>
-      {#each modos as { modo, rotulo } (modo)}
-        <label>
-          <input
-            type="radio"
-            name={`${base}-modo`}
-            checked={rolador.modo === modo}
-            onchange={() => rolador.escolherModo(modo)}
-          />
-          {rotulo}
-        </label>
-      {/each}
-    </fieldset>
+    {#if modos}
+      <fieldset>
+        <legend>{modos.legenda}</legend>
+        {#each opcoes as { valor, rotulo } (valor)}
+          <label>
+            <input
+              type="radio"
+              name={`${base}-modo`}
+              checked={rolador.modo === valor}
+              onchange={() => rolador.escolherModo(valor)}
+            />
+            {rotulo}
+          </label>
+        {/each}
+      </fieldset>
+    {/if}
   </div>
 
   {#if preparo?.ok}
@@ -118,9 +117,8 @@
       {/if}
     </div>
     {#each avisos as aviso (aviso)}<p class="discreto">{aviso}</p>{/each}
-    {#if rolador.modo !== "normal" && !aceitaVantagem}
-      <p class="discreto">Sem {rolador.modo}: ela vale só para um d20.</p>
-    {/if}
+    {const modo = $derived(acharModo(rolador.modo))}
+    {#if modo && !aceitaVantagem}<p class="discreto">{modo.semEfeito}</p>{/if}
     {#if rolador.digitar}
       <!-- O que foi digitado para outra rolagem não serve a esta. -->
       {#key rolador.alvo}
@@ -134,10 +132,11 @@
     {#key resultado}
       {#if resultado?.ok}
         {const { rolagem } = $derived(resultado)}
+        {const modo = $derived(acharModo(rolagem.modo))}
         <div class="resultado">
           <strong class="total">{rolagem.total}</strong>
           <p>
-            {#if rolagem.modo !== "normal"}<span>Com {rolagem.modo}</span>{/if}
+            {#if modo}<span>{modo.noResultado}</span>{/if}
             {#each rolagem.dados as { dado, valores }, indice (indice)}
               <span>
                 {dado}{rolagem.origem === "digitada" ? " (digitado)" : ""}:

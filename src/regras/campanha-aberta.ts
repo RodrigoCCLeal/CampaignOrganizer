@@ -73,6 +73,7 @@ export class CampanhaAberta {
   readonly #inventarioDoGrupo: InventarioDoGrupo;
   readonly #copias: Copias;
   readonly #aoMudar: () => void;
+  readonly #deUmaVez: (mudar: () => void) => void;
   #atual: Campanha | null = null;
   #abertura = 0;
   #avisoDaAbertura: AvisoDaAbertura | null = null;
@@ -90,6 +91,8 @@ export class CampanhaAberta {
       readonly inventarioDoGrupo: InventarioDoGrupo;
     },
     aoMudar: () => void,
+    /** Faz várias mudanças e só avisa depois da última. */
+    deUmaVez: (mudar: () => void) => void,
   ) {
     this.#portas = portas;
     this.#gravador = gravador;
@@ -101,6 +104,7 @@ export class CampanhaAberta {
     this.#combates = itens.combates;
     this.#inventarioDoGrupo = itens.inventarioDoGrupo;
     this.#aoMudar = aoMudar;
+    this.#deUmaVez = deUmaVez;
   }
 
   get atual(): Campanha | null {
@@ -354,16 +358,18 @@ export class CampanhaAberta {
   #trocar(conteudo: ConteudoDaCampanha | null): void {
     const { campanha, itens, combate, inventarioDoGrupo } = conteudo ?? { campanha: null, ...nadaNela };
     const pasta = campanha && pastaDeCampanha(campanha.pasta);
-    this.#atual = campanha;
-    this.#abertura += 1;
-    this.#avisoDaAbertura = null;
-    this.#notas.trocarCampanha(pasta, itens.notas);
-    this.#personagens.trocarCampanha(pasta, itens.personagens);
-    this.#mapas.trocarCampanha(pasta, itens.mapas);
-    this.#encontros.trocarCampanha(pasta, itens.encontros);
-    this.#combates.trocarCampanha(pasta, combate);
-    this.#inventarioDoGrupo.trocarCampanha(pasta, inventarioDoGrupo);
-    this.#aoMudar();
+    // No meio, o Sistema já seria o da nova, e uma parte dos itens, da anterior.
+    this.#deUmaVez(() => {
+      this.#atual = campanha;
+      this.#abertura += 1;
+      this.#avisoDaAbertura = null;
+      this.#notas.trocarCampanha(pasta, itens.notas);
+      this.#personagens.trocarCampanha(pasta, itens.personagens);
+      this.#mapas.trocarCampanha(pasta, itens.mapas);
+      this.#encontros.trocarCampanha(pasta, itens.encontros);
+      this.#combates.trocarCampanha(pasta, combate);
+      this.#inventarioDoGrupo.trocarCampanha(pasta, inventarioDoGrupo);
+    });
   }
 
   /** Um arquivo ilegível também conta: pode estar danificado, e é preciso preservá-lo. */

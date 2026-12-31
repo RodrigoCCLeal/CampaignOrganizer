@@ -1,15 +1,19 @@
 <script lang="ts">
-  import type { PcDoEncontro } from "../regras";
+  import type { EncontroDescrito } from "../regras";
   import { obterRegras } from "./regras";
+  import { obterTelas } from "./telas-do-sistema";
 
-  let { id, pcs }: { id: string; pcs: readonly PcDoEncontro[] } = $props();
+  let { id, pcs }: { id: string; pcs: EncontroDescrito["pcs"] } = $props();
 
   const { acoes } = obterRegras();
+  const { detalheDoPc, semPcs } = obterTelas().encontro;
 </script>
 
 <fieldset>
   <legend>PCs que participam</legend>
-  {#each pcs as { id: pc, nome, nivel, participa } (pc)}
+  {#each pcs as descrito (descrito.id)}
+    {const { id: pc, nome, participa } = $derived(descrito)}
+    {const detalhe = $derived(detalheDoPc(descrito))}
     <label>
       <input
         type="checkbox"
@@ -19,11 +23,11 @@
       />
       <span>
         {nome}
-        <small>{nivel === null ? "sem nível na Ficha" : `${nivel}º nível`}</small>
+        {#if detalhe}<small>{detalhe}</small>{/if}
       </span>
     </label>
   {:else}
-    <p>Esta Campanha ainda não tem PCs. Crie-os em Personagens, com o nível na Ficha.</p>
+    <p>{semPcs}</p>
   {/each}
 </fieldset>
 

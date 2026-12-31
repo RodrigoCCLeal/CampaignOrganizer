@@ -1,5 +1,10 @@
 import type { InventarioDoSistema, ItensDoInventario } from "./definicao-de-sistema";
-import { basesDoInventario, type BasesDoInventario } from "./descricao-do-inventario";
+import {
+  basesDoInventario,
+  descreverInventario,
+  type BasesDoInventario,
+  type InventarioDescrito,
+} from "./descricao-do-inventario";
 import {
   prepararCompra,
   type Compra,
@@ -138,6 +143,12 @@ export class Inventarios {
     this.#itens = itens;
     this.#personagens = personagens;
     this.#grupo = grupo;
+  }
+
+  /** `null` se não há quem o tenha. */
+  descrever(id: string): InventarioDescrito | null {
+    const achado = this.#guardaDe(id).localizarInventario(id);
+    return achado.ok ? descreverInventario(achado.inventario, this.#doSistema(), this.#itens()) : null;
   }
 
   /** O que cada linha pode ser. */
@@ -309,7 +320,7 @@ export class Inventarios {
       const tinha = pc.inventario.moedas ?? dinheiro.nenhum;
       const ficam = dinheiro.cadaMoeda((moeda) => tinha[moeda]! + cada[moeda]!);
       const demais = dinheiro.moedas.find((moeda) => !Number.isSafeInteger(ficam[moeda]));
-      if (demais) return moedasDemais(dinheiro.nomeDe(demais));
+      if (demais) return moedasDemais(dinheiro.demaisDe(demais));
       mudados.push(comoEra(pc, { id, inventario: { ...pc.inventario, moedas: ficam } }));
     }
     if (Object.values(cada).every((quantas) => quantas === 0)) return poucoDinheiro;
@@ -456,8 +467,9 @@ const poucoDinheiro = falha(
   "dados-invalidos",
   "O dinheiro do grupo não dá ao menos uma moeda para cada um: troque as moedas ou marque menos PCs.",
 );
-const moedasDemais = (nome: string) =>
-  falha("dados-invalidos", `Um dos PCs não pode guardar tantas ${nome}.`);
+/** `tantas` como em `Dinheiro.demaisDe`. */
+const moedasDemais = (tantas: string) =>
+  falha("dados-invalidos", `Um dos PCs não pode guardar ${tantas}.`);
 const sempreControlado = falha("dados-invalidos", "Só um NPC pode ter dinheiro não controlado.");
 const npcNaoVende = falha("dados-invalidos", "Quem vende deve ser um PC ou o grupo.");
 const soNpcCompra = falha("dados-invalidos", "Quem compra deve ser um NPC.");

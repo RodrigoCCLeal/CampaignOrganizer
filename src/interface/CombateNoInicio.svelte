@@ -1,11 +1,14 @@
 <script lang="ts">
   import type { CombateDescrito } from "../regras";
   import { obterNavegacao } from "./navegacao.svelte";
+  import { obterRegras } from "./regras";
 
   /** O Combate em andamento na tela Início, com a volta a ele. */
   let { combate }: { combate: CombateDescrito } = $props();
 
+  const { ler } = obterRegras();
   const navegacao = obterNavegacao();
+  const ordem = $derived(ler((consultas) => consultas.combateNaTela()).ordem);
   const atual = $derived(combate.participantes.find(({ id }) => id === combate.atual));
 </script>
 
@@ -18,7 +21,7 @@
       {#if atual}
         <strong>Rodada {combate.rodada}</strong> · Turno de {atual.nome}
       {:else}
-        <strong>Iniciativas</strong> · O primeiro turno ainda não começou.
+        <strong>{ordem.antesDoPrimeiroTurno}</strong> · O primeiro turno ainda não começou.
       {/if}
     </p>
   </div>

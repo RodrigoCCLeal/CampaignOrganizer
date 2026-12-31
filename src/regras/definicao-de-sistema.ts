@@ -104,6 +104,8 @@ export interface FichaCompletaDoSistema<Ficha = object, DaLinha = object> extend
   readonly semLinha: (ficha: Ficha, linha: string) => Ficha;
   /** Com o que ela guardava de uma linha que volta. */
   readonly comLinha: (ficha: Ficha, guardado: DaLinha) => Ficha;
+  /** O que há nela, para quem escolhe entre ela e a simples, como "Com raça, classe e nível.". */
+  readonly emPoucasPalavras: string;
   /** O que mostrar dela na barra lateral, também se nada foi preenchido. */
   readonly resumir: (
     personagem: Pick<Personagem, "tipo" | "fichaCompleta" | "inventario" | "xp">,
@@ -177,8 +179,43 @@ export interface InventarioDoSistema extends InventarioNoArquivo {
    * inteiro. Uma venda a Lojista desconta sempre tudo.
    */
   readonly descontoDaCompra: (compra: CompraADescontar) => number;
+  readonly naTela: InventarioNaTela;
   /** O que depende da Biblioteca. */
   readonly comBiblioteca: (fontes: FontesDoInventario) => ItensDoInventario;
+}
+
+/** O que a tela do Inventário diz e muda de um Sistema para outro. */
+export interface InventarioNaTela {
+  /** `null` se o Sistema não mede a carga. */
+  readonly carga: CargaNaTela | null;
+  /** O título das moedas, como "Moedas". */
+  readonly moedas: string;
+  /** O que se perde ao deixar de controlar o dinheiro de um NPC. */
+  readonly moedasApagadas: string;
+  /** A marca de `LinhaDoInventario.sintonizado`; `null` se nenhum item pede algo além de ser equipado. */
+  readonly sintonizado: string | null;
+  /** Sobre a escolha da `base` de uma linha; `null` se nenhuma tem o que escolher. */
+  readonly base: string | null;
+  /** O campo que acrescenta um item da Biblioteca. */
+  readonly acrescentar: {
+    readonly rotulo: string;
+    readonly semNome: string;
+    readonly semItens: string;
+  };
+  /** O que se perde em uma Transferência. */
+  readonly aoTransferir: string;
+}
+
+export interface CargaNaTela {
+  /** Antes do total, como "Peso total". */
+  readonly total: string;
+  /** Depois dele, conforme o dinheiro seja controlado ou não. */
+  readonly comDinheiro: string;
+  readonly semDinheiro: string;
+  /** Antes dos itens de que não se sabe a carga. */
+  readonly desconhecida: string;
+  /** O campo em que o Mestre anota a de uma unidade, como "Peso de um, em kg". */
+  readonly deUm: string;
 }
 
 export interface CompraADescontar {
@@ -213,6 +250,8 @@ export interface ItensDoInventario {
  * jeito. Quais rolagens existem, dizem as Fichas e os itens da Biblioteca.
  */
 export interface RolagensDoSistema {
+  /** Como a tela oferece os modos além de "normal"; `null` se não há outro. */
+  readonly modos: ModosDaRolagem | null;
   /** Se a fórmula pode ser rolada também nos outros modos, além de "normal". */
   readonly aceitaModos: (formula: Formula) => boolean;
   /** O que dizer de um modo em uma fórmula que não o aceita. */
@@ -221,6 +260,19 @@ export interface RolagensDoSistema {
   readonly lerGrupo: (grupo: GrupoDeDados, modo: ModoDaRolagem) => LeituraDoGrupo | null;
   /** O que fazer da soma dos dados com o bônus. */
   readonly totalizar: (soma: number, rolagem: RolagemPronta) => Pick<Rolagem, "total" | "aviso">;
+}
+
+export interface ModosDaRolagem {
+  /** Sobre as opções, como "Próximas rolagens de d20". */
+  readonly legenda: string;
+  readonly opcoes: readonly ModoParaEscolher[];
+}
+
+export interface ModoParaEscolher extends Opcao<Exclude<ModoDaRolagem, "normal">> {
+  /** Junto do resultado, como "Com vantagem". */
+  readonly noResultado: string;
+  /** Junto de uma rolagem que não o aceita. */
+  readonly semEfeito: string;
 }
 
 export interface LeituraDoGrupo {
@@ -267,6 +319,8 @@ export interface CombateDoSistema<
   /** Pelo `tipo`, que vai no arquivo. Nenhum pode ser um dos da condução. */
   readonly acoes: { readonly [Tipo in Acao["tipo"]]: TipoDeAcao<Extract<Acao, { tipo: Tipo }>, Luta> };
   readonly ordem: OrdemDosTurnos;
+  /** O que dizer ao excluir um Personagem que está ou esteve no Combate em andamento. */
+  readonly aoExcluir: ExclusaoNoCombate;
   /** O que guardar de um Inimigo ao entrar: uma mudança na Biblioteca não muda a luta. */
   readonly dadosDoExemplar: (inimigo: ItemGuardado) => DoExemplar;
   readonly aoEntrar: (participante: Participante<DoExemplar>) => Luta;
@@ -295,10 +349,40 @@ export interface OrdemDosTurnos {
   readonly regra: Regra;
   /** O que dizer de um que não serve. */
   readonly invalida: Falha;
+  readonly naTela: OrdemNaTela;
+  /** O que o "Desfazer" tira, como "iniciativa de Aria". `quem` também pode ser "3 Participantes". */
+  readonly descrever: (quem: string) => string;
   /** Se quem chega à ordem fica antes de um que já está nela. Em um empate, o Mestre ainda pode trocar. */
   readonly vemAntes: (quem: NaOrdem, outro: NaOrdem) => boolean;
   /** O de quem ainda não tem, sem o Mestre digitar; `null` se só ele pode dizer. */
   readonly obter: (quem: QuemPedeAVez, acaso: Acaso) => number | Falha | null;
+}
+
+/** O que a tela do Combate diz da ordem e muda de um Sistema para outro. */
+export interface OrdemNaTela {
+  /** O nome do número, como "Iniciativa". */
+  readonly nome: string;
+  /** O de um Participante, como "Iniciativa de Aria". */
+  readonly de: (nome: string) => string;
+  /** O botão que o rola, como "Rolar a iniciativa de Aria"; `null` se ele não é rolado. */
+  readonly rolar: ((nome: string) => string) | null;
+  /** Antes do primeiro turno, com quantos ainda faltam. */
+  readonly antesDoPrimeiroTurno: string;
+  readonly todosTem: string;
+  readonly quemFicarSem: string;
+  /** O botão que o dá a quem falta, por `OrdemDosTurnos.obter`. */
+  readonly obterAsQueFaltam: string;
+  /** Se o dos PCs vem dos jogadores: o botão não aparece quando só faltam os deles. */
+  readonly pcsDizem: boolean;
+  readonly empate: string;
+  /** O que saber ao preencher o de quem chega com a luta em andamento. */
+  readonly nosReforcos: string;
+}
+
+export interface ExclusaoNoCombate {
+  readonly naLuta: string;
+  /** De quem já saiu; `null` se não há o que dizer. */
+  readonly depoisDeSair: string | null;
 }
 
 export type NaOrdem = Pick<ParticipanteNaLuta, "iniciativa">;
@@ -313,6 +397,8 @@ export interface QuemPedeAVez {
 export interface BibliotecaDoSistema {
   /** Pelo nome que vai nos arquivos, na ordem em que aparecem no filtro. */
   readonly tipos: TiposDeItem;
+  /** Como o Sistema chama os que `ConteudoDoItem.atributos` mostra. */
+  readonly nomeDosAtributos: string;
   /** Os campos em que os dados de um item citam outros, só pela chave, e o tipo do citado. */
   readonly camposQueCitam: Readonly<Record<string, TipoDaBiblioteca>>;
   /** Os nomes, pela chave, do que os itens podem citar mesmo que nenhum Pacote o traga. */

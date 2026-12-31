@@ -14,15 +14,19 @@
   const { ler } = obterRegras();
   const grupo = $props.id();
 
-  const origens: readonly { valor: FichaEscolhida["origem"]; rotulo: string; ajuda: string }[] = [
-    { valor: "completa", rotulo: "Completa", ajuda: "Com raça, classe e nível." },
+  const origens = $derived<readonly { valor: FichaEscolhida["origem"]; rotulo: string; ajuda: string }[]>([
+    {
+      valor: "completa",
+      rotulo: "Completa",
+      ajuda: ler((consultas) => consultas.fichaCompletaEmPoucasPalavras()),
+    },
     { valor: "do-zero", rotulo: "Simples, do zero", ajuda: "Começa como uma pessoa comum." },
     {
       valor: "de-inimigo",
       rotulo: "Simples, a partir de um Inimigo",
       ajuda: "Uma cópia: mudar o NPC não muda o Inimigo, nem o contrário.",
     },
-  ];
+  ]);
 
   /** A Biblioteca pode ter milhares: o que não couber aqui, o Mestre acha pelo nome. */
   const MAXIMO = 100;

@@ -16,6 +16,23 @@ export function testeCom(bonus: number): Formula {
 }
 
 export const rolagens: RolagensDoSistema = {
+  modos: {
+    legenda: "Próximas rolagens de d20",
+    opcoes: [
+      {
+        valor: "vantagem",
+        rotulo: "Vantagem",
+        noResultado: "Com vantagem",
+        semEfeito: "Sem vantagem: ela vale só para um d20.",
+      },
+      {
+        valor: "desvantagem",
+        rotulo: "Desvantagem",
+        noResultado: "Com desvantagem",
+        semEfeito: "Sem desvantagem: ela vale só para um d20.",
+      },
+    ],
+  },
   aceitaModos({ grupos }) {
     const comD20 = grupos.filter(({ faces }) => faces === 20);
     return comD20.length === 1 && ehD20(comD20[0]!);

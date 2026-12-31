@@ -1,17 +1,18 @@
 <script lang="ts">
   import CampoDeNome from "./CampoDeNome.svelte";
   import CitadoEm from "./CitadoEm.svelte";
-  import DificuldadeDoEncontro from "./DificuldadeDoEncontro.svelte";
   import EditorDeTexto from "./EditorDeTexto.svelte";
   import ExcluirItem from "./ExcluirItem.svelte";
   import IniciarCombate from "./IniciarCombate.svelte";
   import PcsDoEncontro from "./PcsDoEncontro.svelte";
   import QuemEstaNoEncontro from "./QuemEstaNoEncontro.svelte";
   import { obterRegras } from "./regras";
+  import { obterTelas } from "./telas-do-sistema";
 
   let { id }: { id: string } = $props();
 
   const { acoes, ler } = obterRegras();
+  const { Avaliacao } = obterTelas().encontro;
   const encontro = $derived(ler((consultas) => consultas.encontro(id)));
   const descrito = $derived(ler((consultas) => consultas.encontroDescrito(id)));
 </script>
@@ -28,7 +29,7 @@
       valor={encontro.nome}
       aoMudar={(nome) => acoes.alterarEncontro(id, { nome })}
     />
-    <DificuldadeDoEncontro dificuldade={descrito.dificuldade} foraDaConta={descrito.foraDaConta} />
+    {#if Avaliacao}<Avaliacao encontro={descrito} />{/if}
     <QuemEstaNoEncontro {id} inimigos={descrito.inimigos} npcs={descrito.npcs} />
     <PcsDoEncontro {id} pcs={descrito.pcs} />
     <EditorDeTexto

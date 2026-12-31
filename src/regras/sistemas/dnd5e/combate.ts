@@ -31,6 +31,21 @@ const ordem: OrdemDosTurnos = {
     "dados-invalidos",
     `A iniciativa deve ser um número inteiro de −${-MINIMO_DA_INICIATIVA} a ${MAXIMO_DA_INICIATIVA}.`,
   ),
+  naTela: {
+    nome: "Iniciativa",
+    de: (nome) => `Iniciativa de ${nome}`,
+    rolar: (nome) => `Rolar a iniciativa de ${nome}`,
+    antesDoPrimeiroTurno: "Iniciativas",
+    todosTem: "Todas definidas.",
+    quemFicarSem: "Quem ficar sem iniciativa age por último.",
+    obterAsQueFaltam: "Rolar as que faltam, menos PCs",
+    pcsDizem: true,
+    empate: "Empate na iniciativa: use as setas para decidir quem age antes.",
+    nosReforcos:
+      "A iniciativa vale para todos os exemplares do Inimigo. Em branco, entram no fim da ordem, até você " +
+      "defini-la na lista.",
+  },
+  descrever: (quem) => `iniciativa de ${quem}`,
   vemAntes: (quem, outro) => (quem.iniciativa ?? -Infinity) > (outro.iniciativa ?? -Infinity),
   // Os dos PCs são dos jogadores.
   obter({ tipo, rolagem }, acaso) {
@@ -47,6 +62,10 @@ export const combate = definirCombate<Luta, DadosDoExemplar, AcaoDoDnd5e, Partic
   regraDaTroca,
   acoes: acoesNaLuta,
   ordem,
+  aoExcluir: {
+    naLuta: "Está no Combate em andamento: continua na ordem dos turnos, mas sem os PV à vista.",
+    depoisDeSair: "Saiu do Combate em andamento: excluído, fica fora da divisão do XP.",
+  },
   dadosDoExemplar(inimigo) {
     const item = comoItemDoDnd5e(inimigo);
     if (item.tipo !== "inimigo") throw new Error("Só um Inimigo tem exemplares.");

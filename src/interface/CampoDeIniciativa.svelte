@@ -15,7 +15,8 @@
 
   let { id, nome, valor }: Props = $props();
 
-  const { acoes } = obterRegras();
+  const { acoes, ler } = obterRegras();
+  const ordem = $derived(ler((consultas) => consultas.combateNaTela()).ordem);
 
   /** `undefined` quando não há nada digitado para salvar. */
   let digitado = $state<number | null>();
@@ -50,10 +51,10 @@
 </script>
 
 <label class="campo">
-  <span>Iniciativa</span>
+  <span>{ordem.nome}</span>
   <input
     type="number"
-    aria-label={`Iniciativa de ${nome}`}
+    aria-label={ordem.de(nome)}
     bind:this={campo}
     bind:value={() => (digitado === undefined ? valor : digitado), (novo) => (digitado = novo ?? null)}
     onkeydown={aoTeclar}

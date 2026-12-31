@@ -18,6 +18,7 @@ export const dinheiro = new Dinheiro({
   moedas,
   // Electro e platina são raras.
   usuais: ["po", "pp", "pc"],
+  demais: (nome) => `tantas ${nome}`,
   escrever(quantas) {
     const partes = chavesDe(moedas)
       .toReversed()

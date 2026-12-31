@@ -44,6 +44,7 @@ export const fichaCompleta = definirFichaCompleta<FichaGuardada, GuardadoDaLinha
   guardadoDaLinha,
   semLinha,
   comLinha,
+  emPoucasPalavras: "Com raça, classe e nível.",
   resumir(personagem, { biblioteca, nomeDoLink, evolucao }, paraRolar) {
     const ficha = fichaDe(personagem);
     const bibliotecaDaFicha = bibliotecaDasFichas(() => biblioteca, nomeDoLink);

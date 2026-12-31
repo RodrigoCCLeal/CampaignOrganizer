@@ -43,7 +43,14 @@ import {
   type ResultadoDeDesfazer,
 } from "./combates";
 import type { CombateDescrito, ResumoDoParticipante } from "./descricao-do-combate";
-import type { FontesDosParticipantes, Sistema } from "./definicao-de-sistema";
+import type {
+  ExclusaoNoCombate,
+  FontesDosParticipantes,
+  InventarioNaTela,
+  ModosDaRolagem,
+  OrdemNaTela,
+  Sistema,
+} from "./definicao-de-sistema";
 import type { BasesDoInventario, InventarioDescrito } from "./descricao-do-inventario";
 import type { MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 import type { Compra, PreviaDaCompra } from "./compra";
@@ -160,15 +167,7 @@ export type { CondicaoNoCombate, LendariasNoCombate, MorteDescrita } from "./sis
 export type { ResultadoDoTeste } from "./sistemas/dnd5e/testes-contra-a-morte";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
-export type {
-  AdversarioDescrito,
-  DificuldadeDoEncontro,
-  EncontroDescrito,
-  ForaDaConta,
-  InimigoDescrito,
-  NpcDescrito,
-  PcDoEncontro,
-} from "./sistemas/dnd5e/descricao-do-encontro";
+export type { AdversarioDescrito, EncontroDescrito } from "./sistemas/dnd5e/descricao-do-encontro";
 export {
   Enquadramento,
   vistaAjustada,
@@ -613,6 +612,12 @@ export interface Acoes extends AcoesDoDnd5e {
   salvarPendencias(): Promise<Resultado>;
 }
 
+/** O que as telas do Combate dizem e muda de um Sistema para outro. */
+export interface CombateNaTela {
+  readonly ordem: OrdemNaTela;
+  readonly aoExcluir: ExclusaoNoCombate;
+}
+
 /** O que a tela mostra, com o que é de um só Sistema na interface dele. Os valores devolvidos são imutáveis. */
 export interface Consultas extends ConsultasDoDnd5e {
   aplicativo(): Aplicativo;
@@ -639,11 +644,17 @@ export interface Consultas extends ConsultasDoDnd5e {
   /** Os da Campanha aberta, em ordem alfabética. */
   personagens(filtro?: FiltroDePersonagens): readonly Personagem[];
   personagem(id: string): Personagem | null;
-  /**
-   * O da Campanha aberta; vazio se nenhuma está. Nada nele está equipado nem sintonizado. O de um
-   * Personagem vem na `ficha` dele.
-   */
+  /** O que há na Ficha completa, para quem escolhe entre ela e a simples. */
+  fichaCompletaEmPoucasPalavras(): string;
+  /** O da Campanha aberta; vazio se nenhuma está. Nada nele está equipado nem sintonizado. */
   inventarioDoGrupo(): InventarioDescrito;
+  /**
+   * O de um Personagem ou o do grupo; `null` se o Personagem não existir. O que muda com a Ficha, como os
+   * avisos do que está equipado, só a Ficha do Sistema diz.
+   */
+  inventario(id: string): InventarioDescrito | null;
+  /** O que a tela de qualquer Inventário diz com as palavras do Sistema. */
+  inventarioNaTela(): InventarioNaTela;
   /** Do Inventário dele, com as duas Fichas, ou do grupo; vazias se o Personagem não existir. */
   basesDoInventario(id: string): BasesDoInventario;
   /** Do que ele tem À venda; vazios se o Personagem não existir ou for o grupo, que não vende. */
@@ -684,6 +695,8 @@ export interface Consultas extends ConsultasDoDnd5e {
   ): readonly ItemDaBiblioteca[];
   /** O que mostrar de um item que um desses campos já tem. */
   itemCitado(tipo: TipoDaBiblioteca, chave: string): NomeCitado;
+  /** Os modos de rolar, além de "normal", para o Mestre escolher; `null` se o Sistema não tem outro. */
+  modosDaRolagem(): ModosDaRolagem | null;
   /** O que `acoes.rolar` vai rolar e o que pedir ao Mestre se ele digitar os dados. */
   rolagemPreparada(alvo: AlvoDaRolagem, modo?: ModoDaRolagem): ResultadoDoPreparo;
   /** Os da Campanha aberta, em ordem alfabética. */
@@ -701,6 +714,8 @@ export interface Consultas extends ConsultasDoDnd5e {
   encontroDescrito(id: string): EncontroNoSistema | null;
   /** Como `sugestoesDeLink`, só com os Inimigos e NPCs que ainda não estão no Encontro. */
   sugestoesParaEncontro(id: string, busca: string): readonly ItemParaLigar[];
+  /** O que as telas do Combate dizem com as palavras do Sistema. */
+  combateNaTela(): CombateNaTela;
   /** O que está em andamento na Campanha aberta, pronto para a tela; `null` se nenhum. */
   combate(): CombateDescrito | null;
   /**
@@ -772,6 +787,8 @@ export interface Consultas extends ConsultasDoDnd5e {
    */
   biblioteca(filtro?: FiltroDaBiblioteca): readonly ItemDaBiblioteca[];
   itemDaBiblioteca(id: string): DetalhesDoItem | null;
+  /** Como o Sistema chama os `atributos` de `itemDaBiblioteca`. */
+  nomeDosAtributos(): string;
   /** Todos, também os que ainda não têm nenhum item. */
   tiposDaBiblioteca(): readonly Opcao<TipoDaBiblioteca>[];
   /**
@@ -809,8 +826,19 @@ export interface ModuloDeRegras {
 
 export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const observadores = new Set<() => void>();
+  let segurados = false;
   const avisar = () => {
+    if (segurados) return;
     for (const observador of observadores) observador();
+  };
+  const deUmaVez = (mudar: () => void) => {
+    segurados = true;
+    try {
+      mudar();
+    } finally {
+      segurados = false;
+    }
+    avisar();
   };
   const gravador = new Gravador(portas.armazenamento, avisar);
   const bibliotecas = new Bibliotecas(
@@ -906,7 +934,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   );
   const copias = new Copias(portas);
   const itens = { notas, personagens, mapas, encontros, combates, inventarioDoGrupo };
-  const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar);
+  const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar, deUmaVez);
   const pastaAberta = () => campanha.atual && pastaDeCampanha(campanha.atual.pasta);
   const inventarios = new Inventarios(
     portas,
@@ -1111,7 +1139,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagem: (id) => personagens.achar(id),
       ficha: (id) => fichasEmUso.ficha(id),
       opcoesDaFichaCompleta: (id) => fichasCompletas.opcoesDaFichaCompleta(id),
+      fichaCompletaEmPoucasPalavras: () => doSistema().fichaCompleta.emPoucasPalavras,
       inventarioDoGrupo: () => inventarioDoGrupo.descrever(),
+      inventario: (id) => inventarios.descrever(id),
+      inventarioNaTela: () => inventarioDoSistema().naTela,
       basesDoInventario: (id) => inventarios.bases(id),
       precosDeVenda: (id) => inventarios.precosDeVenda(id),
       precosNaBiblioteca: (id) => inventarios.precosNaBiblioteca(id),
@@ -1135,6 +1166,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       subidaDeNivel: (id, escolhas) => fichasCompletas.subidaDeNivel(id, escolhas),
       xp: (id) => fichasCompletas.xp(id),
       divisaoDeXp: (total, pcs) => fichasCompletas.divisaoDeXp(total, pcs),
+      modosDaRolagem: () => doSistema().rolagens.modos,
       rolagemPreparada: (alvo, modo) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? { ok: true, preparada: preparar(achada.pronta, doSistema().rolagens, modo) } : achada;
@@ -1157,6 +1189,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
         const encontro = encontros.achar(id);
         if (!encontro) return [];
         return links.sugestoes(busca, { exceto: quemEstaEm(encontro), serve: encontros.aceita });
+      },
+      combateNaTela: () => {
+        const { ordem, aoExcluir } = doSistema().combate;
+        return { ordem: ordem.naTela, aoExcluir };
       },
       combate: () => combates.descrever(),
       sugestaoNoCombate: (pedido) => combateDoDnd5e.sugestaoNoCombate(pedido),
@@ -1199,6 +1235,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       extensoesDeMapa: () => extensoesDeMapa,
       biblioteca: (filtro) => bibliotecas.atual.listar(filtro),
       itemDaBiblioteca: (id) => bibliotecas.atual.achar(id),
+      nomeDosAtributos: () => doSistema().biblioteca.nomeDosAtributos,
       tiposDaBiblioteca: () => bibliotecas.atual.tipos(),
       formularioDaBiblioteca: (tipo, rascunho) => bibliotecas.atual.formulario(tipo, rascunho),
       rascunhoDaBiblioteca: (tipo) => bibliotecas.atual.rascunhoNovo(tipo),

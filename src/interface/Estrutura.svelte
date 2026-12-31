@@ -11,6 +11,7 @@
   import { fornecerNavegacao, Navegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import { fornecerRolador, ID_DA_BANDEJA, Rolador } from "./rolador.svelte";
+  import { telasDe } from "./sistemas";
   import TelaDaBiblioteca from "./TelaDaBiblioteca.svelte";
   import TelaDaCampanha from "./TelaDaCampanha.svelte";
   import TelaDaLixeira from "./TelaDaLixeira.svelte";
@@ -27,6 +28,7 @@
   import TelaDoMapa from "./TelaDoMapa.svelte";
   import TelaDoPersonagem from "./TelaDoPersonagem.svelte";
   import TelaInicial from "./TelaInicial.svelte";
+  import { fornecerTelas } from "./telas-do-sistema";
 
   // App.svelte recria a estrutura a cada Campanha; a navegação, a barra e as rolagens recomeçam com ela.
   let { campanha }: { campanha: Campanha | null } = $props();
@@ -35,6 +37,9 @@
   const barra = fornecerBarra(new Barra());
   const regras = obterRegras();
   const rolador = fornecerRolador(new Rolador(regras));
+  // Sem Campanha, valem as do primeiro Sistema, como nas regras.
+  // svelte-ignore state_referenced_locally (App recria a estrutura a cada Campanha)
+  fornecerTelas(telasDe(campanha?.sistema ?? regras.ler((consultas) => consultas.sistemas())[0]!));
 
   // Só a página de um item conta como abri-lo; um resumo na barra, não. O que não é um item, como o
   // tipo de um cadastro ou o Inventário do grupo, é recusado.

@@ -104,20 +104,22 @@
       />
     </label>
     {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
-    <fieldset>
-      <legend>Evolução dos PCs</legend>
-      {#each evolucoes as { valor, rotulo } (valor)}
-        <label>
-          <input
-            type="radio"
-            name="evolucao"
-            checked={campanha.evolucao === valor}
-            onchange={() => alterar({ evolucao: valor })}
-          />
-          {rotulo}
-        </label>
-      {/each}
-    </fieldset>
+    {#if evolucoes.length > 1}
+      <fieldset>
+        <legend>Evolução dos PCs</legend>
+        {#each evolucoes as { valor, rotulo } (valor)}
+          <label>
+            <input
+              type="radio"
+              name="evolucao"
+              checked={campanha.evolucao === valor}
+              onchange={() => alterar({ evolucao: valor })}
+            />
+            {rotulo}
+          </label>
+        {/each}
+      </fieldset>
+    {/if}
     <dl>
       <dt>Sistema</dt>
       <dd>{campanha.sistema.nome}</dd>
