@@ -1,4 +1,5 @@
 import { basesDoInventario, type BasesDoInventario } from "./descricao-do-inventario";
+import { prepararCompra, type Compra, type CompraPreparada, type PreviaDaCompra } from "./compra";
 import type { BibliotecaDaFicha, GuardadoDaLinha } from "./ficha-completa";
 import type { Gravador } from "./gravador";
 import {
@@ -24,7 +25,14 @@ import {
   type Resultado,
   type ResultadoDaCriacao,
 } from "./resultado";
-import { transferir, tudoDe, type OQuePassa, type Transferencia } from "./transferencia";
+import {
+  transferir,
+  tudoDe,
+  type ApoioDaTransferencia,
+  type InventariosTransferidos,
+  type OQuePassa,
+  type Transferencia,
+} from "./transferencia";
 
 export interface InventarioLocalizado {
   readonly ok: true;
@@ -60,7 +68,7 @@ interface Registro {
   /** De `CampanhaAberta.abertura`: em outra, nada do que está aqui vale. */
   readonly abertura: number;
   readonly transferencia: TransferenciaADesfazer;
-  /** Os Inventários que mudaram. Quem recebe algo de volta vem antes. */
+  /** Os Inventários que mudaram. Quem recebe itens de volta vem antes. */
   readonly mudados: readonly MudancaRegistrada[];
 }
 
@@ -147,17 +155,61 @@ export class Inventarios {
 
   /** Vale inteira ou não vale: uma recusa não muda nenhum dos dois. */
   transferir({ de, para, ...passa }: Transferencia): Resultado {
-    if (de === para) return mesmoInventario;
-    const [daOrigem, doDestino] = [this.#guardaDe(de), this.#guardaDe(para)];
-    const origem = daOrigem.localizarInventario(de);
-    if (!origem.ok) return origem;
-    const destino = doDestino.localizarInventario(para);
-    if (!destino.ok) return destino;
-    const mudados = transferir(origem.inventario, destino.inventario, passa, {
-      citada: (linha) => destino.guardadoDaLinha(linha) !== null,
+    return this.#passar(de, para, (origem, destino) =>
+      transferir(origem.inventario, destino.inventario, passa, this.#apoio(destino)),
+    );
+  }
+
+  /** Uma Transferência com pagamento: vale inteira ou não vale, e se desfaz do mesmo jeito. */
+  comprar(compra: Compra): Resultado {
+    return this.#passar(
+      compra.de,
+      compra.para,
+      (origem, destino) => this.#prepararCompra(compra, origem, destino).mudados,
+    );
+  }
+
+  previaDaCompra(compra: Compra): PreviaDaCompra {
+    const { origem, destino } = this.#localizarOsDois(compra.de, compra.para);
+    return this.#prepararCompra(compra, origem, destino).previa;
+  }
+
+  #prepararCompra(
+    compra: Compra,
+    origem: InventarioLocalizado | Falha,
+    destino: InventarioLocalizado | Falha,
+  ): CompraPreparada {
+    const deQuemVende = origem.ok ? origem.inventario : inventarioVazio;
+    const precos = origem.ok ? precosDeVenda(deQuemVende, origem.ajusteDePrecos, this.#biblioteca) : {};
+    const deQuemCompra = origem.ok ? destino : origem;
+    return prepararCompra(compra, deQuemVende, precos, deQuemCompra, this.#apoio(destino));
+  }
+
+  #apoio(destino: InventarioLocalizado | Falha): ApoioDaTransferencia {
+    return {
+      citada: (linha) => destino.ok && destino.guardadoDaLinha(linha) !== null,
       biblioteca: this.#biblioteca,
       novoId: () => this.#ids.novo(),
-    });
+    };
+  }
+
+  #localizarOsDois(de: string, para: string) {
+    return {
+      origem: this.#guardaDe(de).localizarInventario(de),
+      destino: de === para ? mesmoInventario : this.#guardaDe(para).localizarInventario(para),
+    };
+  }
+
+  /** O que uma Transferência de qualquer tipo muda nos dois, com o registro para a desfazer. */
+  #passar(
+    de: string,
+    para: string,
+    mudar: (origem: InventarioLocalizado, destino: InventarioLocalizado) => InventariosTransferidos,
+  ): Resultado {
+    const { origem, destino } = this.#localizarOsDois(de, para);
+    if (!origem.ok) return origem;
+    if (!destino.ok) return destino;
+    const mudados = mudar(origem, destino);
     if (!mudados.ok) return mudados;
     const recebeu = { id: para, inventario: mudados.destino };
     const deu = { id: de, inventario: mudados.origem };
@@ -199,8 +251,9 @@ export class Inventarios {
   }
 
   /**
-   * Quem recebe algo vem antes de quem o deu: se o app cair entre as gravações de dois arquivos, o que
-   * passou fica nos dois Inventários, o que se vê e se corrige. Ao contrário, não estaria em nenhum.
+   * Quem recebe os itens vem antes de quem os deu, mesmo que este receba o dinheiro de uma compra: se o
+   * app cair entre as gravações de dois arquivos, eles ficam nos dois Inventários, o que se vê e se
+   * corrige. Ao contrário, não estariam em nenhum.
    */
   #substituir(novos: readonly InventarioNovo[]): Resultado {
     const pasta = this.#pasta();

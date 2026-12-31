@@ -383,6 +383,6 @@ graph TD
 
     classDef pronta fill:#2e7d32,stroke:#1b5e20,color:#ffffff
     classDef fronteira fill:#f9a825,stroke:#e65100,color:#000000,stroke-width:3px
-    class N01,N02,N03,N04,N05 pronta
-    class N06,N08 fronteira
+    class N01,N02,N03,N04,N05,N06 pronta
+    class N07,N08,N09 fronteira
 ```

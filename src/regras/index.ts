@@ -71,6 +71,7 @@ import {
   type MudancaNoInventario,
   type NovoItemDoInventario,
 } from "./inventario";
+import type { Compra, PreviaDaCompra } from "./compra";
 import { InventarioDoGrupo } from "./inventario-do-grupo";
 import { Inventarios, type TransferenciaADesfazer } from "./inventarios";
 import type { PrecosDeVenda } from "./precos-de-venda";
@@ -284,6 +285,7 @@ export type {
 } from "./metodos-de-atributos";
 export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
+export type { Compra, PreviaDaCompra } from "./compra";
 export type { PrecoDeVenda, PrecosDeVenda } from "./precos-de-venda";
 export type { TransferenciaADesfazer } from "./inventarios";
 export type { OQuePassa, Transferencia } from "./transferencia";
@@ -477,7 +479,13 @@ export interface Acoes {
    */
   transferir(transferencia: Transferencia): Resultado;
   /**
-   * Devolve os Inventários da última Transferência ao que eram, com as escolhas e os Valores fixados
+   * Uma Transferência de itens À venda, paga por quem os recebe. Os itens passam como em `transferir`, e o
+   * pagamento é o que `consultas.previaDaCompra` diz, com o troco. Se faltar dinheiro ou algo for
+   * recusado, nada muda. Ao dinheiro não controlado nada é somado, e dele nada é descontado.
+   */
+  comprar(compra: Compra): Resultado;
+  /**
+   * Devolve os Inventários da última Transferência, inclusive uma compra, ao que eram, com as escolhas e os Valores fixados
    * que saíram com as linhas; o resto das Fichas fica como está. É recusada se um deles mudou depois
    * dela, se um dos Personagens foi excluído ou se a Campanha foi aberta de novo. Não há como refazer.
    */
@@ -753,6 +761,8 @@ export interface Consultas {
    * dinheiro não controlado: nada seria descontado, e um saque os criaria.
    */
   tudoParaTransferir(id: string): Required<OQuePassa>;
+  /** O que `comprar` faria com a mesma escolha. Sem ainda haver quem compra, diz ao menos o total. */
+  previaDaCompra(compra: Compra): PreviaDaCompra;
   /** Entre quem foi a que `desfazerTransferencia` desfaz; `null` se nenhuma, ou se já não dá. */
   transferenciaADesfazer(): TransferenciaADesfazer | null;
   /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
@@ -1114,6 +1124,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       retirarDoInventario: (id, linha) => inventarios.retirar(id, linha),
       alterarMoedas: (id, moedas) => inventarios.alterarMoedas(id, moedas),
       transferir: (transferencia) => inventarios.transferir(transferencia),
+      comprar: (compra) => inventarios.comprar(compra),
       desfazerTransferencia: () => inventarios.desfazer(),
       receberEquipamentoInicial: (id, origem, opcoes) =>
         personagens.receberEquipamentoInicial(id, origem, opcoes),
@@ -1211,6 +1222,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       precosDeVenda: (id) => inventarios.precosDeVenda(id),
       moedasDosPrecos: () => moedasDosPrecos,
       tudoParaTransferir: (id) => inventarios.tudoParaTransferir(id),
+      previaDaCompra: (compra) => inventarios.previaDaCompra(compra),
       transferenciaADesfazer: () => inventarios.aDesfazer(),
       metodosDeAtributos: () => metodosDeAtributos,
       distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),

@@ -1,0 +1,145 @@
+import { nomeDaLinha } from "./equipados";
+import type { Inventario, Moedas } from "./inventario";
+import type { PrecosDeVenda } from "./precos-de-venda";
+import { falha, type Falha } from "./resultado";
+import {
+  transferir,
+  type ApoioDaTransferencia,
+  type InventariosTransferidos,
+} from "./transferencia";
+import { ehValor, escreverMoedas, escreverValor, pagar, valorDe, type Quantia } from "./valor-em-moedas";
+
+/** Uma Transferência de itens À venda, com pagamento. */
+export interface Compra {
+  /** O `id` do Personagem que vende. */
+  readonly de: string;
+  /** O de quem compra e paga: outro Personagem ou `INVENTARIO_DO_GRUPO`. */
+  readonly para: string;
+  /** A quantidade que passa de cada linha, pelo `id` dela. */
+  readonly linhas: Readonly<Record<string, number>>;
+  /**
+   * O que o Mestre decidiu cobrar no lugar do total, que pode ser zero. Sem ele, vale o total, e um item
+   * sem preço o exige.
+   */
+  readonly valorFinal?: Quantia | null;
+}
+
+/** O que a compra faria. Os valores vêm escritos, como "1 po e 2 pp". */
+export interface PreviaDaCompra {
+  /** A soma dos preços; `null` se falta o de algum item ou se não dá para contar. */
+  readonly total: string | null;
+  /** Os nomes dos itens escolhidos sem preço. */
+  readonly semPreco: readonly string[];
+  /** O dinheiro de quem compra; `null` se ele não o controla ou se ainda não há quem compre. */
+  readonly tem: string | null;
+  /** O que será pago; `null` se ainda não dá para dizer. */
+  readonly valor: string | null;
+  /** Quanto falta a quem compra; `null` se nada falta. */
+  readonly falta: string | null;
+  /** As moedas que quem compra entrega; `null` se nenhuma, como quando ele não controla o dinheiro. */
+  readonly paga: string | null;
+  /** As que ele recebe de volta; `null` se nenhuma. */
+  readonly troco: string | null;
+  /** Por que não daria para comprar assim; `null` se dá. */
+  readonly recusa: string | null;
+}
+
+export interface CompraPreparada {
+  readonly previa: PreviaDaCompra;
+  readonly mudados: InventariosTransferidos;
+}
+
+type Valor = { readonly ok: true; readonly valor: number } | Falha;
+
+/** A prévia e o que a ação faz, no mesmo cálculo. `deQuemCompra` é uma falha se falta um dos dois. */
+export function prepararCompra(
+  { linhas, valorFinal = null }: Compra,
+  deQuemVende: Inventario,
+  precos: PrecosDeVenda,
+  deQuemCompra: { readonly ok: true; readonly inventario: Inventario } | Falha,
+  apoio: ApoioDaTransferencia,
+): CompraPreparada {
+  const escolhidas = deQuemVende.itens.filter(({ id }) => id in linhas);
+  const semPreco = escolhidas
+    .filter(({ id }) => precos[id]?.valor === null)
+    .map((linha) => nomeDaLinha(linha, apoio.biblioteca));
+  const total = somarPrecos(linhas, precos);
+  const aPagar = valorAPagar(total, semPreco, valorFinal);
+  const pagamento =
+    deQuemCompra.ok && aPagar.ok
+      ? pagar(aPagar.valor, deQuemCompra.inventario.moedas, deQuemVende.moedas)
+      : null;
+  const tem = deQuemCompra.ok ? deQuemCompra.inventario.moedas : null;
+  const mudados = mudar();
+  // Quem não controla o dinheiro não tem o que entregar.
+  const deQuemPaga = pagamento?.ok && pagamento.quemPaga ? pagamento : null;
+  return {
+    previa: {
+      total: total === null ? null : escreverValor(total),
+      semPreco,
+      tem: tem && escreverMoedas(tem),
+      valor: aPagar.ok ? escreverValor(aPagar.valor) : null,
+      falta: pagamento && !pagamento.ok && pagamento.falta ? escreverValor(pagamento.falta) : null,
+      paga: deQuemPaga && escreverSeHa(deQuemPaga.paga),
+      troco: deQuemPaga && escreverSeHa(deQuemPaga.troco),
+      recusa: mudados.ok ? null : mudados.erro.mensagem,
+    },
+    mudados,
+  };
+
+  function mudar(): InventariosTransferidos {
+    if (!deQuemCompra.ok) return deQuemCompra;
+    if (Object.keys(linhas).length === 0) return nadaMarcado;
+    const deUsoProprio = escolhidas.find(({ venda }) => !venda);
+    if (deUsoProprio) return naoEstaAVenda(nomeDaLinha(deUsoProprio, apoio.biblioteca));
+    const passados = transferir(deQuemVende, deQuemCompra.inventario, { linhas }, apoio);
+    if (!passados.ok) return passados;
+    if (!aPagar.ok) return aPagar;
+    if (!pagamento?.ok) return pagamento?.falta ? dinheiroInsuficiente(pagamento.falta) : moedasDemais;
+    return {
+      ok: true,
+      origem: { ...passados.origem, moedas: pagamento.quemRecebe },
+      destino: { ...passados.destino, moedas: pagamento.quemPaga },
+    };
+  }
+}
+
+/** `null` se falta o preço de algum item ou se a conta não é um valor, como com uma quantidade em branco. */
+function somarPrecos(linhas: Compra["linhas"], precos: PrecosDeVenda): number | null {
+  let soma = 0;
+  for (const [id, quantidade] of Object.entries(linhas)) {
+    const preco = precos[id]?.valor ?? null;
+    if (preco === null) return null;
+    soma += preco * quantidade;
+  }
+  return ehValor(soma) ? soma : null;
+}
+
+function valorAPagar(total: number | null, semPreco: readonly string[], final: Quantia | null): Valor {
+  if (final) {
+    const valor = valorDe(final);
+    return ehValor(valor) ? { ok: true, valor } : valorInvalido;
+  }
+  if (semPreco.length > 0) return faltaOPreco(semPreco);
+  return total === null ? totalGrandeDemais : { ok: true, valor: total };
+}
+
+function escreverSeHa(moedas: Moedas): string | null {
+  return Object.values(moedas).some((quantas) => quantas > 0) ? escreverMoedas(moedas) : null;
+}
+
+const nadaMarcado = falha("dados-invalidos", "Marque o que comprar.");
+const naoEstaAVenda = (nome: string) => falha("dados-invalidos", `“${nome}” não está À venda.`);
+const faltaOPreco = (nomes: readonly string[]) =>
+  falha(
+    "dados-invalidos",
+    `Falta o preço de ${new Intl.ListFormat("pt-BR").format(nomes.map((nome) => `“${nome}”`))}: diga o valor final.`,
+  );
+const valorInvalido = falha(
+  "dados-invalidos",
+  "O valor final deve ser um número a partir de 0, sem fração da menor moeda nem grande demais.",
+);
+const totalGrandeDemais = falha("dados-invalidos", "O total é grande demais: diga o valor final.");
+const dinheiroInsuficiente = (falta: number) =>
+  falha("dados-invalidos", `Dinheiro insuficiente: falta o valor de ${escreverValor(falta)}.`);
+const moedasDemais = falha("dados-invalidos", "Quem vende não pode guardar tantas moedas.");

@@ -31,7 +31,7 @@ export type InventariosTransferidos =
   | { readonly ok: true; readonly origem: Inventario; readonly destino: Inventario }
   | Falha;
 
-interface Apoio {
+export interface ApoioDaTransferencia {
   /** Se uma escolha ou um Valor fixado é desta linha do destino. */
   readonly citada: (linha: string) => boolean;
   readonly biblioteca: BibliotecaDaFicha;
@@ -43,7 +43,7 @@ export function transferir(
   origem: Inventario,
   destino: Inventario,
   { linhas = {}, moedas: dinheiro = {} }: OQuePassa,
-  { citada, biblioteca, novoId }: Apoio,
+  { citada, biblioteca, novoId }: ApoioDaTransferencia,
 ): InventariosTransferidos {
   const marcadas = Object.keys(linhas);
   if (marcadas.length === 0 && Object.values(dinheiro).every((quantas) => quantas === 0)) return nadaMarcado;

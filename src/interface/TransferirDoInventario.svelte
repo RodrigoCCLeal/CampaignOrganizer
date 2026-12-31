@@ -6,12 +6,15 @@
     type Moedas,
     type TransferenciaADesfazer,
   } from "../regras";
+  import { acharIlegivel } from "./campos";
+  import ComprarDoInventario from "./ComprarDoInventario.svelte";
   import Confirmacao from "./Confirmacao.svelte";
+  import EscolhaDeInventario from "./EscolhaDeInventario.svelte";
   import { obterRegras } from "./regras";
 
   /**
-   * O botão que passa itens e dinheiro deste Inventário para outro, a escolha do que passa e, enquanto
-   * der, o que desfaz a última Transferência de que ele participou.
+   * O botão que passa itens e dinheiro deste Inventário para outro, a escolha do que passa, a compra do
+   * que está À venda e, enquanto der, o que desfaz a última Transferência de que ele participou.
    */
   interface Props {
     /** De quem é: um Personagem ou `INVENTARIO_DO_GRUPO`. */
@@ -39,14 +42,11 @@
   let botao: HTMLButtonElement;
   let escolha: HTMLElement;
 
-  const grupos = $derived([
-    { rotulo: "PCs", personagens: ler((consultas) => consultas.personagens({ tipo: "pc" })) },
-    { rotulo: "NPCs", personagens: ler((consultas) => consultas.personagens({ tipo: "npc" })) },
-  ]);
   /** O não controlado nunca falta: dá para passar qualquer moeda. */
   const dinheiro = $derived(
     inventario.moedas.filter(({ quantidade }) => quantidade > 0 || !inventario.controlaDinheiro),
   );
+  const vende = $derived(inventario.itens.some(({ aVenda }) => aVenda));
   const vazio = $derived(inventario.itens.length + dinheiro.length === 0);
   const deTudo = $derived(ler((consultas) => consultas.tudoParaTransferir(id)));
   const haOQueMarcar = $derived(Object.keys({ ...deTudo.linhas, ...deTudo.moedas }).length > 0);
@@ -88,6 +88,14 @@
     botao.focus();
   }
 
+  async function aoComprar(mensagem: string): Promise<void> {
+    feito = mensagem;
+    recusa = "";
+    await tick();
+    // Vendido tudo, o botão que abriu a compra some.
+    if (document.activeElement === document.body) botao.focus();
+  }
+
   function abrir(): void {
     recusa = "";
     if (vazio) {
@@ -118,8 +126,7 @@
       erro = "Escolha para quem passar.";
       return;
     }
-    // Para o `bind`, o que não é um número é igual a um campo em branco, que nas moedas é nenhuma.
-    const ilegivel = [...escolha.querySelectorAll("input")].find(({ validity }) => validity.badInput);
+    const ilegivel = acharIlegivel(escolha);
     if (ilegivel) {
       erro = `“${ilegivel.ariaLabel}” não tem um número.`;
       return;
@@ -138,6 +145,7 @@
 </script>
 
 <div class="transferir">
+  {#if vende}<ComprarDoInventario {id} {inventario} {aoComprar} />{/if}
   <button type="button" bind:this={botao} onclick={abrir}>Transferir…</button>
   <span class="discreto" role="status">{feito}</span>
   {#if ultima && (ultima.de === id || ultima.para === id)}
@@ -155,23 +163,7 @@
   aoConfirmar={confirmar}
 >
   <div class="escolha" bind:this={escolha}>
-    <label class="para">
-      Para
-      <select bind:value={para} onchange={() => (erro = "")}>
-        <option value="">Escolha</option>
-        {#if id !== INVENTARIO_DO_GRUPO}
-          <option value={INVENTARIO_DO_GRUPO}>Inventário do grupo</option>
-        {/if}
-        {#each grupos as { rotulo, personagens } (rotulo)}
-          {const outros = $derived(personagens.filter((personagem) => personagem.id !== id))}
-          {#if outros.length > 0}
-            <optgroup label={rotulo}>
-              {#each outros as { id, nome } (id)}<option value={id}>{nome}</option>{/each}
-            </optgroup>
-          {/if}
-        {/each}
-      </select>
-    </label>
+    <EscolhaDeInventario rotulo="Para" exceto={id} bind:valor={para} aoMudar={() => (erro = "")} />
     <label class="marca">
       <input
         type="checkbox"
@@ -317,10 +309,6 @@
     gap: 0.25rem 1rem;
     /* A altura do campo que aparece ao marcar, para a lista não pular. */
     min-height: 2.25rem;
-  }
-
-  .para select {
-    width: 100%;
   }
 
   .marca {
