@@ -13,7 +13,7 @@ import {
   type OpcoesDeFiltro,
 } from "./biblioteca";
 import { BuscaGeral, type ResultadoDaBusca } from "./busca";
-import type { Campanha, Evolucao } from "./campanha";
+import { evolucoesDoSistema, type Campanha, type Evolucao } from "./campanha";
 import {
   CampanhaAberta,
   type AvisoDaAbertura,
@@ -50,6 +50,7 @@ import {
 import { opcoesDeDano } from "./dano";
 import type { CombateDescrito, ResumoDoParticipante } from "./descricao-do-combate";
 import type { EncontroDescrito } from "./descricao-do-encontro";
+import type { Sistema } from "./definicao-de-sistema";
 import type { PedidoDeDescanso, ResultadoDoDescanso } from "./descanso";
 import type { EscolhasDaSubida, ResultadoDaPreviaDaSubida } from "./subida-de-nivel";
 import type { MudancaDoEstado } from "./estado-atual";
@@ -133,7 +134,7 @@ import {
   type ResultadoDoPreparo,
   type RolagemAchada,
 } from "./rolagens";
-import { sistemas, type Sistema } from "./sistemas";
+import { sistemas } from "./sistemas";
 import { resultadoDoTeste, type ResultadoDoTeste } from "./testes-contra-a-morte";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
@@ -361,7 +362,7 @@ export type {
   ResultadoDaCriacao,
   ResultadoComMensagem,
 } from "./resultado";
-export type { Sistema } from "./sistemas";
+export type { Sistema } from "./definicao-de-sistema";
 export {
   textoSimples,
   type Bloco,
@@ -739,6 +740,8 @@ export interface Acoes {
 export interface Consultas {
   aplicativo(): Aplicativo;
   sistemas(): readonly Sistema[];
+  /** O que o Mestre pode escolher em uma Campanha dele. Vazia, se o Sistema não existe. */
+  evolucoesDoSistema(sistema: string): readonly Opcao<Evolucao>[];
   campanhaAberta(): Campanha | null;
   /**
    * Muda a cada vez que uma Campanha é aberta, restaurada ou fechada: o que a tela
@@ -1237,6 +1240,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     consultas: {
       aplicativo: () => ({ nome: "Campaign Organizer" }),
       sistemas: () => sistemas,
+      evolucoesDoSistema,
       campanhaAberta: () => campanha.atual,
       abertura: () => campanha.abertura,
       limiteDeCopias: () => LIMITE_DE_COPIAS,

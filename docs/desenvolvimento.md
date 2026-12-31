@@ -42,6 +42,37 @@ Todos na raiz do repositório.
 
 Nos componentes, use `obterRegras()` (`src/interface/regras.ts`): `ler((c) => c.campanhaAberta())` dentro de `$derived` se refaz sozinho.
 
+### O comum e o Sistema
+
+Cada Sistema é escrito no código ([ADR 0002](adr/0002-cada-sistema-e-escrito-no-codigo.md)), e o que é comum não conhece nenhum deles.
+
+| Lugar, em `src/regras/` | O que é |
+| --- | --- |
+| `definicao-de-sistema.ts` | `DefinicaoDeSistema`: tudo o que um Sistema fornece ao comum, em um só lugar |
+| `sistemas/<sistema>/` | O que é de um Sistema. `definicao.ts` cumpre a `DefinicaoDeSistema` |
+| `sistemas.ts` | A lista dos Sistemas, o único módulo comum que importa cada `definicao.ts`. `acharDefinicao(id)` dá a de um |
+| `dnd5e.ts` | A forma antiga: termos e contas do D&D 5e, importados direto por muitos módulos. Sai aos poucos |
+
+O comum chega às regras pelo Sistema da Campanha, com `acharDefinicao(campanha.sistema.id)`. A Biblioteca ainda usa o primeiro Sistema da lista, até a issue 12. Nunca compara o `id` com o de um Sistema nem importa algo de `sistemas/<sistema>/`. A `DefinicaoDeSistema` não sai do módulo de regras: a tela recebe só `Sistema` (`id` e `nome`) e consulta o resto. O primeiro uso são as formas de evolução: o Sistema diz quais oferece, `ofereceEvolucao`, em `campanha.ts`, as confere ao criar, alterar e abrir, e as telas as mostram por `consultas.evolucoesDoSistema(id)`.
+
+- É comum: Campanha, Mapas, Marcadores, Notas, links, busca, Lixeira, cópias de segurança, exportação, gravação, Inventário, Transferência e a condução do Combate (turnos, participantes e desfazer).
+- É do Sistema, e hoje ainda está misturado ao comum, até a issue que o move (em `.scratch/sistemas-e-inventario/issues/`):
+  - 12: Biblioteca, Pacotes e Conteúdo próprio de cada Sistema, com tipos de item, validação, cadastro e Efeitos.
+  - 13: Ficha completa, criação e evolução.
+  - 14: Ficha simples, PV, condições e descansos.
+  - 15: moedas, carga e preços sugeridos.
+  - 16: ordem dos turnos, dano, morte, dificuldade, recompensas e rolagens.
+  - 17: telas de Ficha, criação, cadastro e Combate, e os termos que aparecem nelas.
+
+Para mover uma parte:
+
+1. Ache o ponto em que o comum precisa de algo do D&D 5e e acrescente à `DefinicaoDeSistema` só o que ele vai usar já, com termos que sirvam aos cinco Sistemas. O Call of Cthulhu, sem classe nem nível, é o melhor teste.
+2. Preencha-o em `sistemas/dnd5e/definicao.ts` e troque, no comum, a importação direta pela definição.
+3. Leve para `sistemas/dnd5e/` o que ficou só do D&D 5e. O que um módulo comum ainda importa fica onde está até ele deixar de fazê-lo.
+4. Os testes do D&D 5e continuam passando sem mudar o que esperam, e nenhum arquivo gravado muda de formato.
+
+Regras parecidas podem se repetir entre Sistemas; é preferível a uma regra comum cheia de exceções. Um Sistema não importa outro. A verificação automática disso é a issue 18, quando não houver mais exceções.
+
 ### Telas
 
 `Estrutura.svelte` monta o menu, a área central e a barra lateral, e escolhe a tela pelo lugar atual. Ela recomeça sempre que `consultas.abertura()` muda: a cada Campanha aberta, restaurada de uma cópia ou fechada. Em qualquer tela ou resumo:

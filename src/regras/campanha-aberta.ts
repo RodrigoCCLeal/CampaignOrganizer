@@ -9,7 +9,7 @@ import {
 } from "./arquivos-da-campanha";
 import {
   ARQUIVO_DA_CAMPANHA,
-  ehEvolucao,
+  ofereceEvolucao,
   serializarCampanha,
   type Campanha,
   type Evolucao,
@@ -32,12 +32,13 @@ import type { Notas } from "./notas";
 import type { Personagens } from "./personagens";
 import { ehTextoInvalido, pastaDeCampanha, type Pasta, type Portas } from "./portas";
 import { falha, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
-import { acharSistema } from "./sistemas";
+import { acharDefinicao } from "./sistemas";
 
 export interface NovaCampanha {
   readonly nome: string;
   /** Identificador de um dos `consultas.sistemas()`. */
   readonly sistema: string;
+  /** Uma das `consultas.evolucoesDoSistema()`. */
   readonly evolucao: Evolucao;
   readonly pasta: string;
 }
@@ -118,10 +119,10 @@ export class CampanhaAberta {
 
   async criar(nova: NovaCampanha): Promise<Resultado> {
     const nome = nova.nome.trim();
-    const sistema = acharSistema(nova.sistema);
+    const sistema = acharDefinicao(nova.sistema)?.sistema;
     if (!nome) return nomeObrigatorio;
     if (!sistema) return falha("dados-invalidos", "Escolha o Sistema da Campanha.");
-    if (!ehEvolucao(nova.evolucao)) return evolucaoObrigatoria;
+    if (!ofereceEvolucao(sistema, nova.evolucao)) return evolucaoObrigatoria;
     if (!nova.pasta) return falha("dados-invalidos", "Escolha a pasta da Campanha.");
 
     const pasta = pastaDeCampanha(nova.pasta);
@@ -275,7 +276,7 @@ export class CampanhaAberta {
     const nome = (mudanca.nome ?? this.#atual.nome).trim();
     const evolucao = mudanca.evolucao ?? this.#atual.evolucao;
     if (!nome) return nomeObrigatorio;
-    if (!ehEvolucao(evolucao)) return evolucaoObrigatoria;
+    if (!ofereceEvolucao(this.#atual.sistema, evolucao)) return evolucaoObrigatoria;
     if (nome === this.#atual.nome && evolucao === this.#atual.evolucao) return sucesso;
 
     this.#atual = { ...this.#atual, nome, evolucao };

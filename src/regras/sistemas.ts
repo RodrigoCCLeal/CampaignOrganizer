@@ -1,10 +1,11 @@
-export interface Sistema {
-  readonly id: string;
-  readonly nome: string;
-}
+/** A lista dos Sistemas. Só aqui o que é comum importa a definição de cada um. */
+import type { DefinicaoDeSistema, Sistema } from "./definicao-de-sistema";
+import { dnd5e } from "./sistemas/dnd5e/definicao";
 
-export const sistemas: readonly Sistema[] = [{ id: "dnd5e-2014", nome: "D&D 5e (2014)" }];
+const definicoes: readonly DefinicaoDeSistema[] = [dnd5e];
 
-export function acharSistema(id: unknown): Sistema | undefined {
-  return sistemas.find((sistema) => sistema.id === id);
+export const sistemas: readonly Sistema[] = definicoes.map(({ sistema }) => sistema);
+
+export function acharDefinicao(id: unknown): DefinicaoDeSistema | undefined {
+  return definicoes.find(({ sistema }) => sistema.id === id);
 }

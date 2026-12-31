@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type { NovaCampanha } from "../../src/regras";
+import type { Evolucao, NovaCampanha } from "../../src/regras";
 import { abrirApp, ArmazenamentoEmMemoria } from "./apoio";
 
 const PASTA = "D:\\Mesas\\Barovia";
@@ -43,6 +43,15 @@ describe("escolhas da Campanha", () => {
     expect(regras.consultas.sistemas()).toEqual([{ id: "dnd5e-2014", nome: "D&D 5e (2014)" }]);
   });
 
+  test("as formas de evolução oferecidas são as do Sistema", async () => {
+    const regras = await abrirApp(disco);
+    expect(regras.consultas.evolucoesDoSistema("dnd5e-2014")).toEqual([
+      { valor: "xp", rotulo: "Por XP" },
+      { valor: "marco", rotulo: "Por marco" },
+    ]);
+    expect(regras.consultas.evolucoesDoSistema("dnd-2024")).toEqual([]);
+  });
+
   test.each([
     ["sem nome", { nome: "   " }, "nome"],
     ["com um Sistema desconhecido", { sistema: "dnd-2024" }, "Sistema"],
@@ -66,6 +75,21 @@ describe("escolhas da Campanha", () => {
     const gravado = disco.conteudo(PASTA, "campanha.json") ?? "";
     expect(JSON.parse(gravado)).toMatchObject({ versaoDoFormato: 1, nome: "Maldição de Strahd" });
     expect(gravado).not.toContain("Mesas");
+  });
+
+  test("uma forma de evolução que o Sistema não oferece é recusada ao criar e ao alterar", async () => {
+    const regras = await abrirApp(disco);
+    const evolucao = "melhoria" as Evolucao;
+    const recusa = {
+      ok: false,
+      erro: { codigo: "dados-invalidos", mensagem: expect.stringContaining("evolução") },
+    };
+    expect(await regras.acoes.criarCampanha({ ...barovia, evolucao })).toMatchObject(recusa);
+    expect(regras.consultas.campanhaAberta()).toBeNull();
+
+    await regras.acoes.criarCampanha(barovia);
+    expect(regras.acoes.alterarCampanha({ evolucao })).toMatchObject(recusa);
+    expect(regras.consultas.campanhaAberta()?.evolucao).toBe("marco");
   });
 });
 

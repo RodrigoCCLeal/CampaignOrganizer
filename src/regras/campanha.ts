@@ -1,5 +1,7 @@
+import type { Sistema } from "./definicao-de-sistema";
 import { interpretar, serializar, type Lido } from "./formato";
-import { acharSistema, type Sistema } from "./sistemas";
+import type { Opcao } from "./formulario";
+import { acharDefinicao } from "./sistemas";
 
 export const ARQUIVO_DA_CAMPANHA = "campanha.json";
 const VERSAO_DO_FORMATO = 1;
@@ -15,8 +17,19 @@ export interface Campanha {
   readonly pasta: string;
 }
 
-export function ehEvolucao(valor: unknown): valor is Evolucao {
-  return valor === "xp" || valor === "marco";
+const rotulosDasEvolucoes: Readonly<Record<Evolucao, string>> = {
+  xp: "Por XP",
+  marco: "Por marco",
+};
+
+/** Vazia, se o Sistema não existe. */
+export function evolucoesDoSistema(id: string): readonly Opcao<Evolucao>[] {
+  const oferecidas = acharDefinicao(id)?.evolucoes ?? [];
+  return oferecidas.map((valor) => ({ valor, rotulo: rotulosDasEvolucoes[valor] }));
+}
+
+export function ofereceEvolucao({ id }: Sistema, evolucao: unknown): evolucao is Evolucao {
+  return acharDefinicao(id)?.evolucoes.some((oferecida) => oferecida === evolucao) ?? false;
 }
 
 /** A pasta não é gravada, para que a Campanha possa mudar de lugar. */
@@ -29,10 +42,10 @@ export function interpretarCampanha(texto: string, pasta: string): Lido<Campanha
   if (lido.situacao !== "valido") return lido;
 
   const { id, nome, evolucao } = lido.conteudo;
-  const sistema = acharSistema(lido.conteudo.sistema);
+  const sistema = acharDefinicao(lido.conteudo.sistema)?.sistema;
   if (typeof id !== "string" || !id || typeof nome !== "string" || !nome.trim()) {
     return { situacao: "danificado" };
   }
-  if (!sistema || !ehEvolucao(evolucao)) return { situacao: "danificado" };
+  if (!sistema || !ofereceEvolucao(sistema, evolucao)) return { situacao: "danificado" };
   return { situacao: "valido", conteudo: { id, nome, sistema, evolucao, pasta } };
 }

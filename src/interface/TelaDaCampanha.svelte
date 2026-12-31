@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Campanha, Evolucao, MudancaDeCampanha } from "../regras";
+  import type { Campanha, MudancaDeCampanha } from "../regras";
   import CombateNoInicio from "./CombateNoInicio.svelte";
   import CopiasDeSeguranca from "./CopiasDeSeguranca.svelte";
   import { foiParaUmDialogo } from "./foco";
@@ -12,6 +12,9 @@
   const { acoes, ler } = obterRegras();
   const gravacao = $derived(ler((consultas) => consultas.gravacao()));
   const combate = $derived(ler((consultas) => consultas.combate()));
+  const evolucoes = $derived(
+    ler((consultas) => consultas.evolucoesDoSistema(campanha.sistema.id)),
+  );
 
   // O texto digitado pode estar vazio ou com espaços nas pontas antes de valer como nome.
   // svelte-ignore state_referenced_locally (App recria a tela a cada Campanha)
@@ -62,11 +65,6 @@
       ocupado = exportando = false;
     }
   }
-
-  const evolucoes: { valor: Evolucao; rotulo: string }[] = [
-    { valor: "xp", rotulo: "Por XP" },
-    { valor: "marco", rotulo: "Por marco" },
-  ];
 </script>
 
 <div class="tela">

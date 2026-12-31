@@ -19,6 +19,7 @@
     pasta: string;
   }>("nova Campanha", { nome: "", sistema: null, evolucao: "xp", pasta: "" });
   const sistema = $derived(nova.sistema ?? sistemas[0]?.id ?? "");
+  const evolucoes = $derived(ler((consultas) => consultas.evolucoesDoSistema(sistema)));
 
   let ocupado = $state(false);
   let erroAoCriar = $state("");
@@ -123,8 +124,9 @@
         </label>
         <fieldset>
           <legend>Evolução dos PCs</legend>
-          <label><input type="radio" bind:group={nova.evolucao} value="xp" /> Por XP</label>
-          <label><input type="radio" bind:group={nova.evolucao} value="marco" /> Por marco</label>
+          {#each evolucoes as { valor, rotulo } (valor)}
+            <label><input type="radio" bind:group={nova.evolucao} value={valor} /> {rotulo}</label>
+          {/each}
         </fieldset>
         <div class="pasta">
           <span id="rotulo-pasta">Pasta</span>
