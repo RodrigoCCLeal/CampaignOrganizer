@@ -74,6 +74,7 @@ import {
 import type { Compra, PreviaDaCompra } from "./compra";
 import { regraDaVenda, type VendaALojista } from "./venda";
 import { InventarioDoGrupo } from "./inventario-do-grupo";
+import type { PreviaDaDivisao } from "./divisao-do-dinheiro";
 import { Inventarios, type TransferenciaADesfazer } from "./inventarios";
 import type { PrecosDeVenda, PrecosNaBiblioteca } from "./precos-de-venda";
 import { moedasDosPrecos, type Quantia } from "./valor-em-moedas";
@@ -288,10 +289,11 @@ export type {
 } from "./metodos-de-atributos";
 export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
+export type { PreviaDaDivisao } from "./divisao-do-dinheiro";
 export type { Compra, PreviaDaCompra } from "./compra";
 export type { VendaALojista } from "./venda";
 export type { PrecoDeVenda, PrecosDeVenda, PrecosNaBiblioteca } from "./precos-de-venda";
-export type { TransferenciaADesfazer } from "./inventarios";
+export type { DivisaoADesfazer, TransferenciaADesfazer } from "./inventarios";
 export type { OQuePassa, Transferencia } from "./transferencia";
 export type { Quantia } from "./valor-em-moedas";
 export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./conjuracao";
@@ -495,10 +497,15 @@ export interface Acoes {
    */
   vender(venda: VendaALojista): Resultado;
   /**
-   * Devolve os Inventários da última Transferência, inclusive uma compra ou venda, ao que eram, com as
-   * escolhas e os Valores fixados que saíram com as linhas; o resto das Fichas fica como está. É recusada
-   * se um deles mudou depois dela, se um dos Personagens foi excluído ou se a Campanha foi aberta de
-   * novo. Não há como refazer.
+   * Divide todo o dinheiro do grupo por igual entre os PCs marcados, cada moeda por si, sem trocar uma
+   * por outra. O que não dá para dividir fica com o grupo. Se algo for recusado, nada muda.
+   */
+  dividirDinheiro(pcs: readonly string[]): Resultado;
+  /**
+   * Devolve os Inventários da última Transferência, inclusive uma compra, uma venda ou a divisão do
+   * dinheiro do grupo, ao que eram, com as escolhas e os Valores fixados que saíram com as linhas; o
+   * resto das Fichas fica como está. É recusada se um deles mudou depois dela, se um dos Personagens foi
+   * excluído ou se a Campanha foi aberta de novo. Não há como refazer.
    */
   desfazerTransferencia(): Resultado;
   /**
@@ -782,6 +789,8 @@ export interface Consultas {
   regraDaVenda(): string;
   /** A quem se pode vender: os NPCs, com os Lojistas antes. */
   compradoresDaVenda(): readonly CompradorDaVenda[];
+  /** O que `dividirDinheiro` faria com os mesmos PCs, ou por que a recusaria, sem mudar nada. */
+  previaDaDivisao(pcs: readonly string[]): PreviaDaDivisao;
   /** Entre quem foi a que `desfazerTransferencia` desfaz; `null` se nenhuma, ou se já não dá. */
   transferenciaADesfazer(): TransferenciaADesfazer | null;
   /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
@@ -1145,6 +1154,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       transferir: (transferencia) => inventarios.transferir(transferencia),
       comprar: (compra) => inventarios.comprar(compra),
       vender: (venda) => inventarios.vender(venda),
+      dividirDinheiro: (pcs) => inventarios.dividirDinheiro(pcs),
       desfazerTransferencia: () => inventarios.desfazer(),
       receberEquipamentoInicial: (id, origem, opcoes) =>
         personagens.receberEquipamentoInicial(id, origem, opcoes),
@@ -1247,6 +1257,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       previaDaVenda: (venda) => inventarios.previaDaVenda(venda),
       regraDaVenda: () => regraDaVenda,
       compradoresDaVenda: () => personagens.compradoresDaVenda(),
+      previaDaDivisao: (pcs) => inventarios.previaDaDivisao(pcs),
       transferenciaADesfazer: () => inventarios.aDesfazer(),
       metodosDeAtributos: () => metodosDeAtributos,
       distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),

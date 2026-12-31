@@ -9,14 +9,15 @@
   import { acharIlegivel } from "./campos";
   import ComprarDoInventario from "./ComprarDoInventario.svelte";
   import Confirmacao from "./Confirmacao.svelte";
+  import DividirDinheiro from "./DividirDinheiro.svelte";
   import EscolhaDeInventario from "./EscolhaDeInventario.svelte";
   import { obterRegras } from "./regras";
   import VenderDoInventario from "./VenderDoInventario.svelte";
 
   /**
    * O botão que passa itens e dinheiro deste Inventário para outro, a escolha do que passa, a compra do
-   * que está À venda, a venda a um Lojista e, enquanto der, o que desfaz a última Transferência de que
-   * ele participou.
+   * que está À venda, a venda a um Lojista, a divisão do dinheiro do grupo e, enquanto der, o que
+   * desfaz a última Transferência ou divisão de que ele participou.
    */
   interface Props {
     /** De quem é: um Personagem ou `INVENTARIO_DO_GRUPO`. */
@@ -28,6 +29,7 @@
 
   const { acoes, ler } = obterRegras();
   const numero = new Intl.NumberFormat("pt-BR");
+  const lista = new Intl.ListFormat("pt-BR");
   const base = $props.id();
 
   let para = $state("");
@@ -68,7 +70,10 @@
   /** `null` se ainda falta escolher ou se é o grupo, que sempre o controla. */
   const destino = $derived(ler((consultas) => consultas.ficha(para)));
   const naoSoma = $derived(destino !== null && !destino.inventario.controlaDinheiro);
-  const ultima = $derived(ler((consultas) => consultas.transferenciaADesfazer()));
+  const ultima = $derived.by(() => {
+    const aDesfazer = ler((consultas) => consultas.transferenciaADesfazer());
+    return aDesfazer && descrever(aDesfazer);
+  });
   const algo = $derived(
     Object.keys(linhas).length > 0 || Object.values(moedas).some((quantidade) => quantidade),
   );
@@ -77,22 +82,39 @@
   const paraQuem = (id: string) =>
     id === INVENTARIO_DO_GRUPO ? "para o Inventário do grupo" : `para ${nomeDe(id)}`;
 
-  function descrever({ de, para }: TransferenciaADesfazer): string {
+  /** O que se desfaz, de quem é e o que dizer depois. */
+  function descrever(aDesfazer: TransferenciaADesfazer) {
+    if ("entre" in aDesfazer) {
+      const { de, entre } = aDesfazer;
+      const nomes = lista.format(entre.map((id) => nomeDe(id) ?? ""));
+      return {
+        descricao: `a divisão do dinheiro do grupo com ${nomes}`,
+        participantes: [de, ...entre],
+        desfeita: "Divisão desfeita.",
+      };
+    }
+    const { de, para } = aDesfazer;
     const deQuem = de === INVENTARIO_DO_GRUPO ? "do Inventário do grupo" : `de ${nomeDe(de)}`;
-    return `${deQuem} ${paraQuem(para)}`;
+    return {
+      descricao: `a Transferência ${deQuem} ${paraQuem(para)}`,
+      participantes: [de, para],
+      desfeita: "Transferência desfeita.",
+    };
   }
 
   async function desfazer(): Promise<void> {
+    // Depois de desfeita, já não há o que descrever.
+    const desfeita = ultima?.desfeita ?? "";
     const resultado = acoes.desfazerTransferencia();
-    feito = resultado.ok ? "Transferência desfeita." : "";
+    feito = resultado.ok ? desfeita : "";
     recusa = resultado.ok ? "" : resultado.erro.mensagem;
     await tick();
     // O botão clicado some, desfeita ou não.
     botao.focus();
   }
 
-  /** Depois de uma compra ou venda. */
-  async function aoPagar(mensagem: string): Promise<void> {
+  /** Depois de uma compra, uma venda ou uma divisão. */
+  async function aoConcluir(mensagem: string): Promise<void> {
     feito = mensagem;
     recusa = "";
     await tick();
@@ -149,13 +171,14 @@
 </script>
 
 <div class="transferir">
-  {#if id !== INVENTARIO_DO_GRUPO}<ComprarDoInventario {id} {inventario} aoComprar={aoPagar} />{/if}
-  {#if vendeALojista}<VenderDoInventario {id} {inventario} aoVender={aoPagar} />{/if}
+  {#if id !== INVENTARIO_DO_GRUPO}<ComprarDoInventario {id} {inventario} aoComprar={aoConcluir} />{/if}
+  {#if vendeALojista}<VenderDoInventario {id} {inventario} aoVender={aoConcluir} />{/if}
+  {#if id === INVENTARIO_DO_GRUPO}<DividirDinheiro {inventario} aoDividir={aoConcluir} />{/if}
   <button type="button" bind:this={botao} onclick={abrir}>Transferir…</button>
   <span class="discreto" role="status">{feito}</span>
-  {#if ultima && (ultima.de === id || ultima.para === id)}
+  {#if ultima?.participantes.includes(id)}
     <button type="button" class="desfazer" onclick={desfazer}>
-      Desfazer <small>a Transferência {descrever(ultima)}</small>
+      Desfazer <small>{ultima.descricao}</small>
     </button>
   {/if}
 </div>

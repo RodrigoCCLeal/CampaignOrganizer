@@ -6,6 +6,9 @@ import {
   type PreviaDaCompra,
   type ValoresDasLinhas,
 } from "./compra";
+import { dividirMoedas, type PreviaDaDivisao } from "./divisao-do-dinheiro";
+import { moedas } from "./dnd5e";
+import { chavesDe, semRepetir } from "./escrita";
 import type { BibliotecaDaFicha, GuardadoDaLinha } from "./ficha-completa";
 import type { Gravador } from "./gravador";
 import {
@@ -14,6 +17,7 @@ import {
   mudarMoedas,
   mudarNoInventario,
   retirarDoInventario,
+  semMoedas,
   type Inventario,
   type InventarioMudado,
   type Moedas,
@@ -40,6 +44,7 @@ import {
   type OQuePassa,
   type Transferencia,
 } from "./transferencia";
+import { cadaMoeda, escreverMoedas, escreverSeHa } from "./valor-em-moedas";
 import { valoresSugeridos, type VendaALojista } from "./venda";
 
 export interface InventarioLocalizado {
@@ -69,20 +74,35 @@ export interface GuardaDeInventarios {
 }
 
 /** Entre quem foi uma Transferência: o `id` de um Personagem ou `INVENTARIO_DO_GRUPO`. */
-export type TransferenciaADesfazer = Pick<Transferencia, "de" | "para">;
+export type TransferenciaADesfazer = Pick<Transferencia, "de" | "para"> | DivisaoADesfazer;
 
-/** O que basta para desfazer uma Transferência, só na memória. */
+/** A divisão do dinheiro do grupo, em que um Inventário deu e vários receberam. */
+export interface DivisaoADesfazer {
+  readonly de: typeof INVENTARIO_DO_GRUPO;
+  /** Os PCs que receberam. */
+  readonly entre: readonly string[];
+}
+
+/** O que basta para desfazer uma Transferência ou divisão, só na memória. */
 interface Registro {
   /** De `CampanhaAberta.abertura`: em outra, nada do que está aqui vale. */
   readonly abertura: number;
   readonly transferencia: TransferenciaADesfazer;
-  /** Os Inventários que mudaram. Quem recebe itens de volta vem antes. */
+  /** Os Inventários que mudaram. Quem deu vem antes: ao desfazer, é ele quem recebe de volta. */
   readonly mudados: readonly MudancaRegistrada[];
 }
 
 interface MudancaRegistrada {
   readonly era: InventarioNovo;
   readonly ficou: Inventario;
+}
+
+interface DivisaoPreparada {
+  readonly ok: true;
+  readonly cada: Moedas;
+  readonly sobra: Moedas;
+  /** O do grupo, que dá, vem antes. */
+  readonly mudados: readonly MudancaRegistrada[];
 }
 
 /** O que se faz com um Inventário, igual no de um Personagem e no do grupo. */
@@ -237,6 +257,42 @@ export class Inventarios {
     return prepararCompra(compra, deQuemVende, valores, deQuemCompra, this.#apoio(destino), verbo);
   }
 
+  /** O dinheiro do grupo em partes iguais entre os PCs. Vale inteira ou não vale. */
+  dividirDinheiro(pcs: readonly string[]): Resultado {
+    const preparada = this.#prepararDivisao(pcs);
+    if (!preparada.ok) return preparada;
+    return this.#registrar({ de: INVENTARIO_DO_GRUPO, entre: [...pcs] }, preparada.mudados);
+  }
+
+  previaDaDivisao(pcs: readonly string[]): PreviaDaDivisao {
+    const preparada = this.#prepararDivisao(pcs);
+    if (!preparada.ok) return preparada;
+    return { ok: true, cada: escreverMoedas(preparada.cada), sobra: escreverSeHa(preparada.sobra) };
+  }
+
+  #prepararDivisao(pcs: readonly string[]): DivisaoPreparada | Falha {
+    const grupo = this.#grupo.localizarInventario(INVENTARIO_DO_GRUPO);
+    if (!grupo.ok) return grupo;
+    if (pcs.length === 0) return nenhumMarcado;
+    if (semRepetir(pcs).length < pcs.length) return repetido;
+    const { cada, sobra } = dividirMoedas(grupo.inventario.moedas ?? semMoedas, pcs.length);
+    const mudados = [
+      comoEra(grupo, { id: INVENTARIO_DO_GRUPO, inventario: { ...grupo.inventario, moedas: sobra } }),
+    ];
+    for (const id of pcs) {
+      const pc = this.#guardaDe(id).localizarInventario(id);
+      if (!pc.ok) return pc;
+      if (pc.tipo !== "pc") return soPcRecebe;
+      const tinha = pc.inventario.moedas ?? semMoedas;
+      const ficam = cadaMoeda((moeda) => tinha[moeda] + cada[moeda]);
+      const demais = chavesDe(ficam).find((moeda) => !Number.isSafeInteger(ficam[moeda]));
+      if (demais) return moedasDemais(moedas[demais]);
+      mudados.push(comoEra(pc, { id, inventario: { ...pc.inventario, moedas: ficam } }));
+    }
+    if (Object.values(cada).every((quantas) => quantas === 0)) return poucoDinheiro;
+    return { ok: true, cada, sobra, mudados };
+  }
+
   #apoio(destino: InventarioLocalizado | Falha): ApoioDaTransferencia {
     return {
       citada: (linha) => destino.ok && destino.guardadoDaLinha(linha) !== null,
@@ -263,14 +319,16 @@ export class Inventarios {
     if (!destino.ok) return destino;
     const mudados = mudar(origem, destino);
     if (!mudados.ok) return mudados;
-    const recebeu = { id: para, inventario: mudados.destino };
-    const deu = { id: de, inventario: mudados.origem };
-    this.#ultima = {
-      abertura: this.#abertura(),
-      transferencia: { de, para },
-      mudados: [comoEra(origem, deu), comoEra(destino, recebeu)],
-    };
-    return this.#substituir([recebeu, deu]);
+    return this.#registrar({ de, para }, [
+      comoEra(origem, { id: de, inventario: mudados.origem }),
+      comoEra(destino, { id: para, inventario: mudados.destino }),
+    ]);
+  }
+
+  /** Muda todos de uma vez e guarda como eram. Quem dá vem antes de quem recebe. */
+  #registrar(transferencia: TransferenciaADesfazer, mudados: readonly MudancaRegistrada[]): Resultado {
+    this.#ultima = { abertura: this.#abertura(), transferencia, mudados };
+    return this.#substituir(mudados.map(({ era, ficou }) => ({ id: era.id, inventario: ficou })).reverse());
   }
 
   /** `null` se não há o que desfazer ou se já não dá. */
@@ -356,17 +414,26 @@ function linhasSoDe({ itens }: Inventario, outro: Inventario): string[] {
 const nadaADesfazer = falha("dados-invalidos", "Não há Transferência a desfazer.");
 const foiExcluido = falha(
   "item-nao-encontrado",
-  "Não é mais possível desfazer a Transferência: um dos Personagens foi excluído.",
+  "Não é mais possível desfazer: um dos Personagens foi excluído.",
 );
 const mudouDepois = falha(
   "dados-invalidos",
-  "Não é mais possível desfazer a Transferência: um dos Inventários mudou depois dela.",
+  "Não é mais possível desfazer: um dos Inventários mudou depois.",
 );
 const ganhouEscolha = falha(
   "dados-invalidos",
-  "Não é mais possível desfazer a Transferência: um item que chegou ganhou uma escolha ou um Valor fixado.",
+  "Não é mais possível desfazer: um item que chegou ganhou uma escolha ou um Valor fixado.",
 );
 const mesmoInventario = falha("dados-invalidos", "Escolha outro Inventário para receber.");
+const nenhumMarcado = falha("dados-invalidos", "Marque ao menos um PC.");
+const repetido = falha("dados-invalidos", "O mesmo PC foi marcado mais de uma vez.");
+const soPcRecebe = falha("dados-invalidos", "Só os PCs dividem o dinheiro do grupo.");
+const poucoDinheiro = falha(
+  "dados-invalidos",
+  "O dinheiro do grupo não dá ao menos uma moeda para cada um: troque as moedas ou marque menos PCs.",
+);
+const moedasDemais = (nome: string) =>
+  falha("dados-invalidos", `Um dos PCs não pode guardar tantas ${nome}.`);
 const sempreControlado = falha("dados-invalidos", "Só um NPC pode ter dinheiro não controlado.");
 const npcNaoVende = falha("dados-invalidos", "Quem vende deve ser um PC ou o grupo.");
 const soNpcCompra = falha("dados-invalidos", "Quem compra deve ser um NPC.");

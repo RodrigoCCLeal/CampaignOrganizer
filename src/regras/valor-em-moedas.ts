@@ -65,6 +65,11 @@ export function escreverMoedas(moedas: Moedas): string {
   return partes.length === 0 ? "0 po" : new Intl.ListFormat("pt-BR").format(partes);
 }
 
+/** `null` se não há nenhuma. */
+export function escreverSeHa(moedas: Moedas): string | null {
+  return Object.values(moedas).some((quantas) => quantas > 0) ? escreverMoedas(moedas) : null;
+}
+
 export type Pagamento =
   | {
       readonly ok: true;
@@ -146,7 +151,7 @@ function somar(moedas: Moedas): number {
   return daMaiorAMenor.reduce((soma, moeda) => soma + moedas[moeda] * valorDaMoeda[moeda], 0);
 }
 
-function cadaMoeda(quantas: (moeda: Moeda) => number): Record<Moeda, number> {
+export function cadaMoeda(quantas: (moeda: Moeda) => number): Record<Moeda, number> {
   const pares = chavesDe(valorDaMoeda).map((moeda) => [moeda, quantas(moeda)]);
   return Object.fromEntries(pares) as Record<Moeda, number>;
 }

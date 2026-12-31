@@ -1,12 +1,20 @@
 import { nomeDaLinha } from "./equipados";
-import type { Inventario, Moedas } from "./inventario";
+import type { Inventario } from "./inventario";
 import { falha, type Falha } from "./resultado";
 import {
   transferir,
   type ApoioDaTransferencia,
   type InventariosTransferidos,
 } from "./transferencia";
-import { ehValor, escreverMoedas, escreverValor, pagar, valorDe, type Quantia } from "./valor-em-moedas";
+import {
+  ehValor,
+  escreverMoedas,
+  escreverSeHa,
+  escreverValor,
+  pagar,
+  valorDe,
+  type Quantia,
+} from "./valor-em-moedas";
 
 /** Uma Transferência de itens com pagamento. Em uma compra, os itens estão À venda. */
 export interface Compra {
@@ -129,10 +137,6 @@ function valorAPagar(total: number | null, semPreco: readonly string[], final: Q
   }
   if (semPreco.length > 0) return faltaOPreco(semPreco);
   return total === null ? totalGrandeDemais : { ok: true, valor: total };
-}
-
-function escreverSeHa(moedas: Moedas): string | null {
-  return Object.values(moedas).some((quantas) => quantas > 0) ? escreverMoedas(moedas) : null;
 }
 
 const nadaMarcado = (verbo: string) => falha("dados-invalidos", `Marque o que ${verbo}.`);
