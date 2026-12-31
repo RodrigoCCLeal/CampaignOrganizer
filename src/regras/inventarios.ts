@@ -1,15 +1,15 @@
+import type { InventarioDoSistema, ItensDoInventario } from "./definicao-de-sistema";
 import { basesDoInventario, type BasesDoInventario } from "./descricao-do-inventario";
 import {
   prepararCompra,
   type Compra,
   type CompraPreparada,
+  type ModoDaCompra,
   type PreviaDaCompra,
   type ValoresDasLinhas,
 } from "./compra";
 import { dividirMoedas, type PreviaDaDivisao } from "./divisao-do-dinheiro";
-import { moedas } from "./dnd5e";
-import { chavesDe, semRepetir } from "./escrita";
-import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
+import { semRepetir } from "./escrita";
 import type { Gravador } from "./gravador";
 import {
   acrescentarAoInventario,
@@ -17,10 +17,8 @@ import {
   mudarMoedas,
   mudarNoInventario,
   retirarDoInventario,
-  semMoedas,
   type Inventario,
   type InventarioMudado,
-  type Moedas,
   type MudancaNoInventario,
   type NovoItemDoInventario,
 } from "./inventario";
@@ -44,7 +42,7 @@ import {
   type OQuePassa,
   type Transferencia,
 } from "./transferencia";
-import { cadaMoeda, escreverMoedas, escreverSeHa } from "./valor-em-moedas";
+import type { Moedas } from "./valor-em-moedas";
 import { valoresSugeridos, type VendaALojista } from "./venda";
 
 export interface InventarioLocalizado {
@@ -54,6 +52,8 @@ export interface InventarioLocalizado {
   readonly ajusteDePrecos: number;
   /** De quem é. Só um NPC pode ter dinheiro não controlado. */
   readonly tipo: TipoDePersonagem | "grupo";
+  /** A completa, se é a que ele usa; `null` se não, ou se nada foi preenchido. */
+  readonly fichaCompleta: object | null;
   /** O que a Ficha completa guarda desta linha, na forma do Sistema; `null` se nada. */
   readonly guardadoDaLinha: (linha: string) => object | null;
 }
@@ -112,18 +112,21 @@ export class Inventarios {
   /** A da Campanha aberta. */
   readonly #pasta: () => Pasta | null;
   readonly #abertura: () => number;
-  readonly #biblioteca: BibliotecaDaFicha;
+  readonly #doSistema: () => InventarioDoSistema;
+  readonly #itens: () => ItensDoInventario;
   readonly #personagens: GuardaDeInventarios;
   readonly #grupo: GuardaDeInventarios;
   /** Só a última pode ser desfeita. Continua aqui depois de não valer mais, para dizer por quê. */
   #ultima: Registro | null = null;
 
+  /** `doSistema` e `itens` são os da Campanha aberta. Nunca os guarde: eles mudam com ela. */
   constructor(
     { ids }: Portas,
     gravador: Gravador,
     pasta: () => Pasta | null,
     abertura: () => number,
-    biblioteca: BibliotecaDaFicha,
+    doSistema: () => InventarioDoSistema,
+    itens: () => ItensDoInventario,
     personagens: GuardaDeInventarios,
     grupo: GuardaDeInventarios,
   ) {
@@ -131,7 +134,8 @@ export class Inventarios {
     this.#gravador = gravador;
     this.#pasta = pasta;
     this.#abertura = abertura;
-    this.#biblioteca = biblioteca;
+    this.#doSistema = doSistema;
+    this.#itens = itens;
     this.#personagens = personagens;
     this.#grupo = grupo;
   }
@@ -139,29 +143,33 @@ export class Inventarios {
   /** O que cada linha pode ser. */
   bases(id: string): BasesDoInventario {
     const achado = this.#guardaDe(id).localizarInventario(id);
-    return achado.ok ? basesDoInventario(achado.inventario, this.#biblioteca) : {};
+    return achado.ok ? basesDoInventario(achado.inventario, this.#itens()) : {};
   }
 
   precosDeVenda(id: string): PrecosDeVenda {
     const achado = this.#guardaDe(id).localizarInventario(id);
-    return achado.ok ? precosDeVenda(achado.inventario, achado.ajusteDePrecos, this.#biblioteca) : {};
+    return achado.ok ? this.#precosDeVenda(achado) : {};
+  }
+
+  #precosDeVenda({ inventario, ajusteDePrecos }: InventarioLocalizado): PrecosDeVenda {
+    return precosDeVenda(inventario, ajusteDePrecos, this.#doSistema().dinheiro, this.#itens());
   }
 
   precosNaBiblioteca(id: string): PrecosNaBiblioteca {
     const achado = this.#guardaDe(id).localizarInventario(id);
-    return achado.ok ? precosNaBiblioteca(achado.inventario, this.#biblioteca) : {};
+    return achado.ok ? precosNaBiblioteca(achado.inventario, this.#doSistema().dinheiro, this.#itens()) : {};
   }
 
   tudoParaTransferir(id: string): Required<OQuePassa> {
     const achado = this.#guardaDe(id).localizarInventario(id);
-    return tudoDe(achado.ok ? achado.inventario : inventarioVazio);
+    return achado.ok ? tudoDe(achado.inventario) : { linhas: {}, moedas: {} };
   }
 
   /** O `id` da criação é o da linha. */
   acrescentar(id: string, novo: NovoItemDoInventario): ResultadoDaCriacao {
     const linha = this.#ids.novo();
     const mudanca = this.#mudar(id, (inventario) =>
-      acrescentarAoInventario(inventario, novo, linha, this.#biblioteca),
+      acrescentarAoInventario(inventario, novo, linha, this.#doSistema(), this.#itens()),
     );
     return mudanca.ok ? { ok: true, id: linha } : mudanca;
   }
@@ -171,7 +179,9 @@ export class Inventarios {
       if (mudanca.equipado || mudanca.sintonizado) return soDePersonagem;
       if (mudanca.aVenda) return soPersonagemVende;
     }
-    return this.#mudar(id, (inventario) => mudarNoInventario(inventario, linha, mudanca, this.#biblioteca));
+    return this.#mudar(id, (inventario) =>
+      mudarNoInventario(inventario, linha, mudanca, this.#doSistema(), this.#itens()),
+    );
   }
 
   retirar(id: string, linha: string): Resultado {
@@ -179,9 +189,9 @@ export class Inventarios {
   }
 
   /** Com `null`, o dinheiro deixa de ser controlado. */
-  alterarMoedas(id: string, mudanca: Partial<Moedas> | null): Resultado {
+  alterarMoedas(id: string, mudanca: Moedas | null): Resultado {
     return this.#mudar(id, (inventario, { tipo }) => {
-      if (mudanca) return mudarMoedas(inventario, mudanca);
+      if (mudanca) return mudarMoedas(inventario, mudanca, this.#doSistema().dinheiro);
       return tipo === "npc" ? { ok: true, inventario: { ...inventario, moedas: null } } : sempreControlado;
     });
   }
@@ -212,15 +222,19 @@ export class Inventarios {
     origem: InventarioLocalizado | Falha,
     destino: InventarioLocalizado | Falha,
   ): CompraPreparada {
-    const precos = origem.ok ? precosDeVenda(origem.inventario, origem.ajusteDePrecos, this.#biblioteca) : {};
+    const precos = origem.ok ? this.#precosDeVenda(origem) : {};
     const valores = Object.entries(precos).map(([linha, { valor }]): [string, number | null] => [
       linha,
       valor === null ? null : valor * (compra.linhas[linha] ?? 0),
     ]);
-    return this.#preparar(compra, origem, destino, Object.fromEntries(valores), "comprar");
+    const fichaCompleta = destino.ok ? destino.fichaCompleta : null;
+    return this.#preparar(compra, origem, destino, Object.fromEntries(valores), {
+      verbo: "comprar",
+      quantoDescontar: (valor) => this.#doSistema().descontoDaCompra({ valor, fichaCompleta }),
+    });
   }
 
-  /** Uma compra com a sugestão de valor do livro, seja o item À venda ou não. */
+  /** Uma compra com o valor que o Sistema sugere, seja o item À venda ou não. */
   vender(venda: VendaALojista): Resultado {
     return this.#passar(
       venda.de,
@@ -239,10 +253,13 @@ export class Inventarios {
     origem: InventarioLocalizado | Falha,
     destino: InventarioLocalizado | Falha,
   ): CompraPreparada {
-    const valores = origem.ok ? valoresSugeridos(origem.inventario, venda.linhas, this.#biblioteca) : {};
+    const valores = origem.ok ? valoresSugeridos(origem.inventario, venda.linhas, this.#itens()) : {};
     const quemVende = origem.ok && origem.tipo === "npc" ? npcNaoVende : origem;
     const quemCompra = destino.ok && destino.tipo !== "npc" ? soNpcCompra : destino;
-    return this.#preparar(venda, quemVende, quemCompra, valores, "vender");
+    return this.#preparar(venda, quemVende, quemCompra, valores, {
+      verbo: "vender",
+      quantoDescontar: (valor) => valor,
+    });
   }
 
   #preparar(
@@ -250,11 +267,11 @@ export class Inventarios {
     origem: InventarioLocalizado | Falha,
     destino: InventarioLocalizado | Falha,
     valores: ValoresDasLinhas,
-    verbo: "comprar" | "vender",
+    modo: ModoDaCompra,
   ): CompraPreparada {
-    const deQuemVende = origem.ok ? origem.inventario : inventarioVazio;
+    const deQuemVende = origem.ok ? origem.inventario : inventarioVazio(this.#doSistema().dinheiro);
     const deQuemCompra = origem.ok ? destino : origem;
-    return prepararCompra(compra, deQuemVende, valores, deQuemCompra, this.#apoio(destino), verbo);
+    return prepararCompra(compra, deQuemVende, valores, deQuemCompra, this.#apoio(destino), modo);
   }
 
   /** O dinheiro do grupo em partes iguais entre os PCs. Vale inteira ou não vale. */
@@ -267,7 +284,12 @@ export class Inventarios {
   previaDaDivisao(pcs: readonly string[]): PreviaDaDivisao {
     const preparada = this.#prepararDivisao(pcs);
     if (!preparada.ok) return preparada;
-    return { ok: true, cada: escreverMoedas(preparada.cada), sobra: escreverSeHa(preparada.sobra) };
+    const { dinheiro } = this.#doSistema();
+    return {
+      ok: true,
+      cada: dinheiro.escreverMoedas(preparada.cada),
+      sobra: dinheiro.escreverSeHa(preparada.sobra),
+    };
   }
 
   #prepararDivisao(pcs: readonly string[]): DivisaoPreparada | Falha {
@@ -275,7 +297,8 @@ export class Inventarios {
     if (!grupo.ok) return grupo;
     if (pcs.length === 0) return nenhumMarcado;
     if (semRepetir(pcs).length < pcs.length) return repetido;
-    const { cada, sobra } = dividirMoedas(grupo.inventario.moedas ?? semMoedas, pcs.length);
+    const { dinheiro } = this.#doSistema();
+    const { cada, sobra } = dividirMoedas(grupo.inventario.moedas ?? dinheiro.nenhum, pcs.length, dinheiro);
     const mudados = [
       comoEra(grupo, { id: INVENTARIO_DO_GRUPO, inventario: { ...grupo.inventario, moedas: sobra } }),
     ];
@@ -283,10 +306,10 @@ export class Inventarios {
       const pc = this.#guardaDe(id).localizarInventario(id);
       if (!pc.ok) return pc;
       if (pc.tipo !== "pc") return soPcRecebe;
-      const tinha = pc.inventario.moedas ?? semMoedas;
-      const ficam = cadaMoeda((moeda) => tinha[moeda] + cada[moeda]);
-      const demais = chavesDe(ficam).find((moeda) => !Number.isSafeInteger(ficam[moeda]));
-      if (demais) return moedasDemais(moedas[demais]);
+      const tinha = pc.inventario.moedas ?? dinheiro.nenhum;
+      const ficam = dinheiro.cadaMoeda((moeda) => tinha[moeda]! + cada[moeda]!);
+      const demais = dinheiro.moedas.find((moeda) => !Number.isSafeInteger(ficam[moeda]));
+      if (demais) return moedasDemais(dinheiro.nomeDe(demais));
       mudados.push(comoEra(pc, { id, inventario: { ...pc.inventario, moedas: ficam } }));
     }
     if (Object.values(cada).every((quantas) => quantas === 0)) return poucoDinheiro;
@@ -296,7 +319,8 @@ export class Inventarios {
   #apoio(destino: InventarioLocalizado | Falha): ApoioDaTransferencia {
     return {
       citada: (linha) => destino.ok && destino.guardadoDaLinha(linha) !== null,
-      biblioteca: this.#biblioteca,
+      dinheiro: this.#doSistema().dinheiro,
+      itens: this.#itens(),
       novoId: () => this.#ids.novo(),
     };
   }

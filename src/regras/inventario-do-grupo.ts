@@ -1,5 +1,5 @@
+import type { InventarioDoSistema, InventarioNoArquivo, ItensDoInventario } from "./definicao-de-sistema";
 import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
-import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
 import { interpretar, serializar, type Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { ehInventario, inventarioVazio, linksDoInventario, type Inventario } from "./inventario";
@@ -22,14 +22,16 @@ export interface InventarioDoGrupoGuardado {
   readonly citados: readonly ItemCitado[];
 }
 
-export const inventarioDoGrupoVazio: InventarioDoGrupoGuardado = { inventario: inventarioVazio, citados: [] };
-
-export function interpretarInventarioDoGrupo(texto: string): Lido<InventarioDoGrupoGuardado> {
+/** `doSistema` é o da Campanha, que por isso é preciso conhecer antes. */
+export function interpretarInventarioDoGrupo(
+  texto: string,
+  doSistema: InventarioNoArquivo,
+): Lido<InventarioDoGrupoGuardado> {
   const lido = interpretar(texto, VERSAO_DO_FORMATO);
   if (lido.situacao !== "valido") return lido;
   const { inventario, citados } = lido.conteudo;
   const serve =
-    ehInventario(inventario) &&
+    ehInventario(inventario, doSistema) &&
     ehDoGrupo(inventario) &&
     Array.isArray(citados) &&
     citados.every(ehItemCitado);
@@ -46,56 +48,66 @@ export class InventarioDoGrupo implements FonteDeCitacoes, GuardaDeInventarios {
   readonly arquivo = ARQUIVO_DO_INVENTARIO_DO_GRUPO;
   readonly #gravador: Gravador;
   readonly #citados: ItensCitados;
-  readonly #biblioteca: BibliotecaDaFicha;
+  readonly #doSistema: () => InventarioDoSistema;
+  readonly #itens: () => ItensDoInventario;
   readonly #aoMudar: () => void;
   #pasta: Pasta | null = null;
-  /** O que está no arquivo ou a caminho dele. */
-  #guardado = inventarioDoGrupoVazio;
+  /** O que está no arquivo ou a caminho dele; `null` se ele ainda não existe. */
+  #guardado: InventarioDoGrupoGuardado | null = null;
 
+  /** `doSistema` e `itens` são os da Campanha aberta. Nunca os guarde: eles mudam com ela. */
   constructor(
     gravador: Gravador,
     citados: ItensCitados,
-    biblioteca: BibliotecaDaFicha,
+    doSistema: () => InventarioDoSistema,
+    itens: () => ItensDoInventario,
     aoMudar: () => void,
   ) {
     this.#gravador = gravador;
     this.#citados = citados;
-    this.#biblioteca = biblioteca;
+    this.#doSistema = doSistema;
+    this.#itens = itens;
     this.#aoMudar = aoMudar;
   }
 
-  /** Passa a cuidar do de outra Campanha; `null` quando nenhuma fica aberta. */
-  trocarCampanha(pasta: Pasta | null, guardado: InventarioDoGrupoGuardado): void {
+  /** Vazio, com as moedas do Sistema, enquanto nada foi guardado. */
+  get #inventario(): Inventario {
+    return this.#guardado?.inventario ?? inventarioVazio(this.#doSistema().dinheiro);
+  }
+
+  /** Passa a cuidar do de outra Campanha; `pasta` é `null` quando nenhuma fica aberta. */
+  trocarCampanha(pasta: Pasta | null, guardado: InventarioDoGrupoGuardado | null): void {
     this.#pasta = pasta;
-    this.#citados.lembrar(guardado.citados);
+    this.#citados.lembrar(guardado?.citados ?? []);
     this.#guardado = guardado;
     this.#aoMudar();
     this.atualizarCitados();
   }
 
   atualizarCitados(): void {
+    if (!this.#pasta || !this.#guardado) return;
     const { inventario, citados } = this.#guardado;
-    if (!this.#pasta || JSON.stringify(this.#citar(inventario)) === JSON.stringify(citados)) return;
+    if (JSON.stringify(this.#citar(inventario)) === JSON.stringify(citados)) return;
     this.#gravar(this.#pasta, inventario);
   }
 
   queCitam(id: string): readonly Citacao[] {
-    const cita = linksDoInventario(this.#guardado.inventario).includes(id);
+    const cita = linksDoInventario(this.#inventario).includes(id);
     return cita ? [{ tipo: INVENTARIO_DO_GRUPO, id: INVENTARIO_DO_GRUPO, nome: "Inventário do grupo" }] : [];
   }
 
   descrever(): InventarioDescrito {
-    return descreverInventario(this.#guardado.inventario, this.#biblioteca);
+    return descreverInventario(this.#inventario, this.#doSistema(), this.#itens());
   }
 
   localizarInventario(): InventarioLocalizado | Falha {
     if (!this.#pasta) return nenhumaCampanhaAberta;
-    const { inventario } = this.#guardado;
     return {
       ok: true,
-      inventario,
+      inventario: this.#inventario,
       ajusteDePrecos: 0,
       tipo: "grupo",
+      fichaCompleta: null,
       guardadoDaLinha: () => null,
     };
   }

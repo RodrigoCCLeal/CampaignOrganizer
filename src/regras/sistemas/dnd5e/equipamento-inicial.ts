@@ -1,6 +1,6 @@
-import { moedas, type Moeda } from "../../dnd5e";
+import { moedas, type Moeda } from "./dinheiro";
 import { chave, inteiro, lista, objeto, texto, umaChaveDe } from "../../esquema";
-import { camposDasMoedas } from "../../equipamento";
+import { camposDasMoedas } from "./equipamento";
 import type { Campo } from "../../formulario";
 import type { ItensParaCitar, SecaoDoItem } from "../../tipos-da-biblioteca";
 

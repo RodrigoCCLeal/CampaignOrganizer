@@ -1,24 +1,23 @@
-import { moedas } from "./dnd5e";
-import { nomeDaLinha } from "./equipados";
-import { chavesDe, maiuscula, numero } from "./escrita";
-import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
+import type { ItensDoInventario } from "./definicao-de-sistema";
+import { maiuscula, numero } from "./escrita";
 import {
   ehSemLimite,
   foraDoInventario,
+  moedaDeOutroSistema,
   moedasQuebradas,
   QUANTIDADE_MAXIMA,
   type Inventario,
   type LinhaDoInventario,
-  type Moedas,
 } from "./inventario";
 import { falha, type Falha } from "./resultado";
+import type { Dinheiro, Moedas } from "./valor-em-moedas";
 
 /** O que passa de um Inventário para outro. */
 export interface OQuePassa {
   /** A quantidade que passa de cada linha, pelo `id` dela. */
   readonly linhas?: Readonly<Record<string, number>>;
   /** Cada tipo passa como está, sem conversão. */
-  readonly moedas?: Partial<Moedas>;
+  readonly moedas?: Moedas;
 }
 
 export interface Transferencia extends OQuePassa {
@@ -34,7 +33,8 @@ export type InventariosTransferidos =
 export interface ApoioDaTransferencia {
   /** Se uma escolha ou um Valor fixado é desta linha do destino. */
   readonly citada: (linha: string) => boolean;
-  readonly biblioteca: BibliotecaDaFicha;
+  readonly dinheiro: Dinheiro;
+  readonly itens: ItensDoInventario;
   readonly novoId: () => string;
 }
 
@@ -42,12 +42,13 @@ export interface ApoioDaTransferencia {
 export function transferir(
   origem: Inventario,
   destino: Inventario,
-  { linhas = {}, moedas: dinheiro = {} }: OQuePassa,
-  { citada, biblioteca, novoId }: ApoioDaTransferencia,
+  { linhas = {}, moedas = {} }: OQuePassa,
+  { citada, dinheiro, itens, novoId }: ApoioDaTransferencia,
 ): InventariosTransferidos {
   const marcadas = Object.keys(linhas);
-  if (marcadas.length === 0 && Object.values(dinheiro).every((quantas) => quantas === 0)) return nadaMarcado;
+  if (marcadas.length === 0 && Object.values(moedas).every((quantas) => quantas === 0)) return nadaMarcado;
   if (marcadas.some((id) => !origem.itens.some((linha) => linha.id === id))) return foraDoInventario;
+  if (Object.keys(moedas).some((moeda) => !dinheiro.moedas.includes(moeda))) return moedaDeOutroSistema;
 
   const ficam: LinhaDoInventario[] = [];
   const chegam = [...destino.itens];
@@ -57,7 +58,7 @@ export function transferir(
       ficam.push(linha);
       continue;
     }
-    const nome = nomeDaLinha(linha, biblioteca);
+    const nome = itens.nomeDaLinha(linha);
     const semLimite = ehSemLimite(linha);
     const ha = semLimite ? QUANTIDADE_MAXIMA : linha.quantidade;
     if (!vaiDe(1, passa, ha)) return quantidadeInvalida(nome, ha);
@@ -79,13 +80,13 @@ export function transferir(
   // O dinheiro não controlado, `null`, nunca falta nem muda.
   const saldo = origem.moedas && { ...origem.moedas };
   const recebido = destino.moedas && { ...destino.moedas };
-  for (const moeda of chavesDe(moedas)) {
-    const passa = dinheiro[moeda] ?? 0;
+  for (const moeda of dinheiro.moedas) {
+    const passa = moedas[moeda] ?? 0;
     const ha = saldo?.[moeda] ?? null;
-    if (!vaiDe(0, passa, ha ?? Number.MAX_SAFE_INTEGER)) return moedasInvalidas(moedas[moeda], ha);
-    if (saldo) saldo[moeda] -= passa;
-    if (recebido) recebido[moeda] += passa;
-    if (recebido && !Number.isSafeInteger(recebido[moeda])) return moedasDemais(moedas[moeda]);
+    if (!vaiDe(0, passa, ha ?? Number.MAX_SAFE_INTEGER)) return moedasInvalidas(dinheiro.nomeDe(moeda), ha);
+    if (saldo) saldo[moeda]! -= passa;
+    if (recebido) recebido[moeda]! += passa;
+    if (recebido && !Number.isSafeInteger(recebido[moeda])) return moedasDemais(dinheiro.nomeDe(moeda));
   }
   if (marcadas.length === 0 && !saldo && !recebido) return nadaMudaria;
   return {
@@ -99,11 +100,11 @@ export function transferir(
  * O que passar para o Inventário ficar vazio. Fica de fora o que não se conta, para o saque não criar
  * nada: o que é sem limite e o dinheiro não controlado.
  */
-export function tudoDe({ itens, moedas: dinheiro }: Inventario): Required<OQuePassa> {
+export function tudoDe({ itens, moedas }: Inventario): Required<OQuePassa> {
   const contados = itens.filter((linha) => !ehSemLimite(linha));
   return {
     linhas: Object.fromEntries(contados.map(({ id, quantidade }) => [id, quantidade])),
-    moedas: Object.fromEntries(Object.entries(dinheiro ?? {}).filter(([, quantas]) => quantas > 0)),
+    moedas: Object.fromEntries(Object.entries(moedas ?? {}).filter(([, quantas]) => quantas > 0)),
   };
 }
 

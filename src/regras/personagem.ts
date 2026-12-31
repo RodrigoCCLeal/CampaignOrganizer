@@ -1,13 +1,11 @@
 import type { Formato, Item } from "./colecao";
-import type { FichaNoArquivo } from "./definicao-de-sistema";
+import type { FichaNoArquivo, InventarioNoArquivo } from "./definicao-de-sistema";
 import {
   ehInventario,
   inventarioVazio,
   linksDoInventario,
-  semMoedas,
   type Inventario,
 } from "./inventario";
-import { chavesDe } from "./escrita";
 import { inteiro, ouNada, problemasDe } from "./esquema";
 import { ehObjeto } from "./formato";
 import { regraDoAjuste } from "./precos-de-venda";
@@ -72,21 +70,27 @@ export function ehTipoDePersonagem(valor: unknown): valor is TipoDePersonagem {
 }
 
 /** Até a versão 16, os itens e as moedas eram da Ficha completa: saem dela com os mesmos identificadores, que ela continua a citar. */
-function comInventarioForaDaFicha(personagem: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+function comInventarioForaDaFicha(
+  personagem: Readonly<Record<string, unknown>>,
+  dinheiro: InventarioNoArquivo["dinheiro"],
+): Readonly<Record<string, unknown>> {
   const { fichaCompleta } = personagem;
-  if (!ehObjeto(fichaCompleta)) return { ...personagem, inventario: inventarioVazio };
+  if (!ehObjeto(fichaCompleta)) return { ...personagem, inventario: inventarioVazio(dinheiro) };
   const { inventario: itens, moedas, ...ficha } = fichaCompleta;
   return { ...personagem, fichaCompleta: ficha, inventario: { itens, moedas } };
 }
 
 /** O dinheiro de um NPC em que tudo é zero nunca foi preenchido: passa a não controlado. */
-function comVendas(personagem: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+function comVendas(
+  personagem: Readonly<Record<string, unknown>>,
+  { nenhum }: InventarioNoArquivo["dinheiro"],
+): Readonly<Record<string, unknown>> {
   const { tipo, inventario } = personagem;
   const nuncaPreenchido =
     tipo === "npc" &&
     ehObjeto(inventario) &&
     ehObjeto(inventario.moedas) &&
-    chavesDe(semMoedas).every((moeda) => (inventario.moedas as Record<string, unknown>)[moeda] === 0);
+    Object.keys(nenhum).every((moeda) => (inventario.moedas as Record<string, unknown>)[moeda] === 0);
   return {
     ...personagem,
     ajusteDePrecos: 0,
@@ -96,18 +100,19 @@ function comVendas(personagem: Readonly<Record<string, unknown>>): Readonly<Reco
 
 export const ARQUIVO_DOS_PERSONAGENS = "personagens.json";
 
-/** O que é preciso das Fichas do Sistema para ler e gravar o arquivo. */
-export interface FichasDoArquivo {
+/** O que é preciso do Sistema para ler e gravar o arquivo. */
+export interface SistemaDoArquivo {
   readonly fichaCompleta: FichaNoArquivo;
   readonly fichaSimples: FichaNoArquivo;
+  readonly inventario: InventarioNoArquivo;
 }
 
 /**
- * O dos de uma Campanha, com as Fichas do Sistema dela, que por isso é preciso conhecer antes de ler o
+ * O dos de uma Campanha, com as Fichas e as moedas do Sistema dela, que por isso é preciso conhecer antes de ler o
  * arquivo. Sem `resumir`, que depende da Biblioteca: veja `Personagens`.
  */
 export const formatoDosPersonagens = (
-  doSistema: () => FichasDoArquivo,
+  doSistema: () => SistemaDoArquivo,
 ): Omit<Formato<Personagem>, "resumir"> => ({
   tipo: "personagem",
   arquivo: ARQUIVO_DOS_PERSONAGENS,
@@ -121,7 +126,7 @@ export const formatoDosPersonagens = (
     (tipoDeFicha === "completa" || (tipoDeFicha === "simples" && fichaSimples !== null)) &&
     (fichaSimples === null || doSistema().fichaSimples.ehValida(fichaSimples)) &&
     (fichaCompleta === null || doSistema().fichaCompleta.ehValida(fichaCompleta)) &&
-    ehInventario(inventario) &&
+    ehInventario(inventario, doSistema().inventario) &&
     (tipo === "npc" || inventario.moedas !== null) &&
     problemasDe(regraDoAjuste, ajusteDePrecos).length === 0 &&
     problemasDe(ouNada(regraDoXp), xp).length === 0,
@@ -144,9 +149,11 @@ export const formatoDosPersonagens = (
       ...(versao <= 3 && { tipoDeFicha: "completa" }),
       ...(versao <= 15 && { xp: null }),
     };
-    const comInventario = versao <= 16 ? comInventarioForaDaFicha(migrado) : migrado;
+    if (versao > 17) return migrado;
+    const { dinheiro } = doSistema().inventario;
+    const comInventario = versao <= 16 ? comInventarioForaDaFicha(migrado, dinheiro) : migrado;
     // Com limite: depois, o ajuste e o zero de um NPC são os que o Mestre pôs.
-    return versao <= 17 ? comVendas(comInventario) : comInventario;
+    return comVendas(comInventario, dinheiro);
   },
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,

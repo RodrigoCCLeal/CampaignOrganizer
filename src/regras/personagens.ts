@@ -1,7 +1,7 @@
 import { Colecao, type Formato, type ItensGuardados } from "./colecao";
 import type { DefinicaoDeSistema, FichaSimplesDoSistema, FontesDoResumoDaFicha } from "./definicao-de-sistema";
 import type { Gravador } from "./gravador";
-import { inventarioSemControle, inventarioVazio, semMoedas } from "./inventario";
+import { inventarioSemControle, inventarioVazio } from "./inventario";
 import type { GuardaDeInventarios, InventarioLocalizado, InventarioNovo } from "./inventarios";
 import type { ItensCitados } from "./itens-citados";
 import type { ConteudoDoResumo, FonteDeItens } from "./links";
@@ -66,8 +66,8 @@ export interface FiltroDePersonagens {
   readonly nome?: string;
 }
 
-/** O que é preciso das Fichas do Sistema. */
-type FichasDoSistema = Pick<DefinicaoDeSistema, "fichaCompleta" | "fichaSimples">;
+/** O que é preciso do Sistema. */
+type PartesDoSistema = Pick<DefinicaoDeSistema, "fichaCompleta" | "fichaSimples" | "inventario">;
 
 /** O que as rolagens usam das Fichas do D&D 5e, até também serem do Sistema. */
 type CompletasParaRolar = Pick<FichasCompletas, "descrever">;
@@ -78,7 +78,7 @@ export class Personagens implements GuardaDeInventarios {
   readonly arquivo = ARQUIVO_DOS_PERSONAGENS;
   readonly #colecao: Colecao<Personagem>;
 
-  readonly #doSistema: () => FichasDoSistema;
+  readonly #doSistema: () => PartesDoSistema;
 
   readonly #fontesDoResumo: () => FontesDoResumoDaFicha;
 
@@ -91,7 +91,7 @@ export class Personagens implements GuardaDeInventarios {
     portas: Portas,
     gravador: Gravador,
     citados: ItensCitados,
-    doSistema: () => FichasDoSistema,
+    doSistema: () => PartesDoSistema,
     fontesDoResumo: () => FontesDoResumoDaFicha,
     completas: CompletasParaRolar,
     simples: SimplesParaRolar,
@@ -221,7 +221,7 @@ export class Personagens implements GuardaDeInventarios {
       tipoDeFicha: ficha?.tipo ?? "completa",
       fichaSimples,
       fichaCompleta: null,
-      inventario: tipo === "pc" ? inventarioVazio : inventarioSemControle,
+      inventario: tipo === "pc" ? inventarioVazio(this.#doSistema().inventario.dinheiro) : inventarioSemControle,
       ajusteDePrecos: 0,
       xp: null,
       imagem: null,
@@ -251,7 +251,7 @@ export class Personagens implements GuardaDeInventarios {
       ...atual,
       tipo,
       // O dinheiro de um PC é sempre controlado.
-      inventario: { itens, moedas: tipo === "pc" ? (moedas ?? semMoedas) : moedas },
+      inventario: { itens, moedas: tipo === "pc" ? (moedas ?? this.#doSistema().inventario.dinheiro.nenhum) : moedas },
       nome,
       anotacoes: mudanca.anotacoes ?? atual.anotacoes,
       imagem: mudanca.imagem === null ? null : atual.imagem,
@@ -289,6 +289,7 @@ export class Personagens implements GuardaDeInventarios {
       inventario,
       ajusteDePrecos,
       tipo,
+      fichaCompleta: fichaSimplesEmUso(achado.item) ? null : fichaCompleta,
       guardadoDaLinha: (linha) =>
         fichaCompleta && this.#doSistema().fichaCompleta.guardadoDaLinha(fichaCompleta, linha),
     };

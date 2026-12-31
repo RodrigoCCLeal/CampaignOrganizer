@@ -14,7 +14,7 @@ import {
   type Proficiencias,
 } from "./efeitos";
 import { chavesDe, comObservacao, semRepetir } from "../../escrita";
-import { acharDaLinha, estaAtivo, nomeDaLinha } from "../../equipados";
+import { acharDaLinha, estaAtivo, nomeDaLinha } from "./equipados";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
 import type { Opcao } from "../../formulario";
 import { nivelDaOpcional, opcionaisLigadas, type CaracteristicaOpcional } from "./opcionais-da-ficha";

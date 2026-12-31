@@ -14,17 +14,18 @@ import {
   type CombateGuardado,
 } from "./combate";
 import type { FichaNoArquivo } from "./definicao-de-sistema";
+import { texto } from "./esquema";
 import type { Lido } from "./formato";
 import {
   ARQUIVO_DO_INVENTARIO_DO_GRUPO,
-  inventarioDoGrupoVazio,
   interpretarInventarioDoGrupo,
   type InventarioDoGrupoGuardado,
 } from "./inventario-do-grupo";
+import { regraDoInventario } from "./inventario";
 import type { ItemCitado } from "./itens-citados";
 import { formatoDosMapas, type Mapa } from "./mapa";
 import { formatoDasNotas, type Nota } from "./nota";
-import { ARQUIVO_DOS_PERSONAGENS, formatoDosPersonagens, type FichasDoArquivo, type Personagem } from "./personagem";
+import { ARQUIVO_DOS_PERSONAGENS, formatoDosPersonagens, type Personagem, type SistemaDoArquivo } from "./personagem";
 import { ehTextoInvalido, type Armazenamento, type Pasta } from "./portas";
 import { definicaoDe } from "./sistemas";
 
@@ -39,7 +40,8 @@ export interface ConteudoDaCampanha {
   readonly campanha: Campanha;
   readonly itens: Itens;
   readonly combate: CombateGuardado;
-  readonly inventarioDoGrupo: InventarioDoGrupoGuardado;
+  /** `null` se o arquivo dele ainda não existe. */
+  readonly inventarioDoGrupo: InventarioDoGrupoGuardado | null;
 }
 
 export const semItens: Itens = {
@@ -99,13 +101,20 @@ export type Interpretados =
   | { readonly situacao: "sem-campanha" }
   | { readonly situacao: "danificado" | "versao-mais-nova"; readonly arquivo: string };
 
-/** Sem o arquivo principal, não se sabe de que Sistema são as Fichas: só o resto é conferido. */
+/** Sem o arquivo principal, não se sabe de que Sistema são as Fichas e as moedas: só o resto é conferido. */
 const fichaSemSistema: FichaNoArquivo = {
   ehValida: () => true,
   migrar: (ficha) => ficha,
   linksDe: () => [],
 };
-const fichasSemSistema: FichasDoArquivo = { fichaCompleta: fichaSemSistema, fichaSimples: fichaSemSistema };
+const semSistema: SistemaDoArquivo = {
+  fichaCompleta: fichaSemSistema,
+  fichaSimples: fichaSemSistema,
+  inventario: {
+    regra: regraDoInventario({ item: texto, base: texto, moedas: () => undefined, idsReservados: [] }),
+    dinheiro: { nenhum: {} },
+  },
+};
 
 /** `caminho` é o da pasta da Campanha, que os arquivos não guardam. */
 export function interpretarArquivos(
@@ -130,7 +139,7 @@ export function interpretarArquivos(
     ler(formato.arquivo, (texto) => interpretarItens(formato, texto)) ?? nadaGuardado;
 
   const campanha = ler(ARQUIVO_DA_CAMPANHA, (texto) => interpretarCampanha(texto, caminho));
-  const doSistema = campanha ? definicaoDe(campanha.sistema) : fichasSemSistema;
+  const doSistema = campanha ? definicaoDe(campanha.sistema) : semSistema;
   const itens: Itens = {
     notas: itensDe(formatoDasNotas),
     personagens: itensDe(formatoDosPersonagens(() => doSistema)),
@@ -138,8 +147,9 @@ export function interpretarArquivos(
     encontros: itensDe(formatoDosEncontros),
   };
   const combate = ler(ARQUIVO_DO_COMBATE, interpretarCombate) ?? semCombate;
-  const inventarioDoGrupo =
-    ler(ARQUIVO_DO_INVENTARIO_DO_GRUPO, interpretarInventarioDoGrupo) ?? inventarioDoGrupoVazio;
+  const inventarioDoGrupo = ler(ARQUIVO_DO_INVENTARIO_DO_GRUPO, (texto) =>
+    interpretarInventarioDoGrupo(texto, doSistema.inventario),
+  );
   if (problema) return problema;
   if (!campanha) return { situacao: "sem-campanha" };
   return { situacao: "valido", conteudo: { campanha, itens, combate, inventarioDoGrupo } };
@@ -147,7 +157,7 @@ export function interpretarArquivos(
 
 /** Os itens da Biblioteca que a Campanha cita, como cada arquivo os guarda. Podem se repetir. */
 export function citadosNa({ itens, combate, inventarioDoGrupo }: ConteudoDaCampanha): readonly ItemCitado[] {
-  return [...Object.values(itens), combate, inventarioDoGrupo].flatMap(({ citados }) => citados);
+  return [...Object.values(itens), combate, inventarioDoGrupo].flatMap((guardado) => guardado?.citados ?? []);
 }
 
 export function mesmosTextos(uns: Textos, outros: Textos): boolean {

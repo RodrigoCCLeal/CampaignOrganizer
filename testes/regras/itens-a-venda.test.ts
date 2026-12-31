@@ -265,7 +265,7 @@ describe("um item À venda sem limite de quantidade", () => {
     expect(inventario(id).peso).toEqual({ total: "3 kg", semPeso: [] });
     expect(inventario(id).itens.map(({ peso }) => peso)).toEqual(["3 kg", null, null]);
     alterar(id, flechas, { semLimite: false });
-    expect(inventario(id).peso.total).toBe("5 kg"); // e 0,5 kg cada
+    expect(inventario(id).peso?.total).toBe("5 kg"); // e 0,5 kg cada
   });
 });
 
@@ -297,9 +297,9 @@ describe("o dinheiro não controlado", () => {
   test("não pesa", () => {
     const id = criarSimples();
     regras.acoes.alterarMoedas(id, { po: 200 });
-    expect(inventario(id).peso.total).toBe("2 kg");
+    expect(inventario(id).peso?.total).toBe("2 kg");
     regras.acoes.alterarMoedas(id, null);
-    expect(inventario(id).peso.total).toBe("0 kg");
+    expect(inventario(id).peso?.total).toBe("0 kg");
   });
 
   test("o de um PC e o do grupo são sempre controlados", () => {
@@ -542,6 +542,10 @@ test("o arquivo do grupo continua na versão 1 e não aceita venda nem dinheiro 
   const errados = [
     { itens, moedas: null },
     { itens: [{ ...itens[0], venda: { preco: null, semLimite: false } }], moedas },
+    { itens, moedas: { ...moedas, ed: 1 } },
+    { itens, moedas: { po: 1 } },
+    // É como a Ficha chama o ataque sem arma.
+    { itens: [{ ...itens[0], id: "desarmado" }], moedas },
   ];
   for (const inventario of errados) {
     disco.colocar(PASTA, ARQUIVO, JSON.stringify({ ...guardado, inventario }));

@@ -18,14 +18,11 @@ export interface ValoresFixaveis {
   >;
 }
 
-/** O `id` do ataque que não vem de nenhuma linha do inventário. */
-export const DESARMADO = "desarmado";
-
 const NAO_E_DA_FICHA = "não é um valor da Ficha";
 
-/** Se serve à linha de um inventário. */
+/** Se tem a forma do `id` de uma linha do Inventário. Alguns o Sistema reserva. */
 export function ehIdDeLinha(id: string): boolean {
-  return /^[A-Za-z0-9-]+$/.test(id) && id !== DESARMADO;
+  return /^[A-Za-z0-9-]+$/.test(id);
 }
 
 /** `null` se nenhuma Ficha tem um valor com esta chave. */

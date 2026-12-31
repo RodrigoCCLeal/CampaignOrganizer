@@ -890,6 +890,14 @@ describe("moedas e peso", () => {
     ]);
   });
 
+  test("uma moeda que não é do Sistema é recusada, e nada muda", () => {
+    const id = criar();
+    const antes = ficha(id).inventario.moedas;
+    const estranha: Record<string, number> = { po: 5, ed: 1 };
+    expect(mensagem(regras.acoes.alterarMoedas(id, estranha))).toBe("Esta moeda não é do Sistema da Campanha.");
+    expect(ficha(id).inventario.moedas).toEqual(antes);
+  });
+
   test("o total soma o que ele carrega, vezes a quantidade, e as moedas: 100 por quilograma", () => {
     const id = criar();
     expect(peso(id)).toEqual({ total: "0 kg", semPeso: [] });
@@ -897,10 +905,10 @@ describe("moedas e peso", () => {
     por(id, "equipamento:arrows", { quantidade: 3 }); // 0,5 kg cada
     expect(linhas(id).map(({ peso }) => peso)).toEqual(["27,5 kg", "1,5 kg"]);
     mudarMoedas(id, { po: 120, pp: 30 });
-    expect(peso(id).total).toBe("30,5 kg");
+    expect(peso(id)?.total).toBe("30,5 kg");
     const antes = escrito(id, "deslocamento:caminhada");
     alterar(id, cota, { equipado: false, quantidade: 1000 });
-    expect(peso(id).total).toBe("27.503 kg");
+    expect(peso(id)?.total).toBe("27.503 kg");
     // Sem penalidade por peso.
     expect(escrito(id, "deslocamento:caminhada")).toBe(antes);
   });
@@ -913,7 +921,7 @@ describe("moedas e peso", () => {
     const id = criar();
     por(id, "equipamento:um", { quantidade: 3 });
     por(id, "equipamento:dois", { quantidade: 3 });
-    expect(peso(id).total).toBe("0,9 kg");
+    expect(peso(id)?.total).toBe("0,9 kg");
     expect(linhas(id).map(({ peso }) => peso)).toEqual(["0,3 kg", "0,6 kg"]);
     // Só a linha é arredondada, e não cada unidade.
     const po = idDe(regras.acoes.acrescentarAoInventario(id, { nome: "Pó" }));
@@ -936,7 +944,7 @@ describe("moedas e peso", () => {
     expect(linha(id, carta)).toMatchObject({ peso: "0,5 kg", pesoAnotado: 0.25 });
     expect(mensagem(alterar(id, carta, { peso: -1 }))).toBe("O peso deve ser um número a partir de 0.");
     alterar(id, carta, { peso: null });
-    expect(peso(id).semPeso).toEqual(["Carta"]);
+    expect(peso(id)?.semPeso).toEqual(["Carta"]);
   });
 
   test("um item mágico pesa o que ele diz ou o que pesa o equipamento que ele é", () => {
@@ -969,7 +977,7 @@ describe("o inventário no resto do app", () => {
       escrito: "12",
       ressalvas: [`O item equipado “${nome}” não está na Biblioteca.`],
     });
-    expect(ficha(id).inventario.peso.semPeso).toEqual([nome]);
+    expect(ficha(id).inventario.peso?.semPeso).toEqual([nome]);
     expect(alterar(id, escudo, { quantidade: 2 })).toEqual({ ok: true });
     alterar(id, escudo, { equipado: false });
     expect(valor(id, "ca").ressalvas).toEqual([]);

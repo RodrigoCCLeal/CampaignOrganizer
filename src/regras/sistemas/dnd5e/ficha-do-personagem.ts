@@ -2,9 +2,9 @@
 import { definirFichaCompleta, definirFichaSimples } from "../../definicao-de-sistema";
 import { comExaustao, estadoInicial } from "./estado-atual";
 import { ehObjeto } from "../../formato";
-import { semMoedas } from "../../inventario";
 import { fichaSimplesEmUso, type Personagem } from "../../personagem";
 import { foraDaBiblioteca } from "../../resultado";
+import { dinheiro } from "./dinheiro";
 import { bibliotecaDasFichas } from "./biblioteca-da-ficha";
 import { resumirFichaCompleta } from "./descricao-da-ficha";
 import {
@@ -102,7 +102,7 @@ function migrarFichaCompleta(
     ...ficha,
     ...(versao === 6 && { subclasses: {}, antecedente: null, decisoes: [] }),
     ...(versao <= 7 && { fixados: {} }),
-    ...(versao <= 8 && { inventario: [], moedas: semMoedas }),
+    ...(versao <= 8 && { inventario: [], moedas: dinheiro.nenhum }),
     ...(versao <= 9 && { magias: [] }),
     ...(versao <= 10 && { estado: comGastos(ficha.estado) }),
     ...(versao <= 11 && { equipamentosRecebidos: jaRecebidos(ficha) }),

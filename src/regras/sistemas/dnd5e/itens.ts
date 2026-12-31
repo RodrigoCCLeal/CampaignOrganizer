@@ -43,7 +43,7 @@ import {
   identificarEquipamento,
   regraDoEquipamento,
   type DadosDeEquipamento,
-} from "../../equipamento";
+} from "./equipamento";
 import {
   camposDoInimigo,
   descreverInimigo,

@@ -1,6 +1,5 @@
-import type { Moedas } from "./inventario";
 import type { Falha } from "./resultado";
-import { cadaMoeda } from "./valor-em-moedas";
+import type { Dinheiro, Moedas } from "./valor-em-moedas";
 
 /** O que a divisão do dinheiro do grupo faria, ou por que seria recusada. */
 export type PreviaDaDivisao =
@@ -17,7 +16,8 @@ export type PreviaDaDivisao =
 export function dividirMoedas(
   moedas: Moedas,
   entre: number,
+  dinheiro: Dinheiro,
 ): { readonly cada: Moedas; readonly sobra: Moedas } {
-  const sobra = cadaMoeda((moeda) => moedas[moeda] % entre);
-  return { cada: cadaMoeda((moeda) => (moedas[moeda] - sobra[moeda]) / entre), sobra };
+  const sobra = dinheiro.cadaMoeda((moeda) => moedas[moeda]! % entre);
+  return { cada: dinheiro.cadaMoeda((moeda) => (moedas[moeda]! - sobra[moeda]!) / entre), sobra };
 }

@@ -63,7 +63,6 @@
   let linhas = $state<Record<string, number | null>>({});
   /** O valor final digitado; `null` com o campo em branco, para valer o total. */
   let quantidade = $state<number | null>(null);
-  let moeda = $state<Quantia["moeda"]>("po");
   let erro = $state("");
   let confirmacao: Confirmacao;
   let escolha: HTMLElement;
@@ -71,6 +70,9 @@
   const maiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
   const nomeDe = (id: string) => ler((consultas) => consultas.personagem(id))?.nome ?? "";
   const moedas = $derived(ler((consultas) => consultas.moedasDosPrecos()));
+  /** A que o Mestre escolheu; antes disso, a mais usual. */
+  let escolhida = $state<Quantia["moeda"]>();
+  const moeda = $derived(escolhida ?? moedas[0]!.valor);
   const quem = $derived(para === INVENTARIO_DO_GRUPO ? "O grupo" : nomeDe(para));
   const compra = $derived<Compra>({
     de: id,
@@ -85,7 +87,7 @@
     para = erro = "";
     linhas = {};
     quantidade = null;
-    moeda = "po";
+    escolhida = undefined;
     confirmacao.abrir();
   }
 
@@ -177,7 +179,7 @@
           oninput={limparErro}
         />
       </label>
-      <select aria-label="Moeda do valor final" bind:value={moeda} onchange={limparErro}>
+      <select aria-label="Moeda do valor final" bind:value={() => moeda, (nova) => (escolhida = nova)} onchange={limparErro}>
         {#each moedas as { valor, rotulo } (valor)}<option value={valor}>{rotulo}</option>{/each}
       </select>
       <p class="discreto">Em branco, vale o {base}. Zero sai de graça.</p>

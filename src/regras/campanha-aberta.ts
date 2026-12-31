@@ -25,7 +25,7 @@ import {
 } from "./copias-de-seguranca";
 import type { Encontros } from "./encontros";
 import type { Gravador } from "./gravador";
-import { inventarioDoGrupoVazio, type InventarioDoGrupo } from "./inventario-do-grupo";
+import type { InventarioDoGrupo } from "./inventario-do-grupo";
 import type { Mapas } from "./mapas";
 import { explicarFalha } from "./mensagens";
 import type { Notas } from "./notas";
@@ -377,7 +377,7 @@ export class CampanhaAberta {
   }
 }
 
-const nadaNela = { itens: semItens, combate: semCombate, inventarioDoGrupo: inventarioDoGrupoVazio };
+const nadaNela = { itens: semItens, combate: semCombate, inventarioDoGrupo: null };
 const nomeObrigatorio = falha("dados-invalidos", "Dê um nome à Campanha.");
 const evolucaoObrigatoria = falha("dados-invalidos", "Escolha se a evolução é por XP ou por marco.");
 

@@ -6,7 +6,7 @@ import {
   type TipoDeItemMagico,
 } from "../../dnd5e";
 import type { Efeito } from "./efeitos";
-import { campoDoPeso, escreverPeso } from "../../equipamento";
+import { campoDoPeso, escreverPeso } from "./equipamento";
 import { comObservacao, maiuscula } from "../../escrita";
 import { chave, medida, objeto, texto, umaChaveDe } from "../../esquema";
 import { opcoesDe, type Campo } from "../../formulario";

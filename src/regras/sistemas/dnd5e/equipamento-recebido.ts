@@ -1,6 +1,7 @@
 import type { EquipamentoInicial } from "./equipamento-inicial";
 import { maiuscula } from "../../escrita";
 import { comCondicao, lista, objeto, texto } from "../../esquema";
+import { inventario as doSistema, itensDoInventario } from "./inventario";
 import type { BibliotecaDaFicha, FichaCompleta, FichaMudada, ItensDaFicha } from "./ficha-completa";
 import { acrescentarAoInventario, mudarMoedas, mudarNoInventario } from "../../inventario";
 import { falha } from "../../resultado";
@@ -85,6 +86,7 @@ export function receberEquipamentoInicial(
   }
 
   const textos = recebidas.map(({ texto }) => maiuscula(texto));
+  const daBiblioteca = itensDoInventario(biblioteca);
   let { inventario } = ficha;
   for (const { texto, itens: doInventario = [], moedas } of recebidas) {
     const naBiblioteca = doInventario
@@ -101,14 +103,17 @@ export function receberEquipamentoInicial(
     ];
     for (const { novo, quantidade } of novas) {
       const id = novoId();
-      const posta = acrescentarAoInventario(inventario, novo, id, biblioteca);
-      const mudada = posta.ok ? mudarNoInventario(posta.inventario, id, { quantidade }, biblioteca) : posta;
+      const posta = acrescentarAoInventario(inventario, novo, id, doSistema, daBiblioteca);
+      const mudada = posta.ok
+        ? mudarNoInventario(posta.inventario, id, { quantidade }, doSistema, daBiblioteca)
+        : posta;
       if (!mudada.ok) return mudada;
       inventario = mudada.inventario;
     }
     if (moedas) {
       const { moeda, quantidade } = moedas;
-      const mudado = mudarMoedas(inventario, { [moeda]: (inventario.moedas?.[moeda] ?? 0) + quantidade });
+      const tinha = inventario.moedas?.[moeda] ?? 0;
+      const mudado = mudarMoedas(inventario, { [moeda]: tinha + quantidade }, doSistema.dinheiro);
       if (!mudado.ok) return mudado;
       inventario = mudado.inventario;
     }

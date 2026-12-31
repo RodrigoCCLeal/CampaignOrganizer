@@ -2,7 +2,10 @@
 import { atributos, deslocamentos, MAXIMO_DE_UM_ATRIBUTO, pericias } from "../../dnd5e";
 import { chavesDe } from "../../escrita";
 import { anotar, chave as regraDaChave, inteiro, metros, problemasDe, type Regra } from "../../esquema";
-import { DESARMADO, ehIdDeLinha, type ValoresFixaveis } from "../../valor-fixado";
+import { ehIdDeLinha, type ValoresFixaveis } from "../../valor-fixado";
+
+/** O `id` do ataque que não vem de nenhuma linha do Inventário: nenhuma pode ter este. */
+export const DESARMADO = "desarmado";
 
 const aPartirDeZero = inteiro(0);
 const comOuSemSinal: Regra = (valor, lugar, problemas) => {
@@ -26,19 +29,15 @@ export const valoresFixaveis: ValoresFixaveis = {
     salvaguarda: { regra: comOuSemSinal, tem: entre(atributos) },
     pericia: { regra: comOuSemSinal, tem: entre(pericias) },
     deslocamento: { regra: metros, tem: entre(deslocamentos) },
-    ataque: { regra: comOuSemSinal, tem: ehDeUmAtaque },
-    dano: { regra: comOuSemSinal, tem: ehDeUmAtaque },
-    "dano-duas-maos": { regra: comOuSemSinal, tem: ehIdDeLinha },
+    ataque: { regra: comOuSemSinal, tem: ehIdDeLinha },
+    dano: { regra: comOuSemSinal, tem: ehIdDeLinha },
+    "dano-duas-maos": { regra: comOuSemSinal, tem: (id) => id !== DESARMADO && ehIdDeLinha(id) },
     "cd-de-magia": { regra: aPartirDeZero, tem: entre(atributos) },
     "ataque-de-magia": { regra: comOuSemSinal, tem: entre(atributos) },
     espacos: { regra: aPartirDeZero, tem: (nome) => /^[1-9]$/.test(nome) },
     recurso: { regra: aPartirDeZero, tem: (nome) => problemasDe(regraDaChave, nome).length === 0 },
   },
 };
-
-function ehDeUmAtaque(id: string): boolean {
-  return id === DESARMADO || ehIdDeLinha(id);
-}
 
 function entre(termos: object): (nome: string) => boolean {
   return (nome) => Object.hasOwn(termos, nome);

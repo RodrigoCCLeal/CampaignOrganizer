@@ -1,10 +1,9 @@
+import type { ItensDoInventario } from "./definicao-de-sistema";
 import { numero } from "./escrita";
-import { acharDaLinha } from "./equipados";
 import { inteiro, problemasDe, type Regra } from "./esquema";
-import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
-import type { Inventario, LinhaDoInventario, Venda } from "./inventario";
+import type { Inventario, Venda } from "./inventario";
 import { falha, sucesso, type Resultado } from "./resultado";
-import { escreverValor, quantiasDe, valorDe, type Quantia } from "./valor-em-moedas";
+import type { Dinheiro, Quantia } from "./valor-em-moedas";
 
 const AJUSTE_MAXIMO = 1000;
 
@@ -38,33 +37,35 @@ export type PrecosDeVenda = Readonly<Record<string, PrecoDeVenda>>;
 export function precosDeVenda(
   { itens }: Inventario,
   ajuste: number,
-  biblioteca: BibliotecaDaFicha,
+  dinheiro: Dinheiro,
+  { precoDaLinha }: ItensDoInventario,
 ): PrecosDeVenda {
   return Object.fromEntries(
-    itens.flatMap((linha) => (linha.venda ? [[linha.id, precoDe(linha, linha.venda, ajuste, biblioteca)]] : [])),
+    itens.flatMap((linha) =>
+      linha.venda ? [[linha.id, precoDe(linha.venda, precoDaLinha(linha), ajuste, dinheiro)]] : [],
+    ),
   );
 }
 
 function precoDe(
-  linha: LinhaDoInventario,
   { preco }: Venda,
+  naBiblioteca: number | null,
   ajuste: number,
-  biblioteca: BibliotecaDaFicha,
+  dinheiro: Dinheiro,
 ): PrecoDeVenda {
-  const naBiblioteca = valorNaBiblioteca(linha, biblioteca);
   const sugerido = naBiblioteca === null ? null : ajustar(naBiblioteca, ajuste);
   const valor = preco ?? sugerido;
   return {
     valor,
-    escrito: escrever(valor),
-    definido: preco === null ? null : quantiasDe(preco),
-    daBiblioteca: escrever(naBiblioteca),
-    sugerido: escrever(sugerido),
+    escrito: escrever(valor, dinheiro),
+    definido: preco === null ? null : dinheiro.quantiasDe(preco),
+    daBiblioteca: escrever(naBiblioteca, dinheiro),
+    sugerido: escrever(sugerido, dinheiro),
   };
 }
 
-function escrever(valor: number | null): string | null {
-  return valor === null ? null : escreverValor(valor);
+function escrever(valor: number | null, dinheiro: Dinheiro): string | null {
+  return valor === null ? null : dinheiro.escreverValor(valor);
 }
 
 /** Para o inteiro mais próximo; a metade sobe. Só um ajuste de -100% faz algo sair de graça. */
@@ -77,15 +78,12 @@ function ajustar(valor: number, ajuste: number): number {
 export type PrecosNaBiblioteca = Readonly<Record<string, string | null>>;
 
 /** De todas, À venda ou não, sem o ajuste. */
-export function precosNaBiblioteca({ itens }: Inventario, biblioteca: BibliotecaDaFicha): PrecosNaBiblioteca {
-  return Object.fromEntries(itens.map((linha) => [linha.id, escrever(valorNaBiblioteca(linha, biblioteca))]));
-}
-
-/** O de um item mágico não é o do equipamento que ele é: a Biblioteca não o diz. */
-export function valorNaBiblioteca(linha: LinhaDoInventario, biblioteca: BibliotecaDaFicha): number | null {
-  const { magico, equipamento } = acharDaLinha(linha, biblioteca);
-  const preco = magico ? undefined : equipamento?.dados.preco;
-  return preco ? valorDe(preco) : null;
+export function precosNaBiblioteca(
+  { itens }: Inventario,
+  dinheiro: Dinheiro,
+  { precoDaLinha }: ItensDoInventario,
+): PrecosNaBiblioteca {
+  return Object.fromEntries(itens.map((linha) => [linha.id, escrever(precoDaLinha(linha), dinheiro)]));
 }
 
 const ajusteInvalido = falha(

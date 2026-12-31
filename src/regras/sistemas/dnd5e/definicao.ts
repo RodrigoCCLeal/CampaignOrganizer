@@ -1,6 +1,7 @@
 import type { DefinicaoDeSistema } from "../../definicao-de-sistema";
 import { biblioteca } from "./biblioteca";
 import { fichaCompleta, fichaSimples } from "./ficha-do-personagem";
+import { inventario } from "./inventario";
 import { sistema } from "./sistema";
 
 export const dnd5e: DefinicaoDeSistema = {
@@ -9,4 +10,5 @@ export const dnd5e: DefinicaoDeSistema = {
   biblioteca,
   fichaCompleta,
   fichaSimples,
+  inventario,
 };

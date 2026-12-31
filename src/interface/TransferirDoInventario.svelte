@@ -1,10 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import {
-    INVENTARIO_DO_GRUPO,
-    type InventarioDescrito,
-    type Moedas,
-  } from "../regras";
+  import { INVENTARIO_DO_GRUPO, type InventarioDescrito } from "../regras";
   import { acharIlegivel } from "./campos";
   import ComprarDoInventario from "./ComprarDoInventario.svelte";
   import Confirmacao from "./Confirmacao.svelte";
@@ -35,7 +31,7 @@
   /** A quantidade de cada linha marcada; `null` com o campo em branco. */
   let linhas = $state<Record<string, number | null>>({});
   /** As moedas digitadas; em branco, nenhuma. */
-  let moedas = $state<Partial<Record<keyof Moedas, number | null>>>({});
+  let moedas = $state<Record<string, number | null>>({});
   let erro = $state("");
   /** O que aconteceu, para o Mestre que já não vê o diálogo. */
   let feito = $state("");

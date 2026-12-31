@@ -1,10 +1,10 @@
-import { opcaoDoItem } from "./sistemas/dnd5e/efeitos-da-ficha";
+import { opcaoDoItem } from "./efeitos-da-ficha";
 import type { DadosDeEquipamento } from "./equipamento";
-import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
-import type { Opcao } from "./formulario";
-import type { LinhaDoInventario } from "./inventario";
-import { idNaBiblioteca } from "./tipos-da-biblioteca";
-import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
+import type { BibliotecaDaFicha } from "./ficha-completa";
+import type { Opcao } from "../../formulario";
+import type { LinhaDoInventario } from "../../inventario";
+import { idNaBiblioteca } from "../../tipos-da-biblioteca";
+import type { ItemDoDnd5e } from "./itens";
 
 type Equipamento = Extract<ItemDoDnd5e, { tipo: "equipamento" }>;
 type ItemMagico = Extract<ItemDoDnd5e, { tipo: "item-magico" }>;

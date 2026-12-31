@@ -793,7 +793,7 @@ describe("o inventário de um Personagem", () => {
     ]);
     expect(sintonizacao.usados).toBe(2);
     expect(moedas.map(({ quantidade }) => quantidade)).toEqual([7, 0, 0, 120, 0]);
-    expect(peso.total).toBe("28,07 kg"); // 1,5 + 5 + 20 + 0,3 + 1,27
+    expect(peso?.total).toBe("28,07 kg"); // 1,5 + 5 + 20 + 0,3 + 1,27
     expect(ca.escrito).toBe("17"); // 14 + 2 + 1
     expect(ataques.map(({ ataque, danos }) => [ataque.escrito, danos[0]!.valor.escrito])).toEqual([
       ["+7", "1d8+5"],

@@ -4,7 +4,7 @@ import {
   type Incerteza,
   type ValoresDaFicha,
 } from "./calculo-da-ficha";
-import { acharPecas, escolherEmUso, type EmUso } from "../../equipados";
+import { acharPecas, escolherEmUso, type EmUso } from "./equipados";
 import type { Inventario } from "../../inventario";
 import {
   mudarMagias,

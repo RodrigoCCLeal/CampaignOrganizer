@@ -203,15 +203,6 @@ export const propriedadesDeArma = {
 } as const;
 export type PropriedadeDeArma = keyof typeof propriedadesDeArma;
 
-export const moedas = {
-  pc: "peças de cobre",
-  pp: "peças de prata",
-  pe: "peças de electro",
-  po: "peças de ouro",
-  pl: "peças de platina",
-} as const;
-export type Moeda = keyof typeof moedas;
-
 /** Da mais comum à mais rara. */
 export const raridades = {
   comum: "comum",

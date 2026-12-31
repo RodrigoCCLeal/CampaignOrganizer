@@ -1,7 +1,9 @@
 import type { Biblioteca } from "./biblioteca";
 import type { Evolucao } from "./campanha";
 import type { Problema, Regra } from "./esquema";
-import type { Campo, Rascunho } from "./formulario";
+import type { Campo, Opcao, Rascunho } from "./formulario";
+import type { CargaDoInventario, LinhaDoSistema } from "./descricao-do-inventario";
+import type { Inventario, LinhaDoInventario } from "./inventario";
 import type { ConteudoDoResumo } from "./links";
 import type { Personagem } from "./personagem";
 import type { Falha } from "./resultado";
@@ -15,6 +17,7 @@ import type {
   TipoDaBiblioteca,
   ValorDeFiltro,
 } from "./tipos-da-biblioteca";
+import type { Dinheiro } from "./valor-em-moedas";
 
 /** O que identifica um Sistema na tela e nos arquivos. */
 export interface Sistema {
@@ -34,6 +37,7 @@ export interface DefinicaoDeSistema {
   readonly biblioteca: BibliotecaDoSistema;
   readonly fichaCompleta: FichaCompletaDoSistema;
   readonly fichaSimples: FichaSimplesDoSistema;
+  readonly inventario: InventarioDoSistema;
 }
 
 /** O que é preciso de uma Ficha, completa ou simples, para ler e gravar `personagens.json`. */
@@ -97,6 +101,65 @@ export interface FontesDoResumoDaFicha {
   readonly biblioteca: Biblioteca;
   readonly nomeDoLink: (id: string) => string;
   readonly evolucao: Evolucao | null;
+}
+
+/** O que é preciso do Sistema para ler um Inventário de um arquivo. */
+export interface InventarioNoArquivo {
+  /** Confere um inteiro. */
+  readonly regra: Regra;
+  readonly dinheiro: Pick<Dinheiro, "nenhum">;
+}
+
+/**
+ * O que o Inventário, a Transferência, a compra e a venda precisam saber de um Sistema. O que uma linha
+ * guarda é igual em todos; o que isso quer dizer, só ele sabe. Monte com `definirInventario`.
+ */
+export interface InventarioDoSistema extends InventarioNoArquivo {
+  readonly dinheiro: Dinheiro;
+  /** Os tipos de item da Biblioteca que podem ir para ele, com o nome no plural, para as mensagens. */
+  readonly tipos: Readonly<Partial<Record<TipoDaBiblioteca, string>>>;
+  /** Os que o Mestre pode escolher como a `base` de uma linha. */
+  readonly tiposDeBase: readonly TipoDaBiblioteca[];
+  /** Os `id` que uma linha não pode ter, porque a Ficha os usa para outra coisa. */
+  readonly idsReservados: readonly string[];
+  /** O nome do `peso` de uma linha, com o artigo, como "O peso". */
+  readonly medidaDeCarga: string;
+  /** De onde vem o valor sugerido em uma venda a Lojista, em poucas palavras. */
+  readonly regraDaVenda: string;
+  /**
+   * Quanto do valor de uma compra sai do dinheiro de quem compra e vai para o de quem vende, de 0 ao valor
+   * inteiro. Uma venda a Lojista desconta sempre tudo.
+   */
+  readonly descontoDaCompra: (compra: CompraADescontar) => number;
+  /** O que depende da Biblioteca. */
+  readonly comBiblioteca: (fontes: FontesDoInventario) => ItensDoInventario;
+}
+
+export interface CompraADescontar {
+  /** Na menor moeda. */
+  readonly valor: number;
+  /** A completa de quem compra; `null` se é o grupo, se usa a simples ou se nada foi preenchido. */
+  readonly fichaCompleta: object | null;
+}
+
+export type FontesDoInventario = Pick<FontesDoResumoDaFicha, "biblioteca" | "nomeDoLink">;
+
+/** As linhas de um Inventário como o Sistema as entende, com a Biblioteca de agora. */
+export interface ItensDoInventario {
+  /** `null` se o item não está na Biblioteca. */
+  readonly tipoDoItem: (item: string) => TipoDaBiblioteca | null;
+  readonly nomeDaLinha: (linha: LinhaDoInventario) => string;
+  /** O preço de uma unidade, na menor moeda, sem nenhum ajuste; `null` se a Biblioteca não tem um. */
+  readonly precoDaLinha: (linha: LinhaDoInventario) => number | null;
+  /** O que pagar por tantas em uma venda a Lojista, na menor moeda; `null` se falta o preço. */
+  readonly valorSugerido: (linha: LinhaDoInventario, quantidade: number) => number | null;
+  /** O que a linha pode ser, para o Mestre escolher; vazio se não há o que escolher. */
+  readonly basesDaLinha: (linha: LinhaDoInventario) => readonly Opcao<string>[];
+  /** Por que ela não pode passar a estar equipada, sintonizada ou com a `base` como em `nova`; `null` se pode. */
+  readonly recusaDoUso: (nova: LinhaDoInventario, atual: LinhaDoInventario) => Falha | null;
+  readonly descreverLinha: (linha: LinhaDoInventario) => LinhaDoSistema;
+  /** `null` se o Sistema não mede a carga. */
+  readonly medirCarga: (inventario: Inventario) => CargaDoInventario | null;
 }
 
 /** O que a Biblioteca, os Pacotes e o Conteúdo próprio precisam saber dos itens de um Sistema. */

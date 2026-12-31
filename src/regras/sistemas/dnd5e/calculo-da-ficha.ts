@@ -20,7 +20,7 @@ import {
   type Pericia,
 } from "../../dnd5e";
 import { defesasDosEfeitos, type Defesa } from "./dano";
-import type { DadosDeArmadura, EmUso, Peca } from "../../equipados";
+import type { DadosDeArmadura, EmUso, Peca } from "./equipados";
 import {
   escreverEfeito,
   escreverFormaDeConjurar,
@@ -38,11 +38,16 @@ import {
 } from "./efeitos-da-ficha";
 import { chavesDe, comObservacao, comSinal, semRepetir } from "../../escrita";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
-import { LIMITE_DE_SINTONIZACAO } from "../../inventario";
 import type { PvDigitado } from "./pv-digitados";
 import { SALVAGUARDA_CONTRA_A_MORTE } from "../../rolagens-do-inimigo";
 import { idNaBiblioteca, type Nomear } from "../../tipos-da-biblioteca";
 import { citarFixado, somarCom, termoDe, type Somar, type Termo, type ValorDaFicha } from "../../valor-da-ficha";
+
+/**
+ * Com quantos itens um Personagem pode se sintonizar, sem os Efeitos que o aumentam. Passar dele só é
+ * avisado.
+ */
+const LIMITE_DE_SINTONIZACAO = 3;
 
 /** Um Efeito que o Personagem tem e que a Ficha ainda não calcula. */
 export interface EfeitoForaDoCalculo {

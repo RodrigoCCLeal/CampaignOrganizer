@@ -9,6 +9,7 @@ import {
 import { descreverInventario, type InventarioDescrito } from "../../descricao-do-inventario";
 import type { BibliotecaDaFicha } from "./ficha-completa";
 import type { Inventario } from "../../inventario";
+import { inventario as doSistema, itensDoInventario } from "./inventario";
 import { objeto, problemasDe, texto, textoFormatadoSemLinks } from "../../esquema";
 import { preencher, type Campo, type Rascunho } from "../../formulario";
 import {
@@ -89,7 +90,7 @@ export function descreverFichaSimples(
     texto,
     atribuicao: atribuicao === undefined ? null : `${atribuicao} ${AVISO_DE_COPIA}`,
     estado: descreverEstado(estado, dados.pv.media),
-    inventario: descreverInventario(inventario, biblioteca),
+    inventario: descreverInventario(inventario, doSistema, itensDoInventario(biblioteca)),
   };
 }
 

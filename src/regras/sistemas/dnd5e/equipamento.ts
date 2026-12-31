@@ -1,15 +1,15 @@
 import {
   armaduras,
   gruposDeArmas,
-  moedas,
   propriedadesDeArma,
   tiposDeDano,
   type GrupoDeArmas,
   type PropriedadeDeArma,
   type TipoDeArmadura,
   type TipoDeDano,
-} from "./dnd5e";
-import { comObservacao, comSinal, maiuscula, numero } from "./escrita";
+} from "../../dnd5e";
+import { moedas, type Moeda } from "./dinheiro";
+import { comObservacao, comSinal, maiuscula, numero } from "../../escrita";
 import {
   comCondicao,
   formula,
@@ -22,15 +22,14 @@ import {
   umDe,
   variante,
   type Regra,
-} from "./esquema";
-import { opcoesDe, type Campo } from "./formulario";
-import type { DadoDoResumo } from "./links";
-import type { ConteudoDoItem } from "./tipos-da-biblioteca";
-import type { Quantia } from "./valor-em-moedas";
+} from "../../esquema";
+import { opcoesDe, type Campo } from "../../formulario";
+import type { DadoDoResumo } from "../../links";
+import type { ConteudoDoItem } from "../../tipos-da-biblioteca";
 
 /** Do item como é vendido: "Flechas (20)" é um item só. */
 export type DadosDeEquipamento = {
-  readonly preco?: Quantia;
+  readonly preco?: { readonly quantidade: number; readonly moeda: Moeda };
   /** Em quilogramas. */
   readonly peso?: number;
 } & (Arma | Armadura | { readonly categoria: "ferramenta" | "equipamento" | "pacote" });
@@ -119,7 +118,7 @@ export const camposDasMoedas: readonly Campo[] = [
     chave: "moeda",
     rotulo: "Moeda",
     inicial: "po",
-    opcoes: opcoesDe(moedas, maiuscula),
+    opcoes: opcoesDe(moedas, ({ nome }) => maiuscula(nome)),
   },
 ];
 

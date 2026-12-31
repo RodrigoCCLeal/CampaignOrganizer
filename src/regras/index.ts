@@ -52,19 +52,14 @@ import type { EncontroDescrito } from "./descricao-do-encontro";
 import type { Sistema } from "./definicao-de-sistema";
 import type { Condicao, TipoDeDano } from "./dnd5e";
 import type { BasesDoInventario, InventarioDescrito } from "./descricao-do-inventario";
-import {
-  vaiNoInventario,
-  type Moedas,
-  type MudancaNoInventario,
-  type NovoItemDoInventario,
-} from "./inventario";
+import type { MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 import type { Compra, PreviaDaCompra } from "./compra";
-import { regraDaVenda, type VendaALojista } from "./venda";
+import type { VendaALojista } from "./venda";
 import { InventarioDoGrupo } from "./inventario-do-grupo";
 import type { PreviaDaDivisao } from "./divisao-do-dinheiro";
 import { Inventarios, type TransferenciaADesfazer } from "./inventarios";
 import type { PrecosDeVenda, PrecosNaBiblioteca } from "./precos-de-venda";
-import { moedasDosPrecos, type Quantia } from "./valor-em-moedas";
+import type { Moedas, Quantia } from "./valor-em-moedas";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Exportador, nomeParaExportar } from "./exportador";
 import {
@@ -273,7 +268,9 @@ export type {
   MetodoDeAtributos,
   MetodoDeDistribuicao,
 } from "./sistemas/dnd5e/metodos-de-atributos";
-export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
+/** As do D&D 5e. As ações e consultas aceitam e devolvem as de qualquer Sistema, pela chave. */
+export type { MoedasDoDnd5e as Moedas } from "./sistemas/dnd5e/dinheiro";
+export type { MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
 export type { PreviaDaDivisao } from "./divisao-do-dinheiro";
 export type { Compra, PreviaDaCompra } from "./compra";
@@ -295,10 +292,11 @@ export type { MudancaDasMagias } from "./sistemas/dnd5e/magias-da-ficha";
 export type { MudancaDasOpcionais, OpcionalDaFicha } from "./sistemas/dnd5e/opcionais-da-ficha";
 export type {
   BasesDoInventario,
-  InventarioDaFichaCompleta,
+  CargaDescrita,
   InventarioDescrito,
   LinhaDescrita,
 } from "./descricao-do-inventario";
+export type { InventarioDaFichaCompleta } from "./sistemas/dnd5e/inventario-da-ficha";
 export type { FichaSimplesDescrita } from "./sistemas/dnd5e/ficha-simples";
 export type {
   AlvoDaRolagem,
@@ -443,7 +441,7 @@ export interface Acoes extends AcoesDoDnd5e {
    * Só as dadas mudam. O dinheiro não controlado de um NPC passa a ser controlado, a partir de zero;
    * com `null` no lugar delas, deixa de ser.
    */
-  alterarMoedas(id: string, moedas: Partial<Moedas> | null): Resultado;
+  alterarMoedas(id: string, moedas: Moedas | null): Resultado;
   /**
    * Passa itens e dinheiro do Inventário de um Personagem, ou do grupo, para o de outro. Vale inteira
    * ou não vale: uma recusa não muda nenhum dos dois. O que chega está desequipado e sem sintonização, e
@@ -459,8 +457,8 @@ export interface Acoes extends AcoesDoDnd5e {
   comprar(compra: Compra): Resultado;
   /**
    * Uma Transferência paga em que um PC, ou o grupo, vende a um NPC, Lojista ou não. Vale para qualquer
-   * item, esteja ou não À venda, e tudo o mais é como em `comprar`; só o total é outro: o que o livro
-   * manda pagar pelo preço da Biblioteca.
+   * item, esteja ou não À venda, e tudo o mais é como em `comprar`; só o total é outro: o que o
+   * Sistema sugere.
    */
   vender(venda: VendaALojista): Resultado;
   /**
@@ -725,7 +723,7 @@ export interface Consultas extends ConsultasDoDnd5e {
   previaDaDivisao(pcs: readonly string[]): PreviaDaDivisao;
   /** Entre quem foi a que `desfazerTransferencia` desfaz; `null` se nenhuma, ou se já não dá. */
   transferenciaADesfazer(): TransferenciaADesfazer | null;
-  /** Como `sugestoesDeLink`, só com os equipamentos e os itens mágicos da Biblioteca. */
+  /** Como `sugestoesDeLink`, só com os itens da Biblioteca que o Sistema aceita em um Inventário. */
   sugestoesParaInventario(busca: string): readonly ItemParaLigar[];
   /**
    * Para um campo que cita itens da Biblioteca: poucos, com a busca no nome, sem os que ele já
@@ -897,6 +895,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const notas = new Notas(portas, gravador, citados, avisar);
   const nomeDoLink = (id: string): string => links.nomeDoLink(id);
   const evolucao = (): Evolucao | null => campanha.atual?.evolucao ?? null;
+  const doSistema = () => definicaoDe(bibliotecaAtual().sistema);
+  const inventarioDoSistema = () => doSistema().inventario;
+  const itensDoInventario = () =>
+    inventarioDoSistema().comBiblioteca({ biblioteca: bibliotecaAtual(), nomeDoLink });
   const bibliotecaDaFicha = bibliotecaDasFichas(bibliotecaAtual, nomeDoLink);
   const guardaDosPersonagens = {
     achar: (id: string): Personagem | null => personagens.achar(id),
@@ -911,7 +913,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     portas,
     gravador,
     citados,
-    () => definicaoDe(bibliotecaAtual().sistema),
+    doSistema,
     () => ({ biblioteca: bibliotecaAtual(), nomeDoLink, evolucao: evolucao() }),
     fichasCompletas,
     fichasSimples,
@@ -959,7 +961,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     },
     avisar,
   );
-  const inventarioDoGrupo = new InventarioDoGrupo(gravador, citados, bibliotecaDaFicha, avisar);
+  const inventarioDoGrupo = new InventarioDoGrupo(gravador, citados, inventarioDoSistema, itensDoInventario, avisar);
   const fontes = {
     nota: notas.fonte,
     personagem: personagens.fonte,
@@ -981,7 +983,8 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     gravador,
     pastaAberta,
     () => campanha.abertura,
-    bibliotecaDaFicha,
+    inventarioDoSistema,
+    itensDoInventario,
     personagens,
     inventarioDoGrupo,
   );
@@ -1180,11 +1183,11 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       basesDoInventario: (id) => inventarios.bases(id),
       precosDeVenda: (id) => inventarios.precosDeVenda(id),
       precosNaBiblioteca: (id) => inventarios.precosNaBiblioteca(id),
-      moedasDosPrecos: () => moedasDosPrecos,
+      moedasDosPrecos: () => inventarioDoSistema().dinheiro.dosPrecos,
       tudoParaTransferir: (id) => inventarios.tudoParaTransferir(id),
       previaDaCompra: (compra) => inventarios.previaDaCompra(compra),
       previaDaVenda: (venda) => inventarios.previaDaVenda(venda),
-      regraDaVenda: () => regraDaVenda,
+      regraDaVenda: () => inventarioDoSistema().regraDaVenda,
       ehLojista: (id) => personagens.ehLojista(id),
       compradoresDaVenda: () => personagens.compradoresDaVenda(),
       previaDaDivisao: (pcs) => inventarios.previaDaDivisao(pcs),
@@ -1214,7 +1217,10 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       encontroDescrito: (id) => encontros.descrever(id),
       sugestoesParaCitar: (campo, busca, exceto = []) => bibliotecas.atual.sugestoesParaCitar(campo, busca, exceto),
       itemCitado: (tipo, chave) => bibliotecas.atual.itemCitado(tipo, chave),
-      sugestoesParaInventario: (busca) => links.sugestoes(busca, { serve: vaiNoInventario }),
+      sugestoesParaInventario(busca) {
+        const { tipos } = inventarioDoSistema();
+        return links.sugestoes(busca, { serve: ({ tipo }) => Object.hasOwn(tipos, tipo) });
+      },
       sugestoesParaEncontro: (id, busca) => {
         const encontro = encontros.achar(id);
         if (!encontro) return [];

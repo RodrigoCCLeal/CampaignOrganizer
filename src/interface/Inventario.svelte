@@ -129,12 +129,14 @@
   {:else if ficha}
     Equipar um item não muda os números da Ficha simples.
   {/if}
-  Peso total: <strong>{inventario.peso.total}</strong>, {inventario.controlaDinheiro
-    ? "com as moedas"
-    : "sem o dinheiro, que não é controlado"}.
+  {#if inventario.peso}
+    Peso total: <strong>{inventario.peso.total}</strong>, {inventario.controlaDinheiro
+      ? "com as moedas"
+      : "sem o dinheiro, que não é controlado"}.
+  {/if}
 </p>
 {#if sintonizacao?.aviso}<p class="aviso">{sintonizacao.aviso}</p>{/if}
-{#if inventario.peso.semPeso.length > 0}
+{#if inventario.peso && inventario.peso.semPeso.length > 0}
   <p class="discreto">Fora do total, sem peso conhecido: {inventario.peso.semPeso.join(", ")}.</p>
 {/if}
 

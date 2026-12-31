@@ -22,7 +22,7 @@ import {
   type Pendencia,
 } from "./criacao";
 import { descreverMagias, type MagiasDescritas } from "./descricao-das-magias";
-import { descreverInventarioDaFicha, type InventarioDaFichaCompleta } from "../../descricao-do-inventario";
+import { descreverInventarioDaFicha, type InventarioDaFichaCompleta } from "./inventario-da-ficha";
 import { descreverEquipamentoInicial, type EquipamentoInicialDescrito } from "./equipamento-recebido";
 import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
 import { donoDaOutraEscolha } from "./efeitos";
@@ -60,7 +60,7 @@ import {
   nomeDaLinha,
   tipoDeBase,
   type EmUso,
-} from "../../equipados";
+} from "./equipados";
 import type { Opcao } from "../../formulario";
 import type { ConteudoDoResumo, DadoDoResumo } from "../../links";
 import type { GrupoDeRolagens, RolagemDisponivel } from "../../rolagens";
@@ -68,8 +68,7 @@ import { ehChaveGerada, type SecaoDoItem } from "../../tipos-da-biblioteca";
 import { descreverOpcionais, opcionaisAusentes, type OpcionalDaFicha } from "./opcionais-da-ficha";
 import { descreverUsos, type UsosDaFicha, type UsosDescritos } from "./usos";
 import type { ValorDaFicha } from "../../valor-da-ficha";
-import { DESARMADO } from "../../valor-fixado";
-import { rotulosDaLinha } from "./valores-fixaveis";
+import { DESARMADO, rotulosDaLinha } from "./valores-fixaveis";
 import type { ItemDoDnd5e } from "./itens";
 
 /** O que a tela mostra de uma Ficha completa. */

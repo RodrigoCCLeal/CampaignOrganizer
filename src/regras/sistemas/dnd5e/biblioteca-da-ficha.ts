@@ -10,8 +10,8 @@ export interface BibliotecaDoDnd5e extends BibliotecaDaFicha {
 }
 
 /**
- * A Biblioteca como as Fichas, os Encontros e o Combate do D&D 5e a usam. Em uma Campanha de outro
- * Sistema, não tem nenhum item: os de lá não são os que eles conhecem.
+ * A Biblioteca como as Fichas, o Inventário, os Encontros e o Combate do D&D 5e a usam. Em uma Campanha
+ * de outro Sistema, não tem nenhum item: os de lá não são os que eles conhecem.
  */
 export function bibliotecaDasFichas(
   bibliotecaAtual: () => Biblioteca,

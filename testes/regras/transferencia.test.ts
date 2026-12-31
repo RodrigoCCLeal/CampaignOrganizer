@@ -276,6 +276,11 @@ describe("uma Transferência recusada não muda nenhum dos dois Inventários", (
     recusar({ linhas: {}, moedas: { po: 0 } }, "Marque o que passar");
   });
 
+  test("com uma moeda que não é do Sistema", () => {
+    const moedas: Record<string, number> = { po: 1, ed: 5 };
+    recusar({ moedas }, "não é do Sistema");
+  });
+
   test("para o mesmo Inventário", () => {
     recusar({ para: ana, linhas: { [flechas]: 1 } }, "outro Inventário");
     recusar({ de: GRUPO, moedas: { po: 1 } }, "outro Inventário");
