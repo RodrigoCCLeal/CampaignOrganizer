@@ -95,7 +95,7 @@ export class InventarioDoGrupo implements FonteDeCitacoes, GuardaDeInventarios {
       ok: true,
       inventario,
       ajusteDePrecos: 0,
-      dispensaDinheiro: false,
+      tipo: "grupo",
       guardadoDaLinha: () => null,
     };
   }

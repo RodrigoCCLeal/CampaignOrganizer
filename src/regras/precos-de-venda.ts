@@ -73,8 +73,16 @@ function ajustar(valor: number, ajuste: number): number {
   return Math.max(1, Math.round((valor * (100 + ajuste)) / 100));
 }
 
+/** Como se escrevem, pelo `id` da linha; `null` em cada uma sem preço. */
+export type PrecosNaBiblioteca = Readonly<Record<string, string | null>>;
+
+/** De todas, À venda ou não, sem o ajuste. */
+export function precosNaBiblioteca({ itens }: Inventario, biblioteca: BibliotecaDaFicha): PrecosNaBiblioteca {
+  return Object.fromEntries(itens.map((linha) => [linha.id, escrever(valorNaBiblioteca(linha, biblioteca))]));
+}
+
 /** O de um item mágico não é o do equipamento que ele é: a Biblioteca não o diz. */
-function valorNaBiblioteca(linha: LinhaDoInventario, biblioteca: BibliotecaDaFicha): number | null {
+export function valorNaBiblioteca(linha: LinhaDoInventario, biblioteca: BibliotecaDaFicha): number | null {
   const { magico, equipamento } = acharDaLinha(linha, biblioteca);
   const preco = magico ? undefined : equipamento?.dados.preco;
   return preco ? valorDe(preco) : null;

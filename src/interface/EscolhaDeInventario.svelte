@@ -1,3 +1,10 @@
+<script module lang="ts">
+  export interface GrupoDeInventarios {
+    readonly rotulo: string;
+    readonly personagens: readonly { readonly id: string; readonly nome: string }[];
+  }
+</script>
+
 <script lang="ts">
   import { INVENTARIO_DO_GRUPO } from "../regras";
   import { obterRegras } from "./regras";
@@ -7,15 +14,17 @@
     rotulo: string;
     /** O outro lado da Transferência, que não aparece. */
     exceto: string;
+    /** Só estes. Sem eles, o grupo e todos os Personagens. */
+    grupos?: readonly GrupoDeInventarios[] | undefined;
     /** Vazio se ainda não foi escolhido. */
     valor: string;
     aoMudar: () => void;
   }
 
-  let { rotulo, exceto, valor = $bindable(), aoMudar }: Props = $props();
+  let { rotulo, exceto, grupos, valor = $bindable(), aoMudar }: Props = $props();
 
   const { ler } = obterRegras();
-  const grupos = $derived([
+  const todos = $derived<readonly GrupoDeInventarios[]>([
     { rotulo: "PCs", personagens: ler((consultas) => consultas.personagens({ tipo: "pc" })) },
     { rotulo: "NPCs", personagens: ler((consultas) => consultas.personagens({ tipo: "npc" })) },
   ]);
@@ -25,10 +34,10 @@
   {rotulo}
   <select bind:value={valor} onchange={aoMudar}>
     <option value="">Escolha</option>
-    {#if exceto !== INVENTARIO_DO_GRUPO}
+    {#if !grupos && exceto !== INVENTARIO_DO_GRUPO}
       <option value={INVENTARIO_DO_GRUPO}>Inventário do grupo</option>
     {/if}
-    {#each grupos as { rotulo, personagens } (rotulo)}
+    {#each grupos ?? todos as { rotulo, personagens } (rotulo)}
       {const outros = $derived(personagens.filter(({ id }) => id !== exceto))}
       {#if outros.length > 0}
         <optgroup label={rotulo}>

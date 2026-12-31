@@ -116,6 +116,14 @@ export interface NovoPersonagem {
   readonly ficha?: NovaFicha;
 }
 
+/** Um NPC a quem se pode vender. */
+export interface CompradorDaVenda {
+  readonly id: string;
+  readonly nome: string;
+  /** Se ele tem itens À venda. */
+  readonly lojista: boolean;
+}
+
 export type NovaFicha =
   | { readonly tipo: "completa" }
   /** `inimigo` é o identificador, na Biblioteca, daquele de que ela é cópia. Ausente, do zero. */
@@ -217,6 +225,16 @@ export class Personagens implements GuardaDeInventarios {
       (personagem) =>
         (tipo === undefined || personagem.tipo === tipo) && contem(personagem.nome, nome),
     );
+  }
+
+  /** Todos os NPCs, com os Lojistas antes. */
+  compradoresDaVenda(): readonly CompradorDaVenda[] {
+    const npcs = this.listar({ tipo: "npc" }).map(({ id, nome, inventario }) => ({
+      id,
+      nome,
+      lojista: inventario.itens.some(({ venda }) => venda),
+    }));
+    return [...npcs.filter(({ lojista }) => lojista), ...npcs.filter(({ lojista }) => !lojista)];
   }
 
   ficha(id: string): FichaDescrita | null {
@@ -444,7 +462,7 @@ export class Personagens implements GuardaDeInventarios {
       ok: true,
       inventario,
       ajusteDePrecos,
-      dispensaDinheiro: tipo === "npc",
+      tipo,
       guardadoDaLinha: (linha) => fichaCompleta && guardadoDaLinha(fichaCompleta, linha),
     };
   }

@@ -72,9 +72,10 @@ import {
   type NovoItemDoInventario,
 } from "./inventario";
 import type { Compra, PreviaDaCompra } from "./compra";
+import { regraDaVenda, type VendaALojista } from "./venda";
 import { InventarioDoGrupo } from "./inventario-do-grupo";
 import { Inventarios, type TransferenciaADesfazer } from "./inventarios";
-import type { PrecosDeVenda } from "./precos-de-venda";
+import type { PrecosDeVenda, PrecosNaBiblioteca } from "./precos-de-venda";
 import { moedasDosPrecos, type Quantia } from "./valor-em-moedas";
 import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
@@ -102,6 +103,7 @@ import {
   type FiltroDePersonagens,
   type MudancaDePersonagem,
   type NovaFicha,
+  type CompradorDaVenda,
   type NovoPersonagem,
 } from "./personagens";
 import { pastaDeCampanha, type Portas } from "./portas";
@@ -236,6 +238,7 @@ export type {
   FiltroDePersonagens,
   MudancaDePersonagem,
   NovaFicha,
+  CompradorDaVenda,
   NovoPersonagem,
 } from "./personagens";
 export type { CondicaoDescrita } from "./condicoes";
@@ -286,7 +289,8 @@ export type {
 export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
 export type { Compra, PreviaDaCompra } from "./compra";
-export type { PrecoDeVenda, PrecosDeVenda } from "./precos-de-venda";
+export type { VendaALojista } from "./venda";
+export type { PrecoDeVenda, PrecosDeVenda, PrecosNaBiblioteca } from "./precos-de-venda";
 export type { TransferenciaADesfazer } from "./inventarios";
 export type { OQuePassa, Transferencia } from "./transferencia";
 export type { Quantia } from "./valor-em-moedas";
@@ -485,9 +489,16 @@ export interface Acoes {
    */
   comprar(compra: Compra): Resultado;
   /**
-   * Devolve os Inventários da última Transferência, inclusive uma compra, ao que eram, com as escolhas e os Valores fixados
-   * que saíram com as linhas; o resto das Fichas fica como está. É recusada se um deles mudou depois
-   * dela, se um dos Personagens foi excluído ou se a Campanha foi aberta de novo. Não há como refazer.
+   * Uma Transferência paga em que um PC, ou o grupo, vende a um NPC, Lojista ou não. Vale para qualquer
+   * item, esteja ou não À venda, e tudo o mais é como em `comprar`; só o total é outro: o que o livro
+   * manda pagar pelo preço da Biblioteca.
+   */
+  vender(venda: VendaALojista): Resultado;
+  /**
+   * Devolve os Inventários da última Transferência, inclusive uma compra ou venda, ao que eram, com as
+   * escolhas e os Valores fixados que saíram com as linhas; o resto das Fichas fica como está. É recusada
+   * se um deles mudou depois dela, se um dos Personagens foi excluído ou se a Campanha foi aberta de
+   * novo. Não há como refazer.
    */
   desfazerTransferencia(): Resultado;
   /**
@@ -754,6 +765,8 @@ export interface Consultas {
   basesDoInventario(id: string): BasesDoInventario;
   /** Do que ele tem À venda; vazios se o Personagem não existir ou for o grupo, que não vende. */
   precosDeVenda(id: string): PrecosDeVenda;
+  /** De todo item dele ou do grupo, À venda ou não, sem o ajuste; vazios se o Personagem não existir. */
+  precosNaBiblioteca(id: string): PrecosNaBiblioteca;
   /** Em que o Mestre pode definir um preço, da mais à menos usual. */
   moedasDosPrecos(): readonly Opcao<Quantia["moeda"]>[];
   /**
@@ -763,6 +776,12 @@ export interface Consultas {
   tudoParaTransferir(id: string): Required<OQuePassa>;
   /** O que `comprar` faria com a mesma escolha. Sem ainda haver quem compra, diz ao menos o total. */
   previaDaCompra(compra: Compra): PreviaDaCompra;
+  /** O mesmo para `vender`. O total é o valor sugerido. */
+  previaDaVenda(venda: VendaALojista): PreviaDaCompra;
+  /** De onde vem o valor sugerido em `previaDaVenda`, em poucas palavras. */
+  regraDaVenda(): string;
+  /** A quem se pode vender: os NPCs, com os Lojistas antes. */
+  compradoresDaVenda(): readonly CompradorDaVenda[];
   /** Entre quem foi a que `desfazerTransferencia` desfaz; `null` se nenhuma, ou se já não dá. */
   transferenciaADesfazer(): TransferenciaADesfazer | null;
   /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
@@ -1125,6 +1144,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarMoedas: (id, moedas) => inventarios.alterarMoedas(id, moedas),
       transferir: (transferencia) => inventarios.transferir(transferencia),
       comprar: (compra) => inventarios.comprar(compra),
+      vender: (venda) => inventarios.vender(venda),
       desfazerTransferencia: () => inventarios.desfazer(),
       receberEquipamentoInicial: (id, origem, opcoes) =>
         personagens.receberEquipamentoInicial(id, origem, opcoes),
@@ -1220,9 +1240,13 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       inventarioDoGrupo: () => inventarioDoGrupo.descrever(),
       basesDoInventario: (id) => inventarios.bases(id),
       precosDeVenda: (id) => inventarios.precosDeVenda(id),
+      precosNaBiblioteca: (id) => inventarios.precosNaBiblioteca(id),
       moedasDosPrecos: () => moedasDosPrecos,
       tudoParaTransferir: (id) => inventarios.tudoParaTransferir(id),
       previaDaCompra: (compra) => inventarios.previaDaCompra(compra),
+      previaDaVenda: (venda) => inventarios.previaDaVenda(venda),
+      regraDaVenda: () => regraDaVenda,
+      compradoresDaVenda: () => personagens.compradoresDaVenda(),
       transferenciaADesfazer: () => inventarios.aDesfazer(),
       metodosDeAtributos: () => metodosDeAtributos,
       distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),

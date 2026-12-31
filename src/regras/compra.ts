@@ -1,6 +1,5 @@
 import { nomeDaLinha } from "./equipados";
 import type { Inventario, Moedas } from "./inventario";
-import type { PrecosDeVenda } from "./precos-de-venda";
 import { falha, type Falha } from "./resultado";
 import {
   transferir,
@@ -9,11 +8,11 @@ import {
 } from "./transferencia";
 import { ehValor, escreverMoedas, escreverValor, pagar, valorDe, type Quantia } from "./valor-em-moedas";
 
-/** Uma Transferência de itens À venda, com pagamento. */
+/** Uma Transferência de itens com pagamento. Em uma compra, os itens estão À venda. */
 export interface Compra {
-  /** O `id` do Personagem que vende. */
+  /** O `id` de quem vende: um Personagem ou, em uma venda a Lojista, também `INVENTARIO_DO_GRUPO`. */
   readonly de: string;
-  /** O de quem compra e paga: outro Personagem ou `INVENTARIO_DO_GRUPO`. */
+  /** O de quem compra e paga: outro Personagem ou, em uma compra, também `INVENTARIO_DO_GRUPO`. */
   readonly para: string;
   /** A quantidade que passa de cada linha, pelo `id` dela. */
   readonly linhas: Readonly<Record<string, number>>;
@@ -49,21 +48,29 @@ export interface CompraPreparada {
   readonly mudados: InventariosTransferidos;
 }
 
+/**
+ * Quanto custa ao todo o que foi escolhido de cada linha, na menor moeda e pelo `id` dela; `null` se não
+ * tem preço. As que quem vende não oferece não aparecem.
+ */
+export type ValoresDasLinhas = Readonly<Record<string, number | null>>;
+
 type Valor = { readonly ok: true; readonly valor: number } | Falha;
 
 /** A prévia e o que a ação faz, no mesmo cálculo. `deQuemCompra` é uma falha se falta um dos dois. */
 export function prepararCompra(
   { linhas, valorFinal = null }: Compra,
   deQuemVende: Inventario,
-  precos: PrecosDeVenda,
+  valores: ValoresDasLinhas,
   deQuemCompra: { readonly ok: true; readonly inventario: Inventario } | Falha,
   apoio: ApoioDaTransferencia,
+  /** O que o Mestre está fazendo, para a mensagem. */
+  verbo: "comprar" | "vender",
 ): CompraPreparada {
   const escolhidas = deQuemVende.itens.filter(({ id }) => id in linhas);
   const semPreco = escolhidas
-    .filter(({ id }) => precos[id]?.valor === null)
+    .filter(({ id }) => valores[id] === null)
     .map((linha) => nomeDaLinha(linha, apoio.biblioteca));
-  const total = somarPrecos(linhas, precos);
+  const total = somarValores(Object.keys(linhas), valores);
   const aPagar = valorAPagar(total, semPreco, valorFinal);
   const pagamento =
     deQuemCompra.ok && aPagar.ok
@@ -89,8 +96,8 @@ export function prepararCompra(
 
   function mudar(): InventariosTransferidos {
     if (!deQuemCompra.ok) return deQuemCompra;
-    if (Object.keys(linhas).length === 0) return nadaMarcado;
-    const deUsoProprio = escolhidas.find(({ venda }) => !venda);
+    if (Object.keys(linhas).length === 0) return nadaMarcado(verbo);
+    const deUsoProprio = escolhidas.find(({ id }) => !(id in valores));
     if (deUsoProprio) return naoEstaAVenda(nomeDaLinha(deUsoProprio, apoio.biblioteca));
     const passados = transferir(deQuemVende, deQuemCompra.inventario, { linhas }, apoio);
     if (!passados.ok) return passados;
@@ -105,12 +112,12 @@ export function prepararCompra(
 }
 
 /** `null` se falta o preço de algum item ou se a conta não é um valor, como com uma quantidade em branco. */
-function somarPrecos(linhas: Compra["linhas"], precos: PrecosDeVenda): number | null {
+function somarValores(linhas: readonly string[], valores: ValoresDasLinhas): number | null {
   let soma = 0;
-  for (const [id, quantidade] of Object.entries(linhas)) {
-    const preco = precos[id]?.valor ?? null;
-    if (preco === null) return null;
-    soma += preco * quantidade;
+  for (const linha of linhas) {
+    const valor = valores[linha] ?? null;
+    if (valor === null) return null;
+    soma += valor;
   }
   return ehValor(soma) ? soma : null;
 }
@@ -128,7 +135,7 @@ function escreverSeHa(moedas: Moedas): string | null {
   return Object.values(moedas).some((quantas) => quantas > 0) ? escreverMoedas(moedas) : null;
 }
 
-const nadaMarcado = falha("dados-invalidos", "Marque o que comprar.");
+const nadaMarcado = (verbo: string) => falha("dados-invalidos", `Marque o que ${verbo}.`);
 const naoEstaAVenda = (nome: string) => falha("dados-invalidos", `“${nome}” não está À venda.`);
 const faltaOPreco = (nomes: readonly string[]) =>
   falha(

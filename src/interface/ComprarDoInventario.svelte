@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { INVENTARIO_DO_GRUPO, type Compra, type InventarioDescrito, type Quantia } from "../regras";
-  import { acharIlegivel } from "./campos";
-  import Confirmacao from "./Confirmacao.svelte";
-  import EscolhaDeInventario from "./EscolhaDeInventario.svelte";
+  import type { InventarioDescrito } from "../regras";
+  import PagamentoPorItens from "./PagamentoPorItens.svelte";
   import { obterRegras } from "./regras";
 
   /** O botão que abre a compra do que este Personagem tem À venda, e a compra. */
@@ -17,252 +15,35 @@
   let { id, inventario, aoComprar }: Props = $props();
 
   const { acoes, ler } = obterRegras();
-  const numero = new Intl.NumberFormat("pt-BR");
-  const lista = new Intl.ListFormat("pt-BR");
+  let pagamento: PagamentoPorItens;
 
-  let para = $state("");
-  /** A quantidade de cada linha marcada; `null` com o campo em branco. */
-  let linhas = $state<Record<string, number | null>>({});
-  /** O valor final digitado; `null` com o campo em branco, para valer o total. */
-  let quantidade = $state<number | null>(null);
-  let moeda = $state<Quantia["moeda"]>("po");
-  let erro = $state("");
-  let confirmacao: Confirmacao;
-  let escolha: HTMLElement;
-
-  const nomeDe = (id: string) => ler((consultas) => consultas.personagem(id))?.nome ?? "";
+  const nome = $derived(ler((consultas) => consultas.personagem(id))?.nome ?? "");
   const itens = $derived(inventario.itens.filter(({ aVenda }) => aVenda));
-  const precos = $derived(ler((consultas) => consultas.precosDeVenda(id)));
-  const moedas = $derived(ler((consultas) => consultas.moedasDosPrecos()));
-  const quem = $derived(para === INVENTARIO_DO_GRUPO ? "O grupo" : nomeDe(para));
-  const compra = $derived<Compra>({
-    de: id,
-    para,
-    linhas: Object.fromEntries(Object.entries(linhas).map(([linha, quantas]) => [linha, quantas ?? NaN])),
-    valorFinal: quantidade === null ? null : { quantidade, moeda },
-  });
-  const previa = $derived(ler((consultas) => consultas.previaDaCompra(compra)));
-  const marcadas = $derived(Object.keys(linhas).length);
-
-  function abrir(): void {
-    para = erro = "";
-    linhas = {};
-    quantidade = null;
-    moeda = "po";
-    confirmacao.abrir();
-  }
-
-  const limparErro = () => (erro = "");
-
-  function marcar(linha: string, marcada: boolean): void {
-    if (marcada) linhas[linha] = 1;
-    else delete linhas[linha];
-    limparErro();
-  }
-
-  function confirmar(): void {
-    if (!para) {
-      erro = "Escolha quem compra.";
-      return;
-    }
-    const ilegivel = acharIlegivel(escolha);
-    if (ilegivel) {
-      erro = `“${ilegivel.ariaLabel}” não tem um número.`;
-      return;
-    }
-    const mensagem = `${quem} comprou por ${previa.valor}.`;
-    const resultado = acoes.comprar(compra);
-    erro = resultado.ok ? "" : resultado.erro.mensagem;
-    if (!resultado.ok) return;
-    confirmacao.fechar();
-    aoComprar(mensagem);
-  }
+  const precos = $derived(
+    Object.fromEntries(
+      Object.entries(ler((consultas) => consultas.precosDeVenda(id))).map(([linha, preco]) => [
+        linha,
+        preco.escrito,
+      ]),
+    ),
+  );
 </script>
 
-<button type="button" onclick={abrir}>Comprar…</button>
+{#if itens.length > 0}
+  <button type="button" onclick={() => pagamento.abrir()}>Comprar… <small>de {nome}</small></button>
+{/if}
 
-<Confirmacao
-  bind:this={confirmacao}
-  titulo={`Comprar de ${nomeDe(id)}`}
+<PagamentoPorItens
+  bind:this={pagamento}
+  {id}
+  {inventario}
+  {itens}
+  {precos}
+  titulo={`Comprar de ${nome}`}
   acao="Comprar"
-  aoConfirmar={confirmar}
->
-  <div class="escolha" bind:this={escolha}>
-    <div>
-      <EscolhaDeInventario rotulo="Quem compra" exceto={id} bind:valor={para} aoMudar={limparErro} />
-      {#if para}
-        <p class="discreto" role="status">
-          {quem}
-          {previa.tem === null
-            ? "não controla o dinheiro: sempre pode pagar, e nada é descontado"
-            : `tem ${previa.tem}`}.
-        </p>
-      {/if}
-    </div>
-    <ul aria-label="Itens À venda">
-      {#each itens as { id, nome, quantidade, semLimite } (id)}
-        <li>
-          <label class="marca">
-            <input
-              type="checkbox"
-              checked={id in linhas}
-              onchange={({ currentTarget }) => marcar(id, currentTarget.checked)}
-            />
-            <span>
-              {nome}
-              <small>{precos[id]?.escrito ?? "sem preço"}</small>
-            </span>
-          </label>
-          <span class="quantidade">
-            {#if id in linhas && (quantidade > 1 || semLimite)}
-              <input
-                type="number"
-                min="1"
-                max={semLimite ? undefined : quantidade}
-                aria-label={`Quantidade de ${nome}`}
-                bind:value={linhas[id]}
-                oninput={limparErro}
-              />
-            {/if}
-            <small>{semLimite ? "sem limite" : `de ${numero.format(quantidade)}`}</small>
-          </span>
-        </li>
-      {/each}
-    </ul>
-    <div class="valor">
-      <label>
-        Valor final
-        <input
-          type="number"
-          min="0"
-          step="any"
-          aria-label="Valor final"
-          bind:value={quantidade}
-          oninput={limparErro}
-        />
-      </label>
-      <select aria-label="Moeda do valor final" bind:value={moeda} onchange={limparErro}>
-        {#each moedas as { valor, rotulo } (valor)}<option value={valor}>{rotulo}</option>{/each}
-      </select>
-      <p class="discreto">Em branco, vale o total. Zero sai de graça.</p>
-    </div>
-    <div class="conta" role="status">
-      <p>
-        Total:
-        <strong>
-          {#if previa.semPreco.length > 0}
-            falta o preço de {lista.format(previa.semPreco)}
-          {:else}
-            {previa.total ?? "—"}
-          {/if}
-        </strong>
-      </p>
-      {#if marcadas === 0}
-        <p class="discreto">Marque o que comprar.</p>
-      {:else if !para}
-        <p class="discreto">Escolha quem compra para ver o pagamento e o troco.</p>
-      {:else if previa.recusa}
-        {#if !erro}<p class="aviso">{previa.recusa}</p>{/if}
-      {:else if previa.paga}
-        <p>
-          Paga <strong>{previa.paga}</strong>
-          {#if previa.troco}e recebe <strong>{previa.troco}</strong> de troco.{:else}e não há troco.{/if}
-        </p>
-      {:else}
-        <p>Valor: <strong>{previa.valor}</strong>. Nada é descontado de quem compra.</p>
-      {/if}
-      {#if !inventario.controlaDinheiro}
-        <p class="discreto">Quem vende não controla o dinheiro: o que recebe não é somado.</p>
-      {/if}
-    </div>
-    {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
-  </div>
-</Confirmacao>
-
-<style>
-  /* Sem a largura, o diálogo encolheria até o texto mais curto. */
-  .escolha {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-    min-width: 28rem;
-  }
-
-  p {
-    margin: 0;
-  }
-
-  /* Podem ser dezenas: rola só a lista, e a conta continua por perto. */
-  ul {
-    display: grid;
-    gap: 0.375rem;
-    max-height: 30vh;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
-    /* A altura do campo que aparece ao marcar, para a lista não pular. */
-    min-height: 2.25rem;
-  }
-
-  .marca {
-    display: flex;
-    flex: 1 1 0;
-    align-items: baseline;
-    gap: 0.5rem;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .marca small {
-    margin-left: 0.25rem;
-  }
-
-  .quantidade {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .quantidade input {
-    width: 6.5rem;
-    padding-block: 0.25rem;
-  }
-
-  /* Para os campos ficarem alinhados. */
-  .quantidade small {
-    min-width: 4.5rem;
-  }
-
-  .valor {
-    display: grid;
-    grid-template-columns: 8rem auto 1fr;
-    align-items: end;
-    gap: 0.5rem;
-  }
-
-  .valor input {
-    width: 100%;
-  }
-
-  .conta {
-    display: grid;
-    gap: 0.375rem;
-    /* A conta em duas linhas, para os botões não pularem. */
-    min-height: 3.5rem;
-  }
-
-  small,
-  .discreto {
-    color: var(--texto-discreto);
-    font-size: 0.875rem;
-  }
-</style>
+  rotuloDosItens="Itens À venda"
+  base="total"
+  prever={(compra) => ler((consultas) => consultas.previaDaCompra(compra))}
+  fazer={(compra) => acoes.comprar(compra)}
+  aoFazer={(quem, valor) => aoComprar(`${quem} comprou por ${valor}.`)}
+/>

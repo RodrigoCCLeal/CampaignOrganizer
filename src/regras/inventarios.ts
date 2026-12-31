@@ -1,5 +1,11 @@
 import { basesDoInventario, type BasesDoInventario } from "./descricao-do-inventario";
-import { prepararCompra, type Compra, type CompraPreparada, type PreviaDaCompra } from "./compra";
+import {
+  prepararCompra,
+  type Compra,
+  type CompraPreparada,
+  type PreviaDaCompra,
+  type ValoresDasLinhas,
+} from "./compra";
 import type { BibliotecaDaFicha, GuardadoDaLinha } from "./ficha-completa";
 import type { Gravador } from "./gravador";
 import {
@@ -15,7 +21,8 @@ import {
   type NovoItemDoInventario,
 } from "./inventario";
 import { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
-import { precosDeVenda, type PrecosDeVenda } from "./precos-de-venda";
+import { precosDeVenda, precosNaBiblioteca, type PrecosDeVenda, type PrecosNaBiblioteca } from "./precos-de-venda";
+import type { TipoDePersonagem } from "./personagem";
 import type { Pasta, Portas } from "./portas";
 import {
   falha,
@@ -33,14 +40,15 @@ import {
   type OQuePassa,
   type Transferencia,
 } from "./transferencia";
+import { valoresSugeridos, type VendaALojista } from "./venda";
 
 export interface InventarioLocalizado {
   readonly ok: true;
   readonly inventario: Inventario;
   /** O geral de quem vende, em percentual. */
   readonly ajusteDePrecos: number;
-  /** Se o dinheiro pode ficar não controlado. */
-  readonly dispensaDinheiro: boolean;
+  /** De quem é. Só um NPC pode ter dinheiro não controlado. */
+  readonly tipo: TipoDePersonagem | "grupo";
   /** As escolhas e os Valores fixados desta linha; `null` se não há. */
   readonly guardadoDaLinha: (linha: string) => GuardadoDaLinha | null;
 }
@@ -119,6 +127,11 @@ export class Inventarios {
     return achado.ok ? precosDeVenda(achado.inventario, achado.ajusteDePrecos, this.#biblioteca) : {};
   }
 
+  precosNaBiblioteca(id: string): PrecosNaBiblioteca {
+    const achado = this.#guardaDe(id).localizarInventario(id);
+    return achado.ok ? precosNaBiblioteca(achado.inventario, this.#biblioteca) : {};
+  }
+
   tudoParaTransferir(id: string): Required<OQuePassa> {
     const achado = this.#guardaDe(id).localizarInventario(id);
     return tudoDe(achado.ok ? achado.inventario : inventarioVazio);
@@ -147,9 +160,9 @@ export class Inventarios {
 
   /** Com `null`, o dinheiro deixa de ser controlado. */
   alterarMoedas(id: string, mudanca: Partial<Moedas> | null): Resultado {
-    return this.#mudar(id, (inventario, { dispensaDinheiro }) => {
+    return this.#mudar(id, (inventario, { tipo }) => {
       if (mudanca) return mudarMoedas(inventario, mudanca);
-      return dispensaDinheiro ? { ok: true, inventario: { ...inventario, moedas: null } } : sempreControlado;
+      return tipo === "npc" ? { ok: true, inventario: { ...inventario, moedas: null } } : sempreControlado;
     });
   }
 
@@ -179,10 +192,49 @@ export class Inventarios {
     origem: InventarioLocalizado | Falha,
     destino: InventarioLocalizado | Falha,
   ): CompraPreparada {
+    const precos = origem.ok ? precosDeVenda(origem.inventario, origem.ajusteDePrecos, this.#biblioteca) : {};
+    const valores = Object.entries(precos).map(([linha, { valor }]): [string, number | null] => [
+      linha,
+      valor === null ? null : valor * (compra.linhas[linha] ?? 0),
+    ]);
+    return this.#preparar(compra, origem, destino, Object.fromEntries(valores), "comprar");
+  }
+
+  /** Uma compra com a sugestão de valor do livro, seja o item À venda ou não. */
+  vender(venda: VendaALojista): Resultado {
+    return this.#passar(
+      venda.de,
+      venda.para,
+      (origem, destino) => this.#prepararVenda(venda, origem, destino).mudados,
+    );
+  }
+
+  previaDaVenda(venda: VendaALojista): PreviaDaCompra {
+    const { origem, destino } = this.#localizarOsDois(venda.de, venda.para);
+    return this.#prepararVenda(venda, origem, destino).previa;
+  }
+
+  #prepararVenda(
+    venda: VendaALojista,
+    origem: InventarioLocalizado | Falha,
+    destino: InventarioLocalizado | Falha,
+  ): CompraPreparada {
+    const valores = origem.ok ? valoresSugeridos(origem.inventario, venda.linhas, this.#biblioteca) : {};
+    const quemVende = origem.ok && origem.tipo === "npc" ? npcNaoVende : origem;
+    const quemCompra = destino.ok && destino.tipo !== "npc" ? soNpcCompra : destino;
+    return this.#preparar(venda, quemVende, quemCompra, valores, "vender");
+  }
+
+  #preparar(
+    compra: Compra,
+    origem: InventarioLocalizado | Falha,
+    destino: InventarioLocalizado | Falha,
+    valores: ValoresDasLinhas,
+    verbo: "comprar" | "vender",
+  ): CompraPreparada {
     const deQuemVende = origem.ok ? origem.inventario : inventarioVazio;
-    const precos = origem.ok ? precosDeVenda(deQuemVende, origem.ajusteDePrecos, this.#biblioteca) : {};
     const deQuemCompra = origem.ok ? destino : origem;
-    return prepararCompra(compra, deQuemVende, precos, deQuemCompra, this.#apoio(destino));
+    return prepararCompra(compra, deQuemVende, valores, deQuemCompra, this.#apoio(destino), verbo);
   }
 
   #apoio(destino: InventarioLocalizado | Falha): ApoioDaTransferencia {
@@ -316,6 +368,8 @@ const ganhouEscolha = falha(
 );
 const mesmoInventario = falha("dados-invalidos", "Escolha outro Inventário para receber.");
 const sempreControlado = falha("dados-invalidos", "Só um NPC pode ter dinheiro não controlado.");
+const npcNaoVende = falha("dados-invalidos", "Quem vende deve ser um PC ou o grupo.");
+const soNpcCompra = falha("dados-invalidos", "Quem compra deve ser um NPC.");
 const soPersonagemVende = falha("dados-invalidos", "Só um Personagem pode ter itens À venda.");
 const soDePersonagem = falha(
   "dados-invalidos",

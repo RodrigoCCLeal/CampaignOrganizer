@@ -11,10 +11,12 @@
   import Confirmacao from "./Confirmacao.svelte";
   import EscolhaDeInventario from "./EscolhaDeInventario.svelte";
   import { obterRegras } from "./regras";
+  import VenderDoInventario from "./VenderDoInventario.svelte";
 
   /**
    * O botão que passa itens e dinheiro deste Inventário para outro, a escolha do que passa, a compra do
-   * que está À venda e, enquanto der, o que desfaz a última Transferência de que ele participou.
+   * que está À venda, a venda a um Lojista e, enquanto der, o que desfaz a última Transferência de que
+   * ele participou.
    */
   interface Props {
     /** De quem é: um Personagem ou `INVENTARIO_DO_GRUPO`. */
@@ -46,7 +48,8 @@
   const dinheiro = $derived(
     inventario.moedas.filter(({ quantidade }) => quantidade > 0 || !inventario.controlaDinheiro),
   );
-  const vende = $derived(inventario.itens.some(({ aVenda }) => aVenda));
+  /** Um PC ou o grupo. */
+  const vendeALojista = $derived(ler((consultas) => consultas.personagem(id))?.tipo !== "npc");
   const vazio = $derived(inventario.itens.length + dinheiro.length === 0);
   const deTudo = $derived(ler((consultas) => consultas.tudoParaTransferir(id)));
   const haOQueMarcar = $derived(Object.keys({ ...deTudo.linhas, ...deTudo.moedas }).length > 0);
@@ -88,11 +91,12 @@
     botao.focus();
   }
 
-  async function aoComprar(mensagem: string): Promise<void> {
+  /** Depois de uma compra ou venda. */
+  async function aoPagar(mensagem: string): Promise<void> {
     feito = mensagem;
     recusa = "";
     await tick();
-    // Vendido tudo, o botão que abriu a compra some.
+    // Passado tudo, o botão que abriu o diálogo some.
     if (document.activeElement === document.body) botao.focus();
   }
 
@@ -145,7 +149,8 @@
 </script>
 
 <div class="transferir">
-  {#if vende}<ComprarDoInventario {id} {inventario} {aoComprar} />{/if}
+  {#if id !== INVENTARIO_DO_GRUPO}<ComprarDoInventario {id} {inventario} aoComprar={aoPagar} />{/if}
+  {#if vendeALojista}<VenderDoInventario {id} {inventario} aoVender={aoPagar} />{/if}
   <button type="button" bind:this={botao} onclick={abrir}>Transferir…</button>
   <span class="discreto" role="status">{feito}</span>
   {#if ultima && (ultima.de === id || ultima.para === id)}
