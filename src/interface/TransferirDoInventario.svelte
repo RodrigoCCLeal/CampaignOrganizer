@@ -31,13 +31,28 @@
     { rotulo: "PCs", personagens: ler((consultas) => consultas.personagens({ tipo: "pc" })) },
     { rotulo: "NPCs", personagens: ler((consultas) => consultas.personagens({ tipo: "npc" })) },
   ]);
-  const dinheiro = $derived(inventario.moedas.filter(({ quantidade }) => quantidade > 0));
-  const vazio = $derived(inventario.itens.length + dinheiro.length === 0);
-  const tudo = $derived(
-    !vazio &&
-      inventario.itens.every((linha) => linhas[linha.id] === linha.quantidade) &&
-      dinheiro.every(({ moeda, quantidade }) => moedas[moeda] === quantidade),
+  /** O não controlado nunca falta: dá para passar qualquer moeda. */
+  const dinheiro = $derived(
+    inventario.moedas.filter(({ quantidade }) => quantidade > 0 || !inventario.controlaDinheiro),
   );
+  const vazio = $derived(inventario.itens.length + dinheiro.length === 0);
+  const deTudo = $derived(ler((consultas) => consultas.tudoParaTransferir(id)));
+  const haOQueMarcar = $derived(Object.keys({ ...deTudo.linhas, ...deTudo.moedas }).length > 0);
+  const tudo = $derived(
+    haOQueMarcar &&
+      Object.entries(deTudo.linhas).every(([linha, quantidade]) => linhas[linha] === quantidade) &&
+      dinheiro.every(({ moeda }) => !deTudo.moedas[moeda] || moedas[moeda] === deTudo.moedas[moeda]),
+  );
+  /** O que “Tudo” deixa de fora. */
+  const foraDeTudo = $derived(
+    [
+      ...(inventario.itens.some(({ semLimite }) => semLimite) ? ["o que é sem limite"] : []),
+      ...(inventario.controlaDinheiro ? [] : ["o dinheiro, que não é controlado"]),
+    ].join(" nem "),
+  );
+  /** `null` se ainda falta escolher ou se é o grupo, que sempre o controla. */
+  const destino = $derived(ler((consultas) => consultas.ficha(para)));
+  const naoSoma = $derived(destino !== null && !destino.inventario.controlaDinheiro);
   const algo = $derived(
     Object.keys(linhas).length > 0 || Object.values(moedas).some((quantidade) => quantidade),
   );
@@ -55,8 +70,8 @@
   }
 
   function marcarTudo(marcado: boolean): void {
-    linhas = marcado ? Object.fromEntries(inventario.itens.map((linha) => [linha.id, linha.quantidade])) : {};
-    moedas = marcado ? Object.fromEntries(dinheiro.map(({ moeda, quantidade }) => [moeda, quantidade])) : {};
+    linhas = marcado ? { ...deTudo.linhas } : {};
+    moedas = marcado ? { ...deTudo.moedas } : {};
     erro = "";
   }
 
@@ -124,36 +139,40 @@
       <input
         type="checkbox"
         checked={tudo}
+        disabled={!haOQueMarcar}
         indeterminate={algo && !tudo}
         onchange={({ currentTarget }) => marcarTudo(currentTarget.checked)}
       />
-      <strong>Tudo</strong>
+      <span>
+        <strong>Tudo</strong>
+        {#if foraDeTudo}<small>Não inclui {foraDeTudo}.</small>{/if}
+      </span>
     </label>
     {#if inventario.itens.length > 0}
       <ul aria-label="Itens">
-        {#each inventario.itens as { id, nome, quantidade } (id)}
+        {#each inventario.itens as { id, nome, quantidade, semLimite } (id)}
           <li>
             <label class="marca">
               <input
                 type="checkbox"
                 checked={id in linhas}
-                onchange={({ currentTarget }) => marcar(id, quantidade, currentTarget.checked)}
+                onchange={({ currentTarget }) => marcar(id, semLimite ? 1 : quantidade, currentTarget.checked)}
               />
               <span>{nome}</span>
             </label>
-            {#if quantidade > 1}
+            {#if quantidade > 1 || semLimite}
               <span class="quantidade">
                 {#if id in linhas}
                   <input
                     type="number"
                     min="1"
-                    max={quantidade}
+                    max={semLimite ? undefined : quantidade}
                     aria-label={`Quantidade de ${nome}`}
                     bind:value={linhas[id]}
                     oninput={() => (erro = "")}
                   />
                 {/if}
-                <small>de {numero.format(quantidade)}</small>
+                <small>{semLimite ? "sem limite" : `de ${numero.format(quantidade)}`}</small>
               </span>
             {/if}
           </li>
@@ -171,21 +190,31 @@
                 <input
                   type="number"
                   min="0"
-                  max={quantidade}
+                  max={inventario.controlaDinheiro ? quantidade : undefined}
                   aria-label={nome}
                   bind:value={moedas[moeda]}
                   oninput={() => (erro = "")}
                 />
-                <small>de {numero.format(quantidade)}</small>
+                {#if inventario.controlaDinheiro}<small>de {numero.format(quantidade)}</small>{/if}
               </span>
             </li>
           {/each}
         </ul>
+        {#if !inventario.controlaDinheiro}
+          <p class="discreto">O dinheiro daqui não é controlado: o que passar não é descontado.</p>
+        {/if}
+        {#if naoSoma}
+          <p class="aviso">
+            Quem recebe não controla o dinheiro: o que passar {inventario.controlaDinheiro
+              ? "sai daqui e não é somado lá"
+              : "também não é somado lá"}.
+          </p>
+        {/if}
       </section>
     {/if}
     <p class="discreto">
-      O que passa chega desequipado e sem sintonização. Ao sair um item inteiro, saem também as escolhas e
-      os Valores fixados dele.
+      O que passa chega desequipado, sem sintonização e fora de venda. Ao sair um item inteiro, saem
+      também as escolhas e os Valores fixados dele.
     </p>
     {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
   </div>

@@ -554,7 +554,7 @@ describe("guardar", () => {
   test("o arquivo só tem as escolhas e o estado atual", async () => {
     criar(bruenor);
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(17);
+    expect(arquivo().versaoDoFormato).toBe(18);
     expect(arquivo().personagens[0].fichaCompleta).toEqual({
       raca: "raca:dwarf",
       subRaca: "sub-raca:test-dwarf",
@@ -595,6 +595,8 @@ describe("guardar", () => {
 
   test("trocar entre PC e NPC, e entre a completa e a simples, não perde nenhuma das duas", async () => {
     const id = criar(bruenor, "npc");
+    // O não controlado viraria zero ao passar por PC.
+    regras.acoes.alterarMoedas(id, { po: 7 });
     const antes = completa(id);
     regras.acoes.escolherFicha(id, { tipo: "simples", inimigo: "inimigo:goblin" });
     regras.acoes.alterarEstado(id, { pvAtuais: 2 });
@@ -702,6 +704,8 @@ describe("abrir o que está no disco", () => {
     regras.acoes.restaurar("x");
     expect(regras.consultas.ficha("x")).toEqual(simples);
     regras.acoes.alterarPersonagem("g", { tipo: "npc" });
+    // O de um PC é sempre controlado, e continua assim quando ele vira NPC.
+    regras.acoes.alterarMoedas("g", null);
     expect(regras.consultas.ficha("g")).toEqual(simples);
   });
 
@@ -725,7 +729,7 @@ describe("abrir o que está no disco", () => {
     regras.acoes.restaurar("x");
     await reabrir();
     expect(completa("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(17);
+    expect(arquivo().versaoDoFormato).toBe(18);
   });
 
   const decisao = { origem: "classe:fighter", chave: "skills", nivel: 1, vez: 1, opcoes: ["atletismo"] };

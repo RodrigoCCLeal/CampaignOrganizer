@@ -321,7 +321,7 @@ describe("no arquivo", () => {
     expect(regras.acoes.restaurar(excluido)).toEqual({ ok: true });
     expect(xp(excluido).xp).toBeNull();
     expect(await regras.acoes.salvarPendencias()).toEqual({ ok: true });
-    expect(arquivo().versaoDoFormato).toBe(17);
+    expect(arquivo().versaoDoFormato).toBe(18);
   });
 
   test.each([[-1], [1.5], ["300"], [undefined]])("um XP que não serve (%j) impede a abertura", async (errado) => {

@@ -8,8 +8,10 @@ import {
   type Inventario,
 } from "./inventario";
 import { ehFichaSimples, type FichaSimples } from "./ficha-simples";
+import { chavesDe } from "./escrita";
 import { ouNada, problemasDe } from "./esquema";
 import { ehObjeto } from "./formato";
+import { regraDoAjuste } from "./precos-de-venda";
 import { falha } from "./resultado";
 import {
   ehTextoFormatado,
@@ -37,6 +39,8 @@ export interface Personagem extends Item {
   readonly fichaCompleta: FichaGuardada | null;
   /** Um só, qualquer que seja a Ficha em uso. */
   readonly inventario: Inventario;
+  /** Percentual somado aos preços da Biblioteca do que ele tem À venda. O preço do Mestre não muda. */
+  readonly ajusteDePrecos: number;
   /**
    * O total de um PC; `null` se nunca foi registrado. Continua aqui se ele vira NPC ou se a Campanha
    * passa a evoluir por marco.
@@ -93,13 +97,28 @@ function comInventarioForaDaFicha(personagem: Readonly<Record<string, unknown>>)
   return { ...personagem, fichaCompleta: ficha, inventario: { itens, moedas } };
 }
 
+/** O dinheiro de um NPC em que tudo é zero nunca foi preenchido: passa a não controlado. */
+function comVendas(personagem: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  const { tipo, inventario } = personagem;
+  const nuncaPreenchido =
+    tipo === "npc" &&
+    ehObjeto(inventario) &&
+    ehObjeto(inventario.moedas) &&
+    chavesDe(semMoedas).every((moeda) => (inventario.moedas as Record<string, unknown>)[moeda] === 0);
+  return {
+    ...personagem,
+    ajusteDePrecos: 0,
+    ...(nuncaPreenchido && { inventario: { ...inventario, moedas: null } }),
+  };
+}
+
 /** Sem `resumir`, que depende da Biblioteca: veja `Personagens`. */
 export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 17,
+  versao: 18,
   campo: "personagens",
-  ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta, inventario, xp }) =>
+  ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta, inventario, ajusteDePrecos, xp }) =>
     ehTipoDePersonagem(tipo) &&
     typeof nome === "string" &&
     nome.trim() !== "" &&
@@ -108,6 +127,8 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
     (fichaSimples === null || ehFichaSimples(fichaSimples)) &&
     (fichaCompleta === null || ehFichaCompleta(fichaCompleta)) &&
     ehInventario(inventario) &&
+    (tipo === "npc" || inventario.moedas !== null) &&
+    problemasDe(regraDoAjuste, ajusteDePrecos).length === 0 &&
     problemasDe(ouNada(regraDoXp), xp).length === 0,
   // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira; até a
   // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca; até a 5, a
@@ -116,7 +137,8 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   // que foi gasto dos espaços de magia e dos recursos; até a 11, nem de quem recebeu o equipamento;
   // até a 12, a exaustão era só uma condição, sem nível, nas duas Fichas;
   // até a 13, os PV de todos os níveis depois do 1º eram a média; até a 14, não havia Características
-  // opcionais; até a 15, nem XP; até a 16, o Inventário era da Ficha completa.
+  // opcionais; até a 15, nem XP; até a 16, o Inventário era da Ficha completa; até a 17, nada
+  // ficava À venda, e todo dinheiro era controlado.
   migrar: (original, versao) => {
     const personagem: Readonly<Record<string, unknown>> = {
       ...original,
@@ -126,7 +148,7 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
         fichaCompleta: comExaustao(original.fichaCompleta),
       }),
     };
-    return comInventarioForaDaFicha({
+    const migrado: Readonly<Record<string, unknown>> = {
       ...personagem,
       ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
       ...(versao <= 3 && { tipoDeFicha: "completa", fichaSimples: null }),
@@ -148,7 +170,10 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
             caracteristicasOpcionais: [],
           },
         }),
-    });
+    };
+    const comInventario = versao <= 16 ? comInventarioForaDaFicha(migrado) : migrado;
+    // Com limite: depois, o ajuste e o zero de um NPC são os que o Mestre pôs.
+    return versao <= 17 ? comVendas(comInventario) : comInventario;
   },
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,

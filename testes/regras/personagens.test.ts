@@ -55,13 +55,15 @@ describe("criar, editar e reabrir", () => {
       tipoDeFicha: "completa",
       fichaSimples: null,
       fichaCompleta: null,
-      inventario: { itens: [], moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 } },
+      ajusteDePrecos: 0,
       xp: null,
       imagem: null,
     };
+    const zerado = { itens: [], moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 } };
+    const semControle = { itens: [], moedas: null };
     const esperados = [
-      { id: ezmo, tipo: "pc", nome: "Ezmo", anotacoes: [], ...iguais },
-      { id: ireena, tipo: "npc", nome: "Ireena Kolyana", anotacoes, ...iguais },
+      { id: ezmo, tipo: "pc", nome: "Ezmo", anotacoes: [], inventario: zerado, ...iguais },
+      { id: ireena, tipo: "npc", nome: "Ireena Kolyana", anotacoes, inventario: semControle, ...iguais },
     ];
     expect(regras.consultas.personagens()).toEqual(esperados);
     expect(regras.consultas.personagem(ireena)).toEqual(esperados[1]);

@@ -1053,7 +1053,7 @@ describe("o arquivo", () => {
     equipar("x", "equipamento:dagger");
     await reabrir();
     expect(linhas("x")).toHaveLength(1);
-    expect(arquivo().versaoDoFormato).toBe(17);
+    expect(arquivo().versaoDoFormato).toBe(18);
   });
 
   const espada = {
@@ -1169,7 +1169,7 @@ describe("o arquivo", () => {
     conferir();
     await reabrir();
     conferir();
-    expect(arquivo().versaoDoFormato).toBe(17);
+    expect(arquivo().versaoDoFormato).toBe(18);
     expect(arquivo().personagens[0].fichaCompleta).not.toHaveProperty("inventario");
     expect(arquivo().personagens[0].fichaCompleta).not.toHaveProperty("moedas");
   });

@@ -28,8 +28,17 @@ export function interpretarInventarioDoGrupo(texto: string): Lido<InventarioDoGr
   const lido = interpretar(texto, VERSAO_DO_FORMATO);
   if (lido.situacao !== "valido") return lido;
   const { inventario, citados } = lido.conteudo;
-  const serve = ehInventario(inventario) && Array.isArray(citados) && citados.every(ehItemCitado);
+  const serve =
+    ehInventario(inventario) &&
+    ehDoGrupo(inventario) &&
+    Array.isArray(citados) &&
+    citados.every(ehItemCitado);
   return serve ? { situacao: "valido", conteudo: { inventario, citados } } : { situacao: "danificado" };
+}
+
+/** Ele não vende nada, e o dinheiro dele é sempre controlado. */
+function ehDoGrupo({ itens, moedas }: Inventario): boolean {
+  return moedas !== null && itens.every(({ venda }) => venda === undefined);
 }
 
 /** O Inventário do grupo da Campanha aberta. Não é um item dela: não tem Lixeira nem lugar nas listas. */
@@ -81,7 +90,8 @@ export class InventarioDoGrupo implements FonteDeCitacoes, GuardaDeInventarios {
 
   localizarInventario(): InventarioLocalizado | Falha {
     if (!this.#pasta) return nenhumaCampanhaAberta;
-    return { ok: true, inventario: this.#guardado.inventario, citada: () => false };
+    const { inventario } = this.#guardado;
+    return { ok: true, inventario, ajusteDePrecos: 0, dispensaDinheiro: false, citada: () => false };
   }
 
   /** O único é o dele. */

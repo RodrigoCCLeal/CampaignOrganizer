@@ -3,7 +3,9 @@ import { nomeDaLinha } from "./equipados";
 import { chavesDe, maiuscula, numero } from "./escrita";
 import type { BibliotecaDaFicha } from "./ficha-completa";
 import {
+  ehSemLimite,
   foraDoInventario,
+  moedasQuebradas,
   QUANTIDADE_MAXIMA,
   type Inventario,
   type LinhaDoInventario,
@@ -56,8 +58,11 @@ export function transferir(
       continue;
     }
     const nome = nomeDaLinha(linha, biblioteca);
-    if (!vaiDe(1, passa, linha.quantidade)) return quantidadeInvalida(nome, linha.quantidade);
-    if (passa < linha.quantidade) ficam.push({ ...linha, quantidade: linha.quantidade - passa });
+    const semLimite = ehSemLimite(linha);
+    const ha = semLimite ? QUANTIDADE_MAXIMA : linha.quantidade;
+    if (!vaiDe(1, passa, ha)) return quantidadeInvalida(nome, ha);
+    if (semLimite) ficam.push(linha);
+    else if (passa < ha) ficam.push({ ...linha, quantidade: ha - passa });
     const indice = chegam.findIndex(
       (outra) => ehSimples(outra) && !citada(outra.id) && saoIguais(outra, linha),
     );
@@ -71,15 +76,18 @@ export function transferir(
     chegam[indice] = { ...igual, quantidade };
   }
 
-  const saldo = { ...origem.moedas };
-  const recebido = { ...destino.moedas };
+  // O dinheiro não controlado, `null`, nunca falta nem muda.
+  const saldo = origem.moedas && { ...origem.moedas };
+  const recebido = destino.moedas && { ...destino.moedas };
   for (const moeda of chavesDe(moedas)) {
     const passa = dinheiro[moeda] ?? 0;
-    if (!vaiDe(0, passa, saldo[moeda])) return moedasInvalidas(moedas[moeda], saldo[moeda]);
-    saldo[moeda] -= passa;
-    recebido[moeda] += passa;
-    if (!Number.isSafeInteger(recebido[moeda])) return moedasDemais(moedas[moeda]);
+    const ha = saldo?.[moeda] ?? null;
+    if (!vaiDe(0, passa, ha ?? Number.MAX_SAFE_INTEGER)) return moedasInvalidas(moedas[moeda], ha);
+    if (saldo) saldo[moeda] -= passa;
+    if (recebido) recebido[moeda] += passa;
+    if (recebido && !Number.isSafeInteger(recebido[moeda])) return moedasDemais(moedas[moeda]);
   }
+  if (marcadas.length === 0 && !saldo && !recebido) return nadaMudaria;
   return {
     ok: true,
     origem: { itens: ficam, moedas: saldo },
@@ -87,12 +95,24 @@ export function transferir(
   };
 }
 
+/**
+ * O que passar para o Inventário ficar vazio. Fica de fora o que não se conta, para o saque não criar
+ * nada: o que é sem limite e o dinheiro não controlado.
+ */
+export function tudoDe({ itens, moedas: dinheiro }: Inventario): Required<OQuePassa> {
+  const contados = itens.filter((linha) => !ehSemLimite(linha));
+  return {
+    linhas: Object.fromEntries(contados.map(({ id, quantidade }) => [id, quantidade])),
+    moedas: Object.fromEntries(Object.entries(dinheiro ?? {}).filter(([, quantas]) => quantas > 0)),
+  };
+}
+
 function vaiDe(minimo: number, valor: number, maximo: number): boolean {
   return Number.isInteger(valor) && valor >= minimo && valor <= maximo;
 }
 
-function ehSimples({ equipado, sintonizado }: LinhaDoInventario): boolean {
-  return !equipado && !sintonizado;
+function ehSimples({ equipado, sintonizado, venda }: LinhaDoInventario): boolean {
+  return !equipado && !sintonizado && !venda;
 }
 
 function saoIguais(uma: LinhaDoInventario, outra: LinhaDoInventario): boolean {
@@ -124,13 +144,18 @@ const passaDoLimite = (nome: string, ja: number) =>
     `O destino já tem ${numero.format(ja)} de “${nome}”, e o limite é ${numero.format(QUANTIDADE_MAXIMA)}.`,
   );
 
-const moedasInvalidas = (nome: string, ha: number) =>
-  falha(
-    "dados-invalidos",
-    ha === 0
-      ? `Não há ${nome} neste Inventário.`
-      : `“${maiuscula(nome)}” deve ser um número inteiro de 0 a ${numero.format(ha)}.`,
-  );
+const nadaMudaria = falha("dados-invalidos", "Nenhum dos dois controla o dinheiro: nada mudaria.");
+
+/** `ha` é `null` se o dinheiro não é controlado. */
+const moedasInvalidas = (nome: string, ha: number | null) =>
+  ha === null
+    ? moedasQuebradas(nome)
+    : falha(
+        "dados-invalidos",
+        ha === 0
+          ? `Não há ${nome} neste Inventário.`
+          : `“${maiuscula(nome)}” deve ser um número inteiro de 0 a ${numero.format(ha)}.`,
+      );
 
 const moedasDemais = (nome: string) =>
   falha("dados-invalidos", `O destino não pode guardar tantas ${nome}.`);

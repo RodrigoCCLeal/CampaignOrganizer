@@ -60,7 +60,7 @@ import {
 } from "./ficha-simples";
 import type { Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
-import { inventarioVazio } from "./inventario";
+import { inventarioSemControle, inventarioVazio, semMoedas } from "./inventario";
 import type { GuardaDeInventarios, InventarioLocalizado, InventarioNovo } from "./inventarios";
 import type { ItensCitados } from "./itens-citados";
 import type { ConteudoDoResumo, FonteDeItens } from "./links";
@@ -81,6 +81,7 @@ import {
   type TipoDePersonagem,
 } from "./personagem";
 import type { Pasta, Portas } from "./portas";
+import { conferirAjuste } from "./precos-de-venda";
 import { falha, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
 import type { DanoParaRolar, RolagemAchada } from "./rolagens";
 import { danosDaFicha, rolagemDaFicha } from "./rolagens-da-ficha";
@@ -135,6 +136,8 @@ export interface BibliotecaDasFichas extends BibliotecaDaFicha {
 export interface MudancaDePersonagem extends Partial<Omit<NovoPersonagem, "ficha">> {
   /** Só para retirar. Escolher uma imagem é outra ação, porque a copia. */
   readonly imagem?: null;
+  /** Um percentual inteiro, como 20 ou -10, somado aos preços da Biblioteca do que ele tem À venda. */
+  readonly ajusteDePrecos?: number;
 }
 
 export interface FiltroDePersonagens {
@@ -330,7 +333,8 @@ export class Personagens implements GuardaDeInventarios {
       tipoDeFicha: ficha?.tipo ?? "completa",
       fichaSimples,
       fichaCompleta: null,
-      inventario: inventarioVazio,
+      inventario: tipo === "pc" ? inventarioVazio : inventarioSemControle,
+      ajusteDePrecos: 0,
       xp: null,
       imagem: null,
     }));
@@ -349,13 +353,20 @@ export class Personagens implements GuardaDeInventarios {
     const tipo = mudanca.tipo ?? atual.tipo;
     if (!nome) return nomeObrigatorio;
     if (!ehTipoDePersonagem(tipo)) return tipoObrigatorio;
+    const ajusteDePrecos = mudanca.ajusteDePrecos ?? atual.ajusteDePrecos;
+    const ajuste = conferirAjuste(ajusteDePrecos);
+    if (!ajuste.ok) return ajuste;
 
+    const { itens, moedas } = atual.inventario;
     return this.#colecao.trocar({
       ...atual,
       tipo,
+      // O dinheiro de um PC é sempre controlado.
+      inventario: { itens, moedas: tipo === "pc" ? (moedas ?? semMoedas) : moedas },
       nome,
       anotacoes: mudanca.anotacoes ?? atual.anotacoes,
       imagem: mudanca.imagem === null ? null : atual.imagem,
+      ajusteDePrecos,
     });
   }
 
@@ -427,9 +438,9 @@ export class Personagens implements GuardaDeInventarios {
   localizarInventario(id: string): InventarioLocalizado | Falha {
     const achado = this.#colecao.localizar(id);
     if (!achado.ok) return achado;
-    const { inventario, fichaCompleta } = achado.item;
+    const { tipo, inventario, ajusteDePrecos, fichaCompleta } = achado.item;
     const citada = (linha: string) => fichaCompleta !== null && citaLinha(fichaCompleta, linha);
-    return { ok: true, inventario, citada };
+    return { ok: true, inventario, ajusteDePrecos, dispensaDinheiro: tipo === "npc", citada };
   }
 
   /** O que a Ficha completa guarda de uma linha sai com ela, mesmo que não seja a que está em uso. */

@@ -7,7 +7,7 @@ export function comObservacao(texto: string, observacao: string | undefined): st
   return observacao === undefined ? texto : `${texto} (${observacao})`;
 }
 
-export function semRepetir(textos: readonly string[]): string[] {
+export function semRepetir<T extends string>(textos: readonly T[]): T[] {
   return [...new Set(textos)];
 }
 

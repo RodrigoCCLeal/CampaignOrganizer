@@ -6,7 +6,6 @@ import {
   propriedadesDeArma,
   tiposDeDano,
   type GrupoDeArmas,
-  type Moeda,
   type PropriedadeDeArma,
   type TipoDeArmadura,
   type TipoDeDano,
@@ -28,10 +27,11 @@ import {
 import { opcoesDe, type Campo } from "./formulario";
 import type { DadoDoResumo } from "./links";
 import type { ConteudoDoItem } from "./tipos-da-biblioteca";
+import type { Quantia } from "./valor-em-moedas";
 
 /** Do item como é vendido: "Flechas (20)" é um item só. */
 export type DadosDeEquipamento = {
-  readonly preco?: { readonly quantidade: number; readonly moeda: Moeda };
+  readonly preco?: Quantia;
   /** Em quilogramas. */
   readonly peso?: number;
 } & (Arma | Armadura | { readonly categoria: "ferramenta" | "equipamento" | "pacote" });

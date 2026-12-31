@@ -311,6 +311,8 @@ function criarGrakFerido(): string {
   const id = criarGrak();
   editar(id, { tendencia: "leal e mau", pv: { media: 20, formula: "" } });
   regras.acoes.alterarEstado(id, { pvAtuais: 9, pvTemporarios: 4, condicoes: ["caido"] });
+  // O não controlado viraria zero ao passar por PC.
+  regras.acoes.alterarMoedas(id, { po: 7 });
   return id;
 }
 

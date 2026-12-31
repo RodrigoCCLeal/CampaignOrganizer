@@ -108,7 +108,7 @@ export function receberEquipamentoInicial(
     }
     if (moedas) {
       const { moeda, quantidade } = moedas;
-      const mudado = mudarMoedas(inventario, { [moeda]: inventario.moedas[moeda] + quantidade });
+      const mudado = mudarMoedas(inventario, { [moeda]: (inventario.moedas?.[moeda] ?? 0) + quantidade });
       if (!mudado.ok) return mudado;
       inventario = mudado.inventario;
     }

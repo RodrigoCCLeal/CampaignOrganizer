@@ -73,6 +73,8 @@ import {
 } from "./inventario";
 import { InventarioDoGrupo } from "./inventario-do-grupo";
 import { Inventarios } from "./inventarios";
+import type { PrecosDeVenda } from "./precos-de-venda";
+import { moedasDosPrecos, type Quantia } from "./valor-em-moedas";
 import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Exportador, nomeParaExportar } from "./exportador";
@@ -131,7 +133,7 @@ import { sistemas, type Sistema } from "./sistemas";
 import { resultadoDoTeste, type ResultadoDoTeste } from "./testes-contra-a-morte";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
-import type { Transferencia } from "./transferencia";
+import type { OQuePassa, Transferencia } from "./transferencia";
 import type { ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
 import type { AjustesDoXp, XpDoCombate } from "./xp-do-combate";
 
@@ -282,7 +284,9 @@ export type {
 } from "./metodos-de-atributos";
 export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
-export type { Transferencia } from "./transferencia";
+export type { PrecoDeVenda, PrecosDeVenda } from "./precos-de-venda";
+export type { OQuePassa, Transferencia } from "./transferencia";
+export type { Quantia } from "./valor-em-moedas";
 export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./conjuracao";
 export type {
   FiltroDeMagias,
@@ -459,12 +463,16 @@ export interface Acoes {
   alterarNoInventario(id: string, linha: string, mudanca: MudancaNoInventario): Resultado;
   /** Com a linha saem as escolhas e os Valores fixados dela na Ficha completa. */
   retirarDoInventario(id: string, linha: string): Resultado;
-  /** Só as dadas mudam. */
-  alterarMoedas(id: string, moedas: Partial<Moedas>): Resultado;
+  /**
+   * Só as dadas mudam. O dinheiro não controlado de um NPC passa a ser controlado, a partir de zero;
+   * com `null` no lugar delas, deixa de ser.
+   */
+  alterarMoedas(id: string, moedas: Partial<Moedas> | null): Resultado;
   /**
    * Passa itens e dinheiro do Inventário de um Personagem, ou do grupo, para o de outro. Vale inteira
    * ou não vale: uma recusa não muda nenhum dos dois. O que chega está desequipado e sem sintonização, e
-   * se soma a uma linha igual que ainda não tenha nada de próprio.
+   * se soma a uma linha igual que ainda não tenha nada de próprio. Chega também fora de venda. Do que é
+   * sem limite e do dinheiro não controlado nada é descontado, e a este nada é somado.
    */
   transferir(transferencia: Transferencia): Resultado;
   /**
@@ -729,6 +737,15 @@ export interface Consultas {
   inventarioDoGrupo(): InventarioDescrito;
   /** Do Inventário dele, com as duas Fichas, ou do grupo; vazias se o Personagem não existir. */
   basesDoInventario(id: string): BasesDoInventario;
+  /** Do que ele tem À venda; vazios se o Personagem não existir ou for o grupo, que não vende. */
+  precosDeVenda(id: string): PrecosDeVenda;
+  /** Em que o Mestre pode definir um preço, da mais à menos usual. */
+  moedasDosPrecos(): readonly Opcao<Quantia["moeda"]>[];
+  /**
+   * O que passar em `transferir` para levar tudo o que ele tem. Não inclui o que é sem limite nem o
+   * dinheiro não controlado: nada seria descontado, e um saque os criaria.
+   */
+  tudoParaTransferir(id: string): Required<OQuePassa>;
   /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
   metodosDeAtributos(): readonly Opcao<MetodoDeAtributos>[];
   /** Os valores da Ficha vistos por um método, sem mudá-los; `null` sem uma Ficha completa. */
@@ -1180,6 +1197,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       opcoesDaFichaCompleta: (id) => personagens.opcoesDaFichaCompleta(id),
       inventarioDoGrupo: () => inventarioDoGrupo.descrever(),
       basesDoInventario: (id) => inventarios.bases(id),
+      precosDeVenda: (id) => inventarios.precosDeVenda(id),
+      moedasDosPrecos: () => moedasDosPrecos,
+      tudoParaTransferir: (id) => inventarios.tudoParaTransferir(id),
       metodosDeAtributos: () => metodosDeAtributos,
       distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),
       niveisDeMagia: () => opcoesDeNivelDeMagia,

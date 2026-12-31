@@ -3,6 +3,7 @@ import type { BibliotecaDaFicha } from "./ficha-completa";
 import type { Gravador } from "./gravador";
 import {
   acrescentarAoInventario,
+  inventarioVazio,
   mudarMoedas,
   mudarNoInventario,
   retirarDoInventario,
@@ -13,13 +14,18 @@ import {
   type NovoItemDoInventario,
 } from "./inventario";
 import { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
+import { precosDeVenda, type PrecosDeVenda } from "./precos-de-venda";
 import type { Pasta, Portas } from "./portas";
 import { falha, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
-import { transferir, type Transferencia } from "./transferencia";
+import { transferir, tudoDe, type OQuePassa, type Transferencia } from "./transferencia";
 
 export interface InventarioLocalizado {
   readonly ok: true;
   readonly inventario: Inventario;
+  /** O geral de quem vende, em percentual. */
+  readonly ajusteDePrecos: number;
+  /** Se o dinheiro pode ficar não controlado. */
+  readonly dispensaDinheiro: boolean;
   /** Se uma escolha ou um Valor fixado é desta linha. */
   readonly citada: (linha: string) => boolean;
 }
@@ -69,6 +75,16 @@ export class Inventarios {
     return achado.ok ? basesDoInventario(achado.inventario, this.#biblioteca) : {};
   }
 
+  precosDeVenda(id: string): PrecosDeVenda {
+    const achado = this.#guardaDe(id).localizarInventario(id);
+    return achado.ok ? precosDeVenda(achado.inventario, achado.ajusteDePrecos, this.#biblioteca) : {};
+  }
+
+  tudoParaTransferir(id: string): Required<OQuePassa> {
+    const achado = this.#guardaDe(id).localizarInventario(id);
+    return tudoDe(achado.ok ? achado.inventario : inventarioVazio);
+  }
+
   /** O `id` da criação é o da linha. */
   acrescentar(id: string, novo: NovoItemDoInventario): ResultadoDaCriacao {
     const linha = this.#ids.novo();
@@ -79,7 +95,10 @@ export class Inventarios {
   }
 
   alterar(id: string, linha: string, mudanca: MudancaNoInventario): Resultado {
-    if (id === INVENTARIO_DO_GRUPO && (mudanca.equipado || mudanca.sintonizado)) return soDePersonagem;
+    if (id === INVENTARIO_DO_GRUPO) {
+      if (mudanca.equipado || mudanca.sintonizado) return soDePersonagem;
+      if (mudanca.aVenda) return soPersonagemVende;
+    }
     return this.#mudar(id, (inventario) => mudarNoInventario(inventario, linha, mudanca, this.#biblioteca));
   }
 
@@ -87,8 +106,12 @@ export class Inventarios {
     return this.#mudar(id, (inventario) => retirarDoInventario(inventario, linha));
   }
 
-  alterarMoedas(id: string, mudanca: Partial<Moedas>): Resultado {
-    return this.#mudar(id, (inventario) => mudarMoedas(inventario, mudanca));
+  /** Com `null`, o dinheiro deixa de ser controlado. */
+  alterarMoedas(id: string, mudanca: Partial<Moedas> | null): Resultado {
+    return this.#mudar(id, (inventario, { dispensaDinheiro }) => {
+      if (mudanca) return mudarMoedas(inventario, mudanca);
+      return dispensaDinheiro ? { ok: true, inventario: { ...inventario, moedas: null } } : sempreControlado;
+    });
   }
 
   /** Vale inteira ou não vale: uma recusa não muda nenhum dos dois. */
@@ -120,17 +143,22 @@ export class Inventarios {
     return id === INVENTARIO_DO_GRUPO ? this.#grupo : this.#personagens;
   }
 
-  #mudar(id: string, mudar: (inventario: Inventario) => InventarioMudado): Resultado {
+  #mudar(
+    id: string,
+    mudar: (inventario: Inventario, localizado: InventarioLocalizado) => InventarioMudado,
+  ): Resultado {
     const guarda = this.#guardaDe(id);
     const achado = guarda.localizarInventario(id);
     if (!achado.ok) return achado;
-    const mudado = mudar(achado.inventario);
+    const mudado = mudar(achado.inventario, achado);
     if (!mudado.ok) return mudado;
     return guarda.substituirInventarios([{ id, inventario: mudado.inventario }]);
   }
 }
 
 const mesmoInventario = falha("dados-invalidos", "Escolha outro Inventário para receber.");
+const sempreControlado = falha("dados-invalidos", "Só um NPC pode ter dinheiro não controlado.");
+const soPersonagemVende = falha("dados-invalidos", "Só um Personagem pode ter itens À venda.");
 const soDePersonagem = falha(
   "dados-invalidos",
   "Só um Personagem pode equipar um item ou se sintonizar com ele.",

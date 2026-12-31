@@ -32,12 +32,12 @@ export function valoresPorChave(ficha: FichaCompletaDescrita): Record<string, Va
  * itens, porque não havia onde os guardar.
  */
 export function comInventarioNaFicha(conteudo: any): any {
-  const passar = ({ inventario, fichaCompleta, ...personagem }: any) => ({
+  const passar = ({ inventario, ajusteDePrecos: _, fichaCompleta, ...personagem }: any) => ({
     ...personagem,
     fichaCompleta: fichaCompleta && {
       ...fichaCompleta,
       inventario: inventario.itens,
-      moedas: inventario.moedas,
+      moedas: inventario.moedas ?? { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 },
     },
   });
   return {

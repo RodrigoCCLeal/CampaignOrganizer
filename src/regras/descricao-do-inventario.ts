@@ -17,7 +17,7 @@ import {
 } from "./equipados";
 import type { BibliotecaDaFicha, FichaCompleta, FichaMontada } from "./ficha-completa";
 import type { Opcao } from "./formulario";
-import type { Inventario, LinhaDoInventario } from "./inventario";
+import { ehSemLimite, type Inventario, type LinhaDoInventario } from "./inventario";
 
 export interface LinhaDescrita {
   readonly id: string;
@@ -28,9 +28,13 @@ export interface LinhaDescrita {
   readonly equipado: boolean;
   readonly sintonizado: boolean;
   readonly precisaDeSintonizacao: boolean;
+  /** Os preços vêm em `consultas.precosDeVenda`. */
+  readonly aVenda: boolean;
+  /** Só do que está À venda: a `quantidade` não vale, e o item não entra na carga. */
+  readonly semLimite: boolean;
   /** Só de uma arma ou armadura mágica que não diz qual é: a escolhida, ou `null`. */
   readonly base: string | null;
-  /** Já vezes a quantidade, como "1,5 kg"; `null` se não é conhecido. */
+  /** Já vezes a quantidade, como "1,5 kg"; `null` se não é conhecido ou se ele é sem limite. */
   readonly peso: string | null;
   /** Se a Biblioteca não o diz. */
   readonly podeAnotarPeso: boolean;
@@ -42,6 +46,8 @@ export interface LinhaDescrita {
 
 export interface InventarioDescrito {
   readonly itens: readonly LinhaDescrita[];
+  /** Se não, todas as `moedas` vêm em zero, mas não se sabe quanto ele tem. */
+  readonly controlaDinheiro: boolean;
   readonly moedas: readonly { readonly moeda: Moeda; readonly nome: string; readonly quantidade: number }[];
   /** A carga, só para consulta: nenhuma Ficha aplica penalidade por ela. */
   readonly peso: {
@@ -73,7 +79,7 @@ export function descreverInventario(
   const moedasGuardadas = chavesDe(moedas).map((moeda) => ({
     moeda,
     nome: maiuscula(moedas[moeda]),
-    quantidade: guardadas[moeda],
+    quantidade: guardadas?.[moeda] ?? 0,
   }));
   const quantasMoedas = moedasGuardadas.reduce((soma, { quantidade }) => soma + quantidade, 0);
   const pesos = itens.map((linha) => ({ linha, gramas: gramasDaLinha(linha, biblioteca) }));
@@ -83,11 +89,12 @@ export function descreverInventario(
   );
   return {
     itens: pesos.map(({ linha, gramas }) => descreverLinha(linha, gramas)),
+    controlaDinheiro: guardadas !== null,
     moedas: moedasGuardadas,
     peso: {
       total: escreverPeso(total / 1000),
       semPeso: pesos.flatMap(({ linha, gramas }) =>
-        gramas === null ? [nomeDaLinha(linha, biblioteca)] : [],
+        gramas === null && !ehSemLimite(linha) ? [nomeDaLinha(linha, biblioteca)] : [],
       ),
     },
   };
@@ -103,6 +110,8 @@ export function descreverInventario(
       equipado,
       sintonizado,
       precisaDeSintonizacao: achado.magico?.dados.sintonizacao !== undefined,
+      aVenda: linha.venda !== undefined,
+      semLimite: ehSemLimite(linha),
       base: baseEscolhida(linha, biblioteca),
       peso: gramas === null ? null : escreverPeso(gramas / 1000),
       podeAnotarPeso: pesoNaBiblioteca(achado) === undefined,
@@ -221,8 +230,12 @@ function ocupaSintonizacao(linha: LinhaDoInventario, biblioteca: BibliotecaDaFic
   return magico === null || magico.dados.sintonizacao !== undefined;
 }
 
-/** Em gramas inteiros, para a soma não ter erro de ponto flutuante; `null` se não é conhecido. */
+/**
+ * Em gramas inteiros, para a soma não ter erro de ponto flutuante; `null` se não é conhecido, como o do
+ * que é sem limite: não se sabe quantos há.
+ */
 function gramasDaLinha(linha: LinhaDoInventario, biblioteca: BibliotecaDaFicha): number | null {
+  if (ehSemLimite(linha)) return null;
   const peso = pesoNaBiblioteca(acharDaLinha(linha, biblioteca)) ?? linha.peso;
   return peso === null ? null : Math.round(peso * 1000 * linha.quantidade);
 }

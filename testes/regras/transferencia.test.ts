@@ -215,6 +215,8 @@ describe("quem dá e quem recebe", () => {
     const caminho = [nomes.ana, nomes.goblin, GRUPO, nomes.ismark, GRUPO, nomes.goblin, nomes.ana];
     por(nomes.ana, MANTO, { equipado: true, sintonizado: true });
     regras.acoes.alterarMoedas(nomes.ana, { pl: 2 });
+    // O dinheiro que chega a um NPC só se soma se for controlado.
+    for (const npc of [nomes.ismark, nomes.goblin]) regras.acoes.alterarMoedas(npc, { pl: 0 });
     for (const [indice, para] of caminho.slice(1).entries()) {
       const de = caminho[indice]!;
       const { id } = inventario(de).itens[0]!;
