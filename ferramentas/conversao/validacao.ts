@@ -16,7 +16,7 @@ export interface ProblemaDoItem {
 }
 
 /** O que o Pacote diz do livro. */
-export type LivroDoPacote = Pick<Livro, "id" | "titulo" | "publicadoEm">;
+export type LivroDoPacote = Pick<Livro, "id" | "titulo" | "sistema" | "publicadoEm">;
 
 /** O Pacote de um livro, como vai no arquivo. */
 export function escreverPacote(
@@ -29,7 +29,7 @@ export function escreverPacote(
     id: livro.id,
     nome: livro.titulo,
     versao,
-    sistema: "dnd5e-2014",
+    sistema: livro.sistema,
     livro: livro.titulo,
     publicadoEm: livro.publicadoEm,
     itens,
@@ -68,19 +68,21 @@ export function versaoDoPacote(arquivos: Arquivos, livro: LivroDoPacote): number
  * recusa; `null` se tudo serve.
  */
 export async function lerNaBiblioteca(
+  sistema: string,
   pacote: string,
   itens: readonly ItemEscrito[],
   pacotesDoAplicativo: readonly string[],
 ): Promise<string | null> {
-  const regras = await iniciarRegras(new Map([["pacote", pacote]]), pacotesDoAplicativo);
+  const regras = await iniciarRegras(sistema, new Map([["pacote", pacote]]), pacotesDoAplicativo);
   const importado = await regras.acoes.importarPacote("pacote");
   if (!importado.ok) return importado.erro.mensagem;
   const ausente = itens.map(idDe).find((id) => !regras.consultas.itemDaBiblioteca(id));
   return ausente ? `${ausente} não aparece na Biblioteca.` : null;
 }
 
-/** A Biblioteca que o app teria com todos os livros, sem os itens que ele recusaria. */
+/** A Biblioteca que o app teria com todos os livros de um Sistema, sem os itens que ele recusaria. */
 export async function abrirBiblioteca(
+  sistema: string,
   convertidos: readonly { readonly livro: Livro; readonly itens: readonly ItemEscrito[] }[],
   pacotesDoAplicativo: readonly string[],
 ): Promise<Consultas> {
@@ -90,7 +92,7 @@ export async function abrirBiblioteca(
       return [livro.id, escreverPacote(livro, 1, itens.filter((item) => !recusados.has(idDe(item))))];
     }),
   );
-  const regras = await iniciarRegras(pacotes, pacotesDoAplicativo);
+  const regras = await iniciarRegras(sistema, pacotes, pacotesDoAplicativo);
   for (const id of pacotes.keys()) {
     const importado = await regras.acoes.importarPacote(id);
     if (!importado.ok) throw new ErroDeConversao(`${id}: ${importado.erro.mensagem}`);
@@ -101,20 +103,28 @@ export async function abrirBiblioteca(
 /** O livro e os itens de um Pacote que já se sabe estar certo. */
 export function livroDoPacote(pacote: string): {
   readonly titulo: string;
+  readonly sistema: string;
   readonly itens: readonly ItemEscrito[];
 } {
-  const { livro, itens } = JSON.parse(pacote) as { livro: string; itens: readonly ItemEscrito[] };
-  return { titulo: livro, itens };
+  const { livro, sistema, itens } = JSON.parse(pacote) as {
+    livro: string;
+    sistema: string;
+    itens: readonly ItemEscrito[];
+  };
+  return { titulo: livro, sistema, itens };
 }
 
+/** A Biblioteca é a do Sistema da Campanha aberta: abre uma, que não vai para lugar nenhum. */
 async function iniciarRegras(
+  sistema: string,
   pacotes: ReadonlyMap<string, string>,
   pacotesDoAplicativo: readonly string[],
 ): Promise<ModuloDeRegras> {
-  // Só o que importar um Pacote usa; qualquer outra coisa é um defeito, e falha.
+  // Só o que criar uma Campanha e importar um Pacote usam; qualquer outra coisa é um defeito, e falha.
   const armazenamento: Partial<Armazenamento> = {
     lerTexto: async () => null,
     listarDados: async () => [],
+    listarCopias: async () => [],
     gravarTexto: async () => undefined,
     lerPacote: async (origem) => pacotes.get(origem)!,
   };
@@ -131,5 +141,8 @@ async function iniciarRegras(
   });
   const inicio = await regras.acoes.iniciar();
   if (!inicio.ok) throw new ErroDeConversao(inicio.erro.mensagem);
+  const evolucao = regras.consultas.evolucoesDoSistema(sistema)[0]!.valor;
+  const criada = await regras.acoes.criarCampanha({ nome: "Conversão", sistema, evolucao, pasta: "conversao" });
+  if (!criada.ok) throw new ErroDeConversao(criada.erro.mensagem);
   return regras;
 }

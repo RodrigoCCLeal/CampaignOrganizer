@@ -2,8 +2,9 @@ import { lerLista, ErroDeConversao, type Arquivos } from "./arquivos";
 import type { Livro } from "./livros";
 import { lerEsperados } from "./lotes";
 import { escaparParaRegex } from "./paginas";
+import type { SistemaDosLivros } from "./sistemas";
 
-/** Um termo de `glossario.json`. */
+/** Um termo do arquivo do glossário. */
 interface Termo {
   readonly ingles: string;
   readonly portugues: string;
@@ -32,7 +33,7 @@ const INGLES_COMUM =
 
 const TAMBEM_PORTUGUES: ReadonlySet<string> = new Set(["arcana"]);
 
-/** Os termos do app, iguais em todos os livros. */
+/** Os termos de um Sistema, iguais em todos os livros dele. */
 export class Glossario {
   readonly #arquivos: Arquivos;
   readonly #livros: readonly Livro[];
@@ -41,18 +42,21 @@ export class Glossario {
   readonly #emIngles: RegExp;
   readonly #nomes = new Map<string, readonly NomeDeOutroLivro[]>();
 
-  constructor(arquivos: Arquivos, livros: readonly Livro[], referencia: string) {
+  constructor(arquivos: Arquivos, todos: readonly Livro[], sistema: SistemaDosLivros) {
+    const { glossario, livroDeReferencia: referencia } = sistema;
     this.#arquivos = arquivos;
     this.#referencia = referencia;
     // O livro de referência primeiro; entre os outros, o mais antigo dá o nome.
-    this.#livros = livros.toSorted(
-      (a, b) =>
-        Number(b.id === referencia) - Number(a.id === referencia) ||
-        a.publicadoEm.localeCompare(b.publicadoEm),
-    );
+    this.#livros = todos
+      .filter((livro) => livro.sistema === sistema.id)
+      .toSorted(
+        (a, b) =>
+          Number(b.id === referencia) - Number(a.id === referencia) ||
+          a.publicadoEm.localeCompare(b.publicadoEm),
+      );
     this.#termos = lerLista<Termo>(
       arquivos,
-      "glossario.json",
+      glossario,
       { ingles: "texto", portugues: "texto", categoria: "texto" },
       { tipo: "texto", pagina: "número", evitar: "lista de textos", livros: "lista de textos", obs: "texto" },
     );
@@ -61,7 +65,7 @@ export class Glossario {
       const outro = vistos.get(identidade(termo));
       if (outro && outro.portugues !== termo.portugues) {
         const traducoes = `“${outro.portugues}” e “${termo.portugues}”`;
-        throw new ErroDeConversao(`glossario.json: “${termo.ingles}” tem duas traduções: ${traducoes}`);
+        throw new ErroDeConversao(`${glossario}: “${termo.ingles}” tem duas traduções: ${traducoes}`);
       }
       vistos.set(identidade(termo), termo);
     }
@@ -109,9 +113,9 @@ export class Glossario {
     return `“${nome}”; em ${outro.livro.titulo}, “${outro.ingles}” é “${outro.portugues}”`;
   }
 
-  /** O que há de errado com os termos de um texto. O livro de referência é a própria regra. */
+  /** O que há de errado com os termos de um texto. */
   termosDivergentes(texto: string, livro: Livro): readonly string[] {
-    if (livro.id === this.#referencia) return [];
+    if (this.#ditaOsTermos(livro)) return [];
     const evitados = this.#termosPara(livro).flatMap(({ ingles, portugues, evitar }) => {
       const achado = evitar && palavras(evitar).exec(texto)?.[0];
       return achado ? [`“${achado}”; o glossário usa “${portugues}” para “${ingles}”`] : [];
@@ -127,13 +131,18 @@ export class Glossario {
    * termos certos, ficam iguais.
    */
   uniformizador(livro: Livro): (texto: string) => string {
-    if (livro.id === this.#referencia) return (texto) => texto;
+    if (this.#ditaOsTermos(livro)) return (texto) => texto;
     const trocas = this.#termosPara(livro).flatMap(({ portugues, evitar }) =>
       evitar && evitar.length > 0
         ? [[new RegExp(`${CONCORDAM}${palavras([portugues, ...evitar]).source}`, "giu"), portugues] as const]
         : [],
     );
     return (texto) => trocas.reduce((lido, [termo, certo]) => lido.replace(termo, () => certo), texto);
+  }
+
+  /** O livro de referência é a própria regra, a não ser que o texto dos itens dele seja uma tradução. */
+  #ditaOsTermos({ id, idioma }: Livro): boolean {
+    return id === this.#referencia && idioma === "pt";
   }
 
   /** Sem o que só outros livros devem evitar. */

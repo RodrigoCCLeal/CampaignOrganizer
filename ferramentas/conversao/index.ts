@@ -3,6 +3,7 @@
  * O uso está em docs/conversao-dos-livros.md. Aqui não há acesso a disco nem a PDF: quem chama
  * (`principal.mjs` ou um teste) entrega os arquivos.
  */
+import { sistemas as sistemasDoAplicativo } from "../../src/regras";
 import { ErroDeConversao, gravarJson, lerLista, type Arquivos } from "./arquivos";
 import { Glossario, type TermoDoLote } from "./glossario";
 import { idDe, type ItemEscrito } from "./itens";
@@ -21,6 +22,7 @@ import {
   type OpcoesDoRelatorio,
   type Relatorio,
 } from "./relatorio";
+import type { SistemaDosLivros } from "./sistemas";
 import { suspeitasDoItem, type Suspeita } from "./suspeitas";
 import { TextoDoLivro } from "./texto-do-livro";
 import {
@@ -34,17 +36,18 @@ import {
 } from "./validacao";
 
 export { ErroDeConversao, type Arquivos } from "./arquivos";
-export { LIVRO_DO_GLOSSARIO, livros, reunioes, type Livro, type Reuniao } from "./livros";
+export { livros, reunioes, type Livro, type Reuniao } from "./livros";
 export { type LinhaReconhecida, type PaginaReconhecida } from "./reconhecimento";
 export { descreverLote, descreverSuspeita } from "./relatorio";
+export { sistemasDosLivros, type SistemaDosLivros } from "./sistemas";
 
 export interface PortasDaConversao {
   readonly arquivos: Arquivos;
   readonly livros: readonly Livro[];
   /** Os livros que estão em mais de um PDF. */
   readonly reunioes: readonly Reuniao[];
-  /** O id do livro de onde vêm os termos do glossário. */
-  readonly livroDeReferencia: string;
+  /** Os dos livros e das reuniões. O app pode ainda não ter todos. */
+  readonly sistemas: readonly SistemaDosLivros[];
   /** O texto dos Pacotes que acompanham o app. */
   readonly pacotesDoAplicativo: readonly string[];
   readonly agora: () => Date;
@@ -102,7 +105,15 @@ export function criarConversao(portas: PortasDaConversao) {
   const paginasDe = (id: string) => new Paginas(arquivos, livroDe(id));
   const lotesDe = (id: string) => new Lotes(arquivos, livroDe(id));
 
-  const lerGlossario = () => new Glossario(arquivos, livros, portas.livroDeReferencia);
+  const sistemaDe = ({ sistema }: Livro | Reuniao) => portas.sistemas.find(({ id }) => id === sistema)!;
+  const lerGlossario = (livro: Livro) => new Glossario(arquivos, livros, sistemaDe(livro));
+
+  /** Por que os itens do livro ainda não podem ser conferidos; `null` se o app já tem o Sistema. */
+  const faltaDoSistema = (livro: Livro | Reuniao): string | null => {
+    const { id, nome } = sistemaDe(livro);
+    if (sistemasDoAplicativo.some((outro) => outro.id === id)) return null;
+    return `o aplicativo ainda não tem o Sistema “${nome}”, que diz como são os itens`;
+  };
 
   const aceitasDe = (id: string) =>
     lerLista<SuspeitaAceita>(arquivos, `${livroDe(id).id}/aceitas.json`, {
@@ -114,18 +125,21 @@ export function criarConversao(portas: PortasDaConversao) {
 
   const conferir = (idDoLivro: string, lotes: Lotes, lote: Lote): ConferenciaDoLote => {
     const livro = livroDe(idDoLivro);
+    const falta = faltaDoSistema(livro);
+    if (falta) return { faltando: lote.faltando, problemas: [{ item: null, texto: falta }, ...correcoesPerdidas(lotes, lote)], suspeitas: [] };
     const itens = lotes.itens(lote.id);
     const dosItens = problemasDosItens(livro, itens);
     const recusados = new Set(dosItens.map(({ item }) => item));
     const problemas = [...dosItens, ...correcoesPerdidas(lotes, lote)];
     const aceitas = new Set(aceitasDe(idDoLivro).map(({ suspeita }) => suspeita));
-    const glossario = lerGlossario();
+    const glossario = lerGlossario(livro);
     const texto = new TextoDoLivro(lotes.textoCorrido(lote), glossario.uniformizador(livro));
     const { vocabulario } = lotes;
     const aceitaveis = itens.filter((item) => !recusados.has(idDe(item)));
     const suspeitas = aceitaveis.flatMap((item) =>
       suspeitasDoItem(item, {
         livro,
+        sistema: sistemaDe(livro),
         lote,
         texto,
         vocabulario,
@@ -182,7 +196,7 @@ export function criarConversao(portas: PortasDaConversao) {
     /** Os do glossário e os nomes de itens de outros livros que aparecem no texto do lote. */
     termosDoLote(livro: string, lote: string): readonly TermoDoLote[] {
       const lotes = lotesDe(livro);
-      return lerGlossario().termosEm(lotes.textoCorrido(lotes.achar(lote)), livroDe(livro));
+      return lerGlossario(livroDe(livro)).termosEm(lotes.textoCorrido(lotes.achar(lote)), livroDe(livro));
     },
     /** Os itens escritos, já como vão para o Pacote. */
     itensDoLote: (livro: string, lote: string): readonly ItemEscrito[] => lotesDe(livro).itens(lote),
@@ -225,6 +239,8 @@ export function criarConversao(portas: PortasDaConversao) {
         );
       }
       const livro = reunioes.find((outra) => outra.id === id) ?? livroDe(id);
+      const falta = faltaDoSistema(livro);
+      if (falta) throw new ErroDeConversao(`${livro.titulo} não pode virar um Pacote: ${falta}.`);
       const partes = partesDe(id);
       const todos = partes.flatMap((parte) => {
         const lotes = lotesDe(parte);
@@ -266,7 +282,7 @@ export function criarConversao(portas: PortasDaConversao) {
         const escritos = problemas.map(({ item, texto }) => `\n  ${item ?? "Pacote"}: ${texto}`);
         throw new ErroDeConversao(`O Pacote não serve:${escritos.join("")}`);
       }
-      const recusa = await lerNaBiblioteca(pacote, itens, portas.pacotesDoAplicativo);
+      const recusa = await lerNaBiblioteca(livro.sistema, pacote, itens, portas.pacotesDoAplicativo);
       if (recusa) throw new ErroDeConversao(`O Pacote não serve: ${recusa}`);
 
       for (const destino of [caminho, caminhoParaImportar(livro)]) {
@@ -279,13 +295,15 @@ export function criarConversao(portas: PortasDaConversao) {
     /** Confere o livro inteiro e grava o relatório na pasta dele. */
     async relatorio(id: string, { sorteio = 1 }: OpcoesDoRelatorio = {}): Promise<Relatorio> {
       const livro = livroDe(id);
+      const falta = faltaDoSistema(livro);
+      if (falta) throw new ErroDeConversao(`${livro.titulo} não pode ter um relatório: ${falta}.`);
       const lotes = lotesDe(id);
       const conferidos = lotes.lista.map((lote) => conferir(id, lotes, lote));
       const relatorio = await montarRelatorio({
         livro,
         lotes,
         convertidos: livros
-          .filter((outro) => arquivos.ler(`${outro.id}/lotes.json`) !== null)
+          .filter(({ id: outro, sistema }) => sistema === livro.sistema && arquivos.ler(`${outro}/lotes.json`) !== null)
           .map((outro) => ({ livro: outro, itens: itensConvertidos(outro.id) })),
         pacotesDoAplicativo: portas.pacotesDoAplicativo,
         problemas: conferidos.flatMap(({ problemas }) => problemas),

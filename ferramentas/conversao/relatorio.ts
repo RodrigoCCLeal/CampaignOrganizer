@@ -54,7 +54,7 @@ const PARTE_DA_AMOSTRA = 0.1;
 export interface PartesDoRelatorio {
   readonly livro: Livro;
   readonly lotes: Lotes;
-  /** Todos, inclusive este. */
+  /** Todos os do mesmo Sistema, inclusive este. */
   readonly convertidos: readonly LivroConvertido[];
   readonly pacotesDoAplicativo: readonly string[];
   readonly problemas: readonly ProblemaDoItem[];
@@ -69,8 +69,8 @@ export async function montarRelatorio(partes: PartesDoRelatorio): Promise<Relato
   const escritos = new Set(itens.map(idDe));
   const esperados = new Set(lotes.esperados.map(({ id }) => id));
 
-  const biblioteca = await abrirBiblioteca(convertidos, pacotesDoAplicativo);
-  const doApp = pacotesDoAplicativo.map(livroDoPacote);
+  const biblioteca = await abrirBiblioteca(livro.sistema, convertidos, pacotesDoAplicativo);
+  const doApp = pacotesDoAplicativo.map(livroDoPacote).filter(({ sistema }) => sistema === livro.sistema);
   const emLivros = Map.groupBy(
     [...convertidos.map(({ livro: { titulo }, itens: deles }) => ({ titulo, itens: deles })), ...doApp].flatMap(
       ({ titulo, itens: deles }) => [...new Set(deles.map(idDe))].map((id) => ({ id, titulo })),
@@ -80,7 +80,7 @@ export async function montarRelatorio(partes: PartesDoRelatorio): Promise<Relato
 
   const citacoes = Map.groupBy(
     itens.flatMap((item) =>
-      [...new Set(itensCitadosNosDados(item.dados))].map((citado) => ({ citado, por: idDe(item) })),
+      [...new Set(itensCitadosNosDados(livro.sistema, item.dados))].map((citado) => ({ citado, por: idDe(item) })),
     ),
     ({ citado }) => citado,
   );

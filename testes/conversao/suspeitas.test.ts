@@ -153,6 +153,20 @@ describe("números", () => {
     expect(comTexto("O alvo anda 1,5 metro, 10,5 metros ou 27 metros.")).toEqual([]);
   });
 
+  test("um “D” maiúsculo é o mesmo dado", () => {
+    preparar("suplemento", "LIGHT\nThe target takes 2D6 fire damage.");
+    const texto = (dado: string) => magia("light", "Luz", { texto: `O alvo sofre ${dado} de dano.` });
+    expect(suspeitas(texto("2d6"), "suplemento")).toEqual([]);
+    expect(suspeitas(texto("2D6"), "suplemento")).toEqual([]);
+    expect(suspeitas(texto("9 (2D6)"), "suplemento")).toEqual([
+      "numero-fora-da-faixa: texto: “9 (2D6)”: a média é 7",
+    ]);
+    expect(suspeitas(texto("2D7"), "suplemento")).toEqual([
+      "texto-diferente: texto: 2D7 não está nas páginas 1 a 2",
+      "numero-fora-da-faixa: texto: “2D7” não é um dado",
+    ]);
+  });
+
   test("média que não é a dos dados", () => {
     expect(comTexto("Acerto: 10 (2d6 + 3) de dano e 7 (2d6) de fogo.")).toEqual([]);
     expect(comTexto("Acerto: 12 (2d6 + 3) de dano.")).toEqual([

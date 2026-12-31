@@ -27,7 +27,7 @@ import { temNiveisDemais } from "./json";
 import { falha, type Falha } from "./resultado";
 import { acharDefinicao, sistemas } from "./sistemas";
 import { temConteudo } from "./texto-formatado";
-import { PREFIXO_DO_PROPRIO, type ItemGuardado } from "./tipos-da-biblioteca";
+import { itensCitadosEm, PREFIXO_DO_PROPRIO, type ItemGuardado } from "./tipos-da-biblioteca";
 
 /** Um item do Conteúdo base como vai no arquivo. */
 interface ItemDoPacote extends ItemGuardado {
@@ -87,6 +87,11 @@ export function problemasDoPacote(conteudo: string): readonly ProblemaDoPacote[]
     const { indice, resto } = separarItem(problema.lugar);
     return { item: indice, texto: escreverProblema({ lugar: resto, texto: problema.texto }) };
   });
+}
+
+/** O que os `dados` de um item citam, pelo identificador. Nada, de um Sistema que o aplicativo não conhece. */
+export function itensCitadosNosDados(sistema: string, dados: unknown): readonly string[] {
+  return itensCitadosEm(dados, acharDefinicao(sistema)?.biblioteca.camposQueCitam ?? {});
 }
 
 /** O que diz um Pacote recusado, por qualquer motivo; `null` se nem isso dá para saber. */

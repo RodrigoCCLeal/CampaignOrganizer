@@ -1,4 +1,10 @@
-import { criarConversao, type Arquivos, type Conversao, type Livro } from "../../ferramentas/conversao";
+import {
+  criarConversao,
+  type Arquivos,
+  type Conversao,
+  type Livro,
+  type SistemaDosLivros,
+} from "../../ferramentas/conversao";
 import { paragrafo, type Objeto } from "../regras/apoio-da-biblioteca";
 
 /** A pasta de trabalho, em memória. Sobrevive à ferramenta, como o disco entre duas sessões. */
@@ -27,10 +33,29 @@ export class ArquivosEmMemoria implements Arquivos {
   }
 }
 
+/** O do aplicativo, com o id de verdade. */
+const conhecido: SistemaDosLivros = {
+  id: "dnd5e-2014",
+  nome: "Sistema Conhecido",
+  glossario: "glossario.json",
+  livroDeReferencia: "manual",
+  medidasEmPes: true,
+};
+
+/** Um que o aplicativo ainda não tem. */
+const futuro: SistemaDosLivros = {
+  id: "futuro",
+  nome: "Sistema Futuro",
+  glossario: "glossario-futuro.json",
+  livroDeReferencia: "basico-futuro",
+  medidasEmPes: false,
+};
+
 /** O livro do glossário. A capa é a página 1 do PDF; a 2ª já é a página 1 impressa. */
 export const manual: Livro = {
   id: "manual",
   titulo: "Manual de Teste",
+  sistema: conhecido.id,
   pdf: "manual.pdf",
   publicadoEm: "2014-08-19",
   idioma: "pt",
@@ -40,6 +65,7 @@ export const manual: Livro = {
 export const suplemento: Livro = {
   id: "suplemento",
   titulo: "Test Supplement",
+  sistema: conhecido.id,
   pdf: "supplement.pdf",
   publicadoEm: "2017-11-21",
   idioma: "en",
@@ -57,6 +83,12 @@ export const automatico: Livro = {
   traducaoAutomatica: true,
 };
 
+/** Do outro Sistema, com o mais antigo de todos. O de referência está em inglês. */
+const futuros: readonly Livro[] = [
+  { ...suplemento, id: "basico-futuro", titulo: "Future Rulebook", sistema: futuro.id },
+  { ...manual, id: "antigo-futuro", titulo: "Futuro Antigo", sistema: futuro.id, publicadoEm: "2001-01-01" },
+];
+
 /** Um livro em dois PDFs, que viram um Pacote só. */
 const partes: readonly Livro[] = ["um", "dois"].map((parte) => ({
   ...manual,
@@ -69,19 +101,21 @@ const partes: readonly Livro[] = ["um", "dois"].map((parte) => ({
 export function abrir(
   arquivos: ArquivosEmMemoria,
   pacotesDoAplicativo: readonly string[] = [],
+  livroDeReferencia = conhecido.livroDeReferencia,
 ): Conversao {
   return criarConversao({
     arquivos,
-    livros: [manual, suplemento, traduzido, automatico, ...partes],
+    livros: [manual, suplemento, traduzido, automatico, ...partes, ...futuros],
+    sistemas: [{ ...conhecido, livroDeReferencia }, futuro],
     reunioes: [
       {
         id: "obra",
         titulo: "Obra Partida",
+        sistema: conhecido.id,
         publicadoEm: manual.publicadoEm,
         partes: partes.map(({ id }) => id),
       },
     ],
-    livroDeReferencia: manual.id,
     pacotesDoAplicativo,
     agora: () => new Date("2026-01-02T03:04:05Z"),
   });

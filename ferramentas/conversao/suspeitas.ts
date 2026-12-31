@@ -1,17 +1,17 @@
 import {
-  comSinal,
   ehTextoFormatado,
   escreverProblema,
-  modificador,
-  proficienciaPorDesafio,
   type Lugar,
   type TextoFormatado,
 } from "../../src/regras";
-import { ehObjeto, type Objeto } from "./arquivos";
+import { ehObjeto } from "./arquivos";
 import type { Glossario } from "./glossario";
 import { chaveDoNome, idDe, type ItemEscrito } from "./itens";
 import type { Livro } from "./livros";
 import { impressao, type Esperado, type PaginasDoLote } from "./lotes";
+import { mediaDe } from "./medias";
+import type { SistemaDosLivros } from "./sistemas";
+import { numerosDoInimigo } from "./suspeitas-do-dnd5e";
 import type { TextoDoLivro, Vocabulario } from "./texto-do-livro";
 
 /** O que o app aceitaria, mas pode ser um erro de extração, de leitura ou de tradução. */
@@ -40,6 +40,7 @@ export type TipoDeSuspeita = keyof typeof tiposDeSuspeita;
 
 export interface ContextoDoItem {
   readonly livro: Livro;
+  readonly sistema: SistemaDosLivros;
   readonly lote: PaginasDoLote;
   readonly texto: TextoDoLivro;
   readonly vocabulario: Vocabulario;
@@ -47,6 +48,11 @@ export interface ContextoDoItem {
   /** `undefined` se o item não está na lista. */
   readonly esperado: Esperado | undefined;
 }
+
+/** Os números que não combinam com as contas de um Sistema, pelo id dele. */
+const contasDoSistema: Readonly<Record<string, (item: ItemEscrito) => readonly string[]>> = {
+  "dnd5e-2014": numerosDoInimigo,
+};
 
 /** O terceiro é a frase em que está, se o segundo não a cita. */
 type Achado = readonly [TipoDeSuspeita, string, string?];
@@ -58,7 +64,9 @@ export function suspeitasDoItem(item: ItemEscrito, contexto: ContextoDoItem): re
     ...textosDe(item).flatMap((texto) => suspeitasDoTexto(texto, contexto)),
     ...formulasDe(item.dados, ["dados"]).flatMap(({ lugar, texto }) => dadosDiferentes(lugar, texto, contexto)),
     ...listasVazias(item.dados, ["dados"]),
-    ...(item.tipo === "inimigo" ? suspeitasDoInimigo(item.dados as DadosDeInimigo) : []),
+    ...(contasDoSistema[contexto.sistema.id]?.(item) ?? []).map(
+      (problema): Achado => ["numero-fora-da-faixa", problema],
+    ),
   ];
   const id = idDe(item);
   const iguais = Map.groupBy(achados, ([tipo, texto]) => `${id} ${tipo} ${texto}`);
@@ -196,7 +204,7 @@ function suspeitasDoTexto({ lugar, texto, paragrafo }: TextoDoItem, contexto: Co
     ...contexto.glossario
       .termosDivergentes(texto, contexto.livro)
       .map((divergencia): Achado => ["traducao-divergente", em(lugar, divergencia), texto]),
-    ...numerosEstranhos(texto).map((problema): Achado => ["numero-fora-da-faixa", em(lugar, problema), texto]),
+    ...numerosEstranhos(texto, contexto.sistema).map((problema): Achado => ["numero-fora-da-faixa", em(lugar, problema), texto]),
   ];
 }
 
@@ -216,12 +224,13 @@ function diferencas(lugar: Lugar, texto: string, contexto: ContextoDoItem): Acha
   });
 }
 
-const DADO = /\b\d*d\d+\b/g;
+/** Alguns livros os escrevem com “D” maiúsculo. */
+const DADO = /\b\d*d(\d+)\b/gi;
 
 /** Um texto traduzido ou revisado não se compara, mas os dados rolados são os mesmos. */
 function dadosDiferentes(lugar: Lugar, texto: string, contexto: ContextoDoItem): Achado[] {
-  const doLivro = new Set(contexto.texto.texto.match(DADO));
-  const ausentes = new Set((texto.match(DADO) ?? []).filter((dado) => !doLivro.has(dado)));
+  const doLivro = new Set(contexto.texto.texto.toLowerCase().match(DADO));
+  const ausentes = new Set((texto.match(DADO) ?? []).filter((dado) => !doLivro.has(dado.toLowerCase())));
   return [...ausentes].map((dado) => [
     "texto-diferente",
     em(lugar, `${dado} não está ${nasPaginas(contexto)}`),
@@ -231,28 +240,22 @@ function dadosDiferentes(lugar: Lugar, texto: string, contexto: ContextoDoItem):
 
 const LADOS = new Set([2, 3, 4, 6, 8, 10, 12, 20, 100]);
 
-function numerosEstranhos(texto: string): string[] {
+function numerosEstranhos(texto: string, { medidasEmPes }: SistemaDosLivros): string[] {
   const problemas: string[] = [];
-  for (const [dado, lados] of texto.matchAll(/\b\d*d(\d+)\b/g)) {
+  for (const [dado, lados] of texto.matchAll(DADO)) {
     if (!LADOS.has(Number(lados))) problemas.push(`“${dado}” não é um dado`);
   }
-  for (const [medida, valor] of texto.matchAll(/(\d[\d.]*(?:,\d+)?) (?:metros?|m)\b/g)) {
+  const medidas = medidasEmPes ? texto.matchAll(/(\d[\d.]*(?:,\d+)?) (?:metros?|m)\b/g) : [];
+  for (const [medida, valor] of medidas) {
     // 1 pé é 0,3 metro.
     const centimetros = Math.round(Number(valor!.replaceAll(".", "").replace(",", ".")) * 100);
     if (centimetros % 30 !== 0) problemas.push(`“${medida}” não vem de uma medida em pés`);
   }
-  for (const [conta, escrita, formula] of texto.matchAll(/\b(\d+) \((\d+d\d+(?: ?[-+–−] ?\d+)?)\)/g)) {
+  for (const [conta, escrita, formula] of texto.matchAll(/\b(\d+) \((\d+d\d+(?: ?[-+–−] ?\d+)?)\)/gi)) {
     const media = mediaDe(formula!);
     if (media !== Number(escrita)) problemas.push(`“${conta}”: a média é ${media}`);
   }
   return problemas;
-}
-
-/** De "2d6 + 3", arredondada para baixo. */
-function mediaDe(formula: string): number {
-  const [, dados, lados, sinal, soma] = /^(\d+)d(\d+)(?: ?([-+–−]) ?(\d+))?$/.exec(formula) ?? [];
-  const extra = Number(soma ?? 0) * (sinal === "+" ? 1 : -1);
-  return Math.floor((Number(dados) * (Number(lados) + 1)) / 2 + extra);
 }
 
 function listasVazias(valor: unknown, lugar: Lugar): Achado[] {
@@ -265,44 +268,4 @@ function listasVazias(valor: unknown, lugar: Lugar): Achado[] {
     // Um círculo sem espaços e uma CA sem atributos são listas vazias de propósito.
     campo === "efeitos" || campo === "conjuracao" ? [] : listasVazias(dentro, [...lugar, campo]),
   );
-}
-
-interface AcaoDeInimigo {
-  readonly nome: string;
-  readonly ataque?: number;
-  readonly salvaguarda?: { readonly cd: number };
-}
-
-interface DadosDeInimigo extends Objeto {
-  readonly nd: number;
-  readonly pv: { readonly media: number; readonly formula?: string };
-  readonly atributos: Readonly<Record<string, number>>;
-  readonly acoesLendarias?: { readonly opcoes: readonly AcaoDeInimigo[] };
-}
-
-/** Um ataque é a proficiência mais um dos modificadores; uma CD, 8 mais isso. */
-function suspeitasDoInimigo(inimigo: DadosDeInimigo): Achado[] {
-  const { nd, pv, atributos, acoesLendarias } = inimigo;
-  const achados: Achado[] = [];
-  const suspeitar = (texto: string) => achados.push(["numero-fora-da-faixa", texto]);
-  if (pv.formula && /^\d+d\d+([+-]\d+)?$/.test(pv.formula) && mediaDe(pv.formula) !== pv.media) {
-    suspeitar(`dados.pv: a média de ${pv.formula} é ${mediaDe(pv.formula)}, e não ${pv.media}`);
-  }
-  const bonus = Object.values(atributos).map((valor) => proficienciaPorDesafio(nd) + modificador(valor));
-  const possiveis = [...new Set(bonus)].sort((a, b) => a - b);
-  const listar = (valores: readonly string[]) => `${valores.slice(0, -1).join(", ")} ou ${valores.at(-1)}`;
-  const acoes = ["tracos", "acoes", "acoesBonus", "reacoes"].flatMap(
-    (campo) => (inimigo[campo] as AcaoDeInimigo[] | undefined) ?? [],
-  );
-  for (const { nome, ataque, salvaguarda } of [...acoes, ...(acoesLendarias?.opcoes ?? [])]) {
-    if (ataque !== undefined && !possiveis.includes(ataque)) {
-      const certos = listar(possiveis.map(comSinal));
-      suspeitar(`${nome}: ataque ${comSinal(ataque)}; pelos atributos seria ${certos}`);
-    }
-    if (salvaguarda && !possiveis.includes(salvaguarda.cd - 8)) {
-      const certas = listar(possiveis.map((valor) => String(valor + 8)));
-      suspeitar(`${nome}: CD ${salvaguarda.cd}; pelos atributos seria ${certas}`);
-    }
-  }
-  return achados;
 }

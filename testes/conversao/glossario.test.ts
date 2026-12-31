@@ -66,6 +66,12 @@ describe("tradução divergente", () => {
   });
 });
 
+test("um livro de referência em inglês é comparado: o texto dos itens é uma tradução", () => {
+  arquivos.escrever("suplemento/lotes/magias-01.json", [magia("spark", "Faísca", { texto: "O alvo cai and perde." })]);
+  const { suspeitas } = abrir(arquivos, [], "suplemento").conferirLote("suplemento", "magias-01");
+  expect(suspeitas.map(({ texto }) => texto)).toEqual(["texto: ficou em inglês: “and”"]);
+});
+
 describe("um livro em português traduzido com outros termos", () => {
   beforeEach(() => {
     const conversao = abrir(arquivos);

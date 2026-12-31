@@ -275,10 +275,11 @@ export {
 export { chaveNaBiblioteca } from "./tipos-da-biblioteca";
 /** Para a ferramenta de conversão dos livros (`ferramentas/conversao`), que fica fora do app. */
 export { ehTextoFormatado } from "./texto-formatado";
-export { itensCitadosNosDados, modificador, proficienciaPorDesafio } from "./publico-dos-sistemas";
+export { modificador, proficienciaPorDesafio } from "./publico-dos-sistemas";
 export { comSinal } from "./escrita";
 export { escreverProblema, type Lugar } from "./esquema";
-export { problemasDoPacote, type ProblemaDoPacote } from "./pacote";
+export { itensCitadosNosDados, problemasDoPacote, type ProblemaDoPacote } from "./pacote";
+export { sistemas } from "./sistemas";
 export type {
   AtributoDoItem,
   CaracteristicaDescrita,

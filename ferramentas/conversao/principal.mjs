@@ -17,14 +17,14 @@ const { module: nucleo } = await runnerImport(join(aqui, "index.ts"), {
   configFile: false,
   logLevel: "error",
 });
-const { criarConversao, descreverLote, descreverSuspeita, ErroDeConversao, LIVRO_DO_GLOSSARIO, livros, reunioes } =
+const { criarConversao, descreverLote, descreverSuspeita, ErroDeConversao, livros, reunioes, sistemasDosLivros } =
   nucleo;
 
 const conversao = criarConversao({
   arquivos: pasta,
   livros,
   reunioes,
-  livroDeReferencia: LIVRO_DO_GLOSSARIO,
+  sistemas: sistemasDosLivros,
   pacotesDoAplicativo: [readFileSync(join(projeto, "pacotes", "srd-5.1.json"), "utf8")],
   agora: () => new Date(),
 });
@@ -135,9 +135,12 @@ function contarPaginas(livro) {
 
 const comandos = {
   livros: {
-    ajuda: "lista os livros e o andamento de cada um",
+    ajuda: "lista os livros de cada Sistema e o andamento de cada um",
     executar() {
-      for (const { id, titulo } of livros) {
+      let anterior;
+      for (const { sistema, id, titulo } of livros) {
+        if (sistema !== anterior) dizer(`${sistemasDosLivros.find((outro) => outro.id === sistema).nome}:`);
+        anterior = sistema;
         if (pasta.ler(`${id}/texto.json`) === null) dizer(`${id}: ${titulo}, sem o texto extraído`);
         else {
           const lotes = conversao.lotes(id);
@@ -153,7 +156,7 @@ const comandos = {
     ajuda: "extrai o texto do PDF, com a página de cada parte",
     executar(alvo) {
       for (const livro of alvo === "todos" ? livros : [acharLivro(alvo)]) {
-        const { paginas } = JSON.parse(lerPdf(livro, "texto").toString("utf8"));
+        const { paginas } = JSON.parse(lerPdf(livro, "texto", ...(livro.quadrosNaMargem ? ["laterais"] : [])).toString("utf8"));
         try {
           conversao.guardarTexto(livro.id, paginas);
         } catch (erro) {

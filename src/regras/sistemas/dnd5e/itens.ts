@@ -84,7 +84,6 @@ import { camposDoTalento, descreverTalento, regraDoTalento, type DadosDeTalento 
 import {
   chaveNaBiblioteca,
   idNaBiblioteca,
-  itensCitadosEm,
   type ItemGuardado,
 } from "../../tipos-da-biblioteca";
 
@@ -361,8 +360,3 @@ export const camposQueCitam: Readonly<Record<string, TipoDoDnd5e>> = {
   armas: "equipamento",
   ferramentas: "equipamento",
 };
-
-/** Para a ferramenta de conversão, que ainda só conhece livros do D&D 5e. */
-export function itensCitadosNosDados(dados: unknown): readonly string[] {
-  return itensCitadosEm(dados, camposQueCitam);
-}

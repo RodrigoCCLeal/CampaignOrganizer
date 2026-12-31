@@ -79,5 +79,4 @@ export type { MudancaDeXp, ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
 export type { AdversarioNoXp, AjustesDoXp, PcNoXp, XpDoCombate } from "./xp-do-combate";
 
 /** Para a ferramenta de conversão dos livros (`ferramentas/conversao`), que fica fora do app. */
-export { itensCitadosNosDados } from "./itens";
 export { modificador, proficienciaPorDesafio } from "./termos";

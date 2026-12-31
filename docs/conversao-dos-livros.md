@@ -18,9 +18,22 @@ O texto dos livros é só para uso pessoal. Tudo o que a ferramenta grava fica e
 | Valida, aponta suspeitas e registra o que está pronto | Corrige, ou aceita a suspeita com um motivo |
 | Junta os lotes prontos no Pacote e faz o relatório | Confere a amostra com o livro e importa o Pacote no app |
 
+## Um Sistema para cada livro
+
+Cada livro diz o Sistema dele em `ferramentas/conversao/livros.ts`, e o Pacote o traz. Os Sistemas estão em `ferramentas/conversao/sistemas.ts`: o `id`, que é o mesmo do app, o arquivo do glossário e o livro de onde vêm os termos.
+
+- Os livros de um Sistema não conhecem os de outro: a comparação de nomes, o glossário e as citações sem item ficam dentro do mesmo Sistema.
+- Os tipos de item, os campos e as citações vêm das regras do app, pelo Sistema do livro. A ferramenta não repete nada disso.
+- **Um Sistema que o app ainda não tem** aceita `extrair`, `paginas`, `imagem`, a lista de esperados, `dividir` e `proximo`. `conferir` aponta que falta o Sistema e as correções que não se aplicam, mas não confere os itens, e por isso nenhum lote é concluído; `juntar` e `relatorio` recusam, com a mesma explicação. Quando o Sistema entrar no app com o mesmo `id`, tudo passa a funcionar sem mudar a ferramenta.
+- Em um livro escrito em português, como o Tormenta 20, não há nome em inglês: `nomeOriginal`, em `esperados.json`, e `ingles`, no glossário, levam o próprio termo em português, e a chave sai dele.
+- As medidas viram metros e quilos: 1 pé é 0,3 metro e 1 jarda, 0,9. Só as distâncias do D&D 5e e do Pathfinder são conferidas; nos outros, confira cada uma com o livro.
+- As contas de Inimigo que viram suspeita são do D&D 5e, em `suspeitas-do-dnd5e.ts`. Um Sistema que tiver as suas as acrescenta em `contasDoSistema`, em `suspeitas.ts`. Sem elas, só as suspeitas comuns aparecem.
+
+Os ids são `dnd5e-2014`, `tormenta-20`, `call-of-cthulhu-7e`, `cyberpunk-red` e `pathfinder-2e`.
+
 ## Passo a passo
 
-1. `extrair <livro>` grava o texto. Já foi feito para todos os que têm texto; repetir só é preciso se `extrair.py` mudar. Um PDF só de imagens é recusado, para não apagar um texto lido por OCR: o desse vem de `reconhecer <livro>` (veja [Livro que é só imagem](#livro-que-é-só-imagem)).
+1. `extrair <livro>` grava o texto. Já foi feito para todos os que têm texto; repetir só é preciso se `extrair.py` mudar o resultado daquele livro. Um PDF só de imagens é recusado, para não apagar um texto lido por OCR: o desse vem de `reconhecer <livro>` (veja [Livro que é só imagem](#livro-que-é-só-imagem)).
 2. `paginas <livro>` compara o número impresso em cada página com o esperado. As divergências devem ser só números soltos lidos na margem.
 3. Escreva os itens do trecho em `<livro>/esperados.json`. Faça isso antes de converter, e a partir do índice do livro: é essa lista que mostra o que faltou.
 4. `dividir <livro>` cria os lotes do que ainda não tem um. Os que já existem não mudam, e por isso a lista pode crescer de uma issue para outra. Enquanto houver itens sem lote, os comandos avisam.
@@ -56,7 +69,7 @@ Em `livros/conversao/`. Os escritos à mão são conferidos: um campo faltando o
 
 | Arquivo | Quem escreve | Conteúdo |
 | --- | --- | --- |
-| `glossario.json` | agente | `ingles`, `portugues`, `categoria` e, se houver, `tipo`, `pagina`, `evitar`, `livros`, `obs` |
+| `glossario.json`, `glossario-<sistema>.json` | agente | `ingles`, `portugues`, `categoria` e, se houver, `tipo`, `pagina`, `evitar`, `livros`, `obs` |
 | `<livro>/texto.json` | ferramenta | O texto extraído ou lido por OCR, por página do PDF |
 | `<livro>/esperados.json` | agente | `grupo`, `tipo`, `nome`, `nomeOriginal`, `pagina` e, se houver, `ate`, `tambem`, `confere` |
 | `<livro>/correcoes.json` | agente | `pagina`, `trecho`, `correto`, `motivo` |
@@ -101,7 +114,7 @@ As **suspeitas** são o que o app aceitaria, mas pode estar errado:
 | Texto diferente do livro | Livro em português: uma frase, nome ou valor não está nas páginas do lote. Todos: um dado rolado não está nelas |
 | Coluna misturada | O começo e o fim da frase estão em lugares diferentes |
 | Campo vazio, texto cortado, palavra partida, caractere estranho | Restos da extração |
-| Número fora da faixa | Dado que não existe, distância que não vem de pés, média que não é a dos dados, ataque ou CD que não saem dos atributos do Inimigo |
+| Número fora da faixa | Dado que não existe, distância que não vem de pés (só no D&D 5e e no Pathfinder), média que não é a dos dados e, no D&D 5e, ataque ou CD que não saem dos atributos do Inimigo |
 | Diferente da lista | Nome, página ou `confere` não batem com `esperados.json` |
 | Chave diferente | Não é a do nome em inglês |
 | Tradução divergente | Termo que o glossário manda evitar, item com outro nome em outro livro, inglês esquecido no texto |
@@ -116,13 +129,13 @@ A ferramenta **não** percebe tudo, e por isso a amostra é conferida por uma pe
 
 ## Qual versão vale
 
-Quando duas versões de uma regra divergem, vale a mais recente em inglês, sempre dentro do D&D 5e de 2014:
+Quando duas versões de uma regra divergem, vale a mais recente em inglês, sempre dentro do mesmo Sistema. No D&D, só o 5e de 2014:
 
 - **Tradução e original**: vale o original, com a errata oficial. Isso inclui o que a tradução esqueceu e o que ela trouxe de um material de teste, como o patrulheiro do Livro do Jogador. A ambientação, a ordem das frases e os nomes ficam como no livro, salvo um nome que a tradução trocou por outra coisa.
 - **Dois livros**: vale o publicado por último.
 - **Regras de 2024**: nunca. No D&D Beyond, as fichas de 2014 são as marcadas como "Legacy".
 
-As fontes, em ordem: a [errata oficial](https://www.dndbeyond.com/sources/dnd/sae), o SRD 5.1, as fichas do D&D Beyond e, por último, o texto da regra em outras páginas públicas. O que se escreve no lugar do trecho errado é curto e em palavras próprias.
+As fontes do D&D, em ordem: a [errata oficial](https://www.dndbeyond.com/sources/dnd/sae), o SRD 5.1, as fichas do D&D Beyond e, por último, o texto da regra em outras páginas públicas. O que se escreve no lugar do trecho errado é curto e em palavras próprias.
 
 Cada correção dessas é uma linha de `<livro>/original.py`, com a página, o trecho, o correto e o motivo, que começa por "Corrigido para o original" e diz a fonte. Para acrescentar ou desfazer uma, mude `original.py` e, em `livros/conversao/`:
 
@@ -133,16 +146,20 @@ Cada correção dessas é uma linha de `<livro>/original.py`, com a página, o t
 
 ## Glossário
 
-`glossario.json` vale para todos os livros e segue o Livro do Jogador; `pagina` é onde ele traz o termo. Acrescente os termos novos com a tradução de lá. Os do Manual dos Monstros e do Guia do Mestre só entram se o Livro do Jogador não os tiver.
+Cada Sistema tem o seu. Os novos começam vazios (`[]`) e são preenchidos na primeira conversão de cada Sistema. Onde o livro de referência é em inglês, a tradução é decidida no próprio glossário, e os nomes dos itens desse livro também são comparados com ele.
+
+`glossario.json` vale para todos os livros do D&D e segue o Livro do Jogador; `pagina` é onde ele traz o termo. Acrescente os termos novos com a tradução de lá. Os do Manual dos Monstros e do Guia do Mestre só entram se o Livro do Jogador não os tiver.
 
 - `evitar` lista as outras traduções que os livros usam. O Caldeirão de Tasha, por exemplo, diz "salvaguarda" e "contundente". Troque-as pelas do glossário: a comparação com o livro já conta com a troca e com a das palavras antes do termo que concordam com ele, como em "essa mesma". As trocas seguem a ordem do arquivo: o termo que contém outro vem antes dele ("jogada de salvaguarda", e depois "salvaguarda").
 - `livros` diz em quais livros vale o `evitar` do termo, quando a palavra é outra coisa nos demais: "Guardião" só é o patrulheiro no Caldeirão de Tasha.
 - `tipo` é para nomes de itens: a mesma palavra pode ser uma magia e um equipamento.
-- Os nomes de itens não precisam ser repetidos nele. A ferramenta usa os de `esperados.json` do Livro do Jogador e, depois, os dos livros mais antigos.
+- Os nomes de itens não precisam ser repetidos nele. A ferramenta usa os de `esperados.json` do livro de referência do Sistema e, depois, os dos livros mais antigos.
 
 ## Livros
 
 O catálogo, com data de publicação e deslocamento, está em `ferramentas/conversao/livros.ts`. O deslocamento é a página do PDF menos a impressa. "Conferem" são as páginas em que o número impresso foi lido e é o esperado. Os lotes são uma estimativa, pela contagem de magias, Inimigos e itens mágicos no texto e pelos limites normais (5 páginas ou 12 itens).
+
+### D&D 5e (2014)
 
 | Livro | Texto | Deslocamento | Conferem | Lotes |
 | --- | --- | --- | --- | --- |
@@ -166,8 +183,55 @@ O catálogo, com data de publicação e deslocamento, está em `ferramentas/conv
 - Na tradução automática, o texto é revisado, e por isso não é comparado com o do PDF; só os dados rolados são.
 - A data de publicação decide qual versão de um item vale no app: o livro publicado por último vence.
 
+### Os outros Sistemas
+
+Os de `livros/Novos Livros`. A qualidade foi avaliada em pelo menos dez páginas variadas de cada livro grande, comparando o texto com a imagem. "Diferem" são números soltos de tabelas ou figuras, lidos como se fossem o da página.
+
+| Livro | Idioma | Data | Deslocamento | Páginas | Conferem | Diferem | Texto |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `tormenta-20` | Português | 2020-08-01 | 0 | 400 | 375 | 0 | Ótimo |
+| `cthulhu-guardiao` | Inglês | 2015-10-01 | 0 | 449 | 398 | 5 | Bom |
+| `cthulhu-investigador` | Inglês | 2015-01-01 | 0 | 283 | 256 | 2 | Bom |
+| `cyberpunk-red` | Inglês | 2020-11-19 | 1 | 458 | 444 | 0 | Bom; tabelas ruins |
+| `cyberpunk-red-errata` | Inglês | 2020-11-17 | 0 | 2 | 2 | 0 | Ótimo; só apoio |
+| `pathfinder-basico` | Inglês | 2020-11-09 | 1 | 642 | 607 | 2 | Ótimo |
+| `pathfinder-bestiario` | Inglês | 2019-08-01 | 1 | 362 | 346 | 10 | Ótimo |
+| `pathfinder-mestre` | Inglês | 2020-02-26 | 1 | 258 | 232 | 1 | Ótimo |
+| `pathfinder-bestiario-2` | Inglês | 2020-05-27 | 1 | 322 | 291 | 8 | Ótimo |
+| `pathfinder-jogador-avancado` | Inglês | 2020-07-30 | 1 | 274 | 248 | 0 | Ótimo |
+| `pathfinder-bestiario-3` | Inglês | 2021-04-07 | 1 | 322 | 292 | 8 | Ótimo |
+
+De onde vem cada data:
+
+- **Do próprio livro**: Tormenta 20 (agosto de 2020), os dois de Call of Cthulhu (outubro e janeiro de 2015) e a errata do Cyberpunk Red. Quando o livro diz só o mês, o dia 1 é convencional.
+- **Da editora**, porque o livro diz só o ano: Cyberpunk Red, do anúncio da R. Talsorian; Core Rulebook, do blog da Paizo sobre a segunda impressão, que é a do PDF; Bestiary 2, Advanced Player's Guide e Bestiary 3, da loja da Paizo. A PathfinderWiki diz 2021-03-31 para o Bestiary 3; a ordem entre os livros não muda.
+- **Da PathfinderWiki**: Bestiary e Gamemastery Guide.
+
+Nos repetidos, o Keeper Rulebook vence o Investigator's Handbook, e a segunda impressão do Core Rulebook vence todos os de Pathfinder, menos o Bestiary 3.
+
+O que saber antes de converter:
+
+- **Tormenta 20**: as palavras partidas no fim da linha continuam com o hífen; junte-as. A letra capitular fica solta, uma linha abaixo. Legendas de figura entram no meio ou no fim da página. A ficha da página 400 e um travessão da 331 têm caracteres ilegíveis.
+- **Call of Cthulhu**: os marcadores de lista viram uma letra solta ("i", "T"). Os quadros ao lado do texto ficam no meio das colunas, e um " | " a mais aparece onde o texto contorna uma figura. Nas tabelas de armas, o nome que ocupa várias linhas sai em pedaços: confira na imagem. "¢" é de centavos em algumas páginas e marcador em outras. Há muitas palavras partidas no fim da linha. O sumário do Investigator's Handbook (PDF 8) tem caracteres ilegíveis.
+- **Cyberpunk Red**: uma tabela com descrição de várias linhas sai coluna por coluna, sem ligar o nome ao custo (como nas páginas 113 e 341): leia-a na imagem. Os avisos "Data" com menos de quatro linhas ficam no meio do texto. Títulos com sombra saem repetidos, e a letra inicial de alguns, separada. A página 452 não dá texto: é uma ficha em branco.
+- **Errata do Cyberpunk Red**: já está aplicada na v1.22, que é a do PDF. As páginas citadas foram conferidas, menos os erros da ficha de cyberware, que ela não descreve. Não gera Pacote.
+- **Pathfinder**: os símbolos de ação saem como `[one-action]`, `[two-actions]`, `[three-actions]`, `[reaction]` e `[free-action]`. As letras sobrescritas (H, U) ficam soltas depois do nome. Uma célula de várias linhas quebra a fileira da tabela. No Core Rulebook, as páginas da ficha (19, 24 e 624) têm caracteres ilegíveis.
+- **Bestiários e Gamemastery Guide**: os quadros da margem saem inteiros, antes ou depois das colunas. O nível ("CREATURE 5") pode sair fora do lugar na ficha, e alguns números de título saem repetidos. Um quadro largo no alto da página pode sair metade em cada coluna, como na página 57 do Gamemastery Guide.
+
+Os seis livros de Pathfinder e o Cyberpunk Red têm quadros estreitos na margem, e por isso têm `quadrosNaMargem`, em `livros.ts`. Os outros são lidos sem essa separação.
+
+**A prévia do Gamemastery Guide fica de fora.** As 24 páginas dela são uma versão anterior das páginas 55 a 76 do livro, que tem tudo o que ela traz, com o texto revisto. As diferenças de regra ou número, em que vale o livro:
+
+| Página do livro | O que mudou |
+| --- | --- |
+| 66 | Os espaços de magia por nível, descritos caso a caso, e a tabela de CD e ataque mágico, agora com uma coluna para cada |
+| 68 | Dois dados da tabela de dano em área, com a mesma média indicada |
+| 72 | A página citada do Core Rulebook |
+| 74 | A CD de um valor extremo de perigo |
+| 76 | O dano simples dos perigos dos dois níveis mais altos |
+
 ## Código
 
-`ferramentas/conversao/index.ts` é a única interface: `criarConversao(portas)` recebe os arquivos, os livros e os Pacotes do app, e não acessa o disco nem os PDFs. Os testes, em `testes/conversao/`, usam arquivos em memória; "outra sessão" é criar a conversão de novo com os mesmos arquivos. `principal.mjs` é a linha de comando, `disco.mjs` é o único que grava, `extrair.py` lê o PDF e `reconhecer.ps1` faz o OCR.
+`ferramentas/conversao/index.ts` é a única interface: `criarConversao(portas)` recebe os arquivos, os livros, os Sistemas e os Pacotes do app, e não acessa o disco nem os PDFs. Os testes, em `testes/conversao/`, usam arquivos em memória; "outra sessão" é criar a conversão de novo com os mesmos arquivos. `principal.mjs` é a linha de comando, `disco.mjs` é o único que grava, `extrair.py` lê o PDF e `reconhecer.ps1` faz o OCR.
 
 Um erro previsto é um `ErroDeConversao`, mostrado como mensagem. Qualquer outro é um defeito da ferramenta e aparece inteiro.

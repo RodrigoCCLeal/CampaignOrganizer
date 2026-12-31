@@ -1,17 +1,22 @@
 """Lê um PDF com o PyMuPDF e devolve o texto ou a imagem de uma página pela saída padrão.
 
     python extrair.py paginas <pdf>
-    python extrair.py texto <pdf>
+    python extrair.py texto <pdf> [laterais]
     python extrair.py imagem <pdf> <página do PDF> [pontos por polegada]
+
+Com `laterais`, separa do texto os quadros da margem, tira as orelhas de capítulo e reconhece a
+página que, sem eles, tem uma coluna só.
 
 Não grava nada: quem chama decide onde guardar. Não usa a rede.
 """
 
 import json
+import math
 import re
 import statistics
 import sys
 import unicodedata
+from collections import Counter
 
 try:
     import pymupdf
@@ -25,10 +30,31 @@ FILEIRAS_DE_UMA_TABELA = 4
 # Entre duas palavras da mesma linha, um vão maior que isto, em alturas de letra, separa células.
 VAO_DE_CELULA = 1.2
 NEGRITO = 16
+# Os símbolos de ação do Pathfinder, conforme a letra: quase sempre ela já traz o nome no lugar do desenho.
+LETRA_DOS_ICONES = "Pathfinder-Icons"
+ICONES = str.maketrans(
+    {
+        "\ue900": "[three-actions]",
+        "\ue901": "[two-actions]",
+        "\ue902": "[one-action]",
+        "\ue903": "[free-action]",
+        "\ue904": "[reaction]",
+    }
+)
+# Uma orelha é o que se repete, na borda, em ao menos tantas páginas.
+PAGINAS_DE_UMA_ORELHA = 8
+# O quanto da largura da página, de cada lado, é a borda, com as orelhas.
+BORDA = 0.12
+# Um quadro lateral acaba antes de tanto da largura, à esquerda, ou começa depois de tanto, à direita.
+QUADRO_A_ESQUERDA = 0.35
+QUADRO_A_DIREITA = 0.6
+LINHAS_DE_UM_QUADRO = 4
 
 
 def limpar(texto):
     texto = unicodedata.normalize("NFC", texto)
+    # O pontilhado de um índice, em uma letra que não diz que caractere é, começa com um de controle.
+    texto = re.sub("\b\ufffd+", " ... ", texto).replace("\b", "")
     # Espaços especiais, e o hífen que só existe para partir a palavra no fim da linha.
     return texto.replace("\u00a0", " ").replace("\u00ad", "-").replace("\u200b", "")
 
@@ -38,6 +64,8 @@ def escrever(spans):
     partes = []
     for span in spans:
         texto = limpar(span["text"])
+        if span["font"] == LETRA_DOS_ICONES:
+            texto = texto.translate(ICONES)
         negrito = bool(span["flags"] & NEGRITO) and texto.strip() != ""
         if partes and (partes[-1][1] == negrito or not texto.strip()):
             partes[-1][0] += texto
@@ -172,6 +200,138 @@ def em_ordem_de_leitura(linhas, vaos):
     return escritas + colunas(restantes)
 
 
+def orelhas_de(paginas):
+    """Os textos que se repetem na borda de muitas páginas, como a lista dos capítulos."""
+    vezes = Counter()
+    for linhas, largura in paginas:
+        vezes.update({linha["texto"] for linha in linhas if na_borda(linha, largura)})
+    return {texto for texto, quantas in vezes.items() if quantas >= PAGINAS_DE_UMA_ORELHA}
+
+
+def na_borda(linha, largura):
+    centro = (linha["x0"] + linha["x1"]) / 2
+    return centro < largura * BORDA or centro > largura * (1 - BORDA)
+
+
+def separar_laterais(linhas, largura):
+    """
+    Os quadros estreitos ao lado do texto, com altura e linhas próprias, que `vaos_entre_colunas` não vê
+    por ficarem longe do meio; em três colunas, não há o que separar. Devolve os da esquerda, o resto e os
+    da direita.
+    """
+    laterais = {"esquerda": [], "direita": []}
+    resto = linhas
+    if len(vaos_entre_colunas(linhas, largura)) > 1:
+        return [], linhas, []
+    for lado in laterais:
+        for quadro in quadros_do_lado(resto, largura, lado):
+            laterais[lado].append(quadro)
+            resto = [linha for linha in resto if linha not in quadro]
+    return laterais["esquerda"], resto, laterais["direita"]
+
+
+def quadros_do_lado(linhas, largura, lado):
+    """Os da esquerda são alinhados à direita, junto do texto da página; os da direita, à esquerda."""
+    esquerda = lado == "esquerda"
+    margem = "x1" if esquerda else "x0"
+
+    def do_lado(linha):
+        if esquerda:
+            return linha["x1"] <= largura * QUADRO_A_ESQUERDA
+        return linha["x0"] >= largura * QUADRO_A_DIREITA
+
+    candidatas = sorted(filter(do_lado, linhas), key=lambda item: item["y0"])
+    quadros = []
+    for alinhamento in sorted({round(linha[margem]) for linha in candidatas}):
+        blocos = []
+        for linha in candidatas:
+            continua = blocos and linha["y0"] - blocos[-1][-1]["y1"] < linha["corpo"] * 2.5
+            em_lista = continua and any(outra["texto"].startswith("•") for outra in blocos[-1])
+            recuo = linha["corpo"] * 1.5 if em_lista else 3
+            if not -3 <= linha[margem] - alinhamento <= recuo or any(linha in quadro for quadro in quadros):
+                continue
+            if continua:
+                blocos[-1].append(linha)
+            else:
+                blocos.append([linha])
+        for bloco in blocos:
+            quadro = quadro_em_volta(bloco, linhas, largura)
+            if quadro:
+                quadros.append(quadro)
+    return sorted(quadros, key=lambda quadro: min(linha["y0"] for linha in quadro))
+
+
+def quadro_em_volta(bloco, linhas, largura):
+    """O bloco com o que há dentro da caixa dele; `None` se é parte de uma tabela ou do texto."""
+    if len(bloco) < LINHAS_DE_UM_QUADRO:
+        return None
+    # As linhas de um texto são próximas; as fileiras de uma tabela, nem sempre.
+    vao = statistics.median(baixo["y0"] - alto["y1"] for alto, baixo in zip(bloco, bloco[1:]))
+    if vao > bloco[0]["corpo"] * 0.6:
+        return None
+    x0, x1 = min(linha["x0"] for linha in bloco) - 4, max(linha["x1"] for linha in bloco) + 4
+    y0, y1 = bloco[0]["y0"], bloco[-1]["y1"]
+    na_altura = [linha for linha in linhas if y0 < (linha["y0"] + linha["y1"]) / 2 < y1]
+    dentro = [linha for linha in na_altura if x0 <= linha["x0"] and linha["x1"] <= x1]
+    fora = [linha for linha in na_altura if linha not in dentro]
+    if not fora or any(linha["x0"] < x1 and linha["x1"] > x0 for linha in fora):
+        return None
+
+    if continua_a_coluna(bloco, linhas, largura) or eh_coluna_de_tabela(bloco, fora, largura):
+        return None
+    return dentro
+
+
+def continua_a_coluna(bloco, linhas, largura):
+    """Se é só a parte de uma coluna que contorna uma figura: há linhas mais largas dela por perto."""
+    x0, x1 = min(linha["x0"] for linha in bloco), max(linha["x1"] for linha in bloco)
+    folga = bloco[0]["corpo"] * 2
+    if x0 < largura / 2:
+        return any(
+            linha["x0"] < x1
+            and linha["x1"] > x1 + 4
+            and (0 <= bloco[0]["y0"] - linha["y0"] < folga or 0 <= linha["y1"] - bloco[-1]["y1"] < folga)
+            for linha in linhas
+        )
+    return any(
+        largura * 0.42 < linha["x0"] < x0 - 4
+        and linha["x1"] > x0
+        and linha["x0"] < x1
+        and bloco[0]["y0"] - folga < linha["y1"]
+        and linha["y0"] < bloco[-1]["y1"] + folga
+        for linha in linhas
+    )
+
+
+def eh_coluna_de_tabela(bloco, fora, largura):
+    """
+    Se ao lado há três ou mais colunas, ou se a maior parte das linhas dele têm outra na mesma altura. Quando o
+    texto da página segue uma grade, isso também acontece com um quadro: a diferença é que ele é largo e só
+    tem uma coluna ao lado.
+    """
+    linhas_por_coluna, fim = [], -math.inf
+    for linha in sorted(fora, key=lambda item: item["x0"]):
+        if linha["x0"] > fim:
+            linhas_por_coluna.append(0)
+        linhas_por_coluna[-1] += 1
+        fim = max(fim, linha["x1"])
+    # Uma coluna de uma linha só é parte de um título.
+    colunas = sum(quantas > 1 for quantas in linhas_por_coluna)
+    if colunas >= 3:
+        return True
+    if colunas < 2 and max(map(largura_de, bloco)) > largura * 0.15:
+        return False
+    alinhadas = sum(
+        any(abs(outra["y0"] + outra["y1"] - linha["y0"] - linha["y1"]) < 2 for outra in fora)
+        for linha in bloco
+    )
+    return alinhadas > len(bloco) * 0.6
+
+
+def largura_de(linha):
+    return linha["x1"] - linha["x0"]
+
+
 def vaos_entre_colunas(linhas, largura):
     """Onde menos linhas são cruzadas: um vão perto do meio ou, em três colunas, dois."""
 
@@ -192,19 +352,56 @@ def vaos_entre_colunas(linhas, largura):
     return [meio]
 
 
-def ler_pagina(pagina, indice):
+def eh_uma_coluna(linhas, vaos):
+    """Se as linhas cruzam o vão e quase nada começa depois dele, como o nível ao lado do nome de um monstro."""
+    cruzam = sum(any(linha["x0"] < vao < linha["x1"] for vao in vaos) for linha in linhas)
+    depois = sum(linha["x0"] >= vaos[0] for linha in linhas)
+    return cruzam > len(linhas) * 0.25 and depois < len(linhas) * 0.15
+
+
+def ler_pagina(linhas, retangulo, indice, laterais):
     """`impresso` é o número que está na própria página, ou `null` se ela não o mostra."""
-    altura = pagina.rect.height
-    linhas, impresso = [], None
-    for linha in linhas_da(pagina):
+    altura, largura = retangulo.height, retangulo.width
+    impressos, restantes = [], []
+    for linha in linhas:
         if linha["y1"] <= altura * MARGEM or linha["y0"] >= altura * (1 - MARGEM):
             texto = linha["texto"].replace("**", "").strip()
             if re.fullmatch(r"\d{1,3}", texto):
-                impresso = int(texto)
+                impressos.append(int(texto))
                 continue
-        linhas.append(linha)
-    vaos = vaos_entre_colunas(linhas, pagina.rect.width)
-    return {"pdf": indice + 1, "impresso": impresso, "linhas": em_ordem_de_leitura(linhas, vaos)}
+        restantes.append(linha)
+    esquerda, meio, direita = separar_laterais(restantes, largura) if laterais else ([], restantes, [])
+    vaos = vaos_entre_colunas(meio, largura)
+    if laterais and eh_uma_coluna(meio, vaos):
+        vaos = []
+    escritas = em_ordem_de_leitura(meio, vaos)
+    escrever_quadros = lambda quadros: [texto for quadro in quadros for texto in escrever_fileiras(quadro)]
+    return {
+        "pdf": indice + 1,
+        "impresso": impressos[-1] if impressos else None,
+        "linhas": escrever_quadros(esquerda) + escritas + escrever_quadros(direita),
+    }
+
+
+def ler_documento(documento, laterais):
+    paginas = [(linhas_da(pagina), pagina.rect) for pagina in documento]
+    if laterais:
+        orelhas = orelhas_de([(linhas, retangulo.width) for linhas, retangulo in paginas])
+        paginas = [
+            (
+                [
+                    linha
+                    for linha in linhas
+                    if linha["texto"] not in orelhas or not na_borda(linha, retangulo.width)
+                ],
+                retangulo,
+            )
+            for linhas, retangulo in paginas
+        ]
+    return [
+        ler_pagina(linhas, retangulo, indice, laterais)
+        for indice, (linhas, retangulo) in enumerate(paginas)
+    ]
 
 
 def principal():
@@ -213,7 +410,7 @@ def principal():
     if comando == "paginas":
         print(len(documento))
     elif comando == "texto":
-        paginas = [ler_pagina(pagina, indice) for indice, pagina in enumerate(documento)]
+        paginas = ler_documento(documento, laterais="laterais" in resto)
         sys.stdout.buffer.write(json.dumps({"paginas": paginas}, ensure_ascii=False).encode("utf-8"))
     elif comando == "imagem":
         imagem = documento[int(resto[0]) - 1].get_pixmap(dpi=int(resto[1]) if len(resto) > 1 else 110)
