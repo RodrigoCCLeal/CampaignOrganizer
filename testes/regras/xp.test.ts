@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import srd from "../../pacotes/srd-5.1.json";
 import type { ModuloDeRegras, MudancaDaFichaCompleta, XpDescrito } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
+import { comInventarioNaFicha } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 
@@ -306,18 +307,21 @@ describe("no arquivo", () => {
   test("os da versão 15 abrem sem XP registrado, também os da Lixeira", async () => {
     const [id, excluido] = [criar("Ireena", 5), criar("Ismark", 2)];
     expect(regras.acoes.excluir(excluido)).toEqual({ ok: true });
-    const aberta = await reabrir((conteudo) => ({
-      ...conteudo,
-      versaoDoFormato: 15,
-      personagens: conteudo.personagens.map(semXp),
-      lixeira: conteudo.lixeira.map((outro: { item: Record<string, unknown> }) => ({ ...outro, item: semXp(outro.item) })),
-    }));
+    const aberta = await reabrir((atual) => {
+      const conteudo = comInventarioNaFicha(atual);
+      return {
+        ...conteudo,
+        versaoDoFormato: 15,
+        personagens: conteudo.personagens.map(semXp),
+        lixeira: conteudo.lixeira.map((outro: { item: Record<string, unknown> }) => ({ ...outro, item: semXp(outro.item) })),
+      };
+    });
     expect(aberta).toEqual({ ok: true });
     expect(xp(id)).toMatchObject({ xp: null, podeSubirAte: null });
     expect(regras.acoes.restaurar(excluido)).toEqual({ ok: true });
     expect(xp(excluido).xp).toBeNull();
     expect(await regras.acoes.salvarPendencias()).toEqual({ ok: true });
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
   });
 
   test.each([[-1], [1.5], ["300"], [undefined]])("um XP que não serve (%j) impede a abertura", async (errado) => {

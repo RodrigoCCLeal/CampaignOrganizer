@@ -8,7 +8,7 @@
   import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import EstadoAtual from "./EstadoAtual.svelte";
   import { abrirCriacaoGuiada } from "./guia-da-criacao";
-  import InventarioDaFicha from "./InventarioDaFicha.svelte";
+  import InventarioDoPersonagem from "./InventarioDoPersonagem.svelte";
   import MagiasDaFicha from "./MagiasDaFicha.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
@@ -222,7 +222,7 @@
 {#if opcoes}
   <section aria-labelledby={`${base}-inventario`}>
     <h3 id={`${base}-inventario`}>Inventário</h3>
-    <InventarioDaFicha {id} {ficha} {opcoes} />
+    <InventarioDoPersonagem {id} {ficha} {opcoes} />
   </section>
 {/if}
 

@@ -2,7 +2,7 @@ import type { EquipamentoInicial } from "./equipamento-inicial";
 import { maiuscula } from "./escrita";
 import { comCondicao, lista, objeto, texto } from "./esquema";
 import type { BibliotecaDaFicha, FichaCompleta, FichaMudada, ItensDaFicha } from "./ficha-completa";
-import { acrescentarAoInventario, mudarNoInventario } from "./inventario";
+import { acrescentarAoInventario, mudarMoedas, mudarNoInventario } from "./inventario";
 import { falha } from "./resultado";
 import { idNaBiblioteca, identificadorDe } from "./tipos-da-biblioteca";
 
@@ -85,10 +85,7 @@ export function receberEquipamentoInicial(
   }
 
   const textos = recebidas.map(({ texto }) => maiuscula(texto));
-  let nova: FichaCompleta = {
-    ...ficha,
-    equipamentosRecebidos: [...ficha.equipamentosRecebidos, { origem, textos }],
-  };
+  let { inventario } = ficha;
   for (const { texto, itens: doInventario = [], moedas } of recebidas) {
     const naBiblioteca = doInventario
       .map(({ equipamento: chave, quantidade = 1 }) => ({
@@ -104,17 +101,20 @@ export function receberEquipamentoInicial(
     ];
     for (const { novo, quantidade } of novas) {
       const id = novoId();
-      const posta = acrescentarAoInventario(nova, novo, id, biblioteca);
-      const mudada = posta.ok ? mudarNoInventario(posta.ficha, id, { quantidade }, biblioteca) : posta;
+      const posta = acrescentarAoInventario(inventario, novo, id, biblioteca);
+      const mudada = posta.ok ? mudarNoInventario(posta.inventario, id, { quantidade }, biblioteca) : posta;
       if (!mudada.ok) return mudada;
-      nova = mudada.ficha;
+      inventario = mudada.inventario;
     }
     if (moedas) {
       const { moeda, quantidade } = moedas;
-      nova = { ...nova, moedas: { ...nova.moedas, [moeda]: nova.moedas[moeda] + quantidade } };
+      const mudado = mudarMoedas(inventario, { [moeda]: inventario.moedas[moeda] + quantidade });
+      if (!mudado.ok) return mudado;
+      inventario = mudado.inventario;
     }
   }
-  return { ok: true, ficha: nova };
+  const equipamentosRecebidos = [...ficha.equipamentosRecebidos, { origem, textos }];
+  return { ok: true, ficha: { ...ficha, inventario, equipamentosRecebidos } };
 }
 
 /** Volta a ser algo por escolher. O que já está no inventário continua. */

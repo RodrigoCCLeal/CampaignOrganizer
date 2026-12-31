@@ -751,14 +751,14 @@ describe("o inventário de um Personagem", () => {
     });
     proprios = { martelo, couraca, escama };
     pc = idDe(feita.acoes.criarPersonagem({ tipo: "pc", nome: "Bia" }));
-    const { alterarFichaCompleta, acrescentarAoInventario, alterarNoInventario } = feita.acoes;
+    const { alterarFichaCompleta, acrescentarAoInventario, alterarNoInventario, alterarMoedas } = feita.acoes;
     const mudanca = {
       classe: "classe:fighter",
       nivel: 1,
       atributos: { for: 16, des: 14, con: 12, int: 10, sab: 10, car: 10 },
-      moedas: { pc: 7, po: 120 },
     };
     expect(alterarFichaCompleta(pc, mudanca)).toEqual({ ok: true });
+    expect(alterarMoedas(pc, { pc: 7, po: 120 })).toEqual({ ok: true });
     const por = (novo: NovoItemDoInventario, como: MudancaNoInventario) => {
       const linha = idDe(acrescentarAoInventario(pc, novo));
       expect(alterarNoInventario(pc, linha, como)).toEqual({ ok: true });
@@ -828,8 +828,8 @@ describe("o inventário de um Personagem", () => {
     }
     expect(await importar(regras, { ...paraNova, conteudoDiferente: "manter-os-dois" })).toEqual({ ok: true });
     conferir(regras, " (cópia)");
-    const { inventario } = regras.consultas.personagem(pc)!.fichaCompleta!;
-    const citados = inventario.flatMap(({ item, base }) => [item, base]);
+    const { inventario } = regras.consultas.personagem(pc)!;
+    const citados = inventario.itens.flatMap(({ item, base }) => [item, base]);
     for (const id of Object.values(proprios)) expect(citados).not.toContain(id);
   });
 });

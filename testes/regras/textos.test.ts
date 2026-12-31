@@ -88,6 +88,7 @@ describe("guardar o texto formatado", () => {
       tipoDeFicha: "completa",
       fichaSimples: null,
       fichaCompleta: null,
+      inventario: { itens: [], moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 } },
       xp: null,
     });
 

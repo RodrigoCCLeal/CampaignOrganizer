@@ -6,6 +6,9 @@ import {
   type EstadoAtual,
   type EstadoDescrito,
 } from "./estado-atual";
+import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
+import type { BibliotecaDaFicha } from "./ficha-completa";
+import type { Inventario } from "./inventario";
 import { objeto, problemasDe, texto, textoFormatadoSemLinks } from "./esquema";
 import { preencher, type Campo, type Rascunho } from "./formulario";
 import {
@@ -61,6 +64,8 @@ export interface FichaSimplesDescrita extends ConteudoDoItem {
   /** O que a licença do conteúdo exige mostrar; `null` se nada. */
   readonly atribuicao: string | null;
   readonly estado: EstadoDescrito;
+  /** Nada do que está nele muda os números dela, nem o que está equipado. */
+  readonly inventario: InventarioDescrito;
 }
 
 const editaveis = { dados: regraDoInimigo, texto: textoFormatadoSemLinks };
@@ -73,18 +78,18 @@ export function ehFichaSimples(valor: unknown): valor is FichaSimples {
   return problemasDe(regraDaFichaSimples, valor).length === 0;
 }
 
-export function descreverFichaSimples({
-  dados,
-  texto,
-  atribuicao,
-  estado,
-}: FichaSimples): FichaSimplesDescrita {
+export function descreverFichaSimples(
+  { dados, texto, atribuicao, estado }: FichaSimples,
+  inventario: Inventario,
+  biblioteca: BibliotecaDaFicha,
+): FichaSimplesDescrita {
   return {
     tipo: "simples",
     ...descreverInimigo(dados),
     texto,
     atribuicao: atribuicao === undefined ? null : `${atribuicao} ${AVISO_DE_COPIA}`,
     estado: descreverEstado(estado, dados.pv.media),
+    inventario: descreverInventario(inventario, biblioteca),
   };
 }
 

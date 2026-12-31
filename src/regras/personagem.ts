@@ -1,6 +1,12 @@
 import type { Formato, Item } from "./colecao";
-import { ehFichaCompleta, linksDaFicha, type FichaCompleta } from "./ficha-completa";
-import { semMoedas } from "./inventario";
+import { ehFichaCompleta, linksDaFicha, type FichaGuardada } from "./ficha-completa";
+import {
+  ehInventario,
+  inventarioVazio,
+  linksDoInventario,
+  semMoedas,
+  type Inventario,
+} from "./inventario";
 import { ehFichaSimples, type FichaSimples } from "./ficha-simples";
 import { ouNada, problemasDe } from "./esquema";
 import { ehObjeto } from "./formato";
@@ -28,7 +34,9 @@ export interface Personagem extends Item {
   /** `null` se nunca teve uma. Continua aqui quando ele passa a usar a completa. */
   readonly fichaSimples: FichaSimples | null;
   /** `null` se nada foi preenchido. Continua aqui quando um NPC passa a usar a simples. */
-  readonly fichaCompleta: FichaCompleta | null;
+  readonly fichaCompleta: FichaGuardada | null;
+  /** Um só, qualquer que seja a Ficha em uso. */
+  readonly inventario: Inventario;
   /**
    * O total de um PC; `null` se nunca foi registrado. Continua aqui se ele vira NPC ou se a Campanha
    * passa a evoluir por marco.
@@ -77,13 +85,21 @@ function jaRecebidos({ classe, antecedente, inventario, moedas }: Record<string,
     .map((origem) => ({ origem, textos: [] }));
 }
 
+/** Os itens e as moedas saem da Ficha completa com os mesmos identificadores, que ela continua a citar. */
+function comInventarioForaDaFicha(personagem: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  const { fichaCompleta } = personagem;
+  if (!ehObjeto(fichaCompleta)) return { ...personagem, inventario: inventarioVazio };
+  const { inventario: itens, moedas, ...ficha } = fichaCompleta;
+  return { ...personagem, fichaCompleta: ficha, inventario: { itens, moedas } };
+}
+
 /** Sem `resumir`, que depende da Biblioteca: veja `Personagens`. */
 export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   tipo: "personagem",
   arquivo: "personagens.json",
-  versao: 16,
+  versao: 17,
   campo: "personagens",
-  ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta, xp }) =>
+  ehValido: ({ tipo, nome, anotacoes, tipoDeFicha, fichaSimples, fichaCompleta, inventario, xp }) =>
     ehTipoDePersonagem(tipo) &&
     typeof nome === "string" &&
     nome.trim() !== "" &&
@@ -91,6 +107,7 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
     (tipoDeFicha === "completa" || (tipoDeFicha === "simples" && fichaSimples !== null)) &&
     (fichaSimples === null || ehFichaSimples(fichaSimples)) &&
     (fichaCompleta === null || ehFichaCompleta(fichaCompleta)) &&
+    ehInventario(inventario) &&
     problemasDe(ouNada(regraDoXp), xp).length === 0,
   // Na versão 1, as anotações eram uma string sem formatação; na 2, não havia Lixeira; até a
   // 3, não havia Fichas; na 4, nem a lista dos itens citados da Biblioteca; até a 5, a
@@ -99,14 +116,17 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
   // que foi gasto dos espaços de magia e dos recursos; até a 11, nem de quem recebeu o equipamento;
   // até a 12, a exaustão era só uma condição, sem nível, nas duas Fichas;
   // até a 13, os PV de todos os níveis depois do 1º eram a média; até a 14, não havia Características
-  // opcionais; até a 15, nem XP.
+  // opcionais; até a 15, nem XP; até a 16, o Inventário era da Ficha completa.
   migrar: (original, versao) => {
     const personagem: Readonly<Record<string, unknown>> = {
       ...original,
-      fichaSimples: comExaustao(original.fichaSimples),
-      fichaCompleta: comExaustao(original.fichaCompleta),
+      // Com limite: depois, o nível já está em `exaustao`, sem a condição, e seria zerado.
+      ...(versao <= 12 && {
+        fichaSimples: comExaustao(original.fichaSimples),
+        fichaCompleta: comExaustao(original.fichaCompleta),
+      }),
     };
-    return {
+    return comInventarioForaDaFicha({
       ...personagem,
       ...(versao === 1 && { anotacoes: migrarTexto(personagem.anotacoes) }),
       ...(versao <= 3 && { tipoDeFicha: "completa", fichaSimples: null }),
@@ -128,13 +148,19 @@ export const formatoDosPersonagens: Omit<Formato<Personagem>, "resumir"> = {
             caracteristicasOpcionais: [],
           },
         }),
-    };
+    });
   },
   descricao: "os Personagens",
   nomeDe: ({ nome }) => nome,
   distinguir: ({ tipo }) => nomeDoTipoDePersonagem(tipo),
-  linksDe: ({ anotacoes, fichaCompleta }) => [
-    { links: [...linksDoTexto(anotacoes), ...(fichaCompleta ? linksDaFicha(fichaCompleta) : [])] },
+  linksDe: ({ anotacoes, fichaCompleta, inventario }) => [
+    {
+      links: [
+        ...linksDoTexto(anotacoes),
+        ...(fichaCompleta ? linksDaFicha(fichaCompleta) : []),
+        ...linksDoInventario(inventario),
+      ],
+    },
   ],
   naoEncontrado: falha("item-nao-encontrado", "Este Personagem não existe mais."),
 };

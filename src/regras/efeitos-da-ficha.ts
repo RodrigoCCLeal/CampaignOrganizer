@@ -199,7 +199,7 @@ export function reunirEfeitos(
   for (const item of ligadas) receberItem(item, nivelDaOpcional(item), dasOpcionais);
   const dosItensMagicos: TextoDaFicha[] = [];
   dono = "item-magico";
-  for (const linha of inventario) {
+  for (const linha of inventario.itens) {
     const { magico: item } = acharDaLinha(linha, biblioteca);
     if (!item) continue;
     const ativo = estaAtivo(linha, item);
@@ -504,7 +504,7 @@ export function decisoesSoltas(
     const { origem, chave, nivel, linha } = decisao;
     const item = biblioteca.conteudo(origem);
     if (!item) return [];
-    if (linha === undefined ? !emUso.has(origem) : !inventario.some(({ id }) => id === linha)) return [];
+    if (linha === undefined ? !emUso.has(origem) : !inventario.itens.some(({ id }) => id === linha)) return [];
     const pedidas = escolhasPorNivel(item as ItemComEfeitos).filter(({ escolha }) => escolha.chave === chave);
     // As do que é escolhido são do nível em que o Personagem o recebe.
     const eEscolhido = item.tipo === "talento" || (item.tipo === "caracteristica-opcional" && item.dados.escolha);

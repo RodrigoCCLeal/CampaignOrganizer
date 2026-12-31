@@ -8,6 +8,7 @@ import {
   acharAusenteDaLinha,
   acharDaLinha,
   baseEscolhida,
+  escolherBases,
   nomeDaLinha,
   type AchadoDaLinha,
   type DadosDeArma,
@@ -15,7 +16,8 @@ import {
   type Peca,
 } from "./equipados";
 import type { BibliotecaDaFicha, FichaCompleta, FichaMontada } from "./ficha-completa";
-import type { LinhaDoInventario } from "./inventario";
+import type { Opcao } from "./formulario";
+import type { Inventario, LinhaDoInventario } from "./inventario";
 
 export interface LinhaDescrita {
   readonly id: string;
@@ -40,13 +42,8 @@ export interface LinhaDescrita {
 
 export interface InventarioDescrito {
   readonly itens: readonly LinhaDescrita[];
-  readonly sintonizacao: {
-    readonly usados: number;
-    readonly limite: number;
-    readonly aviso: string | null;
-  };
   readonly moedas: readonly { readonly moeda: Moeda; readonly nome: string; readonly quantidade: number }[];
-  /** Só para consulta: a Ficha não aplica penalidade nenhuma por ele. */
+  /** A carga, só para consulta: nenhuma Ficha aplica penalidade por ela. */
   readonly peso: {
     /** Do que é conhecido, com as moedas. */
     readonly total: string;
@@ -55,36 +52,37 @@ export interface InventarioDescrito {
   };
 }
 
+/** Na Ficha completa, o que está equipado e sintonizado conta. */
+export interface InventarioDaFichaCompleta extends InventarioDescrito {
+  readonly sintonizacao: {
+    readonly usados: number;
+    readonly limite: number;
+    readonly aviso: string | null;
+  };
+}
+
 /** Quantas moedas, de qualquer tipo, pesam 1 kg. */
 const MOEDAS_POR_QUILOGRAMA = 100;
 
+/** `avisosDaFicha` é o que a Ficha em uso tem a dizer de cada linha. */
 export function descreverInventario(
-  { inventario, moedas: guardadas }: FichaCompleta,
-  montada: FichaMontada,
-  valores: ValoresDaFicha,
-  sabeAsProficiencias: boolean,
+  { itens, moedas: guardadas }: Inventario,
   biblioteca: BibliotecaDaFicha,
+  avisosDaFicha: (linha: LinhaDoInventario, achado: AchadoDaLinha) => readonly string[] = () => [],
 ): InventarioDescrito {
-  const usados = inventario.filter((linha) => ocupaSintonizacao(linha, biblioteca)).length;
-  const limite = valores.limiteDeSintonizacao;
   const moedasGuardadas = chavesDe(moedas).map((moeda) => ({
     moeda,
     nome: maiuscula(moedas[moeda]),
     quantidade: guardadas[moeda],
   }));
   const quantasMoedas = moedasGuardadas.reduce((soma, { quantidade }) => soma + quantidade, 0);
-  const pesos = inventario.map((linha) => ({ linha, gramas: gramasDaLinha(linha, biblioteca) }));
+  const pesos = itens.map((linha) => ({ linha, gramas: gramasDaLinha(linha, biblioteca) }));
   const total = pesos.reduce(
     (soma, { gramas }) => soma + (gramas ?? 0),
     (quantasMoedas * 1000) / MOEDAS_POR_QUILOGRAMA,
   );
   return {
     itens: pesos.map(({ linha, gramas }) => descreverLinha(linha, gramas)),
-    sintonizacao: {
-      usados,
-      limite,
-      aviso: usados > limite ? `São ${usados} itens sintonizados, e o limite é ${limite}.` : null,
-    },
     moedas: moedasGuardadas,
     peso: {
       total: escreverPeso(total / 1000),
@@ -109,11 +107,7 @@ export function descreverInventario(
       peso: gramas === null ? null : escreverPeso(gramas / 1000),
       podeAnotarPeso: pesoNaBiblioteca(achado) === undefined,
       pesoAnotado: peso,
-      avisos: [
-        ...avisosDeAusente(linha),
-        ...avisosDeSintonizacao(linha, achado),
-        ...(equipado ? avisosDeEquipado(linha.id, achado) : []),
-      ],
+      avisos: [...avisosDeAusente(linha), ...avisosDaFicha(linha, achado)],
     };
   }
 
@@ -126,12 +120,46 @@ export function descreverInventario(
         : `O equipamento que ele é não está na Biblioteca deste computador: ${biblioteca.nomeDoLink(ausente)}.`,
     ];
   }
+}
+
+/** Pelo `id` da linha, qual equipamento cada arma ou armadura mágica pode ser. Só as que não o dizem. */
+export type BasesDoInventario = Readonly<Record<string, readonly Opcao<string>[]>>;
+
+export function basesDoInventario({ itens }: Inventario, biblioteca: BibliotecaDaFicha): BasesDoInventario {
+  return Object.fromEntries(
+    itens.flatMap((linha) => {
+      const bases = escolherBases(linha, biblioteca);
+      return bases.length > 0 ? [[linha.id, bases]] : [];
+    }),
+  );
+}
+
+export function descreverInventarioDaFicha(
+  { inventario }: FichaCompleta,
+  montada: FichaMontada,
+  valores: ValoresDaFicha,
+  sabeAsProficiencias: boolean,
+  biblioteca: BibliotecaDaFicha,
+): InventarioDaFichaCompleta {
+  const usados = inventario.itens.filter((linha) => ocupaSintonizacao(linha, biblioteca)).length;
+  const limite = valores.limiteDeSintonizacao;
+  return {
+    ...descreverInventario(inventario, biblioteca, (linha, achado) => [
+      ...avisosDeSintonizacao(linha, achado),
+      ...(linha.equipado ? avisosDeEquipado(linha.id, achado) : []),
+    ]),
+    sintonizacao: {
+      usados,
+      limite,
+      aviso: usados > limite ? `São ${usados} itens sintonizados, e o limite é ${limite}.` : null,
+    },
+  };
 
   function avisosDeSintonizacao(linha: LinhaDoInventario, { magico }: AchadoDaLinha): string[] {
     const { equipado, sintonizado } = linha;
     if (!magico?.dados.sintonizacao) return [];
     if (!sintonizado) return equipado ? ["Sem sintonização, os benefícios mágicos não valem."] : [];
-    const primeira = inventario.find((outra) => outra.sintonizado && outra.item === linha.item);
+    const primeira = inventario.itens.find((outra) => outra.sintonizado && outra.item === linha.item);
     return [
       ...(equipado ? [] : ["Sintonizado, mas não equipado: os benefícios mágicos não valem."]),
       ...(primeira === linha

@@ -56,6 +56,7 @@ import type { MudancaDoEstado } from "./estado-atual";
 import type { OpcoesDaFicha } from "./descricao-da-ficha";
 import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
 import type { Atributo, Condicao, TipoDeDano } from "./dnd5e";
+import type { BasesDoInventario } from "./descricao-do-inventario";
 import type { MudancaDaFichaCompleta } from "./ficha-completa";
 import {
   metodosDeAtributos,
@@ -66,6 +67,7 @@ import {
 import { opcoesDeNivelDeMagia } from "./magia";
 import {
   vaiNoInventario,
+  type Moedas,
   type MudancaNoInventario,
   type NovoItemDoInventario,
 } from "./inventario";
@@ -275,7 +277,7 @@ export type {
   MetodoDeAtributos,
   MetodoDeDistribuicao,
 } from "./metodos-de-atributos";
-export type { MudancaNoInventario, NovoItemDoInventario } from "./inventario";
+export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./conjuracao";
 export type {
   FiltroDeMagias,
@@ -287,7 +289,12 @@ export type {
 } from "./descricao-das-magias";
 export type { MudancaDasMagias } from "./magias-da-ficha";
 export type { MudancaDasOpcionais, OpcionalDaFicha } from "./opcionais-da-ficha";
-export type { InventarioDescrito, LinhaDescrita } from "./descricao-do-inventario";
+export type {
+  BasesDoInventario,
+  InventarioDaFichaCompleta,
+  InventarioDescrito,
+  LinhaDescrita,
+} from "./descricao-do-inventario";
 export type { FichaSimplesDescrita } from "./ficha-simples";
 export type {
   AlvoDaRolagem,
@@ -438,13 +445,16 @@ export interface Acoes {
     valor: number | null,
   ): Resultado;
   /**
-   * Põe um item da Biblioteca, ou só um nome, no inventário da Ficha completa em uso. Sempre em
-   * uma linha nova, com o `id` devolvido.
+   * Põe um item da Biblioteca, ou só um nome, no Inventário do Personagem, qualquer que seja a Ficha
+   * dele. Sempre em uma linha nova, com o `id` devolvido.
    */
   acrescentarAoInventario(id: string, novo: NovoItemDoInventario): ResultadoDaCriacao;
   /** Só o que for dado muda. Nada que o Personagem não deveria poder usar é impedido, só avisado. */
   alterarNoInventario(id: string, linha: string, mudanca: MudancaNoInventario): Resultado;
+  /** Com a linha saem as escolhas e os Valores fixados dela na Ficha completa. */
   retirarDoInventario(id: string, linha: string): Resultado;
+  /** Só as dadas mudam. */
+  alterarMoedas(id: string, moedas: Partial<Moedas>): Resultado;
   /**
    * Põe no inventário o equipamento inicial de um dos `FichaCompletaDescrita.equipamentoInicial`: em
    * `opcoes`, a posição da escolhida em cada linha, que pode ser `null` onde só há uma. Com `null`
@@ -700,6 +710,8 @@ export interface Consultas {
   ficha(id: string): FichaDescrita | null;
   /** O que oferecer em cada escolha; `null` se o Personagem não usa uma Ficha completa. */
   opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null;
+  /** Do Inventário dele, com as duas Fichas; vazias se o Personagem não existir. */
+  basesDoInventario(id: string): BasesDoInventario;
   /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
   metodosDeAtributos(): readonly Opcao<MetodoDeAtributos>[];
   /** Os valores da Ficha vistos por um método, sem mudá-los; `null` sem uma Ficha completa. */
@@ -1050,6 +1062,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       acrescentarAoInventario: (id, novo) => personagens.acrescentarAoInventario(id, novo),
       alterarNoInventario: (id, linha, mudanca) => personagens.alterarNoInventario(id, linha, mudanca),
       retirarDoInventario: (id, linha) => personagens.retirarDoInventario(id, linha),
+      alterarMoedas: (id, moedas) => personagens.alterarMoedas(id, moedas),
       receberEquipamentoInicial: (id, origem, opcoes) =>
         personagens.receberEquipamentoInicial(id, origem, opcoes),
       reabrirEquipamentoInicial: (id, origem) => personagens.reabrirEquipamentoInicial(id, origem),
@@ -1141,6 +1154,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagem: (id) => personagens.achar(id),
       ficha: (id) => personagens.ficha(id),
       opcoesDaFichaCompleta: (id) => personagens.opcoesDaFichaCompleta(id),
+      basesDoInventario: (id) => personagens.basesDoInventario(id),
       metodosDeAtributos: () => metodosDeAtributos,
       distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),
       niveisDeMagia: () => opcoesDeNivelDeMagia,

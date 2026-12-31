@@ -9,7 +9,7 @@ import type {
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo } from "./apoio-da-biblioteca";
-import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 
@@ -554,7 +554,7 @@ describe("guardar", () => {
   test("o arquivo só tem as escolhas e o estado atual", async () => {
     criar(bruenor);
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
     expect(arquivo().personagens[0].fichaCompleta).toEqual({
       raca: "raca:dwarf",
       subRaca: "sub-raca:test-dwarf",
@@ -566,8 +566,6 @@ describe("guardar", () => {
       caracteristicasOpcionais: [],
       decisoes: [],
       magias: [],
-      inventario: [],
-      moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 },
       equipamentosRecebidos: [],
       fixados: {},
       atributos: { for: 15, des: 10, con: 14, int: 8, sab: 13, car: 12 },
@@ -711,7 +709,7 @@ describe("abrir o que está no disco", () => {
     const id = criar({ ...bruenor, antecedente: null });
     const antes = completa(id);
     await regras.acoes.salvarPendencias();
-    const versao6 = arquivo();
+    const versao6 = comInventarioNaFicha(arquivo());
     versao6.versaoDoFormato = 6;
     const [personagem] = versao6.personagens;
     for (const novo of ["subclasses", "antecedente", "decisoes", "fixados", "inventario", "moedas", "magias"]) {
@@ -727,7 +725,7 @@ describe("abrir o que está no disco", () => {
     regras.acoes.restaurar("x");
     await reabrir();
     expect(completa("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
   });
 
   const decisao = { origem: "classe:fighter", chave: "skills", nivel: 1, vez: 1, opcoes: ["atletismo"] };

@@ -3,7 +3,7 @@ import srd from "../../pacotes/srd-5.1.json";
 import type { ModuloDeRegras, MudancaDaFichaCompleta, PedidoDeDescanso, Resultado } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { pacote } from "./apoio-da-biblioteca";
-import { fichaCompletaDe } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe } from "./apoio-da-ficha";
 import { bruxo, clerigo } from "./conjuradores";
 
 const PASTA = "D:\\Mesas\\Barovia";
@@ -88,7 +88,7 @@ describe("nível de exaustão", () => {
   test("na versão 12, quem tinha a condição passa ao 1º nível, nas duas Fichas e na Lixeira", async () => {
     const [id, simples] = [criar(), criarSimples()];
     await regras.acoes.salvarPendencias();
-    const antiga = arquivo();
+    const antiga = comInventarioNaFicha(arquivo());
     antiga.versaoDoFormato = 12;
     for (const { fichaCompleta, fichaSimples } of antiga.personagens) {
       const { estado } = fichaCompleta ?? fichaSimples;
@@ -109,7 +109,7 @@ describe("nível de exaustão", () => {
     }
     expect(estado("s")).toMatchObject({ exaustao: 0, condicoes: ["cego"] });
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
   });
 
   test.each([undefined, 7, "1"])("um arquivo com o nível %s é dado como danificado", async (exaustao) => {

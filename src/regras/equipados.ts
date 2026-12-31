@@ -117,10 +117,10 @@ export function nomeDaLinha(linha: LinhaDoInventario, biblioteca: BibliotecaDaFi
 
 /** As armas, armaduras e escudos equipados, na ordem do inventário. */
 export function acharPecas(
-  inventario: readonly LinhaDoInventario[],
+  itens: readonly LinhaDoInventario[],
   biblioteca: BibliotecaDaFicha,
 ): readonly Peca[] {
-  return inventario.flatMap((linha) => {
+  return itens.flatMap((linha) => {
     if (!linha.equipado) return [];
     const { magico, equipamento } = acharDaLinha(linha, biblioteca);
     if (!equipamento) return [];

@@ -9,7 +9,7 @@ import {
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
-import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
 import { cadastrado, editar } from "./apoio-do-formulario";
 
 const PASTA = "D:\\Mesas\\Barovia";
@@ -456,7 +456,7 @@ describe("uma que o Mestre liga no Personagem", () => {
     expect(regras.acoes.subirDeNivel(id, { pv: 9 })).toEqual({ ok: true });
     const antes = ficha(id);
     await regras.acoes.salvarPendencias();
-    const versao14 = arquivo();
+    const versao14 = comInventarioNaFicha(arquivo());
     versao14.versaoDoFormato = 14;
     const [personagem] = versao14.personagens;
     delete personagem.fichaCompleta.caracteristicasOpcionais;
@@ -472,7 +472,7 @@ describe("uma que o Mestre liga no Personagem", () => {
     expect(ligar("x", "light-step")).toEqual({ ok: true });
     await reabrir(passoLeve);
     expect(situacoes("x")).toEqual(["Passo Leve: ligada"]);
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
   });
 
   test.each<[string, unknown]>([

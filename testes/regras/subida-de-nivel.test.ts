@@ -3,7 +3,7 @@ import srd from "../../pacotes/srd-5.1.json";
 import type { Decisao, EscolhasDaSubida, ModuloDeRegras, MudancaDaFichaCompleta, SubidaDescrita } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, type Objeto } from "./apoio-da-biblioteca";
-import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
 import { bruxo, clerigo, magia, runico } from "./conjuradores";
 
 const PASTA = "D:\\Mesas\\Barovia";
@@ -121,7 +121,7 @@ describe("os PV do novo nível", () => {
     ]);
     await reabrir();
     expect(valor(id, "pv").escrito).toBe("42");
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
     expect(arquivo().personagens[0].fichaCompleta.pvDigitados).toEqual([
       { classe: "classe:fighter", nivel: 3, valor: 9 },
       { classe: "classe:fighter", nivel: 5, valor: 1 },
@@ -192,7 +192,7 @@ describe("os PV do novo nível", () => {
     const id = criar("fighter", 5);
     const antes = ficha(id);
     await regras.acoes.salvarPendencias();
-    const versao13 = arquivo();
+    const versao13 = comInventarioNaFicha(arquivo());
     versao13.versaoDoFormato = 13;
     const [personagem] = versao13.personagens;
     delete personagem.fichaCompleta.pvDigitados;
@@ -206,7 +206,7 @@ describe("os PV do novo nível", () => {
     expect(regras.consultas.personagem("s")!.fichaCompleta).toBeNull();
     subir("x");
     await regras.acoes.salvarPendencias();
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
   });
 
   const digitado = { classe: "classe:fighter", nivel: 3, valor: 9 };

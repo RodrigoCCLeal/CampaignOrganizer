@@ -488,7 +488,7 @@ describe("o resumo de um Participante", () => {
     const aria = criarPc("Aria");
     regras.acoes.alterarFichaCompleta(aria, { nivel: 1, atributos: { for: 16, des: 12, con: 10, int: 10, sab: 10, car: 10 } });
     expect(regras.acoes.acrescentarAoInventario(aria, { item: "equipamento:longsword" })).toMatchObject(feito);
-    const [espada] = regras.consultas.personagem(aria)!.fichaCompleta!.inventario;
+    const [espada] = regras.consultas.personagem(aria)!.inventario.itens;
     expect(regras.acoes.alterarNoInventario(aria, espada!.id, { equipado: true })).toMatchObject(feito);
     comTresGoblins([aria]);
     expect(regras.acoes.receberDano(aria, 6)).toEqual(feito);

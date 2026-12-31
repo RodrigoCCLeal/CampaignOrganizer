@@ -23,7 +23,7 @@ import {
   type Pendencia,
 } from "./criacao";
 import { descreverMagias, type MagiasDescritas } from "./descricao-das-magias";
-import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
+import { descreverInventarioDaFicha, type InventarioDaFichaCompleta } from "./descricao-do-inventario";
 import { descreverEquipamentoInicial, type EquipamentoInicialDescrito } from "./equipamento-recebido";
 import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
 import { donoDaOutraEscolha } from "./efeitos";
@@ -58,7 +58,6 @@ import {
   acharAusenteDaLinha,
   acharDaLinha,
   baseEscolhida,
-  escolherBases,
   nomeDaLinha,
   tipoDeBase,
   type EmUso,
@@ -100,7 +99,7 @@ export interface FichaCompletaDescrita extends ValoresDaFicha {
   /** As escolhas que um item dele não pede mais, porque o item mudou. */
   readonly decisoesSemUso: readonly DecisaoSemUso[];
   readonly magias: MagiasDescritas;
-  readonly inventario: InventarioDescrito;
+  readonly inventario: InventarioDaFichaCompleta;
   /** O que a classe e o antecedente de agora dão a um Personagem novo, recebido ou não. */
   readonly equipamentoInicial: readonly EquipamentoInicialDescrito[];
   readonly estado: EstadoDescrito;
@@ -157,8 +156,6 @@ export interface OpcoesDaFicha {
   readonly niveis: readonly Opcao<number>[];
   /** Pelo `id` de cada decisão, o que oferecer em cada lugar dela. */
   readonly decisoes: Readonly<Record<string, readonly (readonly Opcao<string>[])[]>>;
-  /** Pelo `id` da linha, qual equipamento cada arma ou armadura mágica pode ser. Só as que não o dizem. */
-  readonly bases: Readonly<Record<string, readonly Opcao<string>[]>>;
 }
 
 export function descreverFichaCompleta(
@@ -277,7 +274,7 @@ export function descreverFichaCompleta(
     ),
     magias,
     equipamentoInicial,
-    inventario: descreverInventario(ficha, montada, valores, sabeAsProficiencias, biblioteca),
+    inventario: descreverInventarioDaFicha(ficha, montada, valores, sabeAsProficiencias, biblioteca),
     estado: descreverEstado(estado, valores.pv.valor),
     usos: descreverUsos(
       estado.gastos,
@@ -304,7 +301,7 @@ function descreverFixadosSemUso(
       }
       const familia = chave.slice(0, chave.indexOf(":"));
       if (Object.hasOwn(rotulosDaLinha, familia)) {
-        const linha = inventario.find(({ id }) => id === nome);
+        const linha = inventario.itens.find(({ id }) => id === nome);
         const arma = linha ? nomeDaLinha(linha, biblioteca) : nome;
         const rotulo = rotulosDaLinha[familia as keyof typeof rotulosDaLinha](arma);
         return { chave, rotulo, escrito: comSinal(valor) };
@@ -368,7 +365,7 @@ function acharFaltas(
     ...(ficha.antecedente === null
       ? [{ qual: "o antecedente", passo: "antecedente" as const, muda: todasAsPericias }]
       : []),
-    ...ficha.inventario.flatMap((linha) => {
+    ...ficha.inventario.itens.flatMap((linha) => {
       const { magico } = acharDaLinha(linha, biblioteca);
       const tipo = magico && tipoDeBase(magico);
       if (!tipo || baseEscolhida(linha, biblioteca) !== null) return [];
@@ -445,7 +442,7 @@ function conta({ ativa, alvo: { linha } }: EscolhaDaFicha, { foraDeUso }: EmUso)
 
 /** Os nomes do que está equipado e não se sabe o que faz. */
 function acharAusentesEquipados({ inventario }: FichaCompleta, biblioteca: BibliotecaDaFicha): string[] {
-  return inventario.flatMap((linha) => {
+  return inventario.itens.flatMap((linha) => {
     const ausente = linha.equipado ? acharAusenteDaLinha(linha, biblioteca) : null;
     return ausente === null ? [] : [biblioteca.nomeDoLink(ausente)];
   });
@@ -685,11 +682,5 @@ export function opcoesDaFicha(ficha: FichaCompleta, biblioteca: BibliotecaDaFich
     antecedentes: montar(biblioteca.doTipo("antecedente"), ficha.antecedente),
     niveis: opcoesDeNivel,
     decisoes: opcoesDasEscolhas(escolhas, biblioteca),
-    bases: Object.fromEntries(
-      ficha.inventario.flatMap((linha) => {
-        const bases = escolherBases(linha, biblioteca);
-        return bases.length > 0 ? [[linha.id, bases]] : [];
-      }),
-    ),
   };
 }

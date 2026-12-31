@@ -3,7 +3,7 @@ import srd from "../../pacotes/srd-5.1.json";
 import type { ModuloDeRegras, MudancaDaFichaCompleta, MudancaDoEstado, Resultado } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
-import { fichaCompletaDe } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe } from "./apoio-da-ficha";
 import { bruxo, clerigo } from "./conjuradores";
 
 const PASTA = "D:\\Mesas\\Barovia";
@@ -308,7 +308,7 @@ describe("guardar o estado", () => {
     regras.acoes.alterarEstado(id, { pvAtuais: 7, pvTemporarios: 2, condicoes: ["cego"] });
     const antes = ficha(id);
     await regras.acoes.salvarPendencias();
-    const versao10 = arquivo();
+    const versao10 = comInventarioNaFicha(arquivo());
     versao10.versaoDoFormato = 10;
     const [personagem] = versao10.personagens;
     delete personagem.fichaCompleta.estado.gastos;
@@ -324,7 +324,7 @@ describe("guardar o estado", () => {
     gastar("x", { "espacos:1": 1 });
     await reabrir(...itensDeTeste);
     expect(usos("x")[0]).toBe("Espaços de 1º nível: 3 de 4, usados 1");
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
   });
 
   test.each<[string, unknown]>([

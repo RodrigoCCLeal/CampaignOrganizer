@@ -8,7 +8,7 @@
   import DecisoesDaFicha from "./DecisoesDaFicha.svelte";
   import EquipamentoInicial from "./EquipamentoInicial.svelte";
   import type { GuiaDaCriacao } from "./guia-da-criacao";
-  import InventarioDaFicha from "./InventarioDaFicha.svelte";
+  import InventarioDoPersonagem from "./InventarioDoPersonagem.svelte";
   import MagiasDaFicha from "./MagiasDaFicha.svelte";
   import { obterRegras } from "./regras";
   import ResumoDoItem from "./ResumoDoItem.svelte";
@@ -181,7 +181,7 @@
       {/each}
       <h4>Inventário</h4>
       <!-- As decisões deste passo são de itens do inventário, que as mostra junto deles. -->
-      <InventarioDaFicha {id} {ficha} {opcoes} />
+      <InventarioDoPersonagem {id} {ficha} {opcoes} />
     {:else if atual.decisoes.length > 0}
       <DecisoesDaFicha
         decisoes={atual.decisoes}

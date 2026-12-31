@@ -13,14 +13,14 @@ import {
   texto,
   type Regra,
 } from "./esquema";
-import type { BibliotecaDaFicha, FichaCompleta, FichaMudada } from "./ficha-completa";
-import { falha } from "./resultado";
+import type { BibliotecaDaFicha } from "./ficha-completa";
+import { falha, type Falha } from "./resultado";
 import { identificadorDe } from "./tipos-da-biblioteca";
-import { ehIdDeLinha, semFixadosDaLinha } from "./valor-fixado";
+import { ehIdDeLinha } from "./valor-fixado";
 
-/** Uma linha do inventário. O mesmo item pode estar em várias, como duas armas +1. */
+/** Uma linha do Inventário. O mesmo item pode estar em várias, como duas armas +1. */
 export interface LinhaDoInventario {
-  /** Não muda nem se repete na Ficha: as escolhas e os Valores fixados da linha a citam. */
+  /** Não muda nem se repete no Inventário: as escolhas e os Valores fixados da Ficha completa a citam. */
   readonly id: string;
   /** O identificador na Biblioteca, que pode não o ter mais; `null` se é só um texto do Mestre. */
   readonly item: string | null;
@@ -42,6 +42,17 @@ export interface LinhaDoInventario {
 export type Moedas = Readonly<Record<Moeda, number>>;
 
 export const semMoedas: Moedas = { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 };
+
+/** O que alguém tem. Não conhece a Ficha de ninguém. */
+export interface Inventario {
+  /** Na ordem em que foram postos. */
+  readonly itens: readonly LinhaDoInventario[];
+  readonly moedas: Moedas;
+}
+
+export const inventarioVazio: Inventario = { itens: [], moedas: semMoedas };
+
+export type InventarioMudado = { readonly ok: true; readonly inventario: Inventario } | Falha;
 
 export type NovoItemDoInventario =
   /** O identificador de um equipamento ou item mágico da Biblioteca. */
@@ -75,7 +86,7 @@ const idDeLinha: Regra = comCondicao<string>(texto, (id) =>
   ehIdDeLinha(id) ? [] : ["não serve como identificador"],
 );
 
-export const regraDoInventario = comCondicao<readonly LinhaDoInventario[]>(
+const regraDosItens = comCondicao<readonly LinhaDoInventario[]>(
   lista(
     comCondicao<LinhaDoInventario>(
       objeto({
@@ -96,21 +107,35 @@ export const regraDoInventario = comCondicao<readonly LinhaDoInventario[]>(
     new Set(linhas.map(({ id }) => id)).size === linhas.length ? [] : ["não pode repetir um identificador"],
 );
 
-export const regraDasMoedas = objeto(
+const regraDasMoedas = objeto(
   Object.fromEntries(chavesDe(moedas).map((moeda) => [moeda, dinheiro])),
 );
 
-export function problemaDasMoedas(quais: Moedas): string | null {
-  const errada = chavesDe(moedas).find((moeda) => !serve(dinheiro, quais[moeda]));
-  return errada ? `“${maiuscula(moedas[errada])}” deve ser um número inteiro a partir de 0.` : null;
+const regraDoInventario = objeto({ itens: regraDosItens, moedas: regraDasMoedas });
+
+export function ehInventario(valor: unknown): valor is Inventario {
+  return problemasDe(regraDoInventario, valor).length === 0;
+}
+
+/** Só as moedas dadas mudam. */
+export function mudarMoedas(inventario: Inventario, mudanca: Partial<Moedas>): InventarioMudado {
+  const novas = { ...inventario.moedas, ...mudanca };
+  const errada = chavesDe(moedas).find((moeda) => !serve(dinheiro, novas[moeda]));
+  if (errada) {
+    return falha(
+      "dados-invalidos",
+      `“${maiuscula(moedas[errada])}” deve ser um número inteiro a partir de 0.`,
+    );
+  }
+  return { ok: true, inventario: { ...inventario, moedas: novas } };
 }
 
 export function acrescentarAoInventario(
-  ficha: FichaCompleta,
+  inventario: Inventario,
   novo: NovoItemDoInventario,
   id: string,
   biblioteca: BibliotecaDaFicha,
-): FichaMudada {
+): InventarioMudado {
   let item: string | null = null;
   let nome: string | null = null;
   if ("item" in novo) {
@@ -132,7 +157,7 @@ export function acrescentarAoInventario(
     equipado: false,
     sintonizado: false,
   };
-  return { ok: true, ficha: { ...ficha, inventario: [...ficha.inventario, linha] } };
+  return { ok: true, inventario: { ...inventario, itens: [...inventario.itens, linha] } };
 }
 
 export function vaiNoInventario({ tipo }: { readonly tipo: string }): boolean {
@@ -140,12 +165,12 @@ export function vaiNoInventario({ tipo }: { readonly tipo: string }): boolean {
 }
 
 export function mudarNoInventario(
-  ficha: FichaCompleta,
+  inventario: Inventario,
   id: string,
   mudanca: MudancaNoInventario,
   biblioteca: BibliotecaDaFicha,
-): FichaMudada {
-  const atual = ficha.inventario.find((linha) => linha.id === id);
+): InventarioMudado {
+  const atual = inventario.itens.find((linha) => linha.id === id);
   if (!atual) return foraDoInventario;
   const { nome, ...outras } = mudanca;
   if (nome !== undefined && atual.item !== null) return nomeDaBiblioteca;
@@ -165,27 +190,19 @@ export function mudarNoInventario(
   if (nova.base !== null && nova.base !== atual.base) {
     if (!escolherBases(atual, biblioteca).some(({ valor }) => valor === nova.base)) return baseInvalida;
   }
-  const inventario = ficha.inventario.map((linha) => (linha === atual ? nova : linha));
-  return { ok: true, ficha: { ...ficha, inventario } };
+  const itens = inventario.itens.map((linha) => (linha === atual ? nova : linha));
+  return { ok: true, inventario: { ...inventario, itens } };
 }
 
-/** Com a linha saem as escolhas e os Valores fixados dela, que não teriam como voltar a valer. */
-export function retirarDoInventario(ficha: FichaCompleta, id: string): FichaMudada {
-  if (!ficha.inventario.some((linha) => linha.id === id)) return foraDoInventario;
-  return {
-    ok: true,
-    ficha: {
-      ...ficha,
-      inventario: ficha.inventario.filter((linha) => linha.id !== id),
-      decisoes: ficha.decisoes.filter(({ linha }) => linha !== id),
-      fixados: semFixadosDaLinha(ficha.fixados, id),
-    },
-  };
+export function retirarDoInventario(inventario: Inventario, id: string): InventarioMudado {
+  const itens = inventario.itens.filter((linha) => linha.id !== id);
+  if (itens.length === inventario.itens.length) return foraDoInventario;
+  return { ok: true, inventario: { ...inventario, itens } };
 }
 
 /** O que ele cita da Biblioteca. */
-export function linksDoInventario(inventario: readonly LinhaDoInventario[]): string[] {
-  return inventario.flatMap(({ item, base }) => [item, base]).filter((id) => id !== null);
+export function linksDoInventario({ itens }: Inventario): string[] {
+  return itens.flatMap(({ item, base }) => [item, base]).filter((id) => id !== null);
 }
 
 function serve(regra: Regra, valor: unknown): boolean {

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import srd from "../../pacotes/srd-5.1.json";
 import type {
   ModuloDeRegras,
+  Moedas,
   MudancaDaFichaCompleta,
   MudancaNoInventario,
   Resultado,
@@ -9,7 +10,7 @@ import type {
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
-import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 
@@ -76,6 +77,7 @@ const gravada = async () => {
   await regras.acoes.salvarPendencias();
   return arquivo().personagens[0].fichaCompleta;
 };
+const mudarMoedas = (id: string, moedas: Partial<Moedas>) => regras.acoes.alterarMoedas(id, moedas);
 
 /** Anão: Constituição 14 + 2. Modificadores: Força +3, Destreza +2, Constituição +3. */
 const guerreiro: MudancaDaFichaCompleta = {
@@ -134,8 +136,9 @@ describe("o que o Personagem carrega", () => {
   test("o arquivo guarda a referência e o que é do Personagem, nunca o que se calcula", async () => {
     const id = criar();
     const espada = equipar(id, "equipamento:longsword");
-    expect(await gravada()).toMatchObject({
-      inventario: [
+    await regras.acoes.salvarPendencias();
+    expect(arquivo().personagens[0].inventario).toEqual({
+      itens: [
         {
           id: espada,
           item: "equipamento:longsword",
@@ -171,10 +174,6 @@ describe("o que o Personagem carrega", () => {
     expect(mensagem(alterar(id, "outra", { quantidade: 2 }))).toBe("Este item não está mais no inventário.");
     expect(mensagem(retirarDoInventario(id, "outra"))).toBe("Este item não está mais no inventário.");
     expect(ficha(id)).toEqual(antes);
-    const goblin = idDe(
-      regras.acoes.criarPersonagem({ tipo: "npc", nome: "Grak", ficha: { tipo: "simples" } }),
-    );
-    expect(mensagem(acrescentarAoInventario(goblin, { nome: "Carta" }))).toContain("não usa uma Ficha completa");
   });
 
   test("a busca só oferece equipamentos e itens mágicos", () => {
@@ -185,6 +184,123 @@ describe("o que o Personagem carrega", () => {
     expect(nomes("manto")).toEqual(["Manto de Proteção"]);
     expect(nomes("goblin")).toEqual([]);
     expect(nomes("Ismark")).toEqual([]);
+  });
+});
+
+describe("o Inventário de um NPC de Ficha simples", () => {
+  const criarNpc = () =>
+    idDe(
+      regras.acoes.criarPersonagem({
+        tipo: "npc",
+        nome: "Bildrath",
+        ficha: { tipo: "simples", inimigo: "inimigo:goblin" },
+      }),
+    );
+  const usar = (id: string, tipo: "simples" | "completa") =>
+    expect(regras.acoes.escolherFicha(id, { tipo })).toEqual({ ok: true });
+  const simples = (id: string) => {
+    const emUso = regras.consultas.ficha(id);
+    if (emUso?.tipo !== "simples") throw new Error("Não usa a Ficha simples.");
+    return emUso;
+  };
+  const inventario = (id: string) => regras.consultas.ficha(id)!.inventario;
+
+  test("recebe itens da Biblioteca, itens só com nome e dinheiro, e continua ao reabrir", async () => {
+    const id = criarNpc();
+    expect(inventario(id)).toMatchObject({ itens: [], peso: { total: "0 kg", semPeso: [] } });
+    const cota = por(id, "equipamento:chain-mail", { quantidade: 2 }); // 27,5 kg cada
+    const carta = idDe(regras.acoes.acrescentarAoInventario(id, { nome: "Livro-caixa" }));
+    expect(alterar(id, carta, { peso: 0.5 })).toEqual({ ok: true });
+    expect(regras.acoes.alterarMoedas(id, { po: 150 })).toEqual({ ok: true });
+    expect(mensagem(regras.acoes.alterarMoedas(id, { po: -1 }))).toContain("a partir de 0");
+    const conferir = () => {
+      expect(inventario(id).itens).toMatchObject([
+        { id: cota, nome: "Cota de Malha", quantidade: 2, peso: "55 kg" },
+        { id: carta, item: null, nome: "Livro-caixa", peso: "0,5 kg" },
+      ]);
+      expect(inventario(id).moedas.find(({ moeda }) => moeda === "po")).toMatchObject({ quantidade: 150 });
+      expect(inventario(id).peso).toEqual({ total: "57 kg", semPeso: [] });
+    };
+    conferir();
+    await reabrir();
+    conferir();
+    expect(regras.acoes.retirarDoInventario(id, cota)).toEqual({ ok: true });
+    expect(inventario(id).itens.map(({ nome }) => nome)).toEqual(["Livro-caixa"]);
+  });
+
+  test("é o mesmo ao passar à Ficha completa e de volta, e o que muda em uma aparece na outra", () => {
+    const id = criarNpc();
+    const escudo = por(id, "equipamento:shield", { equipado: true });
+    mudarMoedas(id, { pp: 8 });
+    const naSimples = inventario(id);
+    usar(id, "completa");
+    expect(ficha(id).inventario).toMatchObject(naSimples);
+    expect(escrito(id, "ca")).toBe("—"); // falta a Destreza
+    mudar(id, { atributos: { des: 14 } });
+    expect(parcelas(id, "ca")).toEqual(["Base: 10", "Modificador de Destreza: +2", "Escudo: +2"]);
+    alterar(id, escudo, { quantidade: 2 });
+    usar(id, "simples");
+    expect(inventario(id).itens).toMatchObject([{ id: escudo, quantidade: 2, equipado: true }]);
+    expect(inventario(id).moedas.find(({ moeda }) => moeda === "pp")!.quantidade).toBe(8);
+  });
+
+  test("nada nele muda os números da Ficha simples, nem traz avisos das regras da completa", () => {
+    const id = criarNpc();
+    const numeros = () => {
+      const { inventario: _, ...resto } = simples(id);
+      return resto;
+    };
+    const antes = numeros();
+    const resumo = regras.consultas.resumo(id);
+    const manto = por(id, "item-magico:cloak-of-protection", { equipado: true });
+    por(id, "equipamento:chain-mail", { equipado: true, quantidade: 1000 });
+    expect(inventario(id).itens.map(({ avisos }) => avisos)).toEqual([[], []]);
+    expect(alterar(id, manto, { sintonizado: true })).toEqual({ ok: true });
+    expect(numeros()).toEqual(antes);
+    expect(regras.consultas.resumo(id)).toEqual(resumo);
+  });
+
+  test("uma arma mágica pode ser escolhida nela, e retirá-la leva o que a Ficha completa guardava dela", async () => {
+    const id = criarNpc();
+    const arma = por(id, "item-magico:weapon-1-2-or-3");
+    expect(regras.consultas.basesDoInventario(id)[arma]).toContainEqual({
+      valor: "equipamento:longsword",
+      rotulo: "Espada Longa",
+    });
+    expect(alterar(id, arma, { base: "equipamento:longsword", equipado: true })).toEqual({ ok: true });
+    expect(inventario(id).itens[0]).toMatchObject({ nome: "Espada Longa (Arma +1, +2 ou +3)", peso: "1,5 kg" });
+    usar(id, "completa");
+    mudar(id, guerreiro);
+    const { alvo } = ficha(id).decisoes.find(({ alvo }) => alvo.linha === arma)!;
+    expect(mudar(id, { decisoes: [{ ...alvo, opcoes: ["plus-1"] }] })).toEqual({ ok: true });
+    expect(mudar(id, { fixados: { [`ataque:${arma}`]: 9 } })).toEqual({ ok: true });
+    usar(id, "simples");
+    expect(regras.acoes.retirarDoInventario(id, arma)).toEqual({ ok: true });
+    expect(await gravada()).toMatchObject({ decisoes: [], fixados: {} });
+  });
+
+  test("“onde é citado” mostra quem tem o item, com as duas Fichas, também na que está fora de uso", () => {
+    const [npc, pc] = [criarNpc(), criar()];
+    por(npc, "item-magico:weapon-1-2-or-3", { base: "equipamento:longsword" });
+    por(pc, "equipamento:longsword");
+    const quemTem = () => regras.consultas.citacoes("equipamento:longsword").map(({ nome }) => nome);
+    expect(quemTem()).toEqual(["Bildrath", "Ismark"]);
+    usar(npc, "completa");
+    expect(quemTem()).toEqual(["Bildrath", "Ismark"]);
+  });
+
+  test("um item que saiu da Biblioteca continua nele, avisado", async () => {
+    const lampiao = item("equipamento", "lamp", "Lampião Azul", { categoria: "equipamento", peso: 1 });
+    await reabrir(lampiao);
+    const id = criarNpc();
+    por(id, "equipamento:lamp");
+    await reabrir();
+    expect(inventario(id).itens).toMatchObject([
+      {
+        nome: "Lampião Azul (ausente: Pacote “Pacote de Teste”)",
+        avisos: ["Não está na Biblioteca deste computador. Volta a valer quando ela o tiver."],
+      },
+    ]);
   });
 });
 
@@ -655,7 +771,7 @@ describe("itens mágicos e sintonização", () => {
       ]),
     );
     expect(ficha(id).ataques.map(({ id: qual }) => qual)).toEqual([comum, "desarmado"]);
-    const bases = regras.consultas.opcoesDaFichaCompleta(id)!.bases;
+    const bases = regras.consultas.basesDoInventario(id);
     expect(Object.keys(bases)).toEqual([magica]);
     expect(bases[magica]).toContainEqual({ valor: "equipamento:longsword", rotulo: "Espada Longa" });
     expect(bases[magica]).not.toContainEqual(expect.objectContaining({ valor: "equipamento:shield" }));
@@ -757,10 +873,10 @@ describe("moedas e peso", () => {
 
   test("os cinco tipos de moeda são guardados, e só números inteiros servem", async () => {
     const id = criar();
-    expect(mudar(id, { moedas: { po: 15, pc: 3 } })).toEqual({ ok: true });
-    expect(mudar(id, { moedas: { pl: 1 } })).toEqual({ ok: true });
+    expect(mudarMoedas(id, { po: 15, pc: 3 })).toEqual({ ok: true });
+    expect(mudarMoedas(id, { pl: 1 })).toEqual({ ok: true });
     for (const po of [-1, 1.5, Number.NaN]) {
-      expect(mensagem(mudar(id, { moedas: { po } }))).toBe(
+      expect(mensagem(mudarMoedas(id, { po }))).toBe(
         "“Peças de ouro” deve ser um número inteiro a partir de 0.",
       );
     }
@@ -780,7 +896,7 @@ describe("moedas e peso", () => {
     const cota = equipar(id, "equipamento:chain-mail"); // 27,5 kg
     por(id, "equipamento:arrows", { quantidade: 3 }); // 0,5 kg cada
     expect(linhas(id).map(({ peso }) => peso)).toEqual(["27,5 kg", "1,5 kg"]);
-    mudar(id, { moedas: { po: 120, pp: 30 } });
+    mudarMoedas(id, { po: 120, pp: 30 });
     expect(peso(id).total).toBe("30,5 kg");
     const antes = escrito(id, "deslocamento:caminhada");
     alterar(id, cota, { equipado: false, quantidade: 1000 });
@@ -919,7 +1035,7 @@ describe("o arquivo", () => {
     mudar(id, { fixados: { ca: 18 } });
     const antes = ficha(id);
     await regras.acoes.salvarPendencias();
-    const versao8 = arquivo();
+    const versao8 = comInventarioNaFicha(arquivo());
     versao8.versaoDoFormato = 8;
     const [personagem] = versao8.personagens;
     delete personagem.fichaCompleta.inventario;
@@ -937,7 +1053,7 @@ describe("o arquivo", () => {
     equipar("x", "equipamento:dagger");
     await reabrir();
     expect(linhas("x")).toHaveLength(1);
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
   });
 
   const espada = {
@@ -945,24 +1061,117 @@ describe("o arquivo", () => {
     quantidade: 1, equipado: true, sintonizado: false,
   };
   test.each<[string, Objeto]>([
-    ["sem inventário", { inventario: undefined }],
-    ["com uma linha sem identificador", { inventario: [{ ...espada, id: "" }] }],
-    ["com uma linha chamada desarmado", { inventario: [{ ...espada, id: "desarmado" }] }],
-    ["com duas linhas iguais", { inventario: [espada, espada] }],
-    ["com um item que não vai no inventário", { inventario: [{ ...espada, item: "magia:light" }] }],
-    ["com item e nome", { inventario: [{ ...espada, nome: "Espada" }] }],
-    ["sem item nem nome", { inventario: [{ ...espada, item: null }] }],
-    ["com quantidade 0", { inventario: [{ ...espada, quantidade: 0 }] }],
-    ["com peso negativo", { inventario: [{ ...espada, peso: -1 }] }],
+    ["sem os itens", { itens: undefined }],
+    ["com uma linha sem identificador", { itens: [{ ...espada, id: "" }] }],
+    ["com uma linha chamada desarmado", { itens: [{ ...espada, id: "desarmado" }] }],
+    ["com duas linhas iguais", { itens: [espada, espada] }],
+    ["com um item que não vai no inventário", { itens: [{ ...espada, item: "magia:light" }] }],
+    ["com item e nome", { itens: [{ ...espada, nome: "Espada" }] }],
+    ["sem item nem nome", { itens: [{ ...espada, item: null }] }],
+    ["com quantidade 0", { itens: [{ ...espada, quantidade: 0 }] }],
+    ["com peso negativo", { itens: [{ ...espada, peso: -1 }] }],
     ["sem um tipo de moeda", { moedas: { pc: 0, pp: 0, pe: 0, po: 0 } }],
     ["com moedas quebradas", { moedas: { pc: 0, pp: 0, pe: 0, po: 0.5, pl: 0 } }],
-  ])("uma Ficha %s é dada como danificada, e o arquivo não muda", async (_caso, errado) => {
+  ])("um Inventário %s é dado como danificado, e o arquivo não muda", async (_caso, errado) => {
     criar();
     await regras.acoes.salvarPendencias();
     const conteudo = arquivo();
-    Object.assign(conteudo.personagens[0].fichaCompleta, errado);
+    Object.assign(conteudo.personagens[0].inventario, errado);
     expect(await abrirCom(conteudo)).toMatchObject({ ok: false, erro: { codigo: "arquivo-danificado" } });
     expect(disco.conteudo(PASTA, "personagens.json")).toBe(JSON.stringify(conteudo));
+  });
+
+  test("um Inventário na Ficha completa só serve até a versão 16, e tem de estar inteiro nela", async () => {
+    criar();
+    await regras.acoes.salvarPendencias();
+    const versao16 = { ...comInventarioNaFicha(arquivo()), versaoDoFormato: 16 };
+    const [{ inventario: _itens, ...semItens }, danificado] = [
+      versao16.personagens[0].fichaCompleta,
+      { ok: false, erro: { codigo: "arquivo-danificado" } },
+    ];
+    const com = (fichaCompleta: object) => [{ ...versao16.personagens[0], fichaCompleta }];
+    expect(await abrirCom({ ...versao16, personagens: com(semItens) })).toMatchObject(danificado);
+    expect(await abrirCom({ ...versao16, versaoDoFormato: 17 })).toMatchObject(danificado);
+    expect(await abrirCom(versao16)).toEqual({ ok: true });
+  });
+
+  test("ao abrir uma Campanha da versão 16, a exaustão e a Ficha simples em uso ficam como estavam", async () => {
+    const id = criar();
+    const npc = idDe(
+      regras.acoes.criarPersonagem({ tipo: "npc", nome: "Bildrath", ficha: { tipo: "completa" } }),
+    );
+    expect(mudar(npc, guerreiro)).toEqual({ ok: true });
+    const escudo = equipar(npc, "equipamento:shield");
+    expect(regras.acoes.escolherFicha(npc, { tipo: "simples" })).toEqual({ ok: true });
+    for (const quem of [id, npc]) {
+      expect(regras.acoes.alterarEstado(quem, { exaustao: 3, condicoes: ["cego"] })).toEqual({ ok: true });
+    }
+    const antes = [id, npc].map((quem) => regras.consultas.ficha(quem));
+    await regras.acoes.salvarPendencias();
+    const versao16 = { ...comInventarioNaFicha(arquivo()), versaoDoFormato: 16 };
+    expect(await abrirCom(versao16)).toEqual({ ok: true });
+    expect([id, npc].map((quem) => regras.consultas.ficha(quem))).toEqual(antes);
+    expect(antes[1]!.estado.exaustao).toBe(3);
+    expect(antes[1]!.inventario.itens).toMatchObject([{ id: escudo, equipado: true }]);
+  });
+
+  test("uma Campanha da versão 16 abre com os mesmos itens, moedas, escolhas e Valores fixados", async () => {
+    const linhaDoArquivo = { nome: null, base: null, peso: null, quantidade: 1, equipado: true, sintonizado: false };
+    const doArquivo = {
+      raca: "raca:dwarf", subRaca: "sub-raca:hill-dwarf", classe: "classe:fighter", subclasses: {},
+      antecedente: "antecedente:acolyte", nivel: 1, pvDigitados: [], caracteristicasOpcionais: [], magias: [],
+      atributos: { for: 16, des: 14, con: 14, int: 10, sab: 12, car: 8 },
+      decisoes: [
+        { origem: "item-magico:weapon-1-2-or-3", chave: "bonus", nivel: 1, vez: 1, linha: "magica", opcoes: ["plus-2"] },
+      ],
+      inventario: [
+        { ...linhaDoArquivo, id: "magica", item: "item-magico:weapon-1-2-or-3", base: "equipamento:longsword" },
+        { ...linhaDoArquivo, id: "manto", item: "item-magico:cloak-of-protection", sintonizado: true },
+        { ...linhaDoArquivo, id: "machado", item: "equipamento:handaxe" },
+        { ...linhaDoArquivo, id: "carta", item: null, nome: "Carta", quantidade: 3, peso: 0.1, equipado: false },
+      ],
+      moedas: { pc: 7, pp: 0, pe: 0, po: 120, pl: 1 },
+      equipamentosRecebidos: [],
+      fixados: { "ataque:machado": 9 },
+      estado: { pvAtuais: null, pvTemporarios: 0, condicoes: [], exaustao: 0, gastos: {} },
+    };
+    const doPersonagem = {
+      tipo: "npc", nome: "Ismark", anotacoes: [], tipoDeFicha: "completa", fichaSimples: null,
+      fichaCompleta: doArquivo, xp: null, imagem: null,
+    };
+    const aberta = await abrirCom({
+      versaoDoFormato: 16,
+      personagens: [
+        { ...doPersonagem, id: "a" },
+        { ...doPersonagem, id: "s", fichaCompleta: null },
+      ],
+      lixeira: [{ excluidoEm: "2026-01-02T10:00:00.000Z", item: { ...doPersonagem, id: "x" } }],
+      citados: [],
+    });
+    expect(aberta).toEqual({ ok: true });
+    expect(regras.acoes.restaurar("x")).toEqual({ ok: true });
+    const conferir = () => {
+      for (const id of ["a", "x"]) {
+        expect(linhas(id)).toMatchObject([
+          { id: "magica", nome: "Espada Longa (Arma +1, +2 ou +3)", equipado: true },
+          { id: "manto", nome: "Manto de Proteção", equipado: true, sintonizado: true },
+          { id: "machado", nome: "Machadinha", equipado: true },
+          { id: "carta", nome: "Carta", quantidade: 3, equipado: false, peso: "0,3 kg" },
+        ]);
+        expect(ficha(id).inventario.moedas.map(({ quantidade }) => quantidade)).toEqual([7, 0, 0, 120, 1]);
+        expect(escrito(id, "ataque:magica")).toBe("+7"); // 3 + 2 + 2
+        expect(escrito(id, "ataque:machado")).toBe("+9");
+        expect(escrito(id, "ca")).toBe("13"); // 10 + 2 + 1
+        expect([ficha(id).decisoesSemUso, ficha(id).fixadosSemUso]).toEqual([[], []]);
+      }
+      expect(linhas("s")).toEqual([]);
+    };
+    conferir();
+    await reabrir();
+    conferir();
+    expect(arquivo().versaoDoFormato).toBe(17);
+    expect(arquivo().personagens[0].fichaCompleta).not.toHaveProperty("inventario");
+    expect(arquivo().personagens[0].fichaCompleta).not.toHaveProperty("moedas");
   });
 });
 
@@ -999,7 +1208,7 @@ describe("itens que mudam na Biblioteca e escolhas que não valem", () => {
     expect(ficha(id).ataques).toHaveLength(1);
     expect(linha(id, qual).base).toBeNull();
     expect(ficha(id).pendencias).toContain("Escolha qual armadura é “Relíquia”.");
-    const opcoes = regras.consultas.opcoesDaFichaCompleta(id)!.bases[qual]!;
+    const opcoes = regras.consultas.basesDoInventario(id)[qual]!;
     expect(opcoes.map(({ valor }) => valor)).not.toContain("equipamento:longsword");
     expect(alterar(id, qual, { base: "equipamento:leather" })).toEqual({ ok: true });
     expect(escrito(id, "ca")).toBe("13");

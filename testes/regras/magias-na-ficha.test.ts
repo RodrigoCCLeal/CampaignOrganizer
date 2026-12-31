@@ -3,7 +3,7 @@ import srd from "../../pacotes/srd-5.1.json";
 import type { ModuloDeRegras, MudancaDaFichaCompleta, Resultado } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
-import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
 import { editar } from "./apoio-do-formulario";
 import { bruxo, clerigo, magia, paladino, runico } from "./conjuradores";
 
@@ -611,14 +611,15 @@ describe("as magias no resto do app e no arquivo", () => {
   });
 
   test("uma Ficha da versão 9 abre sem magias e com o inventário e as moedas que tinha, também na Lixeira", async () => {
-    const id = criar("cleric", 1, { moedas: { po: 15, pc: 3 }, fixados: { ca: 18 } });
+    const id = criar("cleric", 1, { fixados: { ca: 18 } });
+    regras.acoes.alterarMoedas(id, { po: 15, pc: 3 });
     expect(regras.acoes.acrescentarAoInventario(id, { item: "equipamento:dagger" })).toMatchObject({ ok: true });
     // Quem já tinha algo no inventário não passa a dever o equipamento inicial.
     regras.acoes.receberEquipamentoInicial(id, "antecedente:acolyte", null);
     const antes = ficha(id);
     expect(antes.inventario.itens).toHaveLength(1);
     await regras.acoes.salvarPendencias();
-    const versao9 = arquivo();
+    const versao9 = comInventarioNaFicha(arquivo());
     versao9.versaoDoFormato = 9;
     const [personagem] = versao9.personagens;
     delete personagem.fichaCompleta.magias;
@@ -635,7 +636,7 @@ describe("as magias no resto do app e no arquivo", () => {
     await reabrir(...itensDeTeste);
     expect(magias("x")).toHaveLength(1);
     expect(ficha("x").inventario).toEqual(antes.inventario);
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
   });
 
   const luzDoArquivo = { magia: "magia:light", preparada: false };

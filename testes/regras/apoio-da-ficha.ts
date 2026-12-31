@@ -25,3 +25,24 @@ export function valoresPorChave(ficha: FichaCompletaDescrita): Record<string, Va
   ];
   return Object.fromEntries(todos.map((valor) => [valor.chave, valor]));
 }
+
+/**
+ * O conteúdo de `personagens.json` como era até a versão 16, em que o Inventário era da Ficha completa.
+ * Falta pôr a `versaoDoFormato` e tirar o que ainda não havia nela. Quem não tem Ficha completa fica sem
+ * itens, porque não havia onde os guardar.
+ */
+export function comInventarioNaFicha(conteudo: any): any {
+  const passar = ({ inventario, fichaCompleta, ...personagem }: any) => ({
+    ...personagem,
+    fichaCompleta: fichaCompleta && {
+      ...fichaCompleta,
+      inventario: inventario.itens,
+      moedas: inventario.moedas,
+    },
+  });
+  return {
+    ...conteudo,
+    personagens: conteudo.personagens.map(passar),
+    lixeira: conteudo.lixeira.map((excluido: any) => ({ ...excluido, item: passar(excluido.item) })),
+  };
+}

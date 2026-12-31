@@ -3,7 +3,7 @@ import srd from "../../pacotes/srd-5.1.json";
 import type { MetodoDeDistribuicao, ModuloDeRegras, MudancaDaFichaCompleta, Resultado } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
-import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 
@@ -354,7 +354,8 @@ describe("o equipamento inicial", () => {
   });
 
   test("as moedas se somam às que já tem, e a linha de uma opção só dispensa a escolha", () => {
-    const id = criar({ antecedente: "antecedente:acolyte", moedas: { po: 5, pp: 2 } });
+    const id = criar({ antecedente: "antecedente:acolyte" });
+    regras.acoes.alterarMoedas(id, { po: 5, pp: 2 });
     expect(receber(id, "antecedente:acolyte", [null, null, null, null, null, null])).toEqual({ ok: true });
     expect(moedas(id)).toEqual(["2 pp", "20 po"]);
     expect(inventario(id)).toHaveLength(5);
@@ -524,10 +525,11 @@ describe("no arquivo", () => {
     const quem = { classe: "classe:fighter", nivel: 3, antecedente: "antecedente:acolyte" };
     const equipado = criar(quem);
     regras.acoes.acrescentarAoInventario(equipado, { item: "equipamento:longsword" });
-    const comMoedas = criar({ ...quem, moedas: { po: 3 } });
+    const comMoedas = criar(quem);
+    regras.acoes.alterarMoedas(comMoedas, { po: 3 });
     const semNada = criar(quem);
     await regras.acoes.salvarPendencias();
-    const versao11 = arquivo();
+    const versao11 = comInventarioNaFicha(arquivo());
     versao11.versaoDoFormato = 11;
     for (const { fichaCompleta } of versao11.personagens) delete fichaCompleta.equipamentosRecebidos;
     versao11.personagens.push({ ...versao11.personagens[0], id: "s", fichaCompleta: null });

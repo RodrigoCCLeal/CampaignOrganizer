@@ -1,6 +1,6 @@
 <script lang="ts">
   import type {
-    FichaCompletaDescrita,
+    FichaDescrita,
     LinhaDescrita,
     MudancaNoInventario,
     OpcoesDaFicha,
@@ -18,8 +18,9 @@
 
   interface Props {
     id: string;
-    ficha: FichaCompletaDescrita;
-    opcoes: OpcoesDaFicha;
+    ficha: FichaDescrita;
+    /** Só com a Ficha completa: as escolhas que um item pede são dela. */
+    opcoes?: OpcoesDaFicha;
   }
 
   let { id, ficha, opcoes }: Props = $props();
@@ -27,6 +28,10 @@
   const { acoes, ler } = obterRegras();
   const barra = obterBarra();
   const inventario = $derived(ficha.inventario);
+  const bases = $derived(ler((consultas) => consultas.basesDoInventario(id)));
+  /** As que os itens pedem; nenhuma com a Ficha simples. */
+  const decisoes = $derived(ficha.tipo === "completa" ? ficha.decisoes : []);
+  const sintonizacao = $derived(ficha.tipo === "completa" ? ficha.inventario.sintonizacao : null);
   let campo: CampoDeItens;
   /** O que ainda não foi acrescentado continua aqui se o Mestre sair e voltar. */
   const digitado = obterNavegacao().lembrar("item fora da Biblioteca", { nome: "" });
@@ -83,10 +88,14 @@
 {/snippet}
 
 <p class="discreto">
-  Sintonização: <strong>{inventario.sintonizacao.usados} de {inventario.sintonizacao.limite}</strong>
-  itens. Peso total: <strong>{inventario.peso.total}</strong>, com as moedas.
+  {#if sintonizacao}
+    Sintonização: <strong>{sintonizacao.usados} de {sintonizacao.limite}</strong> itens.
+  {:else}
+    Equipar um item não muda os números da Ficha simples.
+  {/if}
+  Peso total: <strong>{inventario.peso.total}</strong>, com as moedas.
 </p>
-{#if inventario.sintonizacao.aviso}<p class="aviso">{inventario.sintonizacao.aviso}</p>{/if}
+{#if sintonizacao?.aviso}<p class="aviso">{sintonizacao.aviso}</p>{/if}
 {#if inventario.peso.semPeso.length > 0}
   <p class="discreto">Fora do total, sem peso conhecido: {inventario.peso.semPeso.join(", ")}.</p>
 {/if}
@@ -94,8 +103,8 @@
 {#if inventario.itens.length > 0}
   <ul>
     {#each inventario.itens as linha (linha.id)}
-      {const decisoes = $derived(ficha.decisoes.filter(({ alvo }) => alvo.linha === linha.id))}
-      {const bases = $derived(opcoes.bases[linha.id] ?? [])}
+      {const daLinha = $derived(decisoes.filter(({ alvo }) => alvo.linha === linha.id))}
+      {const basesDaLinha = $derived(bases[linha.id] ?? [])}
       <li aria-label={linha.nome}>
         {@render identificacao(linha)}
         <div class="numero quantidade">
@@ -132,19 +141,19 @@
         >
           <Icone nome="fechar" />
         </button>
-        {#if bases.length > 0}
+        {#if basesDaLinha.length > 0}
           <label class="inteira">
             Equipamento que ele é
             <select bind:value={() => linha.base, (base) => tentar(linha, { base })}>
               <option value={null}>Escolha</option>
-              {#each bases as { valor, rotulo } (valor)}<option value={valor}>{rotulo}</option>{/each}
+              {#each basesDaLinha as { valor, rotulo } (valor)}<option value={valor}>{rotulo}</option>{/each}
             </select>
           </label>
         {/if}
-        {#if decisoes.length > 0}
+        {#if opcoes && daLinha.length > 0}
           <div class="inteira">
             <DecisoesDaFicha
-              {decisoes}
+              decisoes={daLinha}
               opcoes={opcoes.decisoes}
               aoDecidir={(decisao) => acoes.alterarFichaCompleta(id, { decisoes: [decisao] })}
             />
@@ -185,7 +194,7 @@
     <CampoDeNumero
       rotulo={nome}
       valor={quantidade}
-      aoMudar={(nova) => acoes.alterarFichaCompleta(id, { moedas: { [moeda]: nova ?? NaN } })}
+      aoMudar={(nova) => acoes.alterarMoedas(id, { [moeda]: nova ?? NaN })}
     />
   {/each}
 </div>

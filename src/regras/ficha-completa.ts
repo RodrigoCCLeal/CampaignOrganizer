@@ -5,15 +5,7 @@ import {
   type ValoresDaFicha,
 } from "./calculo-da-ficha";
 import { acharPecas, escolherEmUso, type EmUso } from "./equipados";
-import {
-  linksDoInventario,
-  problemaDasMoedas,
-  regraDasMoedas,
-  regraDoInventario,
-  semMoedas,
-  type LinhaDoInventario,
-  type Moedas,
-} from "./inventario";
+import type { Inventario } from "./inventario";
 import {
   mudarMagias,
   regraDasMagias,
@@ -58,7 +50,7 @@ import {
   type TipoDaBiblioteca,
 } from "./tipos-da-biblioteca";
 import { regraDosGastos, type Gastos } from "./usos";
-import { problemaDoFixado, regraDosFixados, type Fixados } from "./valor-fixado";
+import { problemaDoFixado, regraDosFixados, semFixadosDaLinha, type Fixados } from "./valor-fixado";
 
 /**
  * O que o Mestre escolheu e o que muda em jogo. O que se calcula disso nunca é guardado: veja
@@ -89,9 +81,8 @@ export interface FichaCompleta {
   readonly decisoes: readonly Decisao[];
   /** Também as que não são da classe ou do nível de agora. Na ordem em que foram postas. */
   readonly magias: readonly MagiaEscolhida[];
-  /** Na ordem em que foi posto. */
-  readonly inventario: readonly LinhaDoInventario[];
-  readonly moedas: Moedas;
+  /** O do Personagem, que o guarda fora dela: o que está em uso entra nas contas. */
+  readonly inventario: Inventario;
   /** De quem o Mestre já recebeu ou dispensou o equipamento inicial, também de uma classe anterior. */
   readonly equipamentosRecebidos: readonly EquipamentoRecebido[];
   /** Também os de valores que o Personagem não tem mais, porque podem voltar. */
@@ -99,11 +90,14 @@ export interface FichaCompleta {
   readonly estado: EstadoDaFichaCompleta;
 }
 
+/** Como o Personagem a guarda. Nunca com o Inventário, que ficaria em dois lugares do arquivo. */
+export type FichaGuardada = Omit<FichaCompleta, "inventario"> & { readonly inventario?: never };
+
 export interface EstadoDaFichaCompleta extends EstadoAtual {
   readonly gastos: Gastos;
 }
 
-export const fichaEmBranco: FichaCompleta = {
+export const fichaEmBranco: FichaGuardada = {
   raca: null,
   subRaca: null,
   classe: null,
@@ -115,8 +109,6 @@ export const fichaEmBranco: FichaCompleta = {
   caracteristicasOpcionais: [],
   decisoes: [],
   magias: [],
-  inventario: [],
-  moedas: semMoedas,
   equipamentosRecebidos: [],
   fixados: {},
   estado: { ...estadoInicial, gastos: {} },
@@ -129,7 +121,6 @@ export interface MudancaDaFichaCompleta
   readonly subclasse?: string | null;
   readonly atributos?: Partial<FichaCompleta["atributos"]>;
   readonly caracteristicasOpcionais?: MudancaDasOpcionais;
-  readonly moedas?: Partial<Moedas>;
   /**
    * Trocam só as de mesmo alvo, na ordem dada e depois do resto da mudança: uma pode ser a que
    * faz surgir a seguinte.
@@ -197,14 +188,12 @@ const regraDaFichaCompleta = objeto({
         : ["não pode repetir uma escolha"],
   ),
   magias: regraDasMagias,
-  inventario: regraDoInventario,
-  moedas: regraDasMoedas,
   equipamentosRecebidos: regraDosRecebidos,
   fixados: regraDosFixados,
   estado: objeto({ ...camposDoEstado, gastos: regraDosGastos }),
 });
 
-export function ehFichaCompleta(valor: unknown): valor is FichaCompleta {
+export function ehFichaCompleta(valor: unknown): valor is FichaGuardada {
   return problemasDe(regraDaFichaCompleta, valor).length === 0;
 }
 
@@ -266,7 +255,7 @@ export function montarFicha(ficha: FichaCompleta, biblioteca: BibliotecaDaFicha)
     reunido.efeitos.filter(({ linha }) => linha === undefined || !foraDeUso.has(linha));
   const calcular = (emUso: EmUso, incertezas: readonly Incerteza[] = []) =>
     calcularFicha(ficha, itens, { efeitos: valendo(emUso), emUso, incertezas }, biblioteca);
-  const emUso = escolherEmUso(acharPecas(ficha.inventario, biblioteca), (candidato) => {
+  const emUso = escolherEmUso(acharPecas(ficha.inventario.itens, biblioteca), (candidato) => {
     const { ca } = calcular(candidato);
     return (ca.calculado ?? ca).valor;
   });
@@ -305,8 +294,8 @@ export function ehDaRaca({ dados }: ItemDoTipo<"sub-raca">, raca: string | null)
 }
 
 /** Os itens da Biblioteca que a Ficha guarda, também os que só voltam a valer com outra classe. */
-export function linksDaFicha(ficha: FichaCompleta): string[] {
-  const { raca, subRaca, classe, subclasses, antecedente, decisoes, magias, inventario } = ficha;
+export function linksDaFicha(ficha: FichaGuardada): string[] {
+  const { raca, subRaca, classe, subclasses, antecedente, decisoes, magias } = ficha;
   const escolhidos = decisoes
     .flatMap(({ opcoes }) => opcoes)
     .filter((opcao) => opcao !== null && ehDaBiblioteca(opcao));
@@ -314,8 +303,16 @@ export function linksDaFicha(ficha: FichaCompleta): string[] {
     ...[raca, subRaca, classe, antecedente, ...Object.values(subclasses), ...escolhidos],
     ...ficha.caracteristicasOpcionais,
     ...magias.map(({ magia }) => magia),
-    ...linksDoInventario(inventario),
   ].filter((id) => id !== null);
+}
+
+/** Sem as escolhas e os Valores fixados de uma linha que saiu do Inventário: não teriam como voltar a valer. */
+export function semLinha(ficha: FichaGuardada, id: string): FichaGuardada {
+  return {
+    ...ficha,
+    decisoes: ficha.decisoes.filter(({ linha }) => linha !== id),
+    fixados: semFixadosDaLinha(ficha.fixados, id),
+  };
 }
 
 export type FichaMudada = { readonly ok: true; readonly ficha: FichaCompleta } | Falha;
@@ -331,7 +328,6 @@ export function mudarFichaCompleta(
     decisoes = [],
     atributos: digitados,
     magias = {},
-    moedas,
     fixados = {},
     ...outras
   } = mudanca;
@@ -339,7 +335,6 @@ export function mudarFichaCompleta(
     ...ficha,
     ...outras,
     atributos: { ...ficha.atributos, ...digitados },
-    moedas: { ...ficha.moedas, ...moedas },
   };
   // A escolha anterior pode estar ausente da Biblioteca; uma nova, não.
   const foraDela = (tipo: TipoDaBiblioteca, id: string | null, antes: string | null) =>
@@ -368,8 +363,6 @@ export function mudarFichaCompleta(
       `${atributos[errado]} deve ser um número inteiro de 1 a ${MAXIMO_DE_UM_ATRIBUTO}.`,
     );
   }
-  const dasMoedas = problemaDasMoedas(nova.moedas);
-  if (dasMoedas) return falha("dados-invalidos", dasMoedas);
   let mudada: FichaMudada =
     subclasse === undefined
       ? { ok: true, ficha: nova }

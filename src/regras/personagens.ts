@@ -22,6 +22,7 @@ import {
 } from "./descanso";
 import { defesasDoInimigo, type Defesa } from "./dano";
 import type { Atributo } from "./dnd5e";
+import { basesDoInventario, type BasesDoInventario } from "./descricao-do-inventario";
 import { reabrirEquipamentoInicial, receberEquipamentoInicial } from "./equipamento-recebido";
 import { numero, semRepetir } from "./escrita";
 import { problemasDe } from "./esquema";
@@ -41,8 +42,10 @@ import {
   acharItens,
   fichaEmBranco,
   mudarFichaCompleta,
+  semLinha,
   type BibliotecaDaFicha,
   type FichaCompleta,
+  type FichaGuardada,
   type FichaMudada,
   type MudancaDaFichaCompleta,
 } from "./ficha-completa";
@@ -59,8 +62,13 @@ import type { Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
 import {
   acrescentarAoInventario,
+  inventarioVazio,
+  mudarMoedas,
   mudarNoInventario,
   retirarDoInventario,
+  type Inventario,
+  type InventarioMudado,
+  type Moedas,
   type MudancaNoInventario,
   type NovoItemDoInventario,
 } from "./inventario";
@@ -221,9 +229,9 @@ export class Personagens {
     if (!personagem) return null;
     const simples = fichaSimplesEmUso(personagem);
     return simples
-      ? descreverFichaSimples(simples)
+      ? descreverFichaSimples(simples, personagem.inventario, this.#biblioteca)
       : descreverFichaCompleta(
-          personagem.fichaCompleta ?? fichaEmBranco,
+          comInventario(personagem),
           this.#biblioteca,
           personagem.fichaSimples !== null,
         );
@@ -233,10 +241,10 @@ export class Personagens {
   rolagem(id: string, chave: string): RolagemAchada | null {
     const personagem = this.achar(id);
     if (!personagem) return null;
-    const { nome, fichaCompleta } = personagem;
+    const { nome } = personagem;
     const simples = fichaSimplesEmUso(personagem);
     if (simples) return rolagemDoInimigo(simples.dados, nome, chave);
-    const completa = descreverFichaCompleta(fichaCompleta ?? fichaEmBranco, this.#biblioteca, false);
+    const completa = descreverFichaCompleta(comInventario(personagem), this.#biblioteca, false);
     return rolagemDaFicha(completa, nome, chave);
   }
 
@@ -267,7 +275,7 @@ export class Personagens {
     if (!personagem) return null;
     const simples = fichaSimplesEmUso(personagem);
     if (simples) return { tipo: "simples", dados: simples.dados };
-    return descreverFichaCompleta(personagem.fichaCompleta ?? fichaEmBranco, this.#biblioteca, false);
+    return descreverFichaCompleta(comInventario(personagem), this.#biblioteca, false);
   }
 
   /** O resumo dele com tudo o que a Ficha em uso pode rolar. */
@@ -277,11 +285,11 @@ export class Personagens {
   }
 
   #resumir(personagem: Personagem, paraRolar = false): ConteudoDoResumo {
-    const { tipo, imagem, anotacoes, fichaCompleta } = personagem;
+    const { tipo, imagem, anotacoes } = personagem;
     const simples = fichaSimplesEmUso(personagem);
     const { dados, secoes, ...daFicha }: Partial<ConteudoDoResumo> = simples
       ? { ...resumirFichaSimples(simples), ...(paraRolar && { rolagens: rolagensGerais(simples.dados) }) }
-      : resumirFichaCompleta(fichaCompleta ?? fichaEmBranco, this.#biblioteca, paraRolar);
+      : resumirFichaCompleta(comInventario(personagem), this.#biblioteca, paraRolar);
     const xp = this.xp(personagem.id);
     return {
       ...daFicha,
@@ -331,6 +339,7 @@ export class Personagens {
       tipoDeFicha: ficha?.tipo ?? "completa",
       fichaSimples,
       fichaCompleta: null,
+      inventario: inventarioVazio,
       xp: null,
       imagem: null,
     }));
@@ -427,20 +436,53 @@ export class Personagens {
   /** O `id` da criação é o da linha. */
   acrescentarAoInventario(id: string, novo: NovoItemDoInventario): ResultadoDaCriacao {
     const linha = this.#ids.novo();
-    const mudanca = this.#mudarFichaCompleta(id, (ficha) =>
-      acrescentarAoInventario(ficha, novo, linha, this.#biblioteca),
+    const mudanca = this.#mudarInventario(id, (inventario) =>
+      acrescentarAoInventario(inventario, novo, linha, this.#biblioteca),
     );
     return mudanca.ok ? { ok: true, id: linha } : mudanca;
   }
 
   alterarNoInventario(id: string, linha: string, mudanca: MudancaNoInventario): Resultado {
-    return this.#mudarFichaCompleta(id, (ficha) =>
-      mudarNoInventario(ficha, linha, mudanca, this.#biblioteca),
+    return this.#mudarInventario(id, (inventario) =>
+      mudarNoInventario(inventario, linha, mudanca, this.#biblioteca),
     );
   }
 
   retirarDoInventario(id: string, linha: string): Resultado {
-    return this.#mudarFichaCompleta(id, (ficha) => retirarDoInventario(ficha, linha));
+    return this.#mudarInventario(
+      id,
+      (inventario) => retirarDoInventario(inventario, linha),
+      (ficha) => semLinha(ficha, linha),
+    );
+  }
+
+  alterarMoedas(id: string, mudanca: Partial<Moedas>): Resultado {
+    return this.#mudarInventario(id, (inventario) => mudarMoedas(inventario, mudanca));
+  }
+
+  /** O que cada linha pode ser. */
+  basesDoInventario(id: string): BasesDoInventario {
+    const personagem = this.achar(id);
+    return personagem ? basesDoInventario(personagem.inventario, this.#biblioteca) : {};
+  }
+
+  /** `naFicha` é o que muda com ele na completa, mesmo que não seja a que está em uso. */
+  #mudarInventario(
+    id: string,
+    mudar: (inventario: Inventario) => InventarioMudado,
+    naFicha: (ficha: FichaGuardada) => FichaGuardada = (ficha) => ficha,
+  ): Resultado {
+    const achado = this.#colecao.localizar(id);
+    if (!achado.ok) return achado;
+    const { item } = achado;
+    const mudado = mudar(item.inventario);
+    if (!mudado.ok) return mudado;
+    const { fichaCompleta } = item;
+    return this.#colecao.trocar({
+      ...item,
+      inventario: mudado.inventario,
+      fichaCompleta: fichaCompleta && naFicha(fichaCompleta),
+    });
   }
 
   #mudarFichaCompleta(
@@ -451,7 +493,8 @@ export class Personagens {
     if (!achado.ok) return achado;
     const mudada = mudar(achado.ficha);
     if (!mudada.ok) return mudada;
-    return this.#colecao.trocar({ ...achado.item, fichaCompleta: mudada.ficha });
+    const { inventario, ...fichaCompleta } = mudada.ficha;
+    return this.#colecao.trocar({ ...achado.item, inventario, fichaCompleta });
   }
 
   alterarEstado(id: string, { gastos, ...mudanca }: MudancaDoEstado): Resultado {
@@ -471,7 +514,7 @@ export class Personagens {
     const achado = this.#colecao.localizar(id);
     if (!achado.ok) return achado;
     const simples = fichaSimplesEmUso(achado.item);
-    const { estado } = simples ?? achado.item.fichaCompleta ?? fichaEmBranco;
+    const { estado } = simples ?? fichaGuardadaDe(achado.item);
     const pvMaximos = simples ? simples.dados.pv.media : (this.ficha(id)?.estado.pvMaximos ?? null);
     const mudado = mudar<EstadoAtual>(estado, pvMaximos);
     if (!mudado.ok) return mudado;
@@ -495,8 +538,8 @@ export class Personagens {
       if (!mudado.ok) return mudado;
       return this.#colecao.trocar({ ...item, fichaSimples: { ...simples, estado: mudado.estado } });
     }
-    const completa = item.fichaCompleta ?? fichaEmBranco;
-    const { pv, usos } = descreverFichaCompleta(completa, this.#biblioteca, false);
+    const completa = fichaGuardadaDe(item);
+    const { pv, usos } = descreverFichaCompleta(comInventario(item), this.#biblioteca, false);
     const gastou = mudarGastos(completa.estado.gastos, gastos ?? {}, usos);
     if (!gastou.ok) return gastou;
     const mudado = mudar({ ...completa.estado, gastos: gastou.gastos }, pv.valor);
@@ -524,7 +567,7 @@ export class Personagens {
         ficou("passou a usar outra Ficha");
         continue;
       }
-      const emUso = simples ?? item.fichaCompleta ?? fichaEmBranco;
+      const emUso = simples ?? fichaGuardadaDe(item);
       const { estado, ficaram } = trocarEstado(emUso.estado, troca);
       const campo = simples ? "fichaSimples" : "fichaCompleta";
       trocados.push({ ...item, [campo]: { ...emUso, estado } });
@@ -575,7 +618,10 @@ export class Personagens {
       const descansado = descansar(nome, ficha.estado, descrita, { tipo, valores });
       if (!descansado.ok) return descansado;
       descansos.push({
-        item: { ...item, fichaCompleta: { ...ficha, estado: descansado.estado } },
+        item: {
+          ...item,
+          fichaCompleta: { ...fichaGuardadaDe(item), estado: descansado.estado },
+        },
         descricao: { id, nome, ...descansado.descricao },
       });
     }
@@ -685,7 +731,7 @@ export class Personagens {
     if (!achado.ok) return achado;
     const { item } = achado;
     if (fichaSimplesEmUso(item)) return semFichaCompleta;
-    return { ok: true, item, ficha: item.fichaCompleta ?? fichaEmBranco };
+    return { ok: true, item, ficha: comInventario(item) };
   }
 
   /** Para as ações que mudam a Ficha simples, que precisa ser a que está em uso. */
@@ -716,6 +762,15 @@ export class Personagens {
   escolherImagem(id: string, origem: string): Promise<Resultado> {
     return this.#colecao.escolherImagem(id, origem);
   }
+}
+
+function fichaGuardadaDe({ fichaCompleta }: Personagem): FichaGuardada {
+  return fichaCompleta ?? fichaEmBranco;
+}
+
+/** A Ficha completa como as contas a usam. */
+function comInventario(personagem: Personagem): FichaCompleta {
+  return { ...fichaGuardadaDe(personagem), inventario: personagem.inventario };
 }
 
 function nivelDe({ fichaCompleta }: Personagem): number | null {

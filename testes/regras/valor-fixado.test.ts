@@ -3,7 +3,7 @@ import srd from "../../pacotes/srd-5.1.json";
 import type { ModuloDeRegras, MudancaDaFichaCompleta, Resultado } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
-import { fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 
@@ -398,7 +398,7 @@ describe("guardar", () => {
     const antes = ficha(id);
     await reabrir();
     expect(ficha(id)).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
     expect(arquivo().personagens[0].fichaCompleta.fixados).toEqual({ ca: 17, "modificador:des": -1 });
     fixar(id, { ca: null });
     await reabrir();
@@ -409,7 +409,7 @@ describe("guardar", () => {
     const id = criar(guerreiro);
     const antes = ficha(id);
     await regras.acoes.salvarPendencias();
-    const versao7 = arquivo();
+    const versao7 = comInventarioNaFicha(arquivo());
     versao7.versaoDoFormato = 7;
     const [personagem] = versao7.personagens;
     for (const novo of ["fixados", "inventario", "moedas", "magias"]) delete personagem.fichaCompleta[novo];
@@ -422,7 +422,7 @@ describe("guardar", () => {
     expect(regras.acoes.restaurar("x")).toEqual({ ok: true });
     await reabrir();
     expect(ficha("x")).toEqual(antes);
-    expect(arquivo().versaoDoFormato).toBe(16);
+    expect(arquivo().versaoDoFormato).toBe(17);
   });
 
   test.each<[string, unknown]>([
