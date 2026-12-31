@@ -1,6 +1,7 @@
 <script lang="ts">
   import { INVENTARIO_DO_GRUPO, type TipoDePersonagem } from "../regras";
   import { lerEscolha, type FichaEscolhida } from "./escolha-da-ficha";
+  import CompraDeLojista from "./CompraDeLojista.svelte";
   import Descanso from "./Descanso.svelte";
   import EscolhaDaFicha from "./EscolhaDaFicha.svelte";
   import { abrirCriacaoGuiada } from "./guia-da-criacao";
@@ -40,7 +41,9 @@
     personagens.map(({ id, nome, tipo }) => {
       const rotulo = tiposDePersonagem.find(({ valor }) => valor === tipo)?.rotulo ?? "";
       const xp = ler((consultas) => consultas.xp(id));
-      return { id, nome, detalhe: xp ? `${rotulo}, XP ${xp.escrito}` : rotulo };
+      const lojista = ler((consultas) => consultas.ehLojista(id));
+      const detalhe = [rotulo, lojista && "Lojista", xp && `XP ${xp.escrito}`].filter(Boolean).join(", ");
+      return { id, nome, detalhe };
     }),
   );
 
@@ -109,7 +112,11 @@
       {itens}
       filtro={JSON.stringify(filtro)}
       aoAbrir={(id) => navegacao.abrir("personagens", id)}
-    />
+    >
+      {#snippet acao(id)}
+        <CompraDeLojista {id} />
+      {/snippet}
+    </ListaDeItens>
   {:else if temAlgum}
     <p class="discreto" role="status">Nenhum Personagem corresponde aos filtros.</p>
   {:else}

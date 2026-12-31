@@ -27,7 +27,7 @@
   }
 
   /* Um título enorme não pode tomar a barra. */
-  .acoes :global(span) {
+  .acoes > :global(button > span) {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;

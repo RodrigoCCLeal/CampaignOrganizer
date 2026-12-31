@@ -4,11 +4,11 @@
     INVENTARIO_DO_GRUPO,
     type InventarioDescrito,
     type Moedas,
-    type TransferenciaADesfazer,
   } from "../regras";
   import { acharIlegivel } from "./campos";
   import ComprarDoInventario from "./ComprarDoInventario.svelte";
   import Confirmacao from "./Confirmacao.svelte";
+  import DesfazerTransferencia, { type Desfeita } from "./DesfazerTransferencia.svelte";
   import DividirDinheiro from "./DividirDinheiro.svelte";
   import EscolhaDeInventario from "./EscolhaDeInventario.svelte";
   import { obterRegras } from "./regras";
@@ -29,7 +29,6 @@
 
   const { acoes, ler } = obterRegras();
   const numero = new Intl.NumberFormat("pt-BR");
-  const lista = new Intl.ListFormat("pt-BR");
   const base = $props.id();
 
   let para = $state("");
@@ -43,6 +42,7 @@
   /** Por que não deu para desfazer. */
   let recusa = $state("");
   let confirmacao: Confirmacao;
+  let compra = $state<ComprarDoInventario>();
   let botao: HTMLButtonElement;
   let escolha: HTMLElement;
 
@@ -70,46 +70,15 @@
   /** `null` se ainda falta escolher ou se é o grupo, que sempre o controla. */
   const destino = $derived(ler((consultas) => consultas.ficha(para)));
   const naoSoma = $derived(destino !== null && !destino.inventario.controlaDinheiro);
-  const ultima = $derived.by(() => {
-    const aDesfazer = ler((consultas) => consultas.transferenciaADesfazer());
-    return aDesfazer && descrever(aDesfazer);
-  });
   const algo = $derived(
     Object.keys(linhas).length > 0 || Object.values(moedas).some((quantidade) => quantidade),
   );
 
   const nomeDe = (id: string) => ler((consultas) => consultas.personagem(id))?.nome;
-  const paraQuem = (id: string) =>
-    id === INVENTARIO_DO_GRUPO ? "para o Inventário do grupo" : `para ${nomeDe(id)}`;
 
-  /** O que se desfaz, de quem é e o que dizer depois. */
-  function descrever(aDesfazer: TransferenciaADesfazer) {
-    if ("entre" in aDesfazer) {
-      const { de, entre } = aDesfazer;
-      const nomes = lista.format(entre.map((id) => nomeDe(id) ?? ""));
-      return {
-        descricao: `a divisão do dinheiro do grupo com ${nomes}`,
-        participantes: [de, ...entre],
-        desfeita: "Divisão desfeita.",
-      };
-    }
-    const { de, para } = aDesfazer;
-    const deQuem = de === INVENTARIO_DO_GRUPO ? "do Inventário do grupo" : `de ${nomeDe(de)}`;
-    return {
-      descricao: `a Transferência ${deQuem} ${paraQuem(para)}`,
-      participantes: [de, para],
-      desfeita: "Transferência desfeita.",
-    };
-  }
-
-  async function desfazer(): Promise<void> {
-    // Depois de desfeita, já não há o que descrever.
-    const desfeita = ultima?.desfeita ?? "";
-    const resultado = acoes.desfazerTransferencia();
-    feito = resultado.ok ? desfeita : "";
-    recusa = resultado.ok ? "" : resultado.erro.mensagem;
-    await tick();
-    // O botão clicado some, desfeita ou não.
+  /** O botão clicado some, desfeita ou não. */
+  function aoDesfazer(resultado: Desfeita): void {
+    ({ feito, recusa } = resultado);
     botao.focus();
   }
 
@@ -165,24 +134,26 @@
     });
     erro = resultado.ok ? "" : resultado.erro.mensagem;
     if (!resultado.ok) return;
-    feito = `Passado ${paraQuem(para)}.`;
+    feito = `Passado para ${para === INVENTARIO_DO_GRUPO ? "o Inventário do grupo" : nomeDe(para)}.`;
     confirmacao.fechar();
   }
 </script>
 
 <div class="transferir">
-  {#if id !== INVENTARIO_DO_GRUPO}<ComprarDoInventario {id} {inventario} aoComprar={aoConcluir} />{/if}
+  {#if inventario.itens.some(({ aVenda }) => aVenda)}
+    <button type="button" onclick={() => compra?.abrir()}>Comprar… <small>de {nomeDe(id)}</small></button>
+  {/if}
   {#if vendeALojista}<VenderDoInventario {id} {inventario} aoVender={aoConcluir} />{/if}
   {#if id === INVENTARIO_DO_GRUPO}<DividirDinheiro {inventario} aoDividir={aoConcluir} />{/if}
   <button type="button" bind:this={botao} onclick={abrir}>Transferir…</button>
   <span class="discreto" role="status">{feito}</span>
-  {#if ultima?.participantes.includes(id)}
-    <button type="button" class="desfazer" onclick={desfazer}>
-      Desfazer <small>{ultima.descricao}</small>
-    </button>
-  {/if}
+  <DesfazerTransferencia {id} {aoDesfazer} />
 </div>
 {#if recusa}<p class="aviso" role="alert">{recusa}</p>{/if}
+
+{#if id !== INVENTARIO_DO_GRUPO}
+  <ComprarDoInventario bind:this={compra} {id} {inventario} aoComprar={aoConcluir} />
+{/if}
 
 <Confirmacao
   bind:this={confirmacao}
@@ -283,12 +254,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
-  }
-
-  .desfazer {
-    min-width: 0;
-    text-align: left;
-    overflow-wrap: anywhere;
   }
 
   /* Sem a largura, o diálogo encolheria até o texto mais curto. */

@@ -2,6 +2,7 @@
   import AcoesDoResumo from "./AcoesDoResumo.svelte";
   import ArtigoDoResumo from "./ArtigoDoResumo.svelte";
   import { obterBarra } from "./barra.svelte";
+  import CompraDeLojista from "./CompraDeLojista.svelte";
   import Icone from "./Icone.svelte";
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
@@ -44,6 +45,7 @@
         <Icone nome="abrir" />
         Abrir tela completa
       </button>
+      <CompraDeLojista {id} />
     {/if}
   {/if}
 </AcoesDoResumo>

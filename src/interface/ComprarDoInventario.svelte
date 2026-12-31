@@ -3,7 +3,7 @@
   import PagamentoPorItens from "./PagamentoPorItens.svelte";
   import { obterRegras } from "./regras";
 
-  /** O botão que abre a compra do que este Personagem tem À venda, e a compra. */
+  /** O diálogo de comprar o que este Personagem tem À venda. Quem o usa tem o botão. */
   interface Props {
     /** De quem vende. */
     id: string;
@@ -17,6 +17,10 @@
   const { acoes, ler } = obterRegras();
   let pagamento: PagamentoPorItens;
 
+  export function abrir(): void {
+    pagamento.abrir();
+  }
+
   const nome = $derived(ler((consultas) => consultas.personagem(id))?.nome ?? "");
   const itens = $derived(inventario.itens.filter(({ aVenda }) => aVenda));
   const precos = $derived(
@@ -28,10 +32,6 @@
     ),
   );
 </script>
-
-{#if itens.length > 0}
-  <button type="button" onclick={() => pagamento.abrir()}>Comprar… <small>de {nome}</small></button>
-{/if}
 
 <PagamentoPorItens
   bind:this={pagamento}

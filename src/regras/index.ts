@@ -787,6 +787,8 @@ export interface Consultas {
   previaDaVenda(venda: VendaALojista): PreviaDaCompra;
   /** De onde vem o valor sugerido em `previaDaVenda`, em poucas palavras. */
   regraDaVenda(): string;
+  /** Se é um NPC com itens À venda. Um PC nunca é, mesmo que os tenha. */
+  ehLojista(id: string): boolean;
   /** A quem se pode vender: os NPCs, com os Lojistas antes. */
   compradoresDaVenda(): readonly CompradorDaVenda[];
   /** O que `dividirDinheiro` faria com os mesmos PCs, ou por que a recusaria, sem mudar nada. */
@@ -1256,6 +1258,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       previaDaCompra: (compra) => inventarios.previaDaCompra(compra),
       previaDaVenda: (venda) => inventarios.previaDaVenda(venda),
       regraDaVenda: () => regraDaVenda,
+      ehLojista: (id) => personagens.ehLojista(id),
       compradoresDaVenda: () => personagens.compradoresDaVenda(),
       previaDaDivisao: (pcs) => inventarios.previaDaDivisao(pcs),
       transferenciaADesfazer: () => inventarios.aDesfazer(),

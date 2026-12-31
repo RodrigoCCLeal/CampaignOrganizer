@@ -120,7 +120,6 @@ export interface NovoPersonagem {
 export interface CompradorDaVenda {
   readonly id: string;
   readonly nome: string;
-  /** Se ele tem itens À venda. */
   readonly lojista: boolean;
 }
 
@@ -227,12 +226,17 @@ export class Personagens implements GuardaDeInventarios {
     );
   }
 
+  ehLojista(id: string): boolean {
+    const personagem = this.achar(id);
+    return personagem !== null && ehLojista(personagem);
+  }
+
   /** Todos os NPCs, com os Lojistas antes. */
   compradoresDaVenda(): readonly CompradorDaVenda[] {
-    const npcs = this.listar({ tipo: "npc" }).map(({ id, nome, inventario }) => ({
-      id,
-      nome,
-      lojista: inventario.itens.some(({ venda }) => venda),
+    const npcs = this.listar({ tipo: "npc" }).map((npc) => ({
+      id: npc.id,
+      nome: npc.nome,
+      lojista: ehLojista(npc),
     }));
     return [...npcs.filter(({ lojista }) => lojista), ...npcs.filter(({ lojista }) => !lojista)];
   }
@@ -774,6 +778,10 @@ function comInventario(personagem: Personagem): FichaCompleta {
 
 function nivelDe({ fichaCompleta }: Personagem): number | null {
   return fichaCompleta?.nivel ?? null;
+}
+
+function ehLojista({ tipo, inventario }: Personagem): boolean {
+  return tipo === "npc" && inventario.itens.some(({ venda }) => venda);
 }
 
 const porMarco = falha("dados-invalidos", "Esta Campanha evolui por marco, sem XP.");

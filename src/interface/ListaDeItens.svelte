@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import { obterNavegacao } from "./navegacao.svelte";
 
   interface Props {
@@ -7,9 +7,11 @@
     aoAbrir: (id: string) => void;
     /** O filtro em vigor: com outro, a lista recomeça da primeira parte. */
     filtro?: string;
+    /** Ao lado de cada um, como um botão que não o abre. */
+    acao?: Snippet<[id: string]>;
   }
 
-  let { itens, aoAbrir, filtro = "" }: Props = $props();
+  let { itens, aoAbrir, filtro = "", acao }: Props = $props();
 
   /** Com milhares de itens, criar todos de uma vez trava a tela. */
   const PARTE = 100;
@@ -36,6 +38,7 @@
         <strong>{nome}</strong>
         {#if detalhe}<span>{detalhe}</span>{/if}
       </button>
+      {@render acao?.(id)}
     </li>
   {/each}
 </ul>
@@ -54,10 +57,19 @@
     list-style: none;
   }
 
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
   li button {
     display: grid;
+    flex: 1;
     gap: 0.25rem;
-    width: 100%;
+    /* O que a ação disser depois vai para a linha de baixo. */
+    min-width: 60%;
     text-align: left;
     overflow-wrap: anywhere;
   }

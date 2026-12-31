@@ -537,3 +537,44 @@ test("sem nenhuma Campanha aberta, não há o que comprar", async () => {
     erro: { codigo: "nenhuma-campanha-aberta" },
   });
 });
+
+describe("quem é Lojista", () => {
+  const ehLojista = (id: string) => regras.consultas.ehLojista(id);
+
+  test("é o NPC de qualquer Ficha com algo À venda, até ficar sem nada", () => {
+    for (const ficha of [{ tipo: "simples" }, { tipo: "completa" }] as const) {
+      const npc = criar("Ismark", { tipo: "npc", ficha });
+      expect(ehLojista(npc)).toBe(false);
+      const deUso = por(npc, ESPADA);
+      expect(ehLojista(npc)).toBe(false);
+      expect(regras.acoes.alterarNoInventario(npc, deUso, { aVenda: true })).toEqual(feito);
+      expect(ehLojista(npc)).toBe(true);
+      expect(regras.acoes.alterarNoInventario(npc, deUso, { aVenda: false })).toEqual(feito);
+      expect(ehLojista(npc)).toBe(false);
+    }
+  });
+
+  test("não é um PC com algo À venda, nem o grupo", () => {
+    const ana = criar("Ana");
+    vender(ana, ESPADA);
+    expect([ehLojista(ana), ehLojista(GRUPO)]).toEqual([false, false]);
+  });
+
+  test("deixa de ser ao vender o último item, e volta a ser ao desfazer a compra", () => {
+    const [lojista, ana] = [criarLojista(), criarPc({ po: 20 })];
+    const espada = vender(lojista, ESPADA);
+    expect(comprar({ de: lojista, para: ana, linhas: { [espada]: 1 } })).toEqual(feito);
+    expect(ehLojista(lojista)).toBe(false);
+    expect(regras.acoes.desfazerTransferencia()).toEqual(feito);
+    expect(ehLojista(lojista)).toBe(true);
+  });
+
+  test("não é quem foi excluído nem quem não existe", () => {
+    const lojista = criarLojista();
+    vender(lojista, ESPADA);
+    expect(regras.acoes.excluir(lojista)).toEqual(feito);
+    expect([ehLojista(lojista), ehLojista("ninguém")]).toEqual([false, false]);
+    expect(regras.acoes.restaurar(lojista)).toEqual(feito);
+    expect(ehLojista(lojista)).toBe(true);
+  });
+});
