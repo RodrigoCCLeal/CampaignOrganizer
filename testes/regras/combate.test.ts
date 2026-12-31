@@ -399,7 +399,7 @@ describe("iniciativa", () => {
     const alvo = { de: idDoParticipante("Goblin 2"), chave: "iniciativa" };
     expect(regras.consultas.rolagemPreparada(alvo)).toMatchObject({
       ok: true,
-      preparada: { de: "Goblin 2", rotulo: "Iniciativa", formula: "1d20+2", aceitaVantagem: true },
+      preparada: { de: "Goblin 2", rotulo: "Iniciativa", formula: "1d20+2", aceitaModos: true },
     });
     dados.push(11);
     expect(regras.acoes.rolar(alvo)).toMatchObject({ ok: true, rolagem: { de: "Goblin 2", total: 13 } });

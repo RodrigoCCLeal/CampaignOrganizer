@@ -3,7 +3,7 @@
  * dar XP.
  */
 import type { Evolucao } from "../../campanha";
-import type { Atributo } from "../../dnd5e";
+import type { Atributo } from "./termos";
 import { numero, semRepetir } from "../../escrita";
 import { problemasDe } from "../../esquema";
 import type { Opcao } from "../../formulario";

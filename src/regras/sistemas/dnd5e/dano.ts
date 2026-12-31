@@ -1,4 +1,4 @@
-import { condicoes, tiposDeDano, type Condicao, type TipoDeDano } from "../../dnd5e";
+import { condicoes, tiposDeDano, type Condicao, type TipoDeDano } from "./termos";
 import type { EfeitoDaFicha } from "./efeitos-da-ficha";
 import { chavesDe, comObservacao, maiuscula, semRepetir } from "../../escrita";
 import { opcoesDe, type Opcao } from "../../formulario";

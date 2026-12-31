@@ -1,4 +1,4 @@
-import { armaduras } from "../../dnd5e";
+import { armaduras } from "./termos";
 import { descreverInventario, type InventarioDescrito } from "../../descricao-do-inventario";
 import type { LinhaDoInventario } from "../../inventario";
 import { origensDaProficiencia } from "./ataques";

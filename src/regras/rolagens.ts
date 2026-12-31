@@ -44,8 +44,8 @@ export interface RolagemPreparada {
   readonly rotulo: string;
   /** Como "1d20+5". */
   readonly formula: string;
-  /** Se aceita os modos do Sistema além de "normal": no D&D 5e, a vantagem e a desvantagem, só com um d20. */
-  readonly aceitaVantagem: boolean;
+  /** Se aceita os modos do Sistema além de "normal", como a vantagem, que só vale com um d20. */
+  readonly aceitaModos: boolean;
   /** O que pedir para digitar os dados físicos. */
   readonly campos: readonly CampoDeDado[];
   /** O que pode mudá-la e não está na conta, como uma desvantagem pela armadura. */
@@ -165,7 +165,7 @@ export function preparar(
     de,
     rotulo,
     formula: escreverFormula(formula),
-    aceitaVantagem: aceita,
+    aceitaModos: aceita,
     campos: formula.grupos.flatMap(
       (grupo) => lerGrupo(grupo, aceita ? modo : "normal")?.campos ?? [campoDaSoma(grupo)],
     ),

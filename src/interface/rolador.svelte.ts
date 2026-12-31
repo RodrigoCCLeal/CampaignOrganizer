@@ -85,7 +85,7 @@ export class Rolador {
     if (!alvo) return;
     const preparo = this.#regras.ler((consultas) => consultas.rolagemPreparada(alvo));
     // O modo escolhido fica para a próxima que o aceitar: um dano não tem vantagem.
-    const modo = preparo.ok && preparo.preparada.aceitaVantagem ? this.#modo : "normal";
+    const modo = preparo.ok && preparo.preparada.aceitaModos ? this.#modo : "normal";
     this.#resultado = this.#regras.acoes.rolar(alvo, { modo, ...(digitados && { digitados }) });
     if (this.#resultado.ok) this.#aoRolar?.(this.#resultado.rolagem);
   }

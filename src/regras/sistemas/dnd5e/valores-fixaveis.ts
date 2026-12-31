@@ -1,5 +1,5 @@
 /** Os valores da Ficha completa do D&D 5e que o Mestre pode fixar, e o que cada um aceita. */
-import { atributos, deslocamentos, MAXIMO_DE_UM_ATRIBUTO, pericias } from "../../dnd5e";
+import { atributos, deslocamentos, MAXIMO_DE_UM_ATRIBUTO, pericias } from "./termos";
 import { chavesDe } from "../../escrita";
 import { anotar, chave as regraDaChave, inteiro, metros, problemasDe, type Regra } from "../../esquema";
 import { ehIdDeLinha, type ValoresFixaveis } from "../../valor-fixado";

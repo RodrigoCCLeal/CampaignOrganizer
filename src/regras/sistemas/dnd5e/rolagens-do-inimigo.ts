@@ -7,7 +7,7 @@ import {
   type Atributo,
   type Pericia,
   type TipoDeDano,
-} from "../../dnd5e";
+} from "./termos";
 import { chavesDe, comObservacao, comSinal } from "../../escrita";
 import type { Caracteristica, DadosDeInimigo } from "./inimigo";
 import {

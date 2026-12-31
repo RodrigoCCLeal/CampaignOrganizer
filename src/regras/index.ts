@@ -111,17 +111,20 @@ import {
   type ResultadoDoPreparo,
   type RolagemAchada,
 } from "./rolagens";
+import {
+  montarAcoesEConsultas,
+  type AcoesDosSistemas,
+  type ConsultasDosSistemas,
+  type RecompensasDoCombate,
+} from "./publico-dos-sistemas";
 import { definicaoDe, sistemas, type EncontroNoSistema } from "./sistemas";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
-import { bibliotecaDasFichas } from "./sistemas/dnd5e/biblioteca-da-ficha";
-import type { AcoesDoDnd5e, ConsultasDoDnd5e } from "./sistemas/dnd5e/acoes-e-consultas";
-import { CombateDoDnd5e } from "./sistemas/dnd5e/combate-do-dnd5e";
-import { FichasCompletas } from "./sistemas/dnd5e/fichas-completas";
-import { FichasEmUso } from "./sistemas/dnd5e/fichas-em-uso";
-import { FichasSimples } from "./sistemas/dnd5e/fichas-simples";
 import type { TipoDaBiblioteca } from "./tipos-da-biblioteca";
 import type { OQuePassa, Transferencia } from "./transferencia";
 
+/** O que é público de cada Sistema, menos o que não é tipo, que vai pelo nome no fim da lista. */
+export type * from "./publico-dos-sistemas";
+export type { EncontroNoSistema } from "./sistemas";
 export type {
   AtribuicaoDePacote,
   CampoQueCita,
@@ -137,8 +140,6 @@ export type { Campanha, Evolucao } from "./campanha";
 export type { AvisoDaAbertura, MudancaDeCampanha, NovaCampanha } from "./campanha-aberta";
 export type { CopiaDeSeguranca, ResultadoDeListarCopias } from "./copias-de-seguranca";
 export { EdicaoDeTexto, type Posicao, type Selecao } from "./edicao-de-texto";
-export type { Atributo, Condicao, Descanso, TipoDeDano } from "./dnd5e";
-export type { ParcelaDeDano } from "./sistemas/dnd5e/dano";
 export type {
   InimigoParaOCombate,
   NovoCombate,
@@ -153,21 +154,8 @@ export type {
   ParticipanteDescrito,
   ResumoDoParticipante,
 } from "./descricao-do-combate";
-export type {
-  AlvoDaAplicacao,
-  AlvoDoPedido,
-  AplicacaoNoCombate,
-  CondicaoNosAlvos,
-  PedidoNoCombate,
-  ResultadoDaSugestao,
-  ValorSugerido,
-} from "./sistemas/dnd5e/combate-do-dnd5e";
-export type { ValorNoAlvo } from "./sistemas/dnd5e/luta";
-export type { CondicaoNoCombate, LendariasNoCombate, MorteDescrita } from "./sistemas/dnd5e/descricao-do-combate";
-export type { ResultadoDoTeste } from "./sistemas/dnd5e/testes-contra-a-morte";
 export type { Encontro } from "./encontro";
 export type { MudancaDeEncontro, MudancaNoEncontro, NovoEncontro } from "./encontros";
-export type { AdversarioDescrito, EncontroDescrito } from "./sistemas/dnd5e/descricao-do-encontro";
 export {
   Enquadramento,
   vistaAjustada,
@@ -206,7 +194,6 @@ export type { FiltroDeMarcadores, MarcadorNoMapa, MudancaDeMarcador } from "./ma
 export type { Nota } from "./nota";
 export type { FiltroDeNotas, MudancaDeNota, NovaNota } from "./notas";
 export type { Personagem, TipoDeFicha, TipoDePersonagem } from "./personagem";
-export type { FichaDescrita } from "./sistemas/dnd5e/fichas-em-uso";
 export type {
   FiltroDePersonagens,
   MudancaDePersonagem,
@@ -214,51 +201,8 @@ export type {
   CompradorDaVenda,
   NovoPersonagem,
 } from "./personagens";
-export type { CondicaoDescrita } from "./sistemas/dnd5e/condicoes";
-export type { EstadoDescrito, MudancaDoEstado } from "./sistemas/dnd5e/estado-atual";
-export type {
-  DadosDeVidaNoDescanso,
-  DescansoDescrito,
-  PedidoDeDescanso,
-  ResultadoDoDescanso,
-} from "./sistemas/dnd5e/descanso";
 export type { MudancaPrevista } from "./previa";
-export type {
-  EscolhasDaSubida,
-  MagiasDoNivel,
-  PvDoNivel,
-  ResultadoDaPreviaDaSubida,
-  SubidaDescrita,
-} from "./sistemas/dnd5e/subida-de-nivel";
-export type { DadosDeVidaDescritos, UsosDaFicha, UsosDescritos } from "./sistemas/dnd5e/usos";
-export type {
-  AtributoDaFicha,
-  EfeitoForaDoCalculo,
-  ListaDaFicha,
-  MagiaConcedidaNaFicha,
-  RecursoDaFicha,
-} from "./sistemas/dnd5e/calculo-da-ficha";
-export type {
-  DecisaoDescrita,
-  DecisaoSemUso,
-  EscolhasFeitas,
-  FichaCompletaDescrita,
-  FixadoSemUso,
-  OpcoesDaFicha,
-} from "./sistemas/dnd5e/descricao-da-ficha";
-export type { ChaveDoPasso, PassoDaCriacao } from "./sistemas/dnd5e/criacao";
-export type { AlvoDaDecisao, Decisao, GrupoDeTextos, TextoDaFicha } from "./sistemas/dnd5e/efeitos-da-ficha";
-export type { EquipamentoInicialDescrito } from "./sistemas/dnd5e/equipamento-recebido";
-export type { MudancaDaFichaCompleta } from "./sistemas/dnd5e/ficha-completa";
 export type { Calculo, Parcela, ValorDaFicha } from "./valor-da-ficha";
-export type { AtaqueDaFicha, DanoDaFicha } from "./sistemas/dnd5e/ataques";
-export type {
-  DistribuicaoDeAtributos,
-  MetodoDeAtributos,
-  MetodoDeDistribuicao,
-} from "./sistemas/dnd5e/metodos-de-atributos";
-/** As do D&D 5e. As ações e consultas aceitam e devolvem as de qualquer Sistema, pela chave. */
-export type { MoedasDoDnd5e as Moedas } from "./sistemas/dnd5e/dinheiro";
 export type { MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
 export type { PreviaDaDivisao } from "./divisao-do-dinheiro";
@@ -268,25 +212,12 @@ export type { PrecoDeVenda, PrecosDeVenda, PrecosNaBiblioteca } from "./precos-d
 export type { DivisaoADesfazer, TransferenciaADesfazer } from "./inventarios";
 export type { OQuePassa, Transferencia } from "./transferencia";
 export type { Quantia } from "./valor-em-moedas";
-export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./sistemas/dnd5e/conjuracao";
-export type {
-  FiltroDeMagias,
-  GrupoDeMagias,
-  LimiteDescrito,
-  MagiaDescrita,
-  MagiaParaAFicha,
-  MagiasDescritas,
-} from "./sistemas/dnd5e/descricao-das-magias";
-export type { MudancaDasMagias } from "./sistemas/dnd5e/magias-da-ficha";
-export type { MudancaDasOpcionais, OpcionalDaFicha } from "./sistemas/dnd5e/opcionais-da-ficha";
 export type {
   BasesDoInventario,
   CargaDescrita,
   InventarioDescrito,
   LinhaDescrita,
 } from "./descricao-do-inventario";
-export type { InventarioDaFichaCompleta } from "./sistemas/dnd5e/inventario-da-ficha";
-export type { FichaSimplesDescrita } from "./sistemas/dnd5e/ficha-simples";
 export type {
   AlvoDaRolagem,
   CampoDeDado,
@@ -300,7 +231,6 @@ export type {
   RolagemDisponivel,
   RolagemPreparada,
 } from "./rolagens";
-export type { DanoParaRolar } from "./sistemas/dnd5e/rolagens";
 export {
   ErroDeArmazenamento,
   type Acaso,
@@ -345,11 +275,10 @@ export {
 export { chaveNaBiblioteca } from "./tipos-da-biblioteca";
 /** Para a ferramenta de conversão dos livros (`ferramentas/conversao`), que fica fora do app. */
 export { ehTextoFormatado } from "./texto-formatado";
-export { modificador, proficienciaPorDesafio } from "./dnd5e";
+export { itensCitadosNosDados, modificador, proficienciaPorDesafio } from "./publico-dos-sistemas";
 export { comSinal } from "./escrita";
 export { escreverProblema, type Lugar } from "./esquema";
 export { problemasDoPacote, type ProblemaDoPacote } from "./pacote";
-export { itensCitadosNosDados } from "./sistemas/dnd5e/itens";
 export type {
   AtributoDoItem,
   CaracteristicaDescrita,
@@ -361,8 +290,6 @@ export type {
   ValorDeFiltro,
 } from "./tipos-da-biblioteca";
 
-export type { MudancaDeXp, ResultadoDaDivisaoDeXp, XpDescrito } from "./sistemas/dnd5e/xp";
-export type { AdversarioNoXp, AjustesDoXp, PcNoXp, XpDoCombate } from "./sistemas/dnd5e/xp-do-combate";
 
 export interface Aplicativo {
   readonly nome: string;
@@ -373,7 +300,7 @@ export interface Aplicativo {
  * voltam no `Resultado`, com mensagem pronta. As mudanças valem na hora e são gravadas em
  * segundo plano; o andamento está em `consultas.gravacao()`.
  */
-export interface Acoes extends AcoesDoDnd5e {
+export interface Acoes extends AcoesDosSistemas {
   /**
    * Carrega o que fica na pasta de dados e a Biblioteca. É a primeira ação ao abrir o app. Uma
    * falha é só um aviso: o app funciona com o que pôde ser lido.
@@ -545,10 +472,10 @@ export interface Acoes extends AcoesDoDnd5e {
   desfazerNoCombate(): ResultadoDeDesfazer;
   /**
    * Peça confirmação antes. Os exemplares de Inimigo deixam de existir; as Fichas ficam como estão.
-   * Com `xp`, o de cada PC, como em `consultas.xpDoCombate`, dá também o XP: se um deles não puder
-   * recebê-lo, nada muda e o Combate continua.
+   * Com `recompensas`, como o XP de `consultas.xpDoCombate`, dá também o que o Sistema tem a dar: se não
+   * puder, nada muda e o Combate continua.
    */
-  encerrarCombate(xp?: Readonly<Record<string, number>>): Resultado;
+  encerrarCombate(recompensas?: RecompensasDoCombate): Resultado;
   /**
    * Leva um item de qualquer tipo para a Lixeira. Os links para ele continuam nos
    * textos e nos Marcadores. Antes, mostre `consultas.citacoes` ao Mestre.
@@ -619,7 +546,7 @@ export interface CombateNaTela {
 }
 
 /** O que a tela mostra, com o que é de um só Sistema na interface dele. Os valores devolvidos são imutáveis. */
-export interface Consultas extends ConsultasDoDnd5e {
+export interface Consultas extends ConsultasDosSistemas {
   aplicativo(): Aplicativo;
   sistemas(): readonly Sistema[];
   /** O que o Mestre pode escolher em uma Campanha dele. Vazia, se o Sistema não existe. */
@@ -860,16 +787,6 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const inventarioDoSistema = () => doSistema().inventario;
   const itensDoInventario = () =>
     inventarioDoSistema().comBiblioteca({ biblioteca: bibliotecaAtual(), nomeDoLink });
-  const bibliotecaDaFicha = bibliotecaDasFichas(bibliotecaAtual, nomeDoLink);
-  const guardaDosPersonagens = {
-    achar: (id: string): Personagem | null => personagens.achar(id),
-    localizar: (id: string): ReturnType<Personagens["localizar"]> => personagens.localizar(id),
-    trocar: (...novos: readonly Personagem[]): Resultado => personagens.trocar(...novos),
-    trocarSemAvisar: (...novos: readonly Personagem[]): Resultado => personagens.trocarSemAvisar(...novos),
-  };
-  const fichasCompletas = new FichasCompletas(portas.ids, bibliotecaDaFicha, guardaDosPersonagens, evolucao);
-  const fichasSimples = new FichasSimples(bibliotecaDaFicha, guardaDosPersonagens);
-  const fichasEmUso = new FichasEmUso(guardaDosPersonagens, fichasCompletas, fichasSimples);
   const personagens = new Personagens(
     portas,
     gravador,
@@ -911,14 +828,13 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     },
     avisar,
   );
-  const combateDoDnd5e = new CombateDoDnd5e(
+  const dosSistemas = montarAcoesEConsultas({
+    ids: portas.ids,
+    personagens,
     combates,
-    bibliotecaDaFicha,
-    fichasCompletas,
-    fichasEmUso,
     participantes,
-    () => evolucao() === "xp",
-  );
+    evolucao,
+  });
   const inventarioDoGrupo = new InventarioDoGrupo(gravador, citados, inventarioDoSistema, itensDoInventario, avisar);
   const fontes = {
     nota: notas.fonte,
@@ -1001,6 +917,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
 
   return {
     acoes: {
+      ...dosSistemas.acoes,
       iniciar: () => naFila(async () =>
           juntar(
             await recentes.carregar(),
@@ -1032,10 +949,6 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       criarPersonagem: (novo) => personagens.criar(novo),
       alterarPersonagem: (id, mudanca) => personagens.alterar(id, mudanca),
       escolherFicha: (id, ficha) => personagens.escolherFicha(id, ficha),
-      alterarFichaSimples: (id, rascunho) => fichasSimples.alterarFichaSimples(id, rascunho),
-      alterarFichaCompleta: (id, mudanca) => fichasCompletas.alterarFichaCompleta(id, mudanca),
-      distribuirAtributo: (id, metodo, atributo, valor) =>
-        fichasCompletas.distribuirAtributo(id, metodo, atributo, valor),
       acrescentarAoInventario: (id, novo) => inventarios.acrescentar(id, novo),
       alterarNoInventario: (id, linha, mudanca) => inventarios.alterar(id, linha, mudanca),
       retirarDoInventario: (id, linha) => inventarios.retirar(id, linha),
@@ -1045,16 +958,6 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       vender: (venda) => inventarios.vender(venda),
       dividirDinheiro: (pcs) => inventarios.dividirDinheiro(pcs),
       desfazerTransferencia: () => inventarios.desfazer(),
-      receberEquipamentoInicial: (id, origem, opcoes) =>
-        fichasCompletas.receberEquipamentoInicial(id, origem, opcoes),
-      reabrirEquipamentoInicial: (id, origem) => fichasCompletas.reabrirEquipamentoInicial(id, origem),
-      alterarEstado: (id, mudanca) => fichasEmUso.alterarEstado(id, mudanca),
-      receberDano: (id, dano) => fichasEmUso.receberDano(id, dano),
-      receberCura: (id, cura) => fichasEmUso.receberCura(id, cura),
-      descansar: (pedido) => fichasEmUso.descansar(pedido),
-      subirDeNivel: (id, escolhas) => fichasCompletas.subirDeNivel(id, escolhas),
-      darXp: (valores) => fichasCompletas.darXp(valores),
-      definirXp: (id, xp) => fichasCompletas.definirXp(id, xp),
       rolar: (alvo, opcoes = {}) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? rolar(achada.pronta, opcoes, portas.acaso, doSistema().rolagens) : achada;
@@ -1085,22 +988,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       trazerDeVolta: (participante) => combates.trazerDeVolta(participante),
       avancarTurno: () => combates.avancar(),
       voltarTurno: () => combates.voltar(),
-      aplicarNoCombate: (aplicacao) => combateDoDnd5e.aplicarNoCombate(aplicacao),
-      marcarCondicaoNoCombate: (condicao) => combateDoDnd5e.marcarCondicaoNoCombate(condicao),
-      tirarCondicaoNoCombate: (participante, condicao) =>
-        combateDoDnd5e.tirarCondicaoNoCombate(participante, condicao),
-      concentrarNoCombate: (participante, magia) => combateDoDnd5e.concentrarNoCombate(participante, magia),
-      manterConcentracao: (participante, teste) => combateDoDnd5e.manterConcentracao(participante, teste),
-      encerrarConcentracao: (participante) => combateDoDnd5e.encerrarConcentracao(participante),
-      marcarReacao: (participante, usada) => combateDoDnd5e.marcarReacao(participante, usada),
-      marcarAcoesLendarias: (participante, usadas) => combateDoDnd5e.marcarAcoesLendarias(participante, usadas),
-      registrarTesteContraAMorte: (participante, resultado) =>
-        combateDoDnd5e.registrarTesteContraAMorte(participante, resultado),
-      usarTestesContraAMorte: (participante) => combateDoDnd5e.usarTestesContraAMorte(participante),
-      estabilizarNoCombate: (participante) => combateDoDnd5e.estabilizarNoCombate(participante),
       desfazerNoCombate: () => combates.desfazer(),
-      encerrarCombate: (xp = {}) =>
-        Object.keys(xp).length === 0 ? combates.encerrar() : combateDoDnd5e.encerrarComXp(xp),
+      encerrarCombate: (recompensas = {}) =>
+        Object.keys(recompensas).length === 0 ? combates.encerrar() : dosSistemas.encerrarCom(recompensas),
       excluir: (id) => lixeira.excluir(id),
       restaurar: (id) => lixeira.restaurar(id),
       apagarDeVez: (id) => naFila(() => lixeira.apagarDeVez(id)),
@@ -1124,6 +1014,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       salvarPendencias: () => naFila(() => gravador.concluir()),
     },
     consultas: {
+      ...dosSistemas.consultas,
       aplicativo: () => ({ nome: "Campaign Organizer" }),
       sistemas: () => sistemas,
       evolucoesDoSistema,
@@ -1137,8 +1028,6 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       etiquetasDasNotas: () => notas.etiquetas(),
       personagens: (filtro) => personagens.listar(filtro),
       personagem: (id) => personagens.achar(id),
-      ficha: (id) => fichasEmUso.ficha(id),
-      opcoesDaFichaCompleta: (id) => fichasCompletas.opcoesDaFichaCompleta(id),
       fichaCompletaEmPoucasPalavras: () => doSistema().fichaCompleta.emPoucasPalavras,
       inventarioDoGrupo: () => inventarioDoGrupo.descrever(),
       inventario: (id) => inventarios.descrever(id),
@@ -1155,17 +1044,6 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       compradoresDaVenda: () => personagens.compradoresDaVenda(),
       previaDaDivisao: (pcs) => inventarios.previaDaDivisao(pcs),
       transferenciaADesfazer: () => inventarios.aDesfazer(),
-      metodosDeAtributos: () => fichasCompletas.metodosDeAtributos(),
-      distribuicaoDeAtributos: (id, metodo) => fichasCompletas.distribuicaoDeAtributos(id, metodo),
-      niveisDeMagia: () => fichasCompletas.niveisDeMagia(),
-      magiasParaAFicha: (id, filtro) => fichasCompletas.magiasParaAFicha(id, filtro),
-      formularioDaFicha: () => fichasSimples.formularioDaFicha(),
-      rascunhoDaFicha: (id) => fichasSimples.rascunhoDaFicha(id),
-      condicoes: () => fichasEmUso.condicoes(),
-      descanso: (pedido) => fichasEmUso.descanso(pedido),
-      subidaDeNivel: (id, escolhas) => fichasCompletas.subidaDeNivel(id, escolhas),
-      xp: (id) => fichasCompletas.xp(id),
-      divisaoDeXp: (total, pcs) => fichasCompletas.divisaoDeXp(total, pcs),
       modosDaRolagem: () => doSistema().rolagens.modos,
       rolagemPreparada: (alvo, modo) => {
         const achada = acharRolagem(alvo);
@@ -1195,12 +1073,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
         return { ordem: ordem.naTela, aoExcluir };
       },
       combate: () => combates.descrever(),
-      sugestaoNoCombate: (pedido) => combateDoDnd5e.sugestaoNoCombate(pedido),
-      testeContraAMorte: (rolagem) => combateDoDnd5e.testeContraAMorte(rolagem),
-      danosNoCombate: (participante) => combateDoDnd5e.danosNoCombate(participante),
       resumoNoCombate: (participante) => combates.resumo(participante),
-      xpDoCombate: (ajustes) => combateDoDnd5e.xpDoCombate(ajustes),
-      tiposDeDano: () => combateDoDnd5e.tiposDeDano(),
       preparoDoCombate: (encontro) => combates.preparar(encontro),
       encontrosDoMarcador: (id) => {
         const marcador = mapas.marcadores.achar(id)?.marcador;

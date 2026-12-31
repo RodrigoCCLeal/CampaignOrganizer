@@ -3,7 +3,7 @@ import { createContext, type Component, type Snippet } from "svelte";
 import type {
   CombateDescrito,
   Consultas,
-  EncontroDescrito,
+  EncontroNoSistema,
   LembreteDoCombate,
   ParticipanteDescrito,
   Resultado,
@@ -35,19 +35,19 @@ export interface TelasDoPersonagem {
 }
 
 /** Um Inimigo ou NPC, como na tela do Encontro. */
-export type AdversarioNoEncontro = EncontroDescrito["inimigos" | "npcs"][number];
+export type AdversarioNoEncontro = EncontroNoSistema["inimigos" | "npcs"][number];
 
 export interface TelasDoEncontro {
   /** A conta que o Sistema faz do Encontro, como a dificuldade. */
-  readonly Avaliacao: Component<{ encontro: EncontroDescrito }> | null;
+  readonly Avaliacao: Component<{ encontro: EncontroNoSistema }> | null;
   /** O resultado dela na lista; vazio se não há. */
-  readonly detalhe: (encontro: EncontroDescrito) => string;
+  readonly detalhe: (encontro: EncontroNoSistema) => string;
   /** Na linha de um Inimigo ou NPC, o que mais o Mestre decide sobre ele. */
   readonly OpcoesDoAdversario: Component<{ encontro: string; adversario: AdversarioNoEncontro }> | null;
   /** Abaixo dessa linha; `null` se não há o que dizer. */
   readonly notaDoAdversario: (adversario: AdversarioNoEncontro) => string | null;
   /** Ao lado do nome de um PC; `null` se nada. */
-  readonly detalheDoPc: (pc: EncontroDescrito["pcs"][number]) => string | null;
+  readonly detalheDoPc: (pc: EncontroNoSistema["pcs"][number]) => string | null;
   readonly semPcs: string;
 }
 

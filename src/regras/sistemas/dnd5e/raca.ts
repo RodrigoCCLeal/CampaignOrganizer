@@ -12,7 +12,7 @@ import {
   regraDoDeslocamento,
   type Deslocamento,
 } from "./deslocamento";
-import { tamanhos, type TamanhoDeCriatura } from "../../dnd5e";
+import { tamanhos, type TamanhoDeCriatura } from "./termos";
 import { chave, umaChaveDe } from "../../esquema";
 import { opcoesDe, type Campo } from "../../formulario";
 import type { ConteudoDoItem, ItensParaCitar, Nomear } from "../../tipos-da-biblioteca";

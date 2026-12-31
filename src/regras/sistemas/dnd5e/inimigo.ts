@@ -16,7 +16,7 @@ import {
   type TamanhoDeCriatura,
   type TipoDeCriatura,
   type TipoDeDano,
-} from "../../dnd5e";
+} from "./termos";
 import {
   campoDoDeslocamento,
   escreverDeslocamento,

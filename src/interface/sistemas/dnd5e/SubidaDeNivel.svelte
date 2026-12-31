@@ -3,7 +3,7 @@
   import type { Decisao, EscolhasDaSubida, MagiasDoNivel, Resultado } from "../../../regras";
   import { obterBarra } from "../../barra.svelte";
   import CampoDeOpcao from "../../CampoDeOpcao.svelte";
-  import CaracteristicaDaFicha from "../../CaracteristicaDaFicha.svelte";
+  import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
   import Icone from "../../Icone.svelte";
   import { obterRegras } from "../../regras";
   import ResumoDoItem from "../../ResumoDoItem.svelte";

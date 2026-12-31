@@ -1,5 +1,5 @@
 import { objetoComEfeitos, opcoesDeNivel, problemasDosNiveis, secaoDosEfeitos } from "./caracteristicas";
-import { NIVEL_MAXIMO } from "../../dnd5e";
+import { NIVEL_MAXIMO } from "./termos";
 import { ESCOLHA_SEM_NOME, type Efeito } from "./efeitos";
 import { chave, comCondicao, inteiro, lista, texto } from "../../esquema";
 import type { Campo } from "../../formulario";

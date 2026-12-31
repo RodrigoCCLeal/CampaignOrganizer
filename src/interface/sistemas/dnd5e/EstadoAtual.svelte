@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Condicao, EstadoDescrito, UsosDaFicha } from "../../../regras";
   import CampoDeNumero from "../../CampoDeNumero.svelte";
-  import CaracteristicaDaFicha from "../../CaracteristicaDaFicha.svelte";
+  import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
   import { obterNavegacao } from "../../navegacao.svelte";
   import { obterRegras } from "../../regras";
   import Descanso from "./Descanso.svelte";

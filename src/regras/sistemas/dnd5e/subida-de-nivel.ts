@@ -8,7 +8,7 @@ import {
   type OpcoesDaFicha,
 } from "./descricao-da-ficha";
 import { procurarMagias, type FiltroDeMagias } from "./descricao-das-magias";
-import { mediaDoDado, NIVEL_MAXIMO } from "../../dnd5e";
+import { mediaDoDado, NIVEL_MAXIMO } from "./termos";
 import { ehOAlvo, reunirEfeitos, type Decisao, type GrupoDeTextos } from "./efeitos-da-ficha";
 import { comObservacao, comSinal, semRepetir } from "../../escrita";
 import {

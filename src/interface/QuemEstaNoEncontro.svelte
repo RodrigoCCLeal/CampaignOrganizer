@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { EncontroDescrito } from "../regras";
+  import type { EncontroNoSistema } from "../regras";
   import { obterBarra } from "./barra.svelte";
   import CampoDeItens from "./CampoDeItens.svelte";
   import CampoDeNumero from "./CampoDeNumero.svelte";
@@ -10,8 +10,8 @@
 
   interface Props {
     id: string;
-    inimigos: EncontroDescrito["inimigos"];
-    npcs: EncontroDescrito["npcs"];
+    inimigos: EncontroNoSistema["inimigos"];
+    npcs: EncontroNoSistema["npcs"];
   }
 
   let { id, inimigos, npcs }: Props = $props();

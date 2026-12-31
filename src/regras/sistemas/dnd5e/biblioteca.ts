@@ -1,6 +1,6 @@
 import { todosOsEfeitosEm } from "./caracteristicas";
 import type { BibliotecaDoSistema } from "../../definicao-de-sistema";
-import { classesConjuradoras } from "../../dnd5e";
+import { classesConjuradoras } from "./termos";
 import { ESCOLHA_SEM_NOME } from "./efeitos";
 import { semRepetir } from "../../escrita";
 import { congelar } from "../../imutavel";

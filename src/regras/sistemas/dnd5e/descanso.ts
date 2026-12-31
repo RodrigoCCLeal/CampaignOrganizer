@@ -1,5 +1,5 @@
 import type { FichaCompletaDescrita } from "./descricao-da-ficha";
-import type { Descanso } from "../../dnd5e";
+import type { Descanso } from "./termos";
 import { comSinal } from "../../escrita";
 import { inteiro, problemasDe } from "../../esquema";
 import { descreverEstado, MAXIMO_DE_EXAUSTAO, receberCura, type EstadoDescrito } from "./estado-atual";

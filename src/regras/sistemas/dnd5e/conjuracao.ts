@@ -1,7 +1,7 @@
 import type { Contas } from "./calculo-da-ficha";
 import type { Termo, ValorDaFicha } from "../../valor-da-ficha";
 import type { Conjuracao } from "./classe";
-import { atributos, descansos, NIVEL_MAXIMO, type Atributo, type Descanso } from "../../dnd5e";
+import { atributos, descansos, NIVEL_MAXIMO, type Atributo, type Descanso } from "./termos";
 import type { EfeitoDaFicha } from "./efeitos-da-ficha";
 import { comSinal, semRepetir } from "../../escrita";
 import type { ItensDaFicha } from "./ficha-completa";

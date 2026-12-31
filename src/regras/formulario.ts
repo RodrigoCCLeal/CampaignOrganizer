@@ -72,7 +72,7 @@ export type Campo = {
 /** O que está em um formulário, pelas chaves dos campos. */
 export type Rascunho = Readonly<Record<string, unknown>>;
 
-/** Uma opção por termo, como os de `dnd5e.ts`, com o nome que `escrever` tirar dele. */
+/** Uma opção por termo, como os atributos de uma Ficha, com o nome que `escrever` tirar dele. */
 export function opcoesDe<Termo>(
   termos: Readonly<Record<string, Termo>>,
   escrever: (termo: Termo) => string = String,

@@ -7,7 +7,7 @@ import {
   type PropriedadeDeArma,
   type TipoDeArmadura,
   type TipoDeDano,
-} from "../../dnd5e";
+} from "./termos";
 import { moedas, type Moeda } from "./dinheiro";
 import { comObservacao, comSinal, maiuscula, numero } from "../../escrita";
 import {

@@ -1,5 +1,5 @@
 /** O que cada Participante de um Combate de D&D 5e tem além da vez dele, e o que as ações mudam nisso. */
-import { condicoes, type Condicao } from "../../dnd5e";
+import { condicoes, type Condicao } from "./termos";
 import type { EstadoDoCombate, MudancaNaFicha, Participante, ParticipanteNaLuta } from "../../combate";
 import type { CombateDoSistema } from "../../definicao-de-sistema";
 import {

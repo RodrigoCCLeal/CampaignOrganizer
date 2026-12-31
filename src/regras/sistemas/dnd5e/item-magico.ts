@@ -4,7 +4,7 @@ import {
   tiposDeItemMagico,
   type Raridade,
   type TipoDeItemMagico,
-} from "../../dnd5e";
+} from "./termos";
 import type { Efeito } from "./efeitos";
 import { campoDoPeso, escreverPeso } from "./equipamento";
 import { comObservacao, maiuscula } from "../../escrita";

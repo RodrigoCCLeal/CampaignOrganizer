@@ -18,7 +18,7 @@ import {
   proficienciaPorNivel,
   type Atributo,
   type Descanso,
-} from "../../dnd5e";
+} from "./termos";
 import {
   campoDoEquipamentoInicial,
   regraDoEquipamentoInicial,

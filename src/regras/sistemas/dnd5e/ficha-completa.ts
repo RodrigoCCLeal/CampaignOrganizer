@@ -12,7 +12,7 @@ import {
   type MagiaEscolhida,
   type MudancaDasMagias,
 } from "./magias-da-ficha";
-import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "../../dnd5e";
+import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "./termos";
 import { camposDoEstado, estadoInicial, type EstadoAtual } from "./estado-atual";
 import {
   ehDaBiblioteca,

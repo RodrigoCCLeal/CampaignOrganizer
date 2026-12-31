@@ -9,7 +9,7 @@ import {
   temGrimorio,
   type LimiteDeMagias,
 } from "./conjuracao";
-import { escolasDeMagia, NIVEL_MAXIMO } from "../../dnd5e";
+import { escolasDeMagia, NIVEL_MAXIMO } from "./termos";
 import type { EfeitoDaFicha } from "./efeitos-da-ficha";
 import { maiuscula, semRepetir } from "../../escrita";
 import {

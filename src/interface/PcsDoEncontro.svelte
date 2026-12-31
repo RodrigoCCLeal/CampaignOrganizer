@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { EncontroDescrito } from "../regras";
+  import type { EncontroNoSistema } from "../regras";
   import { obterRegras } from "./regras";
   import { obterTelas } from "./telas-do-sistema";
 
-  let { id, pcs }: { id: string; pcs: EncontroDescrito["pcs"] } = $props();
+  let { id, pcs }: { id: string; pcs: EncontroNoSistema["pcs"] } = $props();
 
   const { acoes } = obterRegras();
   const { detalheDoPc, semPcs } = obterTelas().encontro;

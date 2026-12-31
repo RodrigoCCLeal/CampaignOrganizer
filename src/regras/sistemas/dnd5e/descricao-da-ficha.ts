@@ -11,7 +11,7 @@ import {
 import type { AtaqueDaFicha } from "./ataques";
 import { opcoesDeNivel } from "./caracteristicas";
 import { escreverMetros } from "./deslocamento";
-import { atributos, deslocamentos, pericias, type ModoDeDeslocamento, type Pericia } from "../../dnd5e";
+import { atributos, deslocamentos, pericias, type ModoDeDeslocamento, type Pericia } from "./termos";
 import { rotuloDaConjuracao, type ConjuracaoDaFicha } from "./conjuracao";
 import { chavesDe, comObservacao, comSinal, semRepetir } from "../../escrita";
 import {

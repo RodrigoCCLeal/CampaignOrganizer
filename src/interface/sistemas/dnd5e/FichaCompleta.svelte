@@ -2,7 +2,7 @@
   import type { FichaCompletaDescrita, MudancaDaFichaCompleta } from "../../../regras";
   import CampoDeNumero from "../../CampoDeNumero.svelte";
   import CampoDeOpcao from "../../CampoDeOpcao.svelte";
-  import CaracteristicaDaFicha from "../../CaracteristicaDaFicha.svelte";
+  import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
   import { obterNavegacao } from "../../navegacao.svelte";
   import { obterRegras } from "../../regras";
   import AtaquesDaFicha from "./AtaquesDaFicha.svelte";

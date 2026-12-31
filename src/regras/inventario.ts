@@ -26,7 +26,7 @@ export interface LinhaDoInventario {
   /** Só de um texto do Mestre. */
   readonly nome: string | null;
   /**
-   * De um item que não diz qual outro ele é, como uma arma +1 do D&D 5e: o identificador do que o Mestre
+   * De um item que não diz qual outro ele é, como uma arma +1: o identificador do que o Mestre
    * escolheu.
    */
   readonly base: string | null;

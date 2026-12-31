@@ -2,7 +2,7 @@
  * O texto de cada condição, do SRD 5.1, em tradução própria e com as medidas em metros. A atribuição
  * que a licença exige é a do Pacote do SRD, que acompanha o app e está na tela da Biblioteca.
  */
-import { condicoes, type Condicao } from "../../dnd5e";
+import { condicoes, type Condicao } from "./termos";
 import { maiuscula } from "../../escrita";
 import { opcoesDe, type Opcao } from "../../formulario";
 import type { TextoFormatado, TipoDeBloco } from "../../texto-formatado";

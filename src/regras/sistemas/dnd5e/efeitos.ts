@@ -16,7 +16,7 @@ import {
   type Pericia,
   type TipoDeArmadura,
   type TipoDeDano,
-} from "../../dnd5e";
+} from "./termos";
 import { comObservacao, comSinal, numero } from "../../escrita";
 import {
   anotar,

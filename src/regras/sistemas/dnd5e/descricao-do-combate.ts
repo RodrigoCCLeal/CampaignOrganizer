@@ -1,7 +1,7 @@
 /** O que a tela mostra de um Combate de D&D 5e além de quem está nele e da vez de cada um. */
 import type { Participante } from "../../combate";
 import type { FontesDosParticipantes } from "../../definicao-de-sistema";
-import { condicoes, type Condicao } from "../../dnd5e";
+import { condicoes, type Condicao } from "./termos";
 import { maiuscula } from "../../escrita";
 import { bibliotecaDasFichas, dadosDoInimigo } from "./biblioteca-da-ficha";
 import type { Concentracao } from "./concentracao";

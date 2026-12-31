@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2024"], "types": [] },
-  "include": ["testes/**/*.ts", "ferramentas/**/*.ts"]
+  "include": ["testes/**/*.ts", "scripts/**/*.ts", "ferramentas/**/*.ts"]
 }

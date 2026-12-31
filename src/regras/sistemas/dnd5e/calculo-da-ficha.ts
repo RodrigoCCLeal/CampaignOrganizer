@@ -18,7 +18,7 @@ import {
   type Descanso,
   type ModoDeDeslocamento,
   type Pericia,
-} from "../../dnd5e";
+} from "./termos";
 import { defesasDosEfeitos, type Defesa } from "./dano";
 import type { DadosDeArmadura, EmUso, Peca } from "./equipados";
 import {

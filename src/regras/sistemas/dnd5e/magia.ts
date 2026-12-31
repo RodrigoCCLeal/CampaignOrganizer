@@ -1,4 +1,4 @@
-import { escolasDeMagia, type EscolaDeMagia } from "../../dnd5e";
+import { escolasDeMagia, type EscolaDeMagia } from "./termos";
 import { chave, inteiro, lista, logico, objeto, texto, umDe } from "../../esquema";
 import { maiuscula } from "../../escrita";
 import { opcoesDe, type Campo, type Opcao } from "../../formulario";

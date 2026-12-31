@@ -11,8 +11,8 @@ Todos na raiz do repositório.
 | Comando | O que faz |
 | --- | --- |
 | `npm run dev` | Abre o app em desenvolvimento, com recarga automática |
-| `npm test` | Roda os testes do módulo de regras e da conversão dos livros |
-| `npm run check` | Verifica o isolamento do módulo de regras e os tipos de regras, ferramentas, testes e interface |
+| `npm test` | Roda os testes do módulo de regras, da conversão dos livros e da verificação de isolamento |
+| `npm run check` | Verifica o isolamento das regras e dos Sistemas (ver "O isolamento dos Sistemas") e os tipos de regras, ferramentas, testes e interface |
 | `npm run livros` | Converte os livros do Mestre em Pacotes: veja [Conversão dos livros](conversao-dos-livros.md) |
 | `npm run build` | Gera `src-tauri/target/release/campaign-organizer.exe`, sem instalador |
 | `npm run build:instalador` | Gera o executável e o instalador para Windows (ver "Instalador") |
@@ -28,6 +28,7 @@ Todos na raiz do repositório.
 | `src-tauri/` | Camada nativa, em Rust |
 | `pacotes/` | Pacotes que acompanham o app, embutidos no executável |
 | `testes/regras/` | Testes, que usam só a interface pública do módulo de regras |
+| `testes/scripts/` | Testes da verificação de isolamento |
 | `testes/conversao/` | Testes da conversão dos livros, só pela interface pública dela |
 | `ferramentas/conversao/` | A [conversão dos livros](conversao-dos-livros.md) em Pacotes, fora do app |
 | `scripts/` | Verificações usadas por `npm run check` |
@@ -49,19 +50,19 @@ Cada Sistema é escrito no código ([ADR 0002](adr/0002-cada-sistema-e-escrito-n
 | Lugar, em `src/regras/` | O que é |
 | --- | --- |
 | `definicao-de-sistema.ts` | `DefinicaoDeSistema`: tudo o que um Sistema fornece ao comum, em um só lugar |
-| `sistemas/<sistema>/` | O que é de um Sistema. `definicao.ts` cumpre a `DefinicaoDeSistema`; no D&D 5e, `biblioteca.ts`, `itens.ts` (os tipos de item) e `cadastro.ts` cumprem a parte da Biblioteca, `ficha-do-personagem.ts`, a das duas Fichas, `inventario.ts` e `dinheiro.ts`, a do Inventário, `rolagens.ts`, `descricao-do-encontro.ts` e `combate.ts`, a das rolagens, dos Encontros e do Combate; `acoes-e-consultas.ts` junta as ações e consultas dele |
-| `sistemas.ts` | A lista dos Sistemas, o único módulo comum que importa cada `definicao.ts`. `definicaoDe(sistema)` dá a de um conhecido, e `acharDefinicao(id)`, a de um `id` que pode não existir. Também junta os tipos que a tela recebe e mudam de um para outro: `TipoDaBiblioteca`, `EncontroNoSistema`, `ParticipanteNoSistema`, `LembreteNoSistema` e `ModoDaRolagem` |
+| `sistemas/<sistema>/` | O que é de um Sistema. `definicao.ts` cumpre a `DefinicaoDeSistema`; no D&D 5e, `biblioteca.ts`, `itens.ts` (os tipos de item) e `cadastro.ts` cumprem a parte da Biblioteca, `ficha-do-personagem.ts`, a das duas Fichas, `inventario.ts` e `dinheiro.ts`, a do Inventário, `rolagens.ts`, `descricao-do-encontro.ts` e `combate.ts`, a das rolagens, dos Encontros e do Combate; `acoes-e-consultas.ts` junta as ações e consultas dele, `termos.ts` tem os termos e as contas do livro, e `publico.ts`, o que sai das regras |
+| `sistemas.ts` | A lista dos Sistemas. `definicaoDe(sistema)` dá a de um conhecido, e `acharDefinicao(id)`, a de um `id` que pode não existir. Também junta os tipos que a tela recebe e mudam de um para outro: `TipoDaBiblioteca`, `EncontroNoSistema`, `ParticipanteNoSistema`, `LembreteNoSistema` e `ModoDaRolagem` |
+| `publico-dos-sistemas.ts` | O que os Sistemas acrescentam à interface pública: os tipos que cada um exporta em `publico.ts`, as ações e as consultas. `montarAcoesEConsultas` as cria com o que o comum lhes dá, `FontesDasAcoes` |
 | `valor-da-ficha.ts`, `valor-fixado.ts` | A soma das parcelas, com a origem de cada uma, e o Valor fixado no lugar dela, para a Ficha de qualquer Sistema. Quais valores se fixam, o Sistema diz em `ValoresFixaveis` |
-| `dnd5e.ts` | A forma antiga: termos e contas do D&D 5e, importados direto por muitos módulos. Sai aos poucos |
 
-O comum chega às regras pelo Sistema da Campanha, com `definicaoDe(campanha.sistema)`. Nunca compara o `id` com o de um Sistema nem importa algo de `sistemas/<sistema>/`. A `DefinicaoDeSistema` não sai do módulo de regras: a tela recebe só `Sistema` (`id` e `nome`) e consulta o resto. O primeiro uso são as formas de evolução: o Sistema diz quais oferece, `ofereceEvolucao`, em `campanha.ts`, as confere ao criar, alterar e abrir, e as telas as mostram por `consultas.evolucoesDoSistema(id)`.
+O comum chega às regras pelo Sistema da Campanha, com `definicaoDe(campanha.sistema)`. Nunca compara o `id` com o de um Sistema nem importa algo de `sistemas/<sistema>/` (ver "O isolamento dos Sistemas"). A `DefinicaoDeSistema` não sai do módulo de regras: a tela recebe só `Sistema` (`id` e `nome`) e consulta o resto. O primeiro uso são as formas de evolução: o Sistema diz quais oferece, `ofereceEvolucao`, em `campanha.ts`, as confere ao criar, alterar e abrir, e as telas as mostram por `consultas.evolucoesDoSistema(id)`.
 
 - É comum: Campanha, Mapas, Marcadores, Notas, links, busca, Lixeira, cópias de segurança, exportação, gravação, o Personagem sem o conteúdo das Fichas, Inventário, Transferência, quem está em um Encontro, a condução do Combate (turnos, participantes e desfazer) e o ato de rolar.
 - É do Sistema: a Biblioteca, as Fichas, a dificuldade, o que o Combate faz além da condução e as telas disso tudo.
 
 Que um NPC possa usar uma Ficha completa ou uma simples é comum; o que há em cada uma é do Sistema. O Personagem as guarda como `object` e usa só `DefinicaoDeSistema.fichaCompleta` e `fichaSimples`. As duas sabem conferir, migrar, dizer os links e resumir; a completa também tira ou devolve o que guarda de uma linha do Inventário, e a simples dá uma do zero ou a cópia de um Inimigo. Por isso `formatoDosPersonagens` pede a definição, e o Sistema da Campanha precisa ser conhecido antes de ler `personagens.json`. O XP é um total do Personagem (`Personagem.xp`), e o que ele quer dizer é do Sistema.
 
-As ações e consultas das Fichas são de cada Sistema: no D&D 5e, `AcoesDoDnd5e` e `ConsultasDoDnd5e`, que `Acoes` e `Consultas` estendem. Três classes as cumprem: `FichasCompletas`, `FichasSimples` e, para o que vale nas duas (estado, dano, cura, condições e descansos), `FichasEmUso`. Um segundo Sistema acrescenta as suas. Em uma Campanha de outro Sistema, as do D&D 5e recusam ou não acham nada, sem tocar na Ficha.
+As ações e consultas das Fichas são de cada Sistema: no D&D 5e, `AcoesDoDnd5e` e `ConsultasDoDnd5e`, que `Acoes` e `Consultas` estendem por `AcoesDosSistemas` e `ConsultasDosSistemas`. Três classes as cumprem: `FichasCompletas`, `FichasSimples` e, para o que vale nas duas (estado, dano, cura, condições e descansos), `FichasEmUso`. Um segundo Sistema acrescenta as suas. Em uma Campanha de outro Sistema, as do D&D 5e recusam ou não acham nada, sem tocar na Ficha.
 
 O Inventário, a Transferência, a compra, a venda e a divisão são comuns, também no arquivo: o que uma linha guarda (`equipado`, `sintonizado`, `venda`) é igual em todos. O resto vem de `DefinicaoDeSistema.inventario`, feito com `definirInventario`:
 
@@ -78,18 +79,33 @@ As rolagens, os Encontros e o Combate usam três partes da definição:
 - `encontro`: `descrever` e `resumir` recebem quem está no Encontro (`QuemEstaNoEncontro`) e acrescentam o que o Sistema sabe, como a dificuldade. Um que não a calcule devolve só o que tiver.
 - `combate`, feito com `definirCombate`: a `ordem` dos turnos (qual número serve, quem vem antes e como obter o de quem falta), o que guardar de um exemplar, as `acoes` próprias, e o que mostrar e lembrar. De cada Participante, o Sistema tem uma `Luta`, em `ParticipanteNaLuta.noSistema`, que a condução guarda sem olhar.
 
-O que o Mestre faz só no Combate de um Sistema é de uma classe dele. No D&D 5e, `CombateDoDnd5e` (`combate-do-dnd5e.ts`) tem dano, cura, condições, concentração, morte, reação, ações lendárias e XP, e age por `Combates.emAndamento` e `registrar`. As recompensas também são dela: `Combates.encerrar(recompensar)` só garante que nada muda se elas forem recusadas. Por isso `combate.json` também só é lido depois de conhecer o Sistema; em uma pasta sem `campanha.json`, as ações dele não são conferidas.
+O que o Mestre faz só no Combate de um Sistema é de uma classe dele. No D&D 5e, `CombateDoDnd5e` (`combate-do-dnd5e.ts`) tem dano, cura, condições, concentração, morte, reação, ações lendárias e XP, e age por `Combates.emAndamento` e `registrar`. As recompensas também são dela: `acoes.encerrarCombate(recompensas)` as entrega ao Sistema, e `Combates.encerrar(recompensar)` só garante que nada muda se elas forem recusadas. `contaNoMultiplicador` é da dificuldade do D&D 5e, mas está no Encontro, que é comum, porque já era gravado ali: outro Sistema o deixa como `true`. Por isso `combate.json` também só é lido depois de conhecer o Sistema; em uma pasta sem `campanha.json`, as ações dele não são conferidas.
 
 `bibliotecaDasFichas` (`sistemas/dnd5e/biblioteca-da-ficha.ts`) dá às classes do D&D 5e os itens com os tipos dele. Em uma Campanha de outro Sistema, ela não tem nenhum.
 
-Para mover uma parte:
+Ao precisar de algo de um Sistema no que é comum, acrescente à `DefinicaoDeSistema` só o que ele vai usar já, com termos que sirvam aos cinco. O Call of Cthulhu, sem classe nem nível, é o melhor teste. Regras parecidas podem se repetir entre Sistemas; é preferível a uma regra comum cheia de exceções.
 
-1. Ache o ponto em que o comum precisa de algo do D&D 5e e acrescente à `DefinicaoDeSistema` só o que ele vai usar já, com termos que sirvam aos cinco Sistemas. O Call of Cthulhu, sem classe nem nível, é o melhor teste.
-2. Preencha-o em `sistemas/dnd5e/definicao.ts` e troque, no comum, a importação direta pela definição.
-3. Leve para `sistemas/dnd5e/` o que ficou só do D&D 5e. O que um módulo comum ainda importa fica onde está até ele deixar de fazê-lo.
-4. Os testes do D&D 5e continuam passando sem mudar o que esperam, e nenhum arquivo gravado muda de formato.
+### O isolamento dos Sistemas
 
-Regras parecidas podem se repetir entre Sistemas; é preferível a uma regra comum cheia de exceções. Um Sistema não importa outro. A verificação automática disso é a issue 18, quando não houver mais exceções.
+`npm run check:regras` falha, com o arquivo e a linha, se algo sair do lugar em `src/regras/` ou em `src/interface/`. É de um Sistema o que está em `sistemas/<sistema>/`; todo o resto é comum. Só três módulos comuns, os pontos de ligação, podem importar um Sistema:
+
+| Ponto de ligação | Por que existe |
+| --- | --- |
+| `src/regras/sistemas.ts` | Alguém precisa ter a lista das definições e a união dos tipos que mudam de um Sistema para outro. Qualquer módulo comum pode importá-lo |
+| `src/regras/publico-dos-sistemas.ts` | As ações, as consultas e os tipos próprios de cada Sistema saem das regras com os nomes deles, e a tela de cada um os usa. Fica separado do anterior para que só `src/regras/index.ts` possa importá-lo: assim, nenhum módulo comum chega a um Sistema por ali. `index.ts` não importa nenhum Sistema |
+| `src/interface/sistemas.ts` | As telas de cada Sistema, pelo `id` |
+
+As regras, todas em `scripts/isolamento.ts`:
+
+- `src/regras/` só tem arquivos `.ts` e só importa de si mesma, nunca de `index.ts`. O DOM e o Node são barrados pelos tipos.
+- `src/interface/` só usa as regras por `src/regras/index.ts`.
+- Um módulo comum não importa um Sistema. Na interface, também não importa de `src/regras` algo que está no `publico.ts` de um deles: usa o comum, como `EncontroNoSistema`. Para dar para conferir, a interface importa as regras nome a nome, sem `* as` nem `export *`, e um `publico.ts` só tem `export { nomes } from`.
+- Um Sistema não importa outro nem um ponto de ligação.
+- Um módulo comum não cita um Sistema, e um Sistema não cita outro. Citar é ter, em qualquer lugar do arquivo ou no nome dele, com maiúsculas ou minúsculas, a pasta do Sistema (`dnd5e`), o `id` (`dnd5e-2014`), o nome sem a edição (`D&D`) ou um dos `outrosNomes` da verificação (`dnd`). Vale também como parte de outro nome (`MoedasDoDnd5e`). Vale para o código, os textos, os estilos e os comentários: um exemplo se dá sem dizer de quem é, como "um modo, como a vantagem". Só os pontos de ligação citam. Não há outra exceção.
+
+Vale para qualquer forma de importar: estática, dinâmica, só de tipo, `import("...")` em um tipo e reexportação, também na marcação de um `.svelte`. Um caminho calculado e `import.meta.glob` são recusados, porque não dá para conferi-los. O que a verificação não vê: uma palavra que é só de um Sistema, como "sintonização", e uma tela comum que chame uma ação ou consulta própria de um deles.
+
+Para acrescentar um Sistema, crie `sistemas/<sistema>/` nas regras e na interface, com o `id` e o `nome` em `sistema.ts`, e ligue-o nos três pontos. A verificação passa a conhecê-lo por essa pasta; acrescente a `outrosNomes`, em `scripts/isolamento.ts`, só o que mais se diz dele, como "Cthulhu".
 
 ### As telas de cada Sistema
 
@@ -97,9 +113,9 @@ Regras parecidas podem se repetir entre Sistemas; é preferível a uma regra com
 | --- | --- |
 | `telas-do-sistema.ts` | `TelasDoSistema`: as partes das telas que só um Sistema conhece, com `obterTelas()` |
 | `sistemas/<sistema>/` | As telas de um Sistema. `telas.ts` cumpre a `TelasDoSistema` |
-| `sistemas.ts` | As de cada Sistema, pelo `id`. É o único módulo comum que importa cada `telas.ts` |
+| `sistemas.ts` | As de cada Sistema, pelo `id` |
 
-`Estrutura.svelte` escolhe as telas pelo Sistema da Campanha aberta, em um ponto só, e as fornece às outras. Uma peça comum nunca importa algo de `sistemas/`: usa `obterTelas()`. As telas de um Sistema podem usar qualquer peça comum, mas não as de outro.
+`Estrutura.svelte` escolhe as telas pelo Sistema da Campanha aberta, em um ponto só, e as fornece às outras, que usam `obterTelas()`. As telas de um Sistema podem usar qualquer peça comum.
 
 - `personagem.Ficha` recebe `pagina`, a tela comum do Personagem com o lugar da Ficha. No D&D 5e, a criação guiada e a subida de nível tomam o lugar dela inteira.
 - `encontro` e `combate` são os encaixes dessas telas: a avaliação do Encontro, os números e a situação de cada Participante, os painéis da barra dos turnos, os botões dos lembretes e o que decidir ao encerrar. O que um Sistema não tem é `null` e não aparece.
@@ -119,8 +135,6 @@ Se só o nome muda, ele vem das regras: `consultas.inventarioNaTela()`, `combate
 - `consultarItem(barra, link)` (`src/interface/abrir-resumo.ts`) mostra o resumo de um item por cima do que está na barra. `link` é o elemento clicado, com o id do item em `data-link`: ao voltar, a rolagem e o foco retornam a ele. `barra.base` é de onde partiu tudo; `mostrar` recomeça.
 
 As cores são variáveis em `estilos.css`, uma lista por tema. A exceção é o que fica sobre a imagem de um Mapa, igual nos dois temas. Sem Campanha aberta, só Início e Biblioteca ficam disponíveis no menu.
-
-`npm run check` falha se `src/regras/` importar algo de fora da própria pasta ou usar o DOM ou o Node.
 
 ## Dados em disco
 

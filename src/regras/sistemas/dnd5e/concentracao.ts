@@ -1,7 +1,7 @@
 /** A concentração em uma magia, pelas regras de 2014. */
 
 import { aMetade } from "./dano";
-import type { Condicao } from "../../dnd5e";
+import type { Condicao } from "./termos";
 import type { EstadoDescrito } from "./estado-atual";
 
 export interface Concentracao {

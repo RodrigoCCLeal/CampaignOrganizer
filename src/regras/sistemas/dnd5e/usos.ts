@@ -1,5 +1,5 @@
 import type { ValoresDaFicha } from "./calculo-da-ficha";
-import { descansos, type Descanso } from "../../dnd5e";
+import { descansos, type Descanso } from "./termos";
 import { chavesDe } from "../../escrita";
 import { anotar, inteiro, problemasDe, type Regra } from "../../esquema";
 import { ehObjeto } from "../../formato";

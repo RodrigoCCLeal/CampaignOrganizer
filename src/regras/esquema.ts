@@ -91,7 +91,7 @@ export function umDe(valores: readonly unknown[]): Regra {
   return conferir((valor) => valores.includes(valor), `deve ser um destes: ${valores.join(", ")}`);
 }
 
-/** Uma das chaves de um conjunto de termos, como os de `dnd5e.ts`. */
+/** Uma das chaves de um conjunto de termos, como os atributos de uma Ficha. */
 export function umaChaveDe(termos: object): Regra {
   return umDe(Object.keys(termos));
 }

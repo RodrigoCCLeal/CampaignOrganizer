@@ -1,4 +1,4 @@
-import { deslocamentos, type ModoDeDeslocamento } from "../../dnd5e";
+import { deslocamentos, type ModoDeDeslocamento } from "./termos";
 import { comObservacao, maiuscula, numero } from "../../escrita";
 import { lista, metros, objeto, texto, umaChaveDe } from "../../esquema";
 import { campoDaObservacao, opcoesDe, type Campo } from "../../formulario";

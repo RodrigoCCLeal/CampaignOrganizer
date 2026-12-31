@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { TextoDaFicha } from "../regras";
-  import TextoParaLer from "./TextoParaLer.svelte";
+  import type { TextoDaFicha } from "../../../regras";
+  import TextoParaLer from "../../TextoParaLer.svelte";
 
   /** Uma Ficha de nível alto tem dezenas: o texto só é desenhado quando aberto. */
   let { nome, texto, aberta = $bindable(false) }: TextoDaFicha & { aberta?: boolean } = $props();

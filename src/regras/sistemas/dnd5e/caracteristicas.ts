@@ -1,4 +1,4 @@
-import { NIVEL_MAXIMO } from "../../dnd5e";
+import { NIVEL_MAXIMO } from "./termos";
 import { descreverEfeitos, problemasDasEscolhas, regraDosEfeitos, type Efeito } from "./efeitos";
 import { comObservacao } from "../../escrita";
 import {

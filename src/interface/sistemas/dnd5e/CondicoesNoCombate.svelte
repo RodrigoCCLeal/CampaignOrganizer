@@ -36,7 +36,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { CombateDescrito, Resultado } from "../../../regras";
-  import CaracteristicaDaFicha from "../../CaracteristicaDaFicha.svelte";
+  import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
   import Icone from "../../Icone.svelte";
   import { obterNavegacao } from "../../navegacao.svelte";
   import { obterRegras } from "../../regras";

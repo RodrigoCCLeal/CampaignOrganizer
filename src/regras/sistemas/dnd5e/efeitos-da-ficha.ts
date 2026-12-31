@@ -5,7 +5,7 @@ import {
   type CaracteristicaComEfeitos,
   type CaracteristicaPorNivel,
 } from "./caracteristicas";
-import { pericias, type Pericia } from "../../dnd5e";
+import { pericias, type Pericia } from "./termos";
 import {
   donoDaOutraEscolha,
   escolhasDe,

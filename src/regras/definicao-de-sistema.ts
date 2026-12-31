@@ -7,6 +7,7 @@ import type {
   ParticipanteNaLuta,
   TipoDeAcao,
 } from "./combate";
+import type { Combates } from "./combates";
 import type { QuemEstaNoEncontro } from "./descricao-do-encontro";
 import type { Campos, Problema, Regra } from "./esquema";
 import type { Campo, Opcao, Rascunho } from "./formulario";
@@ -14,7 +15,8 @@ import type { CargaDoInventario, LinhaDoSistema } from "./descricao-do-inventari
 import type { Inventario, LinhaDoInventario } from "./inventario";
 import type { AvisoDoLink, ConteudoDoResumo } from "./links";
 import type { Personagem } from "./personagem";
-import type { Acaso } from "./portas";
+import type { Personagens } from "./personagens";
+import type { Acaso, GeradorDeIds } from "./portas";
 import type { Falha } from "./resultado";
 import type {
   CampoDeDado,
@@ -288,6 +290,20 @@ export interface FontesDosParticipantes extends FontesDoInventario {
   readonly personagem: (id: string) => Personagem | null;
   /** Por que não dá para consultar um Personagem ou um Inimigo; `null` se dá. */
   readonly avisoDoLink: (id: string) => AvisoDoLink | null;
+}
+
+/**
+ * O que o comum dá a cada Sistema para ele cumprir as próprias ações e consultas. Existe desde que o
+ * aplicativo abre: o que a Campanha aberta muda vem de `participantes.biblioteca` e de `evolucao`.
+ */
+export interface FontesDasAcoes {
+  readonly ids: GeradorDeIds;
+  readonly personagens: Pick<Personagens, "achar" | "localizar" | "trocar">;
+  readonly combates: Pick<Combates, "emAndamento" | "registrar" | "encerrar">;
+  /** Não guarde a `biblioteca`: ela muda com a Campanha. */
+  readonly participantes: FontesDosParticipantes;
+  /** `null` sem Campanha aberta. */
+  readonly evolucao: () => Evolucao | null;
 }
 
 /** O que o Sistema sabe de um Encontro, como a dificuldade dele. Quem está nele é comum. */

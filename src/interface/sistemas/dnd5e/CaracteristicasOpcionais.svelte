@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { MudancaDasOpcionais, OpcionalDaFicha } from "../../../regras";
-  import CaracteristicaDaFicha from "../../CaracteristicaDaFicha.svelte";
+  import CaracteristicaDaFicha from "./CaracteristicaDaFicha.svelte";
 
   /** As que o Mestre pode ligar em um Personagem, com o que cada uma faz. */
   interface Props {

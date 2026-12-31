@@ -3,7 +3,7 @@ import { acharNaLuta, type EstadoDoCombate, type MudancaNaFicha } from "../../co
 import type { Combates } from "../../combates";
 import type { FontesDosParticipantes } from "../../definicao-de-sistema";
 import { nomeNoCombate } from "../../descricao-do-combate";
-import type { Condicao, TipoDeDano } from "../../dnd5e";
+import type { Condicao, TipoDeDano } from "./termos";
 import type { Opcao } from "../../formulario";
 import { falha, foraDoCombate, type Falha, type Resultado } from "../../resultado";
 import type { Rolagem } from "../../rolagens";

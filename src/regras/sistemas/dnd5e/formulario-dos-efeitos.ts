@@ -12,7 +12,7 @@ import {
   deslocamentos,
   gruposDeArmas,
   pericias,
-} from "../../dnd5e";
+} from "./termos";
 import { opcoesDeNivel } from "./caracteristicas";
 import {
   alvosDoBonus,

@@ -1,4 +1,4 @@
-import { NIVEL_MAXIMO } from "../../dnd5e";
+import { NIVEL_MAXIMO } from "./termos";
 import { comCondicao, inteiro, lista, objeto } from "../../esquema";
 import { identificadorDe } from "../../tipos-da-biblioteca";
 

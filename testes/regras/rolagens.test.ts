@@ -163,7 +163,7 @@ describe("vantagem e desvantagem", () => {
   });
 
   test.each(["2d6+3", "2d20", "1d20+1d4+1d20"])("não valem para %s", (formula) => {
-    expect(preparar({ formula }).aceitaVantagem).toBe(false);
+    expect(preparar({ formula }).aceitaModos).toBe(false);
     expect(recusar({ formula }, { modo: "vantagem" })).toContain("um só d20");
   });
 

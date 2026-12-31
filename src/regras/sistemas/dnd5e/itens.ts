@@ -34,7 +34,7 @@ import {
   tamanhos,
   tiposDeItemMagico,
   type Pericia,
-} from "../../dnd5e";
+} from "./termos";
 import { definirTipos, type FiltroDoTipo } from "../../definicao-de-sistema";
 import {
   categoriasDeEquipamento,
@@ -124,7 +124,7 @@ export function ehIdDoDnd5e(id: string): boolean {
   return Object.hasOwn(tipos, id.split(":")[0]!) && chaveNaBiblioteca(id) !== null;
 }
 
-/** Um filtro por um dos termos de `dnd5e.ts`, na ordem em que estão lá. */
+/** Um filtro por um dos termos de `termos.ts`, na ordem em que estão lá. */
 function filtroPorTermo<Dados>(
   chave: string,
   rotulo: string,

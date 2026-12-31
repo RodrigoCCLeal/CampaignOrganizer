@@ -1,4 +1,4 @@
-import { condicoes, type Condicao } from "../../dnd5e";
+import { condicoes, type Condicao } from "./termos";
 import { chavesDe, comObservacao } from "../../escrita";
 import { comCondicao, inteiro, lista, objeto, umaChaveDe, problemasDe, type Campos, type Regra } from "../../esquema";
 import { ehObjeto } from "../../formato";

@@ -6,7 +6,7 @@ import {
   secaoDosEfeitos,
   type ComCaracteristicas,
 } from "./caracteristicas";
-import type { Pericia } from "../../dnd5e";
+import type { Pericia } from "./termos";
 import {
   campoDoEquipamentoInicial,
   regraDoEquipamentoInicial,

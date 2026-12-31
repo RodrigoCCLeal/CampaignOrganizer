@@ -10,7 +10,7 @@ import {
 import type { Participante } from "../../combate";
 import type { EncontroDoSistema, FontesDosParticipantes } from "../../definicao-de-sistema";
 import { secaoEmLista, type QuemEstaNoEncontro } from "../../descricao-do-encontro";
-import { escreverNivelDeDesafio } from "../../dnd5e";
+import { escreverNivelDeDesafio } from "./termos";
 import { numero } from "../../escrita";
 import { dadosDoInimigo } from "./biblioteca-da-ficha";
 import { fichaSimplesDe, nivelDe } from "./ficha-do-personagem";

@@ -1,4 +1,4 @@
-import { atributos, type Atributo } from "../../dnd5e";
+import { atributos, type Atributo } from "./termos";
 import { chavesDe } from "../../escrita";
 import type { FichaCompleta, FichaMudada } from "./ficha-completa";
 import type { Opcao } from "../../formulario";

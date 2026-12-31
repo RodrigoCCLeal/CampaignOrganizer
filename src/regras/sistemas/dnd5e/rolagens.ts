@@ -1,6 +1,6 @@
 /** Como o D&D 5e lê os dados: o d20, a vantagem e a desvantagem, e o dano. */
 import type { RolagensDoSistema } from "../../definicao-de-sistema";
-import type { TipoDeDano } from "../../dnd5e";
+import type { TipoDeDano } from "./termos";
 import { falha } from "../../resultado";
 import type { Formula, GrupoDeDados, RolagemDisponivel } from "../../rolagens";
 

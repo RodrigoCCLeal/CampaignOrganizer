@@ -1,6 +1,6 @@
 import type { Contas } from "./calculo-da-ficha";
 import type { Termo, ValorDaFicha } from "../../valor-da-ficha";
-import { tiposDeDano, type TipoDeDano } from "../../dnd5e";
+import { tiposDeDano, type TipoDeDano } from "./termos";
 import type { AlvoDoBonus, Bonus } from "./efeitos";
 import { origensDe, type EfeitoDaFicha } from "./efeitos-da-ficha";
 import type { DadosDeArma, EmUso, Peca } from "./equipados";

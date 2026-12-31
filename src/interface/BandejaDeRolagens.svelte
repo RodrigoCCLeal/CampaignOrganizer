@@ -104,7 +104,7 @@
   </div>
 
   {#if preparo?.ok}
-    {const { de, rotulo, formula, campos, avisos, aceitaVantagem } = $derived(preparo.preparada)}
+    {const { de, rotulo, formula, campos, avisos, aceitaModos } = $derived(preparo.preparada)}
     <div class="pedida">
       <h3>
         {de === null ? rotulo : `${de}: ${rotulo}`}
@@ -118,7 +118,7 @@
     </div>
     {#each avisos as aviso (aviso)}<p class="discreto">{aviso}</p>{/each}
     {const modo = $derived(acharModo(rolador.modo))}
-    {#if modo && !aceitaVantagem}<p class="discreto">{modo.semEfeito}</p>{/if}
+    {#if modo && !aceitaModos}<p class="discreto">{modo.semEfeito}</p>{/if}
     {#if rolador.digitar}
       <!-- O que foi digitado para outra rolagem não serve a esta. -->
       {#key rolador.alvo}

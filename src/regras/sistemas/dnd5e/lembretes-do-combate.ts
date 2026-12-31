@@ -1,5 +1,5 @@
 import { cdDaConcentracao, motivoDoFim } from "./concentracao";
-import { condicoes as nomes, type Condicao } from "../../dnd5e";
+import { condicoes as nomes, type Condicao } from "./termos";
 import type { ParticipanteDoDnd5e } from "./descricao-do-combate";
 import type { NaLuta } from "./luta";
 import { SALVAGUARDA_DE_CONSTITUICAO } from "./rolagens-do-inimigo";
