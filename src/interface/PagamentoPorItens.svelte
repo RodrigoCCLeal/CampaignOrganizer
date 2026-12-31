@@ -258,7 +258,9 @@
     overflow-wrap: anywhere;
   }
 
+  /* Sem quebrar no meio do preço: se não couber, ele inteiro vai para a linha de baixo. */
   .marca small {
+    display: inline-block;
     margin-left: 0.25rem;
   }
 
