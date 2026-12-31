@@ -1,7 +1,7 @@
-import { todosOsEfeitosEm } from "../../caracteristicas";
+import { todosOsEfeitosEm } from "./caracteristicas";
 import type { BibliotecaDoSistema } from "../../definicao-de-sistema";
 import { classesConjuradoras } from "../../dnd5e";
-import { ESCOLHA_SEM_NOME } from "../../efeitos";
+import { ESCOLHA_SEM_NOME } from "./efeitos";
 import { semRepetir } from "../../escrita";
 import { congelar } from "../../imutavel";
 import { ehChaveGerada, type ItemGuardado } from "../../tipos-da-biblioteca";

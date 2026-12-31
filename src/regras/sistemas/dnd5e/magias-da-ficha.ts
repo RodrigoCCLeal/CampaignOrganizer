@@ -1,14 +1,14 @@
 import { acharConjuracao, temGrimorio } from "./conjuracao";
-import { chavesDe } from "./escrita";
-import { comCondicao, lista, logico, objeto } from "./esquema";
+import { chavesDe } from "../../escrita";
+import { comCondicao, lista, logico, objeto } from "../../esquema";
 import {
   acharItens,
   type BibliotecaDaFicha,
   type FichaCompleta,
   type FichaMudada,
 } from "./ficha-completa";
-import { falha } from "./resultado";
-import { identificadorDe } from "./tipos-da-biblioteca";
+import { falha } from "../../resultado";
+import { identificadorDe } from "../../tipos-da-biblioteca";
 
 /**
  * Uma magia que o Mestre pôs na Ficha. Não diz a classe: ao trocar de classe, continua aqui, e as

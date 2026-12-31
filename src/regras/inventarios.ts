@@ -9,7 +9,7 @@ import {
 import { dividirMoedas, type PreviaDaDivisao } from "./divisao-do-dinheiro";
 import { moedas } from "./dnd5e";
 import { chavesDe, semRepetir } from "./escrita";
-import type { BibliotecaDaFicha, GuardadoDaLinha } from "./ficha-completa";
+import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
 import type { Gravador } from "./gravador";
 import {
   acrescentarAoInventario,
@@ -54,15 +54,15 @@ export interface InventarioLocalizado {
   readonly ajusteDePrecos: number;
   /** De quem é. Só um NPC pode ter dinheiro não controlado. */
   readonly tipo: TipoDePersonagem | "grupo";
-  /** As escolhas e os Valores fixados desta linha; `null` se não há. */
-  readonly guardadoDaLinha: (linha: string) => GuardadoDaLinha | null;
+  /** O que a Ficha completa guarda desta linha, na forma do Sistema; `null` se nada. */
+  readonly guardadoDaLinha: (linha: string) => object | null;
 }
 
 export interface InventarioNovo {
   readonly id: string;
   readonly inventario: Inventario;
   /** O que a Ficha completa guardava das linhas que voltam a ele. */
-  readonly voltam?: readonly GuardadoDaLinha[];
+  readonly voltam?: readonly object[];
 }
 
 /** Quem tem Inventários e os grava, todos em um só arquivo: os Personagens ou o grupo. */

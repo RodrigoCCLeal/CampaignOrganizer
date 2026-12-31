@@ -1,6 +1,9 @@
+import type { Biblioteca } from "./biblioteca";
 import type { Evolucao } from "./campanha";
 import type { Problema, Regra } from "./esquema";
 import type { Campo, Rascunho } from "./formulario";
+import type { ConteudoDoResumo } from "./links";
+import type { Personagem } from "./personagem";
 import type { RolagemAchada } from "./rolagens";
 import type {
   ConteudoDoItem,
@@ -28,6 +31,47 @@ export interface DefinicaoDeSistema {
   /** As formas de evolução que o Mestre pode escolher na Campanha, na ordem da tela. */
   readonly evolucoes: readonly Evolucao[];
   readonly biblioteca: BibliotecaDoSistema;
+  readonly fichaCompleta: FichaCompletaDoSistema;
+}
+
+/**
+ * O que o Personagem precisa da Ficha completa de um Sistema. Ele a guarda sem saber o que há nela, só
+ * como um `object`; criá-la, mudá-la e mostrá-la são ações e consultas do próprio Sistema. Monte com
+ * `definirFichaCompleta`.
+ */
+export interface FichaCompletaDoSistema<Ficha = object, DaLinha = object> {
+  /** Confere uma que veio de um arquivo. */
+  readonly ehValida: (ficha: unknown) => boolean;
+  /**
+   * Passa uma, ainda não conferida, da versão de `personagens.json` em que foi gravada para a atual. Um
+   * Sistema só precisa conhecer as versões em que já existia.
+   */
+  readonly migrar: (
+    ficha: Readonly<Record<string, unknown>>,
+    versao: number,
+  ) => Readonly<Record<string, unknown>>;
+  /** Os itens da Biblioteca que ela cita, também os que não valem agora. */
+  readonly linksDe: (ficha: Ficha) => readonly string[];
+  /** O que ela guarda de uma linha do Inventário, como as escolhas e os Valores fixados; `null` se nada. */
+  readonly guardadoDaLinha: (ficha: Ficha, linha: string) => DaLinha | null;
+  /** Sem o que ela guarda de uma linha que saiu do Inventário. */
+  readonly semLinha: (ficha: Ficha, linha: string) => Ficha;
+  /** Com o que ela guardava de uma linha que volta. */
+  readonly comLinha: (ficha: Ficha, guardado: DaLinha) => Ficha;
+  /** O que mostrar dela na barra lateral, também se nada foi preenchido. */
+  readonly resumir: (
+    personagem: Pick<Personagem, "tipo" | "fichaCompleta" | "inventario" | "xp">,
+    fontes: FontesDoResumoDaFicha,
+    /** Com tudo o que ela pode rolar. */
+    paraRolar: boolean,
+  ) => Pick<ConteudoDoResumo, "descricao" | "dados" | "rolagens" | "secoes">;
+}
+
+export interface FontesDoResumoDaFicha {
+  /** A do Sistema da Campanha aberta. */
+  readonly biblioteca: Biblioteca;
+  readonly nomeDoLink: (id: string) => string;
+  readonly evolucao: Evolucao | null;
 }
 
 /** O que a Biblioteca, os Pacotes e o Conteúdo próprio precisam saber dos itens de um Sistema. */
@@ -110,6 +154,16 @@ export function definirTipos<DadosPorTipo>(tipos: {
   readonly [Nome in keyof DadosPorTipo]: TipoDeItem<DadosPorTipo[Nome]>;
 }): TiposDeItem {
   return tipos as TiposDeItem;
+}
+
+/**
+ * Como em `definirTipos`, o único ponto em que a Ficha de um Sistema passa a ser, para o comum, só um
+ * `object`: ele nunca entrega a um Sistema a de outro, porque todas as de uma Campanha são do dela.
+ */
+export function definirFichaCompleta<Ficha extends object, DaLinha extends object>(
+  ficha: FichaCompletaDoSistema<Ficha, DaLinha>,
+): FichaCompletaDoSistema {
+  return ficha as unknown as FichaCompletaDoSistema;
 }
 
 /** O de um item que já foi conferido, ou que a tela tirou da lista deste Sistema. */

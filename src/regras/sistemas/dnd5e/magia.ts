@@ -1,8 +1,8 @@
-import { escolasDeMagia, type EscolaDeMagia } from "./dnd5e";
-import { chave, inteiro, lista, logico, objeto, texto, umDe } from "./esquema";
-import { maiuscula } from "./escrita";
-import { opcoesDe, type Campo, type Opcao } from "./formulario";
-import type { ConteudoDoItem, ItensParaCitar, Nomear } from "./tipos-da-biblioteca";
+import { escolasDeMagia, type EscolaDeMagia } from "../../dnd5e";
+import { chave, inteiro, lista, logico, objeto, texto, umDe } from "../../esquema";
+import { maiuscula } from "../../escrita";
+import { opcoesDe, type Campo, type Opcao } from "../../formulario";
+import type { ConteudoDoItem, ItensParaCitar, Nomear } from "../../tipos-da-biblioteca";
 
 export interface DadosDeMagia {
   /** De 0, os truques, a 9. */

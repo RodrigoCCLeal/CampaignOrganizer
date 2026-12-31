@@ -1,5 +1,5 @@
-import { objetoComEfeitos, secaoDosEfeitos } from "../../caracteristicas";
-import type { Efeito } from "../../efeitos";
+import { objetoComEfeitos, secaoDosEfeitos } from "./caracteristicas";
+import type { Efeito } from "./efeitos";
 import { texto, umDe } from "../../esquema";
 import type { Campo } from "../../formulario";
 import type { ConteudoDoItem, ItensParaCitar, Nomear } from "../../tipos-da-biblioteca";

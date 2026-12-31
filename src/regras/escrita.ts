@@ -3,6 +3,11 @@
 /** "7,5" e "18.000". */
 export const numero = new Intl.NumberFormat("pt-BR");
 
+/** "+2" e "−1". */
+export function comSinal(valor: number): string {
+  return valor < 0 ? `−${numero.format(-valor)}` : `+${numero.format(valor)}`;
+}
+
 export function comObservacao(texto: string, observacao: string | undefined): string {
   return observacao === undefined ? texto : `${texto} (${observacao})`;
 }

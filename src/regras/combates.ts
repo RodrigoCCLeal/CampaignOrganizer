@@ -65,7 +65,7 @@ import type { Condicao } from "./dnd5e";
 import type { Gravador } from "./gravador";
 import type { ItensCitados } from "./itens-citados";
 import type { ConteudoDoResumo } from "./links";
-import { formatoDosPersonagens, nomeDoTipoDePersonagem, type Personagem, type TipoDePersonagem } from "./personagem";
+import { ARQUIVO_DOS_PERSONAGENS, nomeDoTipoDePersonagem, type Personagem, type TipoDePersonagem } from "./personagem";
 import type { DefesasConhecidas, FichaQueFicou, MudancaPrevistaNaFicha } from "./personagens";
 import type { Pasta, Portas } from "./portas";
 import { falha, itemNaoEncontrado, nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
@@ -73,7 +73,7 @@ import { rolar, type DanoParaRolar, type RolagemAchada } from "./rolagens";
 import { danosDoInimigo, INICIATIVA, rolagensGerais } from "./rolagens-do-inimigo";
 import { mataNaHora, type ResultadoDoTeste } from "./testes-contra-a-morte";
 import { simplificar } from "./texto";
-import { xpNegativo } from "./xp";
+import { xpNegativo } from "./sistemas/dnd5e/xp";
 import {
   descreverXpDoCombate,
   type AjustesDoXp,
@@ -296,7 +296,7 @@ export class Combates {
     // se corrige. Ao contrário, o Combate voltaria com o XP já dado, e o Mestre o daria outra vez.
     return this.#fontes.darXp(valores, () => {
       acabar();
-      this.#gravador.ordenar(pasta, ARQUIVO_DO_COMBATE, formatoDosPersonagens.arquivo);
+      this.#gravador.ordenar(pasta, ARQUIVO_DO_COMBATE, ARQUIVO_DOS_PERSONAGENS);
     });
   }
 

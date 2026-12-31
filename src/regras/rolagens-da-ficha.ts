@@ -1,4 +1,5 @@
-import type { ValorDaFicha, ValoresDaFicha } from "./calculo-da-ficha";
+import type { ValoresDaFicha } from "./sistemas/dnd5e/calculo-da-ficha";
+import type { ValorDaFicha } from "./valor-da-ficha";
 import { comObservacao } from "./escrita";
 import { falha } from "./resultado";
 import { interpretarFormula, rolagemInexistente, testeCom, type DanoParaRolar, type Formula, type RolagemAchada } from "./rolagens";

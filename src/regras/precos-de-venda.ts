@@ -1,7 +1,7 @@
 import { numero } from "./escrita";
 import { acharDaLinha } from "./equipados";
 import { inteiro, problemasDe, type Regra } from "./esquema";
-import type { BibliotecaDaFicha } from "./ficha-completa";
+import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
 import type { Inventario, LinhaDoInventario, Venda } from "./inventario";
 import { falha, sucesso, type Resultado } from "./resultado";
 import { escreverValor, quantiasDe, valorDe, type Quantia } from "./valor-em-moedas";

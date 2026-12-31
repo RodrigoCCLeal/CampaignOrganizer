@@ -1,6 +1,5 @@
 import {
   atributos,
-  comSinal,
   modificador,
   pericias,
   proficienciaPorDesafio,
@@ -9,7 +8,7 @@ import {
   type Pericia,
   type TipoDeDano,
 } from "./dnd5e";
-import { chavesDe, comObservacao } from "./escrita";
+import { chavesDe, comObservacao, comSinal } from "./escrita";
 import type { Caracteristica, DadosDeInimigo } from "./inimigo";
 import {
   escreverFormula,

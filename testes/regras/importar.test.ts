@@ -12,7 +12,7 @@ import type {
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp, type EntradaDeTeste } from "./apoio";
 import { item, pacote, paragrafo, type Objeto } from "./apoio-da-biblioteca";
-import { fichaCompletaDe } from "./apoio-da-ficha";
+import { fichaCompletaDe, fichaGuardadaDe } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 const NOVA = "E:\\Mesas\\Barovia";
@@ -429,7 +429,7 @@ describe("Conteúdo próprio que já está neste computador", () => {
       const novo = regras.consultas.sugestoesDeLink("Laçador (")[0]!;
       expect(descricao(novo.id)).toEqual([paragrafo("Faz algo.")]);
 
-      const ficha = regras.consultas.personagem(pc)!.fichaCompleta!;
+      const ficha = fichaGuardadaDe(regras, pc);
       expect(ficha.classe).not.toBe(classe);
       expect(regras.consultas.nomeDoLink(ficha.classe!)).toBe("Ferreiro (cópia)");
       const nova = ficha.subclasses[ficha.classe!]!;

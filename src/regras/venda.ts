@@ -1,5 +1,5 @@
 import type { Compra, ValoresDasLinhas } from "./compra";
-import type { BibliotecaDaFicha } from "./ficha-completa";
+import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
 import type { Inventario } from "./inventario";
 import { valorNaBiblioteca } from "./precos-de-venda";
 

@@ -6,6 +6,13 @@ export function fichaCompletaDe(regras: ModuloDeRegras, id: string): FichaComple
   return ficha;
 }
 
+/** O que fica no arquivo do Personagem: para o módulo de regras, só o Sistema sabe o que há nisto. */
+export function fichaGuardadaDe(regras: ModuloDeRegras, id: string): any {
+  const guardada = regras.consultas.personagem(id)?.fichaCompleta;
+  if (!guardada) throw new Error("Não tem uma Ficha completa guardada.");
+  return guardada;
+}
+
 export function valoresPorChave(ficha: FichaCompletaDescrita): Record<string, ValorDaFicha> {
   const { atributos, pericias, proficiencia, pv, ca, iniciativa, deslocamentos, recursos, ataques, conjuracao } =
     ficha;

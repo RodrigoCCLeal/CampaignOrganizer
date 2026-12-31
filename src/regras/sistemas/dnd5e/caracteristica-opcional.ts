@@ -1,11 +1,11 @@
 import { objetoComEfeitos, opcoesDeNivel, problemasDosNiveis, secaoDosEfeitos } from "./caracteristicas";
-import { NIVEL_MAXIMO } from "./dnd5e";
+import { NIVEL_MAXIMO } from "../../dnd5e";
 import { ESCOLHA_SEM_NOME, type Efeito } from "./efeitos";
-import { chave, comCondicao, inteiro, lista, texto } from "./esquema";
-import type { Campo } from "./formulario";
-import type { ReferenciasDosDonos } from "./sistemas/dnd5e/formulario-dos-efeitos";
-import type { DadoDoResumo } from "./links";
-import type { ConteudoDoItem, ItemGuardado, ItensParaCitar, Nomear } from "./tipos-da-biblioteca";
+import { chave, comCondicao, inteiro, lista, texto } from "../../esquema";
+import type { Campo } from "../../formulario";
+import type { ReferenciasDosDonos } from "./formulario-dos-efeitos";
+import type { DadoDoResumo } from "../../links";
+import type { ConteudoDoItem, ItemGuardado, ItensParaCitar, Nomear } from "../../tipos-da-biblioteca";
 
 /**
  * Uma característica que um livro oferece a uma classe de outro, ou da qual o Mestre decide se vale. O

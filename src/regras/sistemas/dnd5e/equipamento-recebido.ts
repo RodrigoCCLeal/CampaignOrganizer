@@ -1,10 +1,10 @@
 import type { EquipamentoInicial } from "./equipamento-inicial";
-import { maiuscula } from "./escrita";
-import { comCondicao, lista, objeto, texto } from "./esquema";
+import { maiuscula } from "../../escrita";
+import { comCondicao, lista, objeto, texto } from "../../esquema";
 import type { BibliotecaDaFicha, FichaCompleta, FichaMudada, ItensDaFicha } from "./ficha-completa";
-import { acrescentarAoInventario, mudarMoedas, mudarNoInventario } from "./inventario";
-import { falha } from "./resultado";
-import { idNaBiblioteca, identificadorDe } from "./tipos-da-biblioteca";
+import { acrescentarAoInventario, mudarMoedas, mudarNoInventario } from "../../inventario";
+import { falha } from "../../resultado";
+import { idNaBiblioteca, identificadorDe } from "../../tipos-da-biblioteca";
 
 /** Que o equipamento inicial de uma classe ou de um antecedente já foi resolvido. */
 export interface EquipamentoRecebido {

@@ -1,10 +1,10 @@
 import { ehOpcionalDe } from "./caracteristica-opcional";
-import { comCondicao, lista } from "./esquema";
+import { comCondicao, lista } from "../../esquema";
 import type { BibliotecaDaFicha, FichaCompleta, FichaMudada, ItensDaFicha } from "./ficha-completa";
-import { falha } from "./resultado";
-import type { TextoFormatado } from "./texto-formatado";
-import { idNaBiblioteca, identificadorDe } from "./tipos-da-biblioteca";
-import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
+import { falha } from "../../resultado";
+import type { TextoFormatado } from "../../texto-formatado";
+import { idNaBiblioteca, identificadorDe } from "../../tipos-da-biblioteca";
+import type { ItemDoDnd5e } from "./itens";
 
 export type CaracteristicaOpcional = Extract<ItemDoDnd5e, { tipo: "caracteristica-opcional" }>;
 

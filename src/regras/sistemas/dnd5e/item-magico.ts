@@ -1,11 +1,11 @@
-import { objetoComEfeitos, secaoDosEfeitos } from "../../caracteristicas";
+import { objetoComEfeitos, secaoDosEfeitos } from "./caracteristicas";
 import {
   raridades,
   tiposDeItemMagico,
   type Raridade,
   type TipoDeItemMagico,
 } from "../../dnd5e";
-import type { Efeito } from "../../efeitos";
+import type { Efeito } from "./efeitos";
 import { campoDoPeso, escreverPeso } from "../../equipamento";
 import { comObservacao, maiuscula } from "../../escrita";
 import { chave, medida, objeto, texto, umaChaveDe } from "../../esquema";

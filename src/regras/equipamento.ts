@@ -1,6 +1,5 @@
 import {
   armaduras,
-  comSinal,
   gruposDeArmas,
   moedas,
   propriedadesDeArma,
@@ -10,7 +9,7 @@ import {
   type TipoDeArmadura,
   type TipoDeDano,
 } from "./dnd5e";
-import { comObservacao, maiuscula, numero } from "./escrita";
+import { comObservacao, comSinal, maiuscula, numero } from "./escrita";
 import {
   comCondicao,
   formula,

@@ -8,7 +8,7 @@ import {
   type ResultadoDaCriacao,
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
-import { fichaCompletaDe } from "./apoio-da-ficha";
+import { fichaCompletaDe, fichaGuardadaDe } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 const GRUPO = INVENTARIO_DO_GRUPO;
@@ -153,7 +153,7 @@ describe("as escolhas e os Valores fixados", () => {
     const arma = armar(ana);
     fixar(ana, "ca", 15);
     fixar(ana, "iniciativa", 4);
-    const antes = regras.consultas.personagem(ana)!.fichaCompleta!;
+    const antes = fichaGuardadaDe(regras, ana);
     transferir(ana, bram, { [arma]: 1 });
     expect(regras.acoes.alterarFichaCompleta(ana, { nivel: 2 })).toEqual(feito);
     fixar(ana, "ca", 18);
@@ -190,7 +190,7 @@ describe("as escolhas e os Valores fixados", () => {
     transferir(ana, bram, { [flechas]: 5 });
     fixar(bram, `ataque:${deBram}`, 3);
     expect(desfazer()).toEqual(feito);
-    expect(regras.consultas.personagem(bram)!.fichaCompleta!.fixados).toMatchObject({
+    expect(fichaGuardadaDe(regras, bram).fixados).toMatchObject({
       [`ataque:${deBram}`]: 3,
     });
   });

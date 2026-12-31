@@ -1,6 +1,5 @@
 import {
   atributos,
-  comSinal,
   condicoes,
   escreverNivelDeDesafio,
   modificador,
@@ -25,7 +24,7 @@ import {
   type Deslocamento,
 } from "./deslocamento";
 import { opcoesDeDano } from "./dano";
-import { chavesDe, comObservacao, maiuscula, numero } from "./escrita";
+import { chavesDe, comObservacao, comSinal, maiuscula, numero } from "./escrita";
 import {
   formula,
   inteiro,

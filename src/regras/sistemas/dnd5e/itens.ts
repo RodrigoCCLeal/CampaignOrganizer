@@ -13,7 +13,7 @@ import {
   regraDaCaracteristicaOpcional,
   resumirCaracteristicaOpcional,
   type DadosDeCaracteristicaOpcional,
-} from "../../caracteristica-opcional";
+} from "./caracteristica-opcional";
 import {
   camposDaClasse,
   descreverClasse,
@@ -26,7 +26,7 @@ import {
   resumirClasse,
   type DadosDeClasse,
   type DadosDeSubclasse,
-} from "../../classe";
+} from "./classe";
 import {
   escreverNivelDeDesafio,
   pericias,
@@ -66,7 +66,7 @@ import {
   regraDaMagia,
   resumirMagia,
   type DadosDeMagia,
-} from "../../magia";
+} from "./magia";
 import {
   camposDaRaca,
   descreverRaca,

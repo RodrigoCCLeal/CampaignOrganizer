@@ -1,8 +1,8 @@
 /** O XP de um PC e o nível a que ele dá direito, pelas regras de 2014. */
 
-import { comObservacao, numero } from "./escrita";
-import { inteiro } from "./esquema";
-import { falha, type Falha } from "./resultado";
+import { comObservacao, numero } from "../../escrita";
+import { MAXIMO_DE_XP } from "../../personagem";
+import { falha, type Falha } from "../../resultado";
 
 /** O total que cada nível exige, a partir do 1º. */
 const xpPorNivel: readonly number[] = [
@@ -69,11 +69,6 @@ export const xpNegativo = falha(
   "dados-invalidos",
   "O XP a dar deve ser um número inteiro a partir de 0. Para retirar, use a Ficha do PC.",
 );
-
-/** Folga para quem continua a somar depois do 20º nível. */
-export const MAXIMO_DE_XP = 9_999_999;
-
-export const regraDoXp = inteiro(0, MAXIMO_DE_XP);
 
 /**
  * O total depois de dar `valor`; negativo, retira, até zero. Com zero, quem não tem registro continua

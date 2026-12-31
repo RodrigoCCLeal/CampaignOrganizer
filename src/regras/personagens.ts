@@ -1,18 +1,6 @@
-import type { Evolucao } from "./campanha";
 import { Colecao, type Formato, type ItensGuardados } from "./colecao";
 import type { MudancaNaFicha } from "./combate";
-import {
-  descreverFichaCompleta,
-  opcoesDaFicha,
-  resumirFichaCompleta,
-  type FichaCompletaDescrita,
-  type OpcoesDaFicha,
-} from "./descricao-da-ficha";
-import {
-  procurarMagias,
-  type FiltroDeMagias,
-  type MagiaParaAFicha,
-} from "./descricao-das-magias";
+import type { FichaCompletaDescrita } from "./sistemas/dnd5e/descricao-da-ficha";
 import {
   descansar,
   ninguemDescansa,
@@ -20,11 +8,8 @@ import {
   type PedidoDeDescanso,
   type ResultadoDoDescanso,
 } from "./descanso";
+import type { FichaCompletaDoSistema, FontesDoResumoDaFicha } from "./definicao-de-sistema";
 import { defesasDoInimigo, type Defesa } from "./dano";
-import type { Atributo } from "./dnd5e";
-import { reabrirEquipamentoInicial, receberEquipamentoInicial } from "./equipamento-recebido";
-import { numero, semRepetir } from "./escrita";
-import { problemasDe } from "./esquema";
 import {
   compararEstados,
   descreverEstado,
@@ -37,19 +22,8 @@ import {
   type MudancaDoEstado,
   type MudarEstado,
 } from "./estado-atual";
-import {
-  acharItens,
-  comLinha,
-  fichaEmBranco,
-  guardadoDaLinha,
-  mudarFichaCompleta,
-  semLinha,
-  type BibliotecaDaFicha,
-  type FichaCompleta,
-  type FichaGuardada,
-  type FichaMudada,
-  type MudancaDaFichaCompleta,
-} from "./ficha-completa";
+import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
+import type { FichasCompletas } from "./sistemas/dnd5e/fichas-completas";
 import {
   descreverFichaSimples,
   desmontarFichaSimples,
@@ -66,14 +40,9 @@ import type { GuardaDeInventarios, InventarioLocalizado, InventarioNovo } from "
 import type { ItensCitados } from "./itens-citados";
 import type { ConteudoDoResumo, FonteDeItens } from "./links";
 import type { FonteDaLixeira } from "./lixeira";
-import {
-  descreverDistribuicao,
-  distribuirAtributo,
-  type DistribuicaoDeAtributos,
-  type MetodoDeDistribuicao,
-} from "./metodos-de-atributos";
 import { nomeDaCopia } from "./nome-da-copia";
 import {
+  ARQUIVO_DOS_PERSONAGENS,
   ehTipoDePersonagem,
   fichaSimplesEmUso,
   formatoDosPersonagens,
@@ -83,30 +52,20 @@ import {
 } from "./personagem";
 import type { Pasta, Portas } from "./portas";
 import { conferirAjuste } from "./precos-de-venda";
-import { falha, sucesso, type Falha, type Resultado, type ResultadoDaCriacao } from "./resultado";
+import {
+  falha,
+  semFichaCompleta,
+  sucesso,
+  type Falha,
+  type Resultado,
+  type ResultadoDaCriacao,
+} from "./resultado";
 import type { DanoParaRolar, RolagemAchada } from "./rolagens";
 import { danosDaFicha, rolagemDaFicha } from "./rolagens-da-ficha";
 import { danosDoInimigo, rolagemDoInimigo, rolagensGerais } from "./rolagens-do-inimigo";
-import {
-  subirDeNivel,
-  type EscolhasDaSubida,
-  type ResultadoDaPreviaDaSubida,
-} from "./subida-de-nivel";
 import { contem } from "./texto";
 import type { TextoFormatado } from "./texto-formatado";
 import { mudarGastos, type Gastos } from "./usos";
-import {
-  descreverXp,
-  dividirXp,
-  MAXIMO_DE_XP,
-  regraDoXp,
-  somarXp,
-  xpDePartida,
-  type MudancaDeXp,
-  type MudancaPrevistaDeXp,
-  type ResultadoDaDivisaoDeXp,
-  type XpDescrito,
-} from "./xp";
 
 export interface NovoPersonagem {
   readonly tipo: TipoDePersonagem;
@@ -177,30 +136,42 @@ export interface DefesasConhecidas {
   readonly aviso: string | null;
 }
 
+/**
+ * O que o estado, os descansos e as rolagens usam da Ficha completa do D&D 5e, até também serem do
+ * Sistema.
+ */
+type FichasEmUso = Pick<FichasCompletas, "emUso" | "comFicha" | "descrever">;
+
 /** Os Personagens da Campanha aberta. */
 export class Personagens implements GuardaDeInventarios {
-  readonly arquivo = formatoDosPersonagens.arquivo;
+  readonly arquivo = ARQUIVO_DOS_PERSONAGENS;
   readonly #colecao: Colecao<Personagem>;
+
+  readonly #daFicha: () => FichaCompletaDoSistema;
+
+  readonly #fontesDoResumo: () => FontesDoResumoDaFicha;
 
   readonly #biblioteca: BibliotecaDasFichas;
 
-  readonly #ids: Portas["ids"];
+  readonly #completas: FichasEmUso;
 
-  readonly #evolucao: () => Evolucao | null;
-
+  /** `daFicha` é a do Sistema da Campanha aberta. Nunca a guarde: ela muda com a Campanha. */
   constructor(
     portas: Portas,
     gravador: Gravador,
     citados: ItensCitados,
+    daFicha: () => FichaCompletaDoSistema,
+    fontesDoResumo: () => FontesDoResumoDaFicha,
     biblioteca: BibliotecaDasFichas,
-    evolucao: () => Evolucao | null,
+    completas: FichasEmUso,
     aoMudar: () => void,
   ) {
+    this.#daFicha = daFicha;
+    this.#fontesDoResumo = fontesDoResumo;
     this.#biblioteca = biblioteca;
-    this.#evolucao = evolucao;
-    this.#ids = portas.ids;
+    this.#completas = completas;
     const formato: Formato<Personagem> = {
-      ...formatoDosPersonagens,
+      ...formatoDosPersonagens(daFicha),
       resumir: (personagem) => this.#resumir(personagem),
     };
     this.#colecao = new Colecao(formato, portas, gravador, citados, aoMudar);
@@ -217,6 +188,16 @@ export class Personagens implements GuardaDeInventarios {
 
   achar(id: string): Personagem | null {
     return this.#colecao.achar(id);
+  }
+
+  /** Como `achar`, para as ações: a falha já explica por que não dá para mudá-lo. */
+  localizar(id: string): { readonly ok: true; readonly item: Personagem } | Falha {
+    return this.#colecao.localizar(id);
+  }
+
+  /** Substitui os de mesmo identificador, todos de uma vez. */
+  trocar(...novos: readonly Personagem[]): Resultado {
+    return this.#colecao.trocar(...novos);
   }
 
   listar({ tipo, nome = "" }: FiltroDePersonagens = {}): readonly Personagem[] {
@@ -247,11 +228,7 @@ export class Personagens implements GuardaDeInventarios {
     const simples = fichaSimplesEmUso(personagem);
     return simples
       ? descreverFichaSimples(simples, personagem.inventario, this.#biblioteca)
-      : descreverFichaCompleta(
-          comInventario(personagem),
-          this.#biblioteca,
-          personagem.fichaSimples !== null,
-        );
+      : this.#completas.descrever(personagem);
   }
 
   /** `null` se o Personagem não existir. */
@@ -261,8 +238,8 @@ export class Personagens implements GuardaDeInventarios {
     const { nome } = personagem;
     const simples = fichaSimplesEmUso(personagem);
     if (simples) return rolagemDoInimigo(simples.dados, nome, chave);
-    const completa = descreverFichaCompleta(comInventario(personagem), this.#biblioteca, false);
-    return rolagemDaFicha(completa, nome, chave);
+    const completa = this.#completas.descrever(personagem);
+    return completa && rolagemDaFicha(completa, nome, chave);
   }
 
   /** Os danos que ele pode rolar. */
@@ -292,7 +269,7 @@ export class Personagens implements GuardaDeInventarios {
     if (!personagem) return null;
     const simples = fichaSimplesEmUso(personagem);
     if (simples) return { tipo: "simples", dados: simples.dados };
-    return descreverFichaCompleta(comInventario(personagem), this.#biblioteca, false);
+    return this.#completas.descrever(personagem);
   }
 
   /** O resumo dele com tudo o que a Ficha em uso pode rolar. */
@@ -306,36 +283,17 @@ export class Personagens implements GuardaDeInventarios {
     const simples = fichaSimplesEmUso(personagem);
     const { dados, secoes, ...daFicha }: Partial<ConteudoDoResumo> = simples
       ? { ...resumirFichaSimples(simples), ...(paraRolar && { rolagens: rolagensGerais(simples.dados) }) }
-      : resumirFichaCompleta(comInventario(personagem), this.#biblioteca, paraRolar);
-    const xp = this.xp(personagem.id);
+      : this.#daFicha().resumir(personagem, this.#fontesDoResumo(), paraRolar);
     return {
       ...daFicha,
       dados: [
         { rotulo: "Tipo", valor: nomeDoTipoDePersonagem(tipo) },
-        ...(xp ? [{ rotulo: "XP", valor: xp.escrito }] : []),
         ...(dados ?? []),
       ],
       imagem,
       ...(secoes && { secoes, tituloDoTexto: "Anotações" }),
       texto: anotacoes,
     };
-  }
-
-  /** `null` se o Personagem não usa a Ficha completa. */
-  opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null {
-    const achado = this.#comFichaCompleta(id);
-    return achado.ok ? opcoesDaFicha(achado.ficha, this.#biblioteca) : null;
-  }
-
-  /** `null` se o Personagem não usa a Ficha completa. */
-  distribuicaoDeAtributos(id: string, metodo: MetodoDeDistribuicao): DistribuicaoDeAtributos | null {
-    const achado = this.#comFichaCompleta(id);
-    return achado.ok ? descreverDistribuicao(achado.ficha, metodo) : null;
-  }
-
-  procurarMagias(id: string, filtro: FiltroDeMagias): readonly MagiaParaAFicha[] {
-    const achado = this.#comFichaCompleta(id);
-    return achado.ok ? procurarMagias(achado.ficha, filtro, this.#biblioteca) : [];
   }
 
   criar({ tipo, nome, anotacoes = [], ficha }: NovoPersonagem): ResultadoDaCriacao {
@@ -428,36 +386,6 @@ export class Personagens implements GuardaDeInventarios {
     return this.#colecao.trocar({ ...achado.item, fichaSimples: editada.ficha });
   }
 
-  alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado {
-    return this.#mudarFichaCompleta(id, (ficha) => mudarFichaCompleta(ficha, mudanca, this.#biblioteca));
-  }
-
-  distribuirAtributo(
-    id: string,
-    metodo: MetodoDeDistribuicao,
-    atributo: Atributo,
-    valor: number | null,
-  ): Resultado {
-    return this.#mudarFichaCompleta(id, (ficha) => distribuirAtributo(ficha, metodo, atributo, valor));
-  }
-
-  receberEquipamentoInicial(
-    id: string,
-    origem: string,
-    opcoes: readonly (number | null)[] | null,
-  ): Resultado {
-    const biblioteca = this.#biblioteca;
-    return this.#mudarFichaCompleta(id, (ficha) =>
-      receberEquipamentoInicial(ficha, origem, opcoes, acharItens(ficha, biblioteca), biblioteca, () =>
-        this.#ids.novo(),
-      ),
-    );
-  }
-
-  reabrirEquipamentoInicial(id: string, origem: string): Resultado {
-    return this.#mudarFichaCompleta(id, (ficha) => reabrirEquipamentoInicial(ficha, origem));
-  }
-
   localizarInventario(id: string): InventarioLocalizado | Falha {
     const achado = this.#colecao.localizar(id);
     if (!achado.ok) return achado;
@@ -467,12 +395,13 @@ export class Personagens implements GuardaDeInventarios {
       inventario,
       ajusteDePrecos,
       tipo,
-      guardadoDaLinha: (linha) => fichaCompleta && guardadoDaLinha(fichaCompleta, linha),
+      guardadoDaLinha: (linha) => fichaCompleta && this.#daFicha().guardadoDaLinha(fichaCompleta, linha),
     };
   }
 
   /** O que a Ficha completa guarda de uma linha sai e volta com ela, mesmo que não seja a que está em uso. */
   substituirInventarios(novos: readonly InventarioNovo[]): Resultado {
+    const { semLinha, comLinha } = this.#daFicha();
     const trocados: Personagem[] = [];
     for (const { id, inventario, voltam = [] } of novos) {
       const achado = this.#colecao.localizar(id);
@@ -486,18 +415,6 @@ export class Personagens implements GuardaDeInventarios {
       trocados.push({ ...item, inventario, fichaCompleta });
     }
     return this.#colecao.trocar(...trocados);
-  }
-
-  #mudarFichaCompleta(
-    id: string,
-    mudar: (ficha: FichaCompleta) => FichaMudada,
-  ): Resultado {
-    const achado = this.#comFichaCompleta(id);
-    if (!achado.ok) return achado;
-    const mudada = mudar(achado.ficha);
-    if (!mudada.ok) return mudada;
-    const { inventario, ...fichaCompleta } = mudada.ficha;
-    return this.#colecao.trocar({ ...achado.item, inventario, fichaCompleta });
   }
 
   alterarEstado(id: string, { gastos, ...mudanca }: MudancaDoEstado): Resultado {
@@ -517,7 +434,9 @@ export class Personagens implements GuardaDeInventarios {
     const achado = this.#colecao.localizar(id);
     if (!achado.ok) return achado;
     const simples = fichaSimplesEmUso(achado.item);
-    const { estado } = simples ?? fichaGuardadaDe(achado.item);
+    const emUso = simples ? { ok: true as const, ficha: simples } : this.#completas.emUso(achado.item);
+    if (!emUso.ok) return emUso;
+    const { estado } = emUso.ficha;
     const pvMaximos = simples ? simples.dados.pv.media : (this.ficha(id)?.estado.pvMaximos ?? null);
     const mudado = mudar<EstadoAtual>(estado, pvMaximos);
     if (!mudado.ok) return mudado;
@@ -541,13 +460,16 @@ export class Personagens implements GuardaDeInventarios {
       if (!mudado.ok) return mudado;
       return this.#colecao.trocar({ ...item, fichaSimples: { ...simples, estado: mudado.estado } });
     }
-    const completa = fichaGuardadaDe(item);
-    const { pv, usos } = descreverFichaCompleta(comInventario(item), this.#biblioteca, false);
-    const gastou = mudarGastos(completa.estado.gastos, gastos ?? {}, usos);
+    const emUso = this.#completas.emUso(item);
+    const descrita = this.#completas.descrever(item);
+    if (!emUso.ok || !descrita) return semFichaCompleta;
+    const { ficha } = emUso;
+    const { pv, usos } = descrita;
+    const gastou = mudarGastos(ficha.estado.gastos, gastos ?? {}, usos);
     if (!gastou.ok) return gastou;
-    const mudado = mudar({ ...completa.estado, gastos: gastou.gastos }, pv.valor);
+    const mudado = mudar({ ...ficha.estado, gastos: gastou.gastos }, pv.valor);
     if (!mudado.ok) return mudado;
-    return this.#colecao.trocar({ ...item, fichaCompleta: { ...completa, estado: mudado.estado } });
+    return this.#colecao.trocar(this.#completas.comFicha(item, { ...ficha, estado: mudado.estado }));
   }
 
   /**
@@ -566,14 +488,20 @@ export class Personagens implements GuardaDeInventarios {
         continue;
       }
       const simples = fichaSimplesEmUso(item);
-      if (ficha !== (simples ? "simples" : "completa")) {
+      const completa = this.#completas.emUso(item);
+      let ficaram: readonly string[];
+      if (ficha === "simples" && simples) {
+        const trocado = trocarEstado(simples.estado, troca);
+        trocados.push({ ...item, fichaSimples: { ...simples, estado: trocado.estado } });
+        ficaram = trocado.ficaram;
+      } else if (ficha === "completa" && completa.ok) {
+        const trocado = trocarEstado(completa.ficha.estado, troca);
+        trocados.push(this.#completas.comFicha(item, { ...completa.ficha, estado: trocado.estado }));
+        ficaram = trocado.ficaram;
+      } else {
         ficou("passou a usar outra Ficha");
         continue;
       }
-      const emUso = simples ?? fichaGuardadaDe(item);
-      const { estado, ficaram } = trocarEstado(emUso.estado, troca);
-      const campo = simples ? "fichaSimples" : "fichaCompleta";
-      trocados.push({ ...item, [campo]: { ...emUso, estado } });
       if (ficaram.length > 0) {
         ficou(`ficou como está o que mudou depois dela (${ficaram.join(", ")})`);
       }
@@ -612,129 +540,23 @@ export class Personagens implements GuardaDeInventarios {
     if (de.length === 0) return ninguemDescansa;
     const descansos = [];
     for (const id of new Set(de)) {
-      const achado = this.#comFichaCompleta(id);
+      const achado = this.#colecao.localizar(id);
       if (!achado.ok) return achado;
-      const { item, ficha } = achado;
+      const { item } = achado;
       const { nome } = item;
-      const descrita = descreverFichaCompleta(ficha, this.#biblioteca, false);
+      const emUso = this.#completas.emUso(item);
+      const descrita = this.#completas.descrever(item);
+      if (!emUso.ok || !descrita) return semFichaCompleta;
+      const { ficha } = emUso;
       const valores = dadosDeVida[id] ?? [];
       const descansado = descansar(nome, ficha.estado, descrita, { tipo, valores });
       if (!descansado.ok) return descansado;
       descansos.push({
-        item: {
-          ...item,
-          fichaCompleta: { ...fichaGuardadaDe(item), estado: descansado.estado },
-        },
+        item: this.#completas.comFicha(item, { ...ficha, estado: descansado.estado }),
         descricao: { id, nome, ...descansado.descricao },
       });
     }
     return { ok: true, descansos };
-  }
-
-  /** O que `subirDeNivel` faria com as mesmas escolhas. */
-  preverSubidaDeNivel(id: string, escolhas?: EscolhasDaSubida): ResultadoDaPreviaDaSubida {
-    const achado = this.#comFichaCompleta(id);
-    if (!achado.ok) return achado;
-    const calculada = subirDeNivel(achado.ficha, escolhas, this.#biblioteca);
-    return calculada.ok ? { ok: true, subida: calculada.subida } : calculada;
-  }
-
-  subirDeNivel(id: string, escolhas?: EscolhasDaSubida): Resultado {
-    return this.#mudarFichaCompleta(id, (ficha) => subirDeNivel(ficha, escolhas, this.#biblioteca));
-  }
-
-  /** `null` se ele não existir ou não evoluir por XP. */
-  xp(id: string): XpDescrito | null {
-    const achado = this.#comXp(id);
-    return achado.ok ? descreverXp(achado.item.xp, nivelDe(achado.item)) : null;
-  }
-
-  /** Para o que usa XP: só os PCs, e só em uma Campanha que evolui assim. */
-  #comXp(id: string): { readonly ok: true; readonly item: Personagem } | Falha {
-    const achado = this.#colecao.localizar(id);
-    if (!achado.ok) return achado;
-    if (this.#evolucao() === "marco") return porMarco;
-    const { tipo, nome } = achado.item;
-    if (tipo !== "pc") return falha("dados-invalidos", `Só um PC recebe XP, e ${nome} é NPC.`);
-    return achado;
-  }
-
-  /** O total, no lugar do que houver. */
-  definirXp(id: string, xp: number | null): Resultado {
-    const achado = this.#comXp(id);
-    if (!achado.ok) return achado;
-    if (xp !== null && problemasDe(regraDoXp, xp).length > 0) return xpInvalido;
-    return this.#colecao.trocar({ ...achado.item, xp });
-  }
-
-  /**
-   * O que cada um ganha, pelo identificador dele. Valem todos ou nenhum. `antes` é o que fazer
-   * primeiro, só se todos puderem receber.
-   */
-  darXp(valores: Readonly<Record<string, number>>, antes: () => void = () => undefined): Resultado {
-    const somados = this.#somarXp(valores);
-    if (!somados.ok) return somados;
-    antes();
-    return this.#colecao.trocar(...somados.itens);
-  }
-
-  /** O que `darXp` faria com o total dividido por igual entre eles. */
-  dividirXp(total: number, entre: readonly string[]): ResultadoDaDivisaoDeXp {
-    const pcs = semRepetir(entre);
-    if (pcs.length === 0) return ninguemRecebe;
-    if (!Number.isInteger(total) || total < 1) return totalInvalido;
-    const { cada, sobra } = dividirXp(total, pcs.length);
-    if (cada === 0) return poucoXp;
-    const valores = Object.fromEntries(pcs.map((id) => [id, cada]));
-    const somados = this.#somarXp(valores);
-    if (!somados.ok) return somados;
-    return { ok: true, cada, sobra, valores, mudancas: somados.itens.map((item) => this.#compararXp(item)) };
-  }
-
-  /** O que `darXp` faria com um só. */
-  preverXp(id: string, valor: number): MudancaPrevistaDeXp | Falha {
-    const somados = this.#somarXp({ [id]: valor });
-    return somados.ok ? { ok: true, ...this.#compararXp(somados.itens[0]!) } : somados;
-  }
-
-  /** Do que está guardado para `item`. */
-  #compararXp(item: Personagem): MudancaDeXp {
-    const { id, nome, xp } = item;
-    const nivel = nivelDe(item);
-    return {
-      id,
-      nome,
-      antes: xpDePartida(this.achar(id)!.xp, nivel),
-      depois: xpDePartida(xp, nivel),
-      aviso: descreverXp(xp, nivel).aviso,
-    };
-  }
-
-  /** Cada um como fica, sem gravar nada. */
-  #somarXp(
-    valores: Readonly<Record<string, number>>,
-  ): { readonly ok: true; readonly itens: readonly Personagem[] } | Falha {
-    const itens: Personagem[] = [];
-    for (const [id, valor] of Object.entries(valores)) {
-      const achado = this.#comXp(id);
-      if (!achado.ok) return achado;
-      const { nome, xp } = achado.item;
-      const somado = somarXp(nome, xp, nivelDe(achado.item), valor);
-      if (!somado.ok) return somado;
-      itens.push({ ...achado.item, xp: somado.xp });
-    }
-    return itens.length > 0 ? { ok: true, itens } : ninguemRecebe;
-  }
-
-  /** Para as ações que mudam a Ficha completa, que precisa ser a que está em uso. */
-  #comFichaCompleta(
-    id: string,
-  ): { readonly ok: true; readonly item: Personagem; readonly ficha: FichaCompleta } | Falha {
-    const achado = this.#colecao.localizar(id);
-    if (!achado.ok) return achado;
-    const { item } = achado;
-    if (fichaSimplesEmUso(item)) return semFichaCompleta;
-    return { ok: true, item, ficha: comInventario(item) };
   }
 
   /** Para as ações que mudam a Ficha simples, que precisa ser a que está em uso. */
@@ -767,24 +589,10 @@ export class Personagens implements GuardaDeInventarios {
   }
 }
 
-function fichaGuardadaDe({ fichaCompleta }: Personagem): FichaGuardada {
-  return fichaCompleta ?? fichaEmBranco;
-}
-
-/** A Ficha completa como as contas a usam. */
-function comInventario(personagem: Personagem): FichaCompleta {
-  return { ...fichaGuardadaDe(personagem), inventario: personagem.inventario };
-}
-
-function nivelDe({ fichaCompleta }: Personagem): number | null {
-  return fichaCompleta?.nivel ?? null;
-}
-
 function ehLojista({ tipo, inventario }: Personagem): boolean {
   return tipo === "npc" && inventario.itens.some(({ venda }) => venda);
 }
 
-const porMarco = falha("dados-invalidos", "Esta Campanha evolui por marco, sem XP.");
 const nomeObrigatorio = falha("dados-invalidos", "Dê um nome ao Personagem.");
 const simplesSoDeNpc = falha(
   "dados-invalidos",
@@ -795,13 +603,5 @@ const jaTemFichaSimples = falha(
   "dados-invalidos",
   "Este NPC já tem uma Ficha simples. Para partir de um Inimigo, crie outro NPC.",
 );
-const xpInvalido = falha(
-  "dados-invalidos",
-  `O XP deve ser um número inteiro de 0 a ${numero.format(MAXIMO_DE_XP)}.`,
-);
-const totalInvalido = falha("dados-invalidos", "O XP a dividir deve ser um número inteiro, de pelo menos 1.");
-const poucoXp = falha("dados-invalidos", "Não dá nem 1 de XP para cada um.");
-const ninguemRecebe = falha("dados-invalidos", "Escolha quem recebe o XP.");
-const semFichaCompleta = falha("dados-invalidos", "Este Personagem não usa uma Ficha completa.");
 const semFichaSimples = falha("dados-invalidos", "Este Personagem não usa uma Ficha simples.");
 const tipoObrigatorio = falha("dados-invalidos", "Escolha se o Personagem é PC ou NPC.");

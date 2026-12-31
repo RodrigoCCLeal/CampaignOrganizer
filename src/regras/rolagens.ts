@@ -1,4 +1,5 @@
-import { comSinal, type TipoDeDano } from "./dnd5e";
+import type { TipoDeDano } from "./dnd5e";
+import { comSinal } from "./escrita";
 import type { Acaso } from "./portas";
 import { falha, type Falha } from "./resultado";
 

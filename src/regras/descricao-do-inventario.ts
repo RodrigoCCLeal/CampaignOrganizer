@@ -1,7 +1,7 @@
-import { origensDaProficiencia } from "./ataques";
-import type { ValoresDaFicha } from "./calculo-da-ficha";
+import { origensDaProficiencia } from "./sistemas/dnd5e/ataques";
+import type { ValoresDaFicha } from "./sistemas/dnd5e/calculo-da-ficha";
 import { armaduras, moedas, type Moeda } from "./dnd5e";
-import { origensDe } from "./efeitos-da-ficha";
+import { origensDe } from "./sistemas/dnd5e/efeitos-da-ficha";
 import { escreverPeso } from "./equipamento";
 import { chavesDe, maiuscula } from "./escrita";
 import {
@@ -15,7 +15,7 @@ import {
   type DadosDeArmadura,
   type Peca,
 } from "./equipados";
-import type { BibliotecaDaFicha, FichaCompleta, FichaMontada } from "./ficha-completa";
+import type { BibliotecaDaFicha, FichaCompleta, FichaMontada } from "./sistemas/dnd5e/ficha-completa";
 import type { Opcao } from "./formulario";
 import { ehSemLimite, type Inventario, type LinhaDoInventario } from "./inventario";
 

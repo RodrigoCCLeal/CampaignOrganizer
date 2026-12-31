@@ -29,6 +29,8 @@ export interface FontesDaAvaliacao {
 export interface FontesDoEncontro extends FontesDaAvaliacao {
   /** Em ordem alfabética. */
   pcs(): readonly Personagem[];
+  /** O da Ficha completa; `null` se ainda não foi escolhido. */
+  nivelDe(pc: Personagem): number | null;
   nomeDoLink(id: string): string;
 }
 
@@ -99,11 +101,11 @@ export function descreverEncontro(encontro: Encontro, fontes: FontesDoEncontro):
     quantidade: 1,
     ...avaliarNpc(npc.npc, npc.aliado, fontes),
   }));
-  const pcs = fontes.pcs().map(({ id, nome, fichaCompleta }) => ({
-    id,
-    nome,
-    nivel: fichaCompleta?.nivel ?? null,
-    participa: !encontro.pcsDeFora.includes(id),
+  const pcs = fontes.pcs().map((pc) => ({
+    id: pc.id,
+    nome: pc.nome,
+    nivel: fontes.nivelDe(pc),
+    participa: !encontro.pcsDeFora.includes(pc.id),
   }));
 
   const naConta = new Map<object, Adversario>();

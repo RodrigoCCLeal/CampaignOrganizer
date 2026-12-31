@@ -1,7 +1,6 @@
 import {
   armaduras,
   atributos,
-  comSinal,
   condicoes,
   descansos,
   deslocamentos,
@@ -17,8 +16,8 @@ import {
   type Pericia,
   type TipoDeArmadura,
   type TipoDeDano,
-} from "./dnd5e";
-import { comObservacao, numero } from "./escrita";
+} from "../../dnd5e";
+import { comObservacao, comSinal, numero } from "../../escrita";
 import {
   anotar,
   chave,
@@ -34,11 +33,11 @@ import {
   umDe,
   variante,
   type Regra,
-} from "./esquema";
-import { ehObjeto } from "./formato";
+} from "../../esquema";
+import { ehObjeto } from "../../formato";
 import { escreverNivelDaMagia } from "./magia";
-import type { TextoFormatado } from "./texto-formatado";
-import type { EfeitoDescrito, Nomear } from "./tipos-da-biblioteca";
+import type { TextoFormatado } from "../../texto-formatado";
+import type { EfeitoDescrito, Nomear } from "../../tipos-da-biblioteca";
 
 /**
  * O que o aplicativo sabe calcular na Ficha. A lista é fechada: não há fórmulas

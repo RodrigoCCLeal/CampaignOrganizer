@@ -52,20 +52,9 @@ import type { CombateDescrito, ResumoDoParticipante } from "./descricao-do-comba
 import type { EncontroDescrito } from "./descricao-do-encontro";
 import type { Sistema } from "./definicao-de-sistema";
 import type { PedidoDeDescanso, ResultadoDoDescanso } from "./descanso";
-import type { EscolhasDaSubida, ResultadoDaPreviaDaSubida } from "./subida-de-nivel";
 import type { MudancaDoEstado } from "./estado-atual";
-import type { OpcoesDaFicha } from "./descricao-da-ficha";
-import type { FiltroDeMagias, MagiaParaAFicha } from "./descricao-das-magias";
-import type { Atributo, Condicao, TipoDeDano } from "./dnd5e";
+import type { Condicao, TipoDeDano } from "./dnd5e";
 import type { BasesDoInventario, InventarioDescrito } from "./descricao-do-inventario";
-import type { MudancaDaFichaCompleta } from "./ficha-completa";
-import {
-  metodosDeAtributos,
-  type DistribuicaoDeAtributos,
-  type MetodoDeAtributos,
-  type MetodoDeDistribuicao,
-} from "./metodos-de-atributos";
-import { opcoesDeNivelDeMagia } from "./magia";
 import {
   vaiNoInventario,
   type Moedas,
@@ -134,13 +123,17 @@ import {
   type ResultadoDoPreparo,
   type RolagemAchada,
 } from "./rolagens";
-import { sistemas } from "./sistemas";
+import { definicaoDe, sistemas } from "./sistemas";
 import { resultadoDoTeste, type ResultadoDoTeste } from "./testes-contra-a-morte";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { bibliotecaDasFichas } from "./sistemas/dnd5e/biblioteca-da-ficha";
+import {
+  FichasCompletas,
+  type AcoesDoDnd5e,
+  type ConsultasDoDnd5e,
+} from "./sistemas/dnd5e/fichas-completas";
 import type { TipoDaBiblioteca } from "./tipos-da-biblioteca";
 import type { OQuePassa, Transferencia } from "./transferencia";
-import type { ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
 import type { AjustesDoXp, XpDoCombate } from "./xp-do-combate";
 
 export type {
@@ -258,18 +251,15 @@ export type {
   PvDoNivel,
   ResultadoDaPreviaDaSubida,
   SubidaDescrita,
-} from "./subida-de-nivel";
+} from "./sistemas/dnd5e/subida-de-nivel";
 export type { DadosDeVidaDescritos, UsosDaFicha, UsosDescritos } from "./usos";
 export type {
   AtributoDaFicha,
-  Calculo,
   EfeitoForaDoCalculo,
   ListaDaFicha,
   MagiaConcedidaNaFicha,
-  Parcela,
   RecursoDaFicha,
-  ValorDaFicha,
-} from "./calculo-da-ficha";
+} from "./sistemas/dnd5e/calculo-da-ficha";
 export type {
   DecisaoDescrita,
   DecisaoSemUso,
@@ -277,17 +267,18 @@ export type {
   FichaCompletaDescrita,
   FixadoSemUso,
   OpcoesDaFicha,
-} from "./descricao-da-ficha";
-export type { ChaveDoPasso, PassoDaCriacao } from "./criacao";
-export type { AlvoDaDecisao, Decisao, GrupoDeTextos, TextoDaFicha } from "./efeitos-da-ficha";
-export type { EquipamentoInicialDescrito } from "./equipamento-recebido";
-export type { MudancaDaFichaCompleta } from "./ficha-completa";
-export type { AtaqueDaFicha, DanoDaFicha } from "./ataques";
+} from "./sistemas/dnd5e/descricao-da-ficha";
+export type { ChaveDoPasso, PassoDaCriacao } from "./sistemas/dnd5e/criacao";
+export type { AlvoDaDecisao, Decisao, GrupoDeTextos, TextoDaFicha } from "./sistemas/dnd5e/efeitos-da-ficha";
+export type { EquipamentoInicialDescrito } from "./sistemas/dnd5e/equipamento-recebido";
+export type { MudancaDaFichaCompleta } from "./sistemas/dnd5e/ficha-completa";
+export type { Calculo, Parcela, ValorDaFicha } from "./valor-da-ficha";
+export type { AtaqueDaFicha, DanoDaFicha } from "./sistemas/dnd5e/ataques";
 export type {
   DistribuicaoDeAtributos,
   MetodoDeAtributos,
   MetodoDeDistribuicao,
-} from "./metodos-de-atributos";
+} from "./sistemas/dnd5e/metodos-de-atributos";
 export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
 export type { PreviaDaDivisao } from "./divisao-do-dinheiro";
@@ -297,7 +288,7 @@ export type { PrecoDeVenda, PrecosDeVenda, PrecosNaBiblioteca } from "./precos-d
 export type { DivisaoADesfazer, TransferenciaADesfazer } from "./inventarios";
 export type { OQuePassa, Transferencia } from "./transferencia";
 export type { Quantia } from "./valor-em-moedas";
-export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./conjuracao";
+export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./sistemas/dnd5e/conjuracao";
 export type {
   FiltroDeMagias,
   GrupoDeMagias,
@@ -305,9 +296,9 @@ export type {
   MagiaDescrita,
   MagiaParaAFicha,
   MagiasDescritas,
-} from "./descricao-das-magias";
-export type { MudancaDasMagias } from "./magias-da-ficha";
-export type { MudancaDasOpcionais, OpcionalDaFicha } from "./opcionais-da-ficha";
+} from "./sistemas/dnd5e/descricao-das-magias";
+export type { MudancaDasMagias } from "./sistemas/dnd5e/magias-da-ficha";
+export type { MudancaDasOpcionais, OpcionalDaFicha } from "./sistemas/dnd5e/opcionais-da-ficha";
 export type {
   BasesDoInventario,
   InventarioDaFichaCompleta,
@@ -373,7 +364,8 @@ export {
 export { chaveNaBiblioteca } from "./tipos-da-biblioteca";
 /** Para a ferramenta de conversão dos livros (`ferramentas/conversao`), que fica fora do app. */
 export { ehTextoFormatado } from "./texto-formatado";
-export { comSinal, modificador, proficienciaPorDesafio } from "./dnd5e";
+export { modificador, proficienciaPorDesafio } from "./dnd5e";
+export { comSinal } from "./escrita";
 export { escreverProblema, type Lugar } from "./esquema";
 export { problemasDoPacote, type ProblemaDoPacote } from "./pacote";
 export { itensCitadosNosDados } from "./sistemas/dnd5e/itens";
@@ -388,7 +380,7 @@ export type {
   ValorDeFiltro,
 } from "./tipos-da-biblioteca";
 
-export type { MudancaDeXp, ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
+export type { MudancaDeXp, ResultadoDaDivisaoDeXp, XpDescrito } from "./sistemas/dnd5e/xp";
 export type { AdversarioNoXp, AjustesDoXp, PcNoXp, XpDoCombate } from "./xp-do-combate";
 
 export interface Aplicativo {
@@ -396,11 +388,11 @@ export interface Aplicativo {
 }
 
 /**
- * O que o Mestre faz. Falhas previstas voltam no `Resultado`, com mensagem
- * pronta. As mudanças valem na hora e são gravadas em segundo plano; o andamento
- * está em `consultas.gravacao()`.
+ * O que o Mestre faz. As ações de um só Sistema vêm da interface dele. Falhas previstas
+ * voltam no `Resultado`, com mensagem pronta. As mudanças valem na hora e são gravadas em
+ * segundo plano; o andamento está em `consultas.gravacao()`.
  */
-export interface Acoes {
+export interface Acoes extends AcoesDoDnd5e {
   /**
    * Carrega o que fica na pasta de dados e a Biblioteca. É a primeira ação ao abrir o app. Uma
    * falha é só um aviso: o app funciona com o que pôde ser lido.
@@ -449,23 +441,6 @@ export interface Acoes {
    */
   alterarFichaSimples(id: string, rascunho: Rascunho): Resultado;
   /**
-   * As escolhas da Ficha completa em uso, da raça aos atributos. Só o que for dado muda, e
-   * `null` volta a ser algo por escolher. Em `fixados`, põe um Valor fixado no lugar do
-   * calculado, e `null` volta ao cálculo.
-   */
-  alterarFichaCompleta(id: string, mudanca: MudancaDaFichaCompleta): Resultado;
-  /**
-   * Põe em um atributo um dos valores de `consultas.distribuicaoDeAtributos`. No conjunto padrão, o
-   * que já está em outro atributo é trocado com ele; na compra, os que faltam passam a 8. `null`
-   * volta a ser algo por preencher.
-   */
-  distribuirAtributo(
-    id: string,
-    metodo: MetodoDeDistribuicao,
-    atributo: Atributo,
-    valor: number | null,
-  ): Resultado;
-  /**
    * Põe um item da Biblioteca, ou só um nome, no Inventário do Personagem, qualquer que seja a Ficha
    * dele. Sempre em uma linha nova, com o `id` devolvido. Nesta e nas outras ações de Inventário,
    * `INVENTARIO_DO_GRUPO` no lugar do `id` do Personagem muda o do grupo.
@@ -511,18 +486,6 @@ export interface Acoes {
    * excluído ou se a Campanha foi aberta de novo. Não há como refazer.
    */
   desfazerTransferencia(): Resultado;
-  /**
-   * Põe no inventário o equipamento inicial de um dos `FichaCompletaDescrita.equipamentoInicial`: em
-   * `opcoes`, a posição da escolhida em cada linha, que pode ser `null` onde só há uma. Com `null`
-   * no lugar de todas, só deixa de estar pendente.
-   */
-  receberEquipamentoInicial(
-    id: string,
-    origem: string,
-    opcoes: readonly (number | null)[] | null,
-  ): Resultado;
-  /** Volta a estar pendente. O que já está no inventário continua. */
-  reabrirEquipamentoInicial(id: string, origem: string): Resultado;
   /** PV atuais, PV temporários, condições e nível de exaustão da Ficha em uso. Só o que for dado muda. */
   alterarEstado(id: string, mudanca: MudancaDoEstado): Resultado;
   /** Tira o `dano`, já com resistências e metades, dos PV temporários e, depois, dos atuais. */
@@ -534,18 +497,6 @@ export interface Acoes {
    * impedimento fica como estava. Antes, mostre `consultas.descanso` ao Mestre.
    */
   descansar(pedido: PedidoDeDescanso): Resultado;
-  /**
-   * Passa a Ficha completa em uso ao próximo nível, com as escolhas dele. O que faltar escolher fica
-   * pendente na Ficha. Antes, mostre `consultas.subidaDeNivel` ao Mestre.
-   */
-  subirDeNivel(id: string, escolhas?: EscolhasDaSubida): Resultado;
-  /**
-   * Soma ao XP de cada PC o valor dele, pelo identificador: valem todos ou nenhum. Um valor negativo
-   * retira, até zero. Quem ainda não tem XP registrado parte do mínimo do nível dele.
-   */
-  darXp(valores: Readonly<Record<string, number>>): Resultado;
-  /** O total de XP de um PC, no lugar do que houver. `null` volta a ser algo não registrado. */
-  definirXp(id: string, xp: number | null): Resultado;
   /**
    * Rola os dados no app ou, com `digitados`, só soma o bônus ao que os dados físicos deram. Nada é
    * guardado: o resultado só existe no que é devolvido.
@@ -738,8 +689,8 @@ export interface Acoes {
   salvarPendencias(): Promise<Resultado>;
 }
 
-/** O que a tela mostra. Os valores devolvidos são imutáveis. */
-export interface Consultas {
+/** O que a tela mostra, com o que é de um só Sistema na interface dele. Os valores devolvidos são imutáveis. */
+export interface Consultas extends ConsultasDoDnd5e {
   aplicativo(): Aplicativo;
   sistemas(): readonly Sistema[];
   /** O que o Mestre pode escolher em uma Campanha dele. Vazia, se o Sistema não existe. */
@@ -766,8 +717,6 @@ export interface Consultas {
   personagem(id: string): Personagem | null;
   /** A Ficha em uso, pronta para a tela; `null` se o Personagem não existir. */
   ficha(id: string): FichaDescrita | null;
-  /** O que oferecer em cada escolha; `null` se o Personagem não usa uma Ficha completa. */
-  opcoesDaFichaCompleta(id: string): OpcoesDaFicha | null;
   /**
    * O da Campanha aberta; vazio se nenhuma está. Nada nele está equipado nem sintonizado. O de um
    * Personagem vem na `ficha` dele.
@@ -800,17 +749,6 @@ export interface Consultas {
   previaDaDivisao(pcs: readonly string[]): PreviaDaDivisao;
   /** Entre quem foi a que `desfazerTransferencia` desfaz; `null` se nenhuma, ou se já não dá. */
   transferenciaADesfazer(): TransferenciaADesfazer | null;
-  /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
-  metodosDeAtributos(): readonly Opcao<MetodoDeAtributos>[];
-  /** Os valores da Ficha vistos por um método, sem mudá-los; `null` sem uma Ficha completa. */
-  distribuicaoDeAtributos(id: string, metodo: MetodoDeDistribuicao): DistribuicaoDeAtributos | null;
-  /** Os níveis para o filtro de `magiasParaAFicha`. */
-  niveisDeMagia(): readonly Opcao<number>[];
-  /**
-   * Só as da lista da classe, a não ser que o filtro peça as outras ou que ele não conjure. Vazia sem uma
-   * Ficha completa.
-   */
-  magiasParaAFicha(id: string, filtro?: FiltroDeMagias): readonly MagiaParaAFicha[];
   /** Como `sugestoesDeLink`, só com os equipamentos e os itens mágicos da Biblioteca. */
   sugestoesParaInventario(busca: string): readonly ItemParaLigar[];
   /**
@@ -832,12 +770,6 @@ export interface Consultas {
   condicoes(): readonly CondicaoDescrita[];
   /** O que `acoes.descansar` faria com o mesmo pedido, na ordem dele, sem mudar nada. */
   descanso(pedido: PedidoDeDescanso): ResultadoDoDescanso;
-  /** O que o próximo nível pede e o que `acoes.subirDeNivel` faria com as mesmas escolhas, sem mudar nada. */
-  subidaDeNivel(id: string, escolhas?: EscolhasDaSubida): ResultadoDaPreviaDaSubida;
-  /** O XP de um PC e o nível a que ele dá direito; `null` se for um NPC ou a Campanha evoluir por marco. */
-  xp(id: string): XpDescrito | null;
-  /** O total em partes iguais entre os `pcs`, arredondadas para baixo, sem mudar nada. */
-  divisaoDeXp(total: number, pcs: readonly string[]): ResultadoDaDivisaoDeXp;
   /** O que `acoes.rolar` vai rolar e o que pedir ao Mestre se ele digitar os dados. */
   rolagemPreparada(alvo: AlvoDaRolagem, modo?: ModoDaRolagem): ResultadoDoPreparo;
   /** Os da Campanha aberta, em ordem alfabética. */
@@ -995,13 +927,27 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const bibliotecaAtual = () => bibliotecas.atual;
   const citados = new ItensCitados(bibliotecaAtual);
   const notas = new Notas(portas, gravador, citados, avisar);
-  const daFicha = bibliotecaDasFichas(bibliotecaAtual, (id) => links.nomeDoLink(id));
+  const nomeDoLink = (id: string): string => links.nomeDoLink(id);
+  const evolucao = (): Evolucao | null => campanha.atual?.evolucao ?? null;
+  const bibliotecaDaFicha = bibliotecaDasFichas(bibliotecaAtual, nomeDoLink);
+  const fichasCompletas = new FichasCompletas(
+    portas.ids,
+    bibliotecaDaFicha,
+    {
+      achar: (id): Personagem | null => personagens.achar(id),
+      localizar: (id): ReturnType<Personagens["localizar"]> => personagens.localizar(id),
+      trocar: (...novos): Resultado => personagens.trocar(...novos),
+    },
+    evolucao,
+  );
   const personagens = new Personagens(
     portas,
     gravador,
     citados,
-    daFicha,
-    (): Evolucao | null => campanha.atual?.evolucao ?? null,
+    () => definicaoDe(bibliotecaAtual().sistema).fichaCompleta,
+    () => ({ biblioteca: bibliotecaAtual(), nomeDoLink, evolucao: evolucao() }),
+    bibliotecaDaFicha,
+    fichasCompletas,
     avisar,
   );
   const mapas = new Mapas(portas, gravador, citados, avisar);
@@ -1012,8 +958,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     {
       personagem: (id) => personagens.achar(id),
       pcs: () => personagens.listar({ tipo: "pc" }),
-      conteudo: (id) => daFicha.conteudo(id),
-      nomeDoLink: (id): string => links.nomeDoLink(id),
+      nivelDe: (pc) => fichasCompletas.nivelDe(pc),
+      conteudo: (id) => bibliotecaDaFicha.conteudo(id),
+      nomeDoLink,
       avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
     },
     avisar,
@@ -1028,14 +975,14 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       trocarEstados: (mudancas, para) => personagens.trocarEstados(mudancas, para),
       estadoDaFicha: (id) => personagens.ficha(id)?.estado ?? null,
       encontro: (id) => encontros.achar(id),
-      conteudo: (id) => daFicha.conteudo(id),
+      conteudo: (id) => bibliotecaDaFicha.conteudo(id),
       preverMudanca: (id, mudar) => personagens.preverMudanca(id, mudar),
       defesasDaFicha: (id) => personagens.defesas(id),
       danosDaFicha: (id) => personagens.danos(id),
       usaXp: (): boolean => campanha.atual?.evolucao === "xp",
-      preverXp: (pc, valor) => personagens.preverXp(pc, valor),
-      darXp: (valores, antes) => personagens.darXp(valores, antes),
-      nomeDoLink: (id): string => links.nomeDoLink(id),
+      preverXp: (pc, valor) => fichasCompletas.preverXp(pc, valor),
+      darXp: (valores, antes) => fichasCompletas.darXp(valores, antes),
+      nomeDoLink,
       avisoDoLink: (id): AvisoDoLink | null => links.avisoDoLink(id),
       rolagem: rolagemDoItem,
       resumo: (id) => bibliotecas.atual.resumo(id),
@@ -1043,7 +990,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     },
     avisar,
   );
-  const inventarioDoGrupo = new InventarioDoGrupo(gravador, citados, daFicha, avisar);
+  const inventarioDoGrupo = new InventarioDoGrupo(gravador, citados, bibliotecaDaFicha, avisar);
   const fontes = {
     nota: notas.fonte,
     personagem: personagens.fonte,
@@ -1065,7 +1012,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     gravador,
     pastaAberta,
     () => campanha.abertura,
-    daFicha,
+    bibliotecaDaFicha,
     personagens,
     inventarioDoGrupo,
   );
@@ -1156,9 +1103,9 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarPersonagem: (id, mudanca) => personagens.alterar(id, mudanca),
       escolherFicha: (id, ficha) => personagens.escolherFicha(id, ficha),
       alterarFichaSimples: (id, rascunho) => personagens.alterarFichaSimples(id, rascunho),
-      alterarFichaCompleta: (id, mudanca) => personagens.alterarFichaCompleta(id, mudanca),
+      alterarFichaCompleta: (id, mudanca) => fichasCompletas.alterarFichaCompleta(id, mudanca),
       distribuirAtributo: (id, metodo, atributo, valor) =>
-        personagens.distribuirAtributo(id, metodo, atributo, valor),
+        fichasCompletas.distribuirAtributo(id, metodo, atributo, valor),
       acrescentarAoInventario: (id, novo) => inventarios.acrescentar(id, novo),
       alterarNoInventario: (id, linha, mudanca) => inventarios.alterar(id, linha, mudanca),
       retirarDoInventario: (id, linha) => inventarios.retirar(id, linha),
@@ -1169,15 +1116,15 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       dividirDinheiro: (pcs) => inventarios.dividirDinheiro(pcs),
       desfazerTransferencia: () => inventarios.desfazer(),
       receberEquipamentoInicial: (id, origem, opcoes) =>
-        personagens.receberEquipamentoInicial(id, origem, opcoes),
-      reabrirEquipamentoInicial: (id, origem) => personagens.reabrirEquipamentoInicial(id, origem),
+        fichasCompletas.receberEquipamentoInicial(id, origem, opcoes),
+      reabrirEquipamentoInicial: (id, origem) => fichasCompletas.reabrirEquipamentoInicial(id, origem),
       alterarEstado: (id, mudanca) => personagens.alterarEstado(id, mudanca),
       receberDano: (id, dano) => personagens.receberDano(id, dano),
       receberCura: (id, cura) => personagens.receberCura(id, cura),
       descansar: (pedido) => personagens.descansar(pedido),
-      subirDeNivel: (id, escolhas) => personagens.subirDeNivel(id, escolhas),
-      darXp: (valores) => personagens.darXp(valores),
-      definirXp: (id, xp) => personagens.definirXp(id, xp),
+      subirDeNivel: (id, escolhas) => fichasCompletas.subirDeNivel(id, escolhas),
+      darXp: (valores) => fichasCompletas.darXp(valores),
+      definirXp: (id, xp) => fichasCompletas.definirXp(id, xp),
       rolar: (alvo, opcoes = {}) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? rolar(achada.pronta, opcoes, portas.acaso) : achada;
@@ -1259,7 +1206,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       personagens: (filtro) => personagens.listar(filtro),
       personagem: (id) => personagens.achar(id),
       ficha: (id) => personagens.ficha(id),
-      opcoesDaFichaCompleta: (id) => personagens.opcoesDaFichaCompleta(id),
+      opcoesDaFichaCompleta: (id) => fichasCompletas.opcoesDaFichaCompleta(id),
       inventarioDoGrupo: () => inventarioDoGrupo.descrever(),
       basesDoInventario: (id) => inventarios.bases(id),
       precosDeVenda: (id) => inventarios.precosDeVenda(id),
@@ -1273,17 +1220,17 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       compradoresDaVenda: () => personagens.compradoresDaVenda(),
       previaDaDivisao: (pcs) => inventarios.previaDaDivisao(pcs),
       transferenciaADesfazer: () => inventarios.aDesfazer(),
-      metodosDeAtributos: () => metodosDeAtributos,
-      distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),
-      niveisDeMagia: () => opcoesDeNivelDeMagia,
-      magiasParaAFicha: (id, filtro = {}) => personagens.procurarMagias(id, filtro),
+      metodosDeAtributos: () => fichasCompletas.metodosDeAtributos(),
+      distribuicaoDeAtributos: (id, metodo) => fichasCompletas.distribuicaoDeAtributos(id, metodo),
+      niveisDeMagia: () => fichasCompletas.niveisDeMagia(),
+      magiasParaAFicha: (id, filtro) => fichasCompletas.magiasParaAFicha(id, filtro),
       formularioDaFicha: () => camposDaFichaSimples,
       rascunhoDaFicha: (id) => personagens.rascunhoDaFicha(id),
       condicoes: () => condicoesDescritas,
       descanso: (pedido) => personagens.preverDescanso(pedido),
-      subidaDeNivel: (id, escolhas) => personagens.preverSubidaDeNivel(id, escolhas),
-      xp: (id) => personagens.xp(id),
-      divisaoDeXp: (total, pcs) => personagens.dividirXp(total, pcs),
+      subidaDeNivel: (id, escolhas) => fichasCompletas.subidaDeNivel(id, escolhas),
+      xp: (id) => fichasCompletas.xp(id),
+      divisaoDeXp: (total, pcs) => fichasCompletas.divisaoDeXp(total, pcs),
       rolagemPreparada: (alvo, modo) => {
         const achada = acharRolagem(alvo);
         return achada.ok ? { ok: true, preparada: preparar(achada.pronta, modo) } : achada;

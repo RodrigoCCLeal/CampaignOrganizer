@@ -13,7 +13,7 @@ import {
   texto,
   type Regra,
 } from "./esquema";
-import type { BibliotecaDaFicha } from "./ficha-completa";
+import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
 import { falha, type Falha } from "./resultado";
 import { identificadorDe } from "./tipos-da-biblioteca";
 import { valorDe, type Quantia } from "./valor-em-moedas";

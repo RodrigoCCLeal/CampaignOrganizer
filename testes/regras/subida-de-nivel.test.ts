@@ -3,7 +3,7 @@ import srd from "../../pacotes/srd-5.1.json";
 import type { Decisao, EscolhasDaSubida, ModuloDeRegras, MudancaDaFichaCompleta, SubidaDescrita } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote, type Objeto } from "./apoio-da-biblioteca";
-import { comInventarioNaFicha, fichaCompletaDe, valoresPorChave } from "./apoio-da-ficha";
+import { comInventarioNaFicha, fichaCompletaDe, fichaGuardadaDe, valoresPorChave } from "./apoio-da-ficha";
 import { bruxo, clerigo, magia, runico } from "./conjuradores";
 
 const PASTA = "D:\\Mesas\\Barovia";
@@ -295,7 +295,7 @@ describe("as escolhas do novo nível", () => {
     expect(mudancas(trocada)).not.toContainEqual(expect.stringMatching(/^Força/));
     subir(id, { decisoes: [talento, atributos], subclasse: "subclasse:champion", magias: ["magia:fireball"] });
     expect(ficha(id).escolhas.subclasse).toBeNull();
-    const guardada = regras.consultas.personagem(id)!.fichaCompleta!;
+    const guardada = fichaGuardadaDe(regras, id);
     expect(guardada.decisoes).toEqual([talento]);
     expect(guardada.magias).toEqual([]);
   });
@@ -461,7 +461,7 @@ describe("os Valores fixados", () => {
     expect(valor(id, "pv")).toMatchObject({ valor: 50, calculado: { valor: 48 } });
     expect(valor(id, "proficiencia")).toMatchObject({ valor: 4, calculado: { valor: 3 } });
     expect(valor(id, "ca").valor).toBe(17);
-    expect(regras.consultas.personagem(id)!.fichaCompleta!.fixados).toEqual({ pv: 50, proficiencia: 4, ca: 17 });
+    expect(fichaGuardadaDe(regras, id).fixados).toEqual({ pv: 50, proficiencia: 4, ca: 17 });
   });
 
   test("um que ele não tinha volta a valer com o nível", () => {

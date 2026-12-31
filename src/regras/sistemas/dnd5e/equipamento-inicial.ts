@@ -1,8 +1,8 @@
-import { moedas, type Moeda } from "./dnd5e";
-import { chave, inteiro, lista, objeto, texto, umaChaveDe } from "./esquema";
-import { camposDasMoedas } from "./equipamento";
-import type { Campo } from "./formulario";
-import type { ItensParaCitar, SecaoDoItem } from "./tipos-da-biblioteca";
+import { moedas, type Moeda } from "../../dnd5e";
+import { chave, inteiro, lista, objeto, texto, umaChaveDe } from "../../esquema";
+import { camposDasMoedas } from "../../equipamento";
+import type { Campo } from "../../formulario";
+import type { ItensParaCitar, SecaoDoItem } from "../../tipos-da-biblioteca";
 
 /** O que a classe ou o antecedente dá ao Personagem novo: de cada linha, uma das opções. */
 export type EquipamentoInicial = readonly { readonly opcoes: readonly OpcaoDeEquipamento[] }[];

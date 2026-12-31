@@ -1,7 +1,7 @@
 import { moedas } from "./dnd5e";
 import { nomeDaLinha } from "./equipados";
 import { chavesDe, maiuscula, numero } from "./escrita";
-import type { BibliotecaDaFicha } from "./ficha-completa";
+import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
 import {
   ehSemLimite,
   foraDoInventario,

@@ -5,7 +5,7 @@ import {
   type CaracteristicaComEfeitos,
   type CaracteristicaPorNivel,
 } from "./caracteristicas";
-import { pericias, type Pericia } from "./dnd5e";
+import { pericias, type Pericia } from "../../dnd5e";
 import {
   donoDaOutraEscolha,
   escolhasDe,
@@ -13,14 +13,14 @@ import {
   type Escolha,
   type Proficiencias,
 } from "./efeitos";
-import { chavesDe, comObservacao, semRepetir } from "./escrita";
-import { acharDaLinha, estaAtivo, nomeDaLinha } from "./equipados";
+import { chavesDe, comObservacao, semRepetir } from "../../escrita";
+import { acharDaLinha, estaAtivo, nomeDaLinha } from "../../equipados";
 import type { BibliotecaDaFicha, FichaCompleta, ItensDaFicha } from "./ficha-completa";
-import type { Opcao } from "./formulario";
+import type { Opcao } from "../../formulario";
 import { nivelDaOpcional, opcionaisLigadas, type CaracteristicaOpcional } from "./opcionais-da-ficha";
-import type { TextoFormatado } from "./texto-formatado";
-import { ehChaveGerada, ehDeConteudoProprio, idNaBiblioteca } from "./tipos-da-biblioteca";
-import { ehIdDoDnd5e, type ItemDoDnd5e } from "./sistemas/dnd5e/itens";
+import type { TextoFormatado } from "../../texto-formatado";
+import { ehChaveGerada, ehDeConteudoProprio, idNaBiblioteca } from "../../tipos-da-biblioteca";
+import { ehIdDoDnd5e, type ItemDoDnd5e } from "./itens";
 
 /**
  * Qual é a escolha. A mesma `chave` pode voltar em outros níveis, e um item que se recebe duas

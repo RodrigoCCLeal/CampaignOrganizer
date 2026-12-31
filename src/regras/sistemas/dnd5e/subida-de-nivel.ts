@@ -8,9 +8,9 @@ import {
   type OpcoesDaFicha,
 } from "./descricao-da-ficha";
 import { procurarMagias, type FiltroDeMagias } from "./descricao-das-magias";
-import { comSinal, mediaDoDado, NIVEL_MAXIMO } from "./dnd5e";
+import { mediaDoDado, NIVEL_MAXIMO } from "../../dnd5e";
 import { ehOAlvo, reunirEfeitos, type Decisao, type GrupoDeTextos } from "./efeitos-da-ficha";
-import { comObservacao, semRepetir } from "./escrita";
+import { comObservacao, comSinal, semRepetir } from "../../escrita";
 import {
   acharItens,
   jaEscolheSubclasse,
@@ -18,12 +18,12 @@ import {
   type BibliotecaDaFicha,
   type FichaCompleta,
 } from "./ficha-completa";
-import { inteiro, problemasDe } from "./esquema";
-import type { Opcao } from "./formulario";
+import { inteiro, problemasDe } from "../../esquema";
+import type { Opcao } from "../../formulario";
 import { descreverOpcionais, type MudancaDasOpcionais, type OpcionalDaFicha } from "./opcionais-da-ficha";
-import type { MudancaPrevista } from "./previa";
+import type { MudancaPrevista } from "../../previa";
 import { anotarPv } from "./pv-digitados";
-import { falha, type Falha } from "./resultado";
+import { falha, type Falha } from "../../resultado";
 
 /**
  * O que o Mestre escolhe ao subir um Personagem de nível. As mesmas servem à prévia e à ação. O que o

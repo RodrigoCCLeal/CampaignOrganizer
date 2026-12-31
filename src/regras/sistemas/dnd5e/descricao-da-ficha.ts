@@ -6,15 +6,14 @@ import {
   valoresDaSubclasse,
   valoresQueMuda,
   type RecursoDaFicha,
-  type ValorDaFicha,
   type ValoresDaFicha,
 } from "./calculo-da-ficha";
 import type { AtaqueDaFicha } from "./ataques";
 import { opcoesDeNivel } from "./caracteristicas";
-import { escreverMetros } from "./deslocamento";
-import { atributos, comSinal, deslocamentos, pericias, type ModoDeDeslocamento, type Pericia } from "./dnd5e";
+import { escreverMetros } from "../../deslocamento";
+import { atributos, deslocamentos, pericias, type ModoDeDeslocamento, type Pericia } from "../../dnd5e";
 import { rotuloDaConjuracao, type ConjuracaoDaFicha } from "./conjuracao";
-import { chavesDe, comObservacao, semRepetir } from "./escrita";
+import { chavesDe, comObservacao, comSinal, semRepetir } from "../../escrita";
 import {
   montarPassos,
   passoDaEscolha,
@@ -23,9 +22,9 @@ import {
   type Pendencia,
 } from "./criacao";
 import { descreverMagias, type MagiasDescritas } from "./descricao-das-magias";
-import { descreverInventarioDaFicha, type InventarioDaFichaCompleta } from "./descricao-do-inventario";
+import { descreverInventarioDaFicha, type InventarioDaFichaCompleta } from "../../descricao-do-inventario";
 import { descreverEquipamentoInicial, type EquipamentoInicialDescrito } from "./equipamento-recebido";
-import { descreverEstado, escreverEstado, type EstadoDescrito } from "./estado-atual";
+import { descreverEstado, escreverEstado, type EstadoDescrito } from "../../estado-atual";
 import { donoDaOutraEscolha } from "./efeitos";
 import {
   escreverAlvo,
@@ -61,15 +60,17 @@ import {
   nomeDaLinha,
   tipoDeBase,
   type EmUso,
-} from "./equipados";
-import type { Opcao } from "./formulario";
-import type { ConteudoDoResumo, DadoDoResumo } from "./links";
-import type { GrupoDeRolagens, RolagemDisponivel } from "./rolagens";
-import { ehChaveGerada, type SecaoDoItem } from "./tipos-da-biblioteca";
+} from "../../equipados";
+import type { Opcao } from "../../formulario";
+import type { ConteudoDoResumo, DadoDoResumo } from "../../links";
+import type { GrupoDeRolagens, RolagemDisponivel } from "../../rolagens";
+import { ehChaveGerada, type SecaoDoItem } from "../../tipos-da-biblioteca";
 import { descreverOpcionais, opcionaisAusentes, type OpcionalDaFicha } from "./opcionais-da-ficha";
-import { descreverUsos, type UsosDaFicha, type UsosDescritos } from "./usos";
-import { DESARMADO, rotulosDaLinha } from "./valor-fixado";
-import type { ItemDoDnd5e } from "./sistemas/dnd5e/itens";
+import { descreverUsos, type UsosDaFicha, type UsosDescritos } from "../../usos";
+import type { ValorDaFicha } from "../../valor-da-ficha";
+import { DESARMADO } from "../../valor-fixado";
+import { rotulosDaLinha } from "./valores-fixaveis";
+import type { ItemDoDnd5e } from "./itens";
 
 /** O que a tela mostra de uma Ficha completa. */
 export interface FichaCompletaDescrita extends ValoresDaFicha {

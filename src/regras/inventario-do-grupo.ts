@@ -1,5 +1,5 @@
 import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
-import type { BibliotecaDaFicha } from "./ficha-completa";
+import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
 import { interpretar, serializar, type Lido } from "./formato";
 import type { Gravador } from "./gravador";
 import { ehInventario, inventarioVazio, linksDoInventario, type Inventario } from "./inventario";

@@ -1,6 +1,6 @@
-import { NIVEL_MAXIMO } from "./dnd5e";
-import { comCondicao, inteiro, lista, objeto } from "./esquema";
-import { identificadorDe } from "./tipos-da-biblioteca";
+import { NIVEL_MAXIMO } from "../../dnd5e";
+import { comCondicao, inteiro, lista, objeto } from "../../esquema";
+import { identificadorDe } from "../../tipos-da-biblioteca";
 
 /** O que o dado de vida deu em um nível, no lugar da média e sem o modificador de Constituição. */
 export interface PvDigitado {

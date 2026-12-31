@@ -1,8 +1,8 @@
-import { atributos, type Atributo } from "./dnd5e";
-import { chavesDe } from "./escrita";
+import { atributos, type Atributo } from "../../dnd5e";
+import { chavesDe } from "../../escrita";
 import type { FichaCompleta, FichaMudada } from "./ficha-completa";
-import type { Opcao } from "./formulario";
-import { falha } from "./resultado";
+import type { Opcao } from "../../formulario";
+import { falha } from "../../resultado";
 
 /** Os métodos do Livro do Jogador de 2014. */
 export const metodosDeAtributos = [

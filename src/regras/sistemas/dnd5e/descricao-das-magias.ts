@@ -1,6 +1,6 @@
 import type { ValoresDaFicha } from "./calculo-da-ficha";
 import type { Conjuracao } from "./classe";
-import { ordemAlfabetica } from "./colecao";
+import { ordemAlfabetica } from "../../colecao";
 import {
   acharConjuracao,
   jaConjura,
@@ -9,9 +9,9 @@ import {
   temGrimorio,
   type LimiteDeMagias,
 } from "./conjuracao";
-import { escolasDeMagia, NIVEL_MAXIMO } from "./dnd5e";
+import { escolasDeMagia, NIVEL_MAXIMO } from "../../dnd5e";
 import type { EfeitoDaFicha } from "./efeitos-da-ficha";
-import { maiuscula, semRepetir } from "./escrita";
+import { maiuscula, semRepetir } from "../../escrita";
 import {
   jaEscolheSubclasse,
   montarFicha,
@@ -22,8 +22,8 @@ import {
   type ItensDaFicha,
 } from "./ficha-completa";
 import { escreverNivelDaMagia, type DadosDeMagia } from "./magia";
-import { contem } from "./texto";
-import { idNaBiblioteca } from "./tipos-da-biblioteca";
+import { contem } from "../../texto";
+import { idNaBiblioteca } from "../../tipos-da-biblioteca";
 
 /** As magias que o Mestre escolheu para a classe. As que vêm de Efeitos estão em `magiasConcedidas`. */
 export interface MagiasDescritas {

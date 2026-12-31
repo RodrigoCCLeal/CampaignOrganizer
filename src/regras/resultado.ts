@@ -46,6 +46,10 @@ export const itemNaoEncontrado = falha(
 
 export const foraDaLixeira = falha("item-nao-encontrado", "Este item não está mais na Lixeira.");
 
+export const foraDaBiblioteca = falha("item-nao-encontrado", "Este item não está mais na Biblioteca.");
+
+export const semFichaCompleta = falha("dados-invalidos", "Este Personagem não usa uma Ficha completa.");
+
 /** Uma falha só, com as mensagens de todas. */
 export function juntar(...resultados: ({ readonly ok: true } | Falha)[]): Resultado {
   const erros = resultados.flatMap((resultado) => (resultado.ok ? [] : [resultado.erro]));

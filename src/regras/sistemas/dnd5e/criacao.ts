@@ -1,6 +1,6 @@
 import type { DecisaoDescrita } from "./descricao-da-ficha";
 import type { EscolhaDaFicha } from "./efeitos-da-ficha";
-import { chavesDe } from "./escrita";
+import { chavesDe } from "../../escrita";
 import type { FichaCompleta } from "./ficha-completa";
 
 /** Os passos da criação guiada, na ordem em que são apresentados. O nível é escolhido com a classe. */

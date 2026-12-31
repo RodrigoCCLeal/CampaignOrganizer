@@ -13,7 +13,7 @@ import {
   gruposDeArmas,
   pericias,
 } from "../../dnd5e";
-import { opcoesDeNivel } from "../../caracteristicas";
+import { opcoesDeNivel } from "./caracteristicas";
 import {
   alvosDoBonus,
   descreverEfeitos,
@@ -23,13 +23,13 @@ import {
   type DonoDaEscolha,
   type Efeito,
   type Escolha,
-} from "../../efeitos";
+} from "./efeitos";
 import { opcoesDeDano } from "../../dano";
 import { comObservacao, maiuscula, semRepetir } from "../../escrita";
 import type { Lugar, Problema } from "../../esquema";
 import { ehObjeto } from "../../formato";
 import { arrumar, opcoesDe, type Campo, type Opcao, type Rascunho } from "../../formulario";
-import { opcoesDeNivelDeMagia } from "../../magia";
+import { opcoesDeNivelDeMagia } from "./magia";
 import {
   ehChaveGerada,
   type ItensParaCitar,

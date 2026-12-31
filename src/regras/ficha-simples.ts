@@ -7,7 +7,7 @@ import {
   type EstadoDescrito,
 } from "./estado-atual";
 import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
-import type { BibliotecaDaFicha } from "./ficha-completa";
+import type { BibliotecaDaFicha } from "./sistemas/dnd5e/ficha-completa";
 import type { Inventario } from "./inventario";
 import { objeto, problemasDe, texto, textoFormatadoSemLinks } from "./esquema";
 import { preencher, type Campo, type Rascunho } from "./formulario";

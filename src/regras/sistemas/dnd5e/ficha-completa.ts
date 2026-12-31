@@ -4,16 +4,16 @@ import {
   type Incerteza,
   type ValoresDaFicha,
 } from "./calculo-da-ficha";
-import { acharPecas, escolherEmUso, type EmUso } from "./equipados";
-import type { Inventario } from "./inventario";
+import { acharPecas, escolherEmUso, type EmUso } from "../../equipados";
+import type { Inventario } from "../../inventario";
 import {
   mudarMagias,
   regraDasMagias,
   type MagiaEscolhida,
   type MudancaDasMagias,
 } from "./magias-da-ficha";
-import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "./dnd5e";
-import { camposDoEstado, estadoInicial, type EstadoAtual } from "./estado-atual";
+import { atributos, MAXIMO_DE_UM_ATRIBUTO, NIVEL_MAXIMO, type Atributo } from "../../dnd5e";
+import { camposDoEstado, estadoInicial, type EstadoAtual } from "../../estado-atual";
 import {
   ehDaBiblioteca,
   ehOAlvo,
@@ -24,7 +24,7 @@ import {
   type EfeitoDaFicha,
   type Reunido,
 } from "./efeitos-da-ficha";
-import { chavesDe } from "./escrita";
+import { chavesDe } from "../../escrita";
 import {
   anotar,
   chave,
@@ -36,22 +36,23 @@ import {
   problemasDe,
   texto,
   type Regra,
-} from "./esquema";
+} from "../../esquema";
 import { regraDosRecebidos, type EquipamentoRecebido } from "./equipamento-recebido";
-import { ehObjeto } from "./formato";
+import { ehObjeto } from "../../formato";
 import { ligarOpcionais, regraDasOpcionais, type MudancaDasOpcionais } from "./opcionais-da-ficha";
 import { regraDosPvDigitados, type PvDigitado } from "./pv-digitados";
-import { falha, type Falha } from "./resultado";
-import { identificadorDe, idNaBiblioteca, type Nomear } from "./tipos-da-biblioteca";
-import { regraDosGastos, type Gastos } from "./usos";
+import { falha, type Falha } from "../../resultado";
+import { identificadorDe, idNaBiblioteca, type Nomear } from "../../tipos-da-biblioteca";
+import { regraDosGastos, type Gastos } from "../../usos";
 import {
   fixadosDaLinha,
   problemaDoFixado,
   regraDosFixados,
   semFixadosDaLinha,
   type Fixados,
-} from "./valor-fixado";
-import type { ItemDoDnd5e, TipoDoDnd5e } from "./sistemas/dnd5e/itens";
+} from "../../valor-fixado";
+import { familiasDaLinha, valoresFixaveis } from "./valores-fixaveis";
+import type { ItemDoDnd5e, TipoDoDnd5e } from "./itens";
 
 /**
  * O que o Mestre escolheu e o que muda em jogo. O que se calcula disso nunca é guardado: veja
@@ -190,7 +191,7 @@ const regraDaFichaCompleta = objeto({
   ),
   magias: regraDasMagias,
   equipamentosRecebidos: regraDosRecebidos,
-  fixados: regraDosFixados,
+  fixados: regraDosFixados(valoresFixaveis),
   estado: objeto({ ...camposDoEstado, gastos: regraDosGastos }),
 });
 
@@ -313,7 +314,7 @@ export type GuardadoDaLinha = Pick<FichaGuardada, "decisoes" | "fixados">;
 /** `null` se nada nela é desta linha. */
 export function guardadoDaLinha(ficha: FichaGuardada, id: string): GuardadoDaLinha | null {
   const decisoes = ficha.decisoes.filter(({ linha }) => linha === id);
-  const fixados = fixadosDaLinha(ficha.fixados, id);
+  const fixados = fixadosDaLinha(ficha.fixados, id, familiasDaLinha);
   return decisoes.length + Object.keys(fixados).length > 0 ? { decisoes, fixados } : null;
 }
 
@@ -331,7 +332,7 @@ export function semLinha(ficha: FichaGuardada, id: string): FichaGuardada {
   return {
     ...ficha,
     decisoes: ficha.decisoes.filter(({ linha }) => linha !== id),
-    fixados: semFixadosDaLinha(ficha.fixados, id),
+    fixados: semFixadosDaLinha(ficha.fixados, id, familiasDaLinha),
   };
 }
 
@@ -415,7 +416,7 @@ function fixarValores(
     for (const [chave, valor] of novos) {
       const daFicha = valores.find((outro) => outro.chave === chave);
       if (!daFicha) return semEsseValor;
-      const problema = problemaDoFixado(chave, valor);
+      const problema = problemaDoFixado(valoresFixaveis, chave, valor);
       if (problema) return falha("dados-invalidos", `“${daFicha.rotulo}” ${problema}.`);
       // Sem isto, -0 apareceria com o sinal.
       fixados[chave] = valor + 0;

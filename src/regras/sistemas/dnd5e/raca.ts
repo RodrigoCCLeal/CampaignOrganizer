@@ -5,7 +5,7 @@ import {
   secaoDasCaracteristicas,
   secaoDosEfeitos,
   type ComCaracteristicas,
-} from "../../caracteristicas";
+} from "./caracteristicas";
 import {
   campoDoDeslocamento,
   escreverDeslocamento,

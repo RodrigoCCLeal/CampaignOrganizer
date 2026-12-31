@@ -2,7 +2,6 @@
  * Termos e contas do D&D 5e de 2014. Os nomes seguem o Livro do Jogador em
  * português. As chaves vão para os arquivos: não as mude sem migrar os Pacotes.
  */
-import { numero } from "./escrita";
 
 export const atributos = {
   for: "Força",
@@ -157,10 +156,6 @@ export function modificador(valor: number): number {
 /** De 2, até o nível de desafio 4, a 9, no 29 e no 30. */
 export function proficienciaPorDesafio(nd: number): number {
   return nd < 1 ? 2 : 2 + Math.floor((nd - 1) / 4);
-}
-
-export function comSinal(valor: number): string {
-  return valor < 0 ? `−${numero.format(-valor)}` : `+${numero.format(valor)}`;
 }
 
 export function escreverNivelDeDesafio(nd: number): string {

@@ -1,6 +1,7 @@
 import { condicoes, type Condicao } from "./dnd5e";
 import { chavesDe, comObservacao } from "./escrita";
 import { comCondicao, inteiro, lista, objeto, umaChaveDe, problemasDe, type Campos, type Regra } from "./esquema";
+import { ehObjeto } from "./formato";
 import type { DadoDoResumo } from "./links";
 import { falha, type Falha } from "./resultado";
 import type { Gastos } from "./usos";
@@ -43,6 +44,18 @@ export interface EstadoDescrito {
 
 export const estadoInicial: EstadoAtual = { pvAtuais: null, pvTemporarios: 0, condicoes: [], exaustao: 0 };
 export const MAXIMO_DE_EXAUSTAO = 6;
+
+/**
+ * Para uma Ficha de quando a exaustão era só uma condição, sem nível: quem a tinha marcada passa ao 1º.
+ * Uma Ficha sem um estado que se possa ler fica como está.
+ */
+export function comExaustao(ficha: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  if (!ehObjeto(ficha.estado) || !Array.isArray(ficha.estado.condicoes)) return ficha;
+  const { condicoes } = ficha.estado;
+  const outras = condicoes.filter((condicao) => condicao !== "exausto");
+  const exaustao = outras.length < condicoes.length ? 1 : 0;
+  return { ...ficha, estado: { ...ficha.estado, condicoes: outras, exaustao } };
+}
 
 const pv = inteiro(0);
 const nivelDeExaustao = inteiro(0, MAXIMO_DE_EXAUSTAO);

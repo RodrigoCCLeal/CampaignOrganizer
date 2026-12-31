@@ -1,8 +1,9 @@
-import type { Contas, Termo, ValorDaFicha } from "./calculo-da-ficha";
+import type { Contas } from "./calculo-da-ficha";
+import type { Termo, ValorDaFicha } from "../../valor-da-ficha";
 import type { Conjuracao } from "./classe";
-import { atributos, comSinal, descansos, NIVEL_MAXIMO, type Atributo, type Descanso } from "./dnd5e";
+import { atributos, descansos, NIVEL_MAXIMO, type Atributo, type Descanso } from "../../dnd5e";
 import type { EfeitoDaFicha } from "./efeitos-da-ficha";
-import { semRepetir } from "./escrita";
+import { comSinal, semRepetir } from "../../escrita";
 import type { ItensDaFicha } from "./ficha-completa";
 
 /** O que o Personagem tem para conjurar. Tudo vazio se ele não conjura. */

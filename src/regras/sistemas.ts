@@ -10,6 +10,11 @@ export const definicoes: readonly DefinicaoDeSistema[] = [dnd5e];
 
 export const sistemas: readonly Sistema[] = definicoes.map(({ sistema }) => sistema);
 
+/** A de um Sistema que o aplicativo conhece, como o de qualquer Campanha que abriu. */
+export function definicaoDe({ id }: Sistema): DefinicaoDeSistema {
+  return acharDefinicao(id)!;
+}
+
 export function acharDefinicao(id: unknown): DefinicaoDeSistema | undefined {
   return definicoes.find(({ sistema }) => sistema.id === id);
 }

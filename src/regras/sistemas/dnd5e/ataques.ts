@@ -1,11 +1,13 @@
-import type { Contas, Termo, ValorDaFicha } from "./calculo-da-ficha";
-import { comSinal, tiposDeDano, type TipoDeDano } from "./dnd5e";
+import type { Contas } from "./calculo-da-ficha";
+import type { Termo, ValorDaFicha } from "../../valor-da-ficha";
+import { tiposDeDano, type TipoDeDano } from "../../dnd5e";
 import type { AlvoDoBonus, Bonus } from "./efeitos";
 import { origensDe, type EfeitoDaFicha } from "./efeitos-da-ficha";
-import type { DadosDeArma, EmUso, Peca } from "./equipados";
-import { escreverPropriedades, identificarEquipamento } from "./equipamento";
-import { semRepetir } from "./escrita";
-import { DESARMADO, rotulosDaLinha } from "./valor-fixado";
+import type { DadosDeArma, EmUso, Peca } from "../../equipados";
+import { escreverPropriedades, identificarEquipamento } from "../../equipamento";
+import { comSinal, semRepetir } from "../../escrita";
+import { DESARMADO } from "../../valor-fixado";
+import { rotulosDaLinha } from "./valores-fixaveis";
 
 /** O que o Personagem pode fazer com uma arma equipada, ou sem nenhuma. */
 export interface AtaqueDaFicha {

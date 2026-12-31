@@ -14,7 +14,7 @@ import {
 } from "./descricao-do-encontro";
 import type { EstadoDescrito } from "./estado-atual";
 import type { Falha } from "./resultado";
-import { dividirXp, xpNegativo, type MudancaPrevistaDeXp } from "./xp";
+import { dividirXp, xpNegativo, type MudancaPrevistaDeXp } from "./sistemas/dnd5e/xp";
 
 /** O que o Mestre mudou na sugestão, pelo `id` do Participante. O que faltar fica como sugerido. */
 export interface AjustesDoXp {

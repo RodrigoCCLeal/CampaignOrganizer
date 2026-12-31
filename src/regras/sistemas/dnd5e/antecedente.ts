@@ -5,14 +5,14 @@ import {
   secaoDasCaracteristicas,
   secaoDosEfeitos,
   type ComCaracteristicas,
-} from "../../caracteristicas";
+} from "./caracteristicas";
 import type { Pericia } from "../../dnd5e";
 import {
   campoDoEquipamentoInicial,
   regraDoEquipamentoInicial,
   secaoDoEquipamento,
   type EquipamentoInicial,
-} from "../../equipamento-inicial";
+} from "./equipamento-inicial";
 import { texto } from "../../esquema";
 import type { Campo } from "../../formulario";
 import type { ConteudoDoItem, ItensParaCitar, Nomear } from "../../tipos-da-biblioteca";

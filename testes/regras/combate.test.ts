@@ -8,6 +8,7 @@ import type {
 } from "../../src/regras";
 import { ArmazenamentoEmMemoria, montarApp } from "./apoio";
 import { item, pacote } from "./apoio-da-biblioteca";
+import { fichaGuardadaDe } from "./apoio-da-ficha";
 
 const PASTA = "D:\\Mesas\\Barovia";
 const OUTRA_PASTA = "D:\\Mesas\\Phlan";
@@ -651,7 +652,7 @@ describe("desfazer", () => {
       expect(regras.acoes.desfazerNoCombate()).toEqual({ ok: true, aviso });
       expect(estadoDe(grak)).toMatchObject({ pvAtuais: 5, condicoes: ["cego"] });
       expect(estadoDe(aria)).toMatchObject({ pvTemporarios: 5 });
-      expect(regras.consultas.personagem(aria)?.fichaCompleta?.nivel).toBe(3);
+      expect(fichaGuardadaDe(regras, aria).nivel).toBe(3);
       expect(vez()).toEqual([0, null]);
     });
 

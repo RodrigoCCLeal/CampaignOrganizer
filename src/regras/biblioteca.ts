@@ -28,6 +28,7 @@ import { nomeDaCopia } from "./nome-da-copia";
 import type { Pacote } from "./pacote";
 import {
   falha,
+  foraDaBiblioteca,
   sucesso,
   type Falha,
   type Resultado,
@@ -582,7 +583,6 @@ export interface NomeCitado {
 
 const AVISO_DE_COPIA = "Este item é uma cópia e pode ter sido alterado.";
 
-export const foraDaBiblioteca = falha("item-nao-encontrado", "Este item não está mais na Biblioteca.");
 const conteudoBase = falha(
   "conteudo-base",
   "Este item é Conteúdo base e não pode ser alterado. Duplique-o e altere a cópia.",
