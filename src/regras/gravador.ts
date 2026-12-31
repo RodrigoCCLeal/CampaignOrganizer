@@ -16,19 +16,27 @@ export type Gravacao =
   | { readonly situacao: "gravando" }
   | { readonly situacao: "falhou"; readonly erro: Erro };
 
+interface Pendente {
+  readonly chave: string;
+  documento: Documento;
+  erro: Erro | null;
+  /** O que precisa estar em disco antes dele. */
+  readonly espera: Set<Pendente>;
+}
+
 /**
- * Grava em segundo plano, um arquivo por vez. Cada documento pendente guarda só
- * o conteúdo mais recente, então mudanças seguidas não se atropelam nem são
- * gravadas fora de ordem. Um documento que falhou continua pendente até dar
- * certo, mudar de novo ou ser descartado.
+ * Grava em segundo plano, um arquivo por vez. De cada documento fica pendente só
+ * o conteúdo mais recente, a menos que `ordenar` precise também de um anterior;
+ * então mudanças seguidas não se atropelam nem são gravadas fora de ordem. Um
+ * documento que falhou continua pendente até dar certo, mudar de novo ou ser descartado.
  */
 export class Gravador {
   readonly #armazenamento: Armazenamento;
   readonly #aoMudar: () => void;
-  readonly #pendentes = new Map<string, Documento>();
-  readonly #falhas = new Map<string, Erro>();
-  /** Quem espera, e por quem. */
-  readonly #esperas = new Map<string, string>();
+  /** Na ordem em que foram agendados. */
+  #pendentes: readonly Pendente[] = [];
+  /** Por quem o próximo a ser agendado com esta chave espera. */
+  readonly #ordens = new Map<string, Pendente>();
   #emAndamento: Promise<void> | null = null;
   #segurada: Pasta | null = null;
 
@@ -38,15 +46,24 @@ export class Gravador {
   }
 
   situacao(): Gravacao {
-    const [erro] = this.#falhas.values();
+    const erro = primeiroErro(this.#pendentes);
     if (erro) return { situacao: "falhou", erro };
-    return { situacao: this.#pendentes.size > 0 ? "gravando" : "salva" };
+    return { situacao: this.#pendentes.length > 0 ? "gravando" : "salva" };
   }
 
   agendar(documento: Documento): void {
     const chave = chaveDe(documento);
-    this.#pendentes.set(chave, documento);
-    this.#falhas.delete(chave);
+    const antes = this.#ordens.get(chave);
+    this.#ordens.delete(chave);
+    for (const pendente of this.#pendentes) if (pendente.chave === chave) pendente.erro = null;
+    const ultimo = this.#ultimo(chave);
+    if (ultimo && !(antes && dependeDe(antes, ultimo))) {
+      ultimo.documento = documento;
+      if (antes) ultimo.espera.add(antes);
+    } else {
+      const espera = new Set([ultimo, antes].filter((pendente) => pendente !== undefined));
+      this.#pendentes = [...this.#pendentes, { chave, documento, erro: null, espera }];
+    }
     this.#aoMudar();
     this.#comecar();
   }
@@ -55,9 +72,14 @@ export class Gravador {
    * Até o que há para gravar em `primeiro` estar em disco, `segundo` espera, mesmo que `primeiro`
    * falhe. É para quando os dois mudam juntos e uma queda entre as gravações só pode deixar o
    * primeiro mudado. Chame com `primeiro` já agendado e `segundo` ainda não.
+   *
+   * Se `primeiro` já esperava por `segundo`, por uma mudança anterior no outro sentido, nenhum dos
+   * dois poderia ir antes só com o conteúdo mais recente: o de `segundo` que já estava pendente vai
+   * antes, e o novo fica para depois.
    */
   ordenar(pasta: Pasta, primeiro: string, segundo: string): void {
-    this.#esperas.set(chaveDe({ pasta, arquivo: segundo }), chaveDe({ pasta, arquivo: primeiro }));
+    const antes = this.#ultimo(chaveDe({ pasta, arquivo: primeiro }));
+    if (antes) this.#ordens.set(chaveDe({ pasta, arquivo: segundo }), antes);
   }
 
   /**
@@ -75,24 +97,18 @@ export class Gravador {
 
   /** Grava tudo o que falta (ou só o que falta em uma pasta), inclusive o que tinha falhado. */
   async concluir(pasta?: Pasta): Promise<Resultado> {
-    const chaves = () => this.#chavesPendentes(pasta);
-    for (const chave of chaves()) this.#falhas.delete(chave);
+    const pendentes = () => this.#daPasta(pasta);
+    for (const pendente of pendentes()) pendente.erro = null;
     this.#aoMudar();
-    while (chaves().some((chave) => this.#podeGravar(chave))) {
+    while (pendentes().some(podeGravar)) {
       await (this.#emAndamento ??= this.#esvaziar());
     }
-    const erro = chaves()
-      .map((chave) => this.#falhas.get(chave))
-      .find((falha) => falha !== undefined);
+    const erro = primeiroErro(pendentes());
     return erro ? { ok: false, erro } : sucesso;
   }
 
   descartar(pasta: Pasta): void {
-    for (const chave of this.#chavesPendentes(pasta)) {
-      this.#pendentes.delete(chave);
-      this.#falhas.delete(chave);
-      this.#esperas.delete(chave);
-    }
+    for (const pendente of this.#daPasta(pasta)) this.#retirar(pendente);
     this.#aoMudar();
   }
 
@@ -100,36 +116,34 @@ export class Gravador {
     if (!this.#emAndamento && this.#proximo()) this.#emAndamento = this.#esvaziar();
   }
 
-  #proximo(): [string, Documento] | undefined {
+  #proximo(): Pendente | undefined {
     const segurada = this.#segurada && nomeDa(this.#segurada);
-    return [...this.#pendentes].find(
-      ([chave, { pasta }]) => this.#podeGravar(chave) && nomeDa(pasta) !== segurada,
+    return this.#pendentes.find(
+      (pendente) => podeGravar(pendente) && nomeDa(pendente.documento.pasta) !== segurada,
     );
   }
 
-  #podeGravar(chave: string): boolean {
-    return !this.#falhas.has(chave) && !this.#esperas.has(chave);
+  /** Está em disco, ou não vai mais: quem esperava por ele já pode ir. */
+  #retirar(pendente: Pendente): void {
+    this.#pendentes = this.#pendentes.filter((outro) => outro !== pendente);
+    for (const { espera } of this.#pendentes) espera.delete(pendente);
   }
 
-  /** Está em disco: quem esperava por ele já pode ir. */
-  #retirar(chave: string): void {
-    this.#pendentes.delete(chave);
-    for (const [segundo, primeiro] of this.#esperas) {
-      if (primeiro === chave) this.#esperas.delete(segundo);
-    }
+  #ultimo(chave: string): Pendente | undefined {
+    return this.#pendentes.findLast((pendente) => pendente.chave === chave);
   }
 
-  #chavesPendentes(pasta?: Pasta): string[] {
-    return [...this.#pendentes]
-      .filter(([, documento]) => !pasta || nomeDa(documento.pasta) === nomeDa(pasta))
-      .map(([chave]) => chave);
+  #daPasta(pasta?: Pasta): readonly Pendente[] {
+    return pasta
+      ? this.#pendentes.filter(({ documento }) => nomeDa(documento.pasta) === nomeDa(pasta))
+      : this.#pendentes;
   }
 
   async #esvaziar(): Promise<void> {
     for (;;) {
       const proximo = this.#proximo();
       if (!proximo) break;
-      const [chave, documento] = proximo;
+      const { documento } = proximo;
       let erro: Erro | null = null;
       try {
         await this.#armazenamento.gravarTexto(
@@ -144,14 +158,29 @@ export class Gravador {
         ).erro;
       }
       // Se o documento mudou (ou foi descartado) durante a gravação, este desfecho não vale mais.
-      if (this.#pendentes.get(chave) === documento) {
-        if (erro) this.#falhas.set(chave, erro);
-        else this.#retirar(chave);
+      if (this.#pendentes.includes(proximo) && proximo.documento === documento) {
+        if (erro) proximo.erro = erro;
+        else this.#retirar(proximo);
       }
       this.#aoMudar();
     }
     this.#emAndamento = null;
   }
+}
+
+function podeGravar({ erro, espera }: Pendente): boolean {
+  return erro === null && espera.size === 0;
+}
+
+function dependeDe(pendente: Pendente, outro: Pendente): boolean {
+  // Um `Set` percorrido enquanto cresce: cada um é visto uma vez só, por mais caminhos que levem a ele.
+  const antes = new Set([pendente]);
+  for (const visto of antes) for (const esperado of visto.espera) antes.add(esperado);
+  return antes.has(outro);
+}
+
+function primeiroErro(pendentes: readonly Pendente[]): Erro | null {
+  return pendentes.find(({ erro }) => erro !== null)?.erro ?? null;
 }
 
 function nomeDa(pasta: Pasta): string {

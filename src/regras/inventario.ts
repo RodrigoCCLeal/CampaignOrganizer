@@ -78,7 +78,7 @@ export interface MudancaNoInventario {
  */
 export const LIMITE_DE_SINTONIZACAO = 3;
 
-const QUANTIDADE_MAXIMA = 99_999;
+export const QUANTIDADE_MAXIMA = 99_999;
 const quantidade = inteiro(1, QUANTIDADE_MAXIMA);
 const dinheiro = inteiro(0);
 
@@ -210,7 +210,7 @@ function serve(regra: Regra, valor: unknown): boolean {
 }
 
 const foraDaBiblioteca = falha("item-nao-encontrado", "Este item não está mais na Biblioteca.");
-const foraDoInventario = falha("item-nao-encontrado", "Este item não está mais no inventário.");
+export const foraDoInventario = falha("item-nao-encontrado", "Este item não está mais no inventário.");
 const naoVaiNoInventario = falha(
   "dados-invalidos",
   "Este item não pode ir para o inventário: só equipamentos e itens mágicos.",

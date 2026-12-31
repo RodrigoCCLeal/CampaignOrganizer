@@ -181,7 +181,7 @@
       {/each}
       <h4>Inventário</h4>
       <!-- As decisões deste passo são de itens do inventário, que as mostra junto deles. -->
-      <Inventario {id} {ficha} {opcoes} />
+      <Inventario {id} {ficha} {opcoes} semTransferir />
     {:else if atual.decisoes.length > 0}
       <DecisoesDaFicha
         decisoes={atual.decisoes}

@@ -306,6 +306,14 @@ export function linksDaFicha(ficha: FichaGuardada): string[] {
   ].filter((id) => id !== null);
 }
 
+/** Se uma escolha ou um Valor fixado é desta linha do Inventário. */
+export function citaLinha({ decisoes, fixados }: FichaGuardada, id: string): boolean {
+  return (
+    decisoes.some(({ linha }) => linha === id) ||
+    Object.keys(semFixadosDaLinha(fixados, id)).length < Object.keys(fixados).length
+  );
+}
+
 /** Sem as escolhas e os Valores fixados de uma linha que saiu do Inventário: não teriam como voltar a valer. */
 export function semLinha(ficha: FichaGuardada, id: string): FichaGuardada {
   return {

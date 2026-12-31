@@ -1,36 +1,13 @@
-import {
-  basesDoInventario,
-  descreverInventario,
-  type BasesDoInventario,
-  type InventarioDescrito,
-} from "./descricao-do-inventario";
+import { descreverInventario, type InventarioDescrito } from "./descricao-do-inventario";
 import type { BibliotecaDaFicha } from "./ficha-completa";
 import { interpretar, serializar, type Lido } from "./formato";
 import type { Gravador } from "./gravador";
-import {
-  acrescentarAoInventario,
-  ehInventario,
-  inventarioVazio,
-  linksDoInventario,
-  mudarMoedas,
-  mudarNoInventario,
-  retirarDoInventario,
-  type Inventario,
-  type InventarioMudado,
-  type Moedas,
-  type MudancaNoInventario,
-  type NovoItemDoInventario,
-} from "./inventario";
+import { ehInventario, inventarioVazio, linksDoInventario, type Inventario } from "./inventario";
+import type { GuardaDeInventarios, InventarioLocalizado, InventarioNovo } from "./inventarios";
 import { ehItemCitado, type ItemCitado, type ItensCitados } from "./itens-citados";
 import type { Citacao, FonteDeCitacoes } from "./links";
-import type { Pasta, Portas } from "./portas";
-import {
-  falha,
-  nenhumaCampanhaAberta,
-  sucesso,
-  type Resultado,
-  type ResultadoDaCriacao,
-} from "./resultado";
+import type { Pasta } from "./portas";
+import { nenhumaCampanhaAberta, sucesso, type Falha, type Resultado } from "./resultado";
 
 /** Toma o lugar do identificador de um Personagem onde se diz de quem é um Inventário. */
 export const INVENTARIO_DO_GRUPO = "inventario-do-grupo";
@@ -56,8 +33,8 @@ export function interpretarInventarioDoGrupo(texto: string): Lido<InventarioDoGr
 }
 
 /** O Inventário do grupo da Campanha aberta. Não é um item dela: não tem Lixeira nem lugar nas listas. */
-export class InventarioDoGrupo implements FonteDeCitacoes {
-  readonly #ids: Portas["ids"];
+export class InventarioDoGrupo implements FonteDeCitacoes, GuardaDeInventarios {
+  readonly arquivo = ARQUIVO_DO_INVENTARIO_DO_GRUPO;
   readonly #gravador: Gravador;
   readonly #citados: ItensCitados;
   readonly #biblioteca: BibliotecaDaFicha;
@@ -67,13 +44,11 @@ export class InventarioDoGrupo implements FonteDeCitacoes {
   #guardado = inventarioDoGrupoVazio;
 
   constructor(
-    { ids }: Portas,
     gravador: Gravador,
     citados: ItensCitados,
     biblioteca: BibliotecaDaFicha,
     aoMudar: () => void,
   ) {
-    this.#ids = ids;
     this.#gravador = gravador;
     this.#citados = citados;
     this.#biblioteca = biblioteca;
@@ -104,38 +79,15 @@ export class InventarioDoGrupo implements FonteDeCitacoes {
     return descreverInventario(this.#guardado.inventario, this.#biblioteca);
   }
 
-  /** O que cada linha pode ser. */
-  bases(): BasesDoInventario {
-    return basesDoInventario(this.#guardado.inventario, this.#biblioteca);
-  }
-
-  /** O `id` da criação é o da linha. */
-  acrescentar(novo: NovoItemDoInventario): ResultadoDaCriacao {
-    const linha = this.#ids.novo();
-    const mudanca = this.#mudar((inventario) =>
-      acrescentarAoInventario(inventario, novo, linha, this.#biblioteca),
-    );
-    return mudanca.ok ? { ok: true, id: linha } : mudanca;
-  }
-
-  alterar(linha: string, mudanca: MudancaNoInventario): Resultado {
-    if (mudanca.equipado || mudanca.sintonizado) return soDePersonagem;
-    return this.#mudar((inventario) => mudarNoInventario(inventario, linha, mudanca, this.#biblioteca));
-  }
-
-  retirar(linha: string): Resultado {
-    return this.#mudar((inventario) => retirarDoInventario(inventario, linha));
-  }
-
-  alterarMoedas(mudanca: Partial<Moedas>): Resultado {
-    return this.#mudar((inventario) => mudarMoedas(inventario, mudanca));
-  }
-
-  #mudar(mudar: (inventario: Inventario) => InventarioMudado): Resultado {
+  localizarInventario(): InventarioLocalizado | Falha {
     if (!this.#pasta) return nenhumaCampanhaAberta;
-    const mudado = mudar(this.#guardado.inventario);
-    if (!mudado.ok) return mudado;
-    this.#gravar(this.#pasta, mudado.inventario);
+    return { ok: true, inventario: this.#guardado.inventario, citada: () => false };
+  }
+
+  /** O único é o dele. */
+  substituirInventarios([novo]: readonly InventarioNovo[]): Resultado {
+    if (!this.#pasta) return nenhumaCampanhaAberta;
+    if (novo) this.#gravar(this.#pasta, novo.inventario);
     return sucesso;
   }
 
@@ -154,8 +106,3 @@ export class InventarioDoGrupo implements FonteDeCitacoes {
     });
   }
 }
-
-const soDePersonagem = falha(
-  "dados-invalidos",
-  "Só um Personagem pode equipar um item ou se sintonizar com ele.",
-);

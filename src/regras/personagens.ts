@@ -22,7 +22,6 @@ import {
 } from "./descanso";
 import { defesasDoInimigo, type Defesa } from "./dano";
 import type { Atributo } from "./dnd5e";
-import { basesDoInventario, type BasesDoInventario } from "./descricao-do-inventario";
 import { reabrirEquipamentoInicial, receberEquipamentoInicial } from "./equipamento-recebido";
 import { numero, semRepetir } from "./escrita";
 import { problemasDe } from "./esquema";
@@ -40,6 +39,7 @@ import {
 } from "./estado-atual";
 import {
   acharItens,
+  citaLinha,
   fichaEmBranco,
   mudarFichaCompleta,
   semLinha,
@@ -60,18 +60,8 @@ import {
 } from "./ficha-simples";
 import type { Rascunho } from "./formulario";
 import type { Gravador } from "./gravador";
-import {
-  acrescentarAoInventario,
-  inventarioVazio,
-  mudarMoedas,
-  mudarNoInventario,
-  retirarDoInventario,
-  type Inventario,
-  type InventarioMudado,
-  type Moedas,
-  type MudancaNoInventario,
-  type NovoItemDoInventario,
-} from "./inventario";
+import { inventarioVazio } from "./inventario";
+import type { GuardaDeInventarios, InventarioLocalizado, InventarioNovo } from "./inventarios";
 import type { ItensCitados } from "./itens-citados";
 import type { ConteudoDoResumo, FonteDeItens } from "./links";
 import type { FonteDaLixeira } from "./lixeira";
@@ -177,7 +167,8 @@ export interface DefesasConhecidas {
 }
 
 /** Os Personagens da Campanha aberta. */
-export class Personagens {
+export class Personagens implements GuardaDeInventarios {
+  readonly arquivo = formatoDosPersonagens.arquivo;
   readonly #colecao: Colecao<Personagem>;
 
   readonly #biblioteca: BibliotecaDasFichas;
@@ -433,56 +424,28 @@ export class Personagens {
     return this.#mudarFichaCompleta(id, (ficha) => reabrirEquipamentoInicial(ficha, origem));
   }
 
-  /** O `id` da criação é o da linha. */
-  acrescentarAoInventario(id: string, novo: NovoItemDoInventario): ResultadoDaCriacao {
-    const linha = this.#ids.novo();
-    const mudanca = this.#mudarInventario(id, (inventario) =>
-      acrescentarAoInventario(inventario, novo, linha, this.#biblioteca),
-    );
-    return mudanca.ok ? { ok: true, id: linha } : mudanca;
-  }
-
-  alterarNoInventario(id: string, linha: string, mudanca: MudancaNoInventario): Resultado {
-    return this.#mudarInventario(id, (inventario) =>
-      mudarNoInventario(inventario, linha, mudanca, this.#biblioteca),
-    );
-  }
-
-  retirarDoInventario(id: string, linha: string): Resultado {
-    return this.#mudarInventario(
-      id,
-      (inventario) => retirarDoInventario(inventario, linha),
-      (ficha) => semLinha(ficha, linha),
-    );
-  }
-
-  alterarMoedas(id: string, mudanca: Partial<Moedas>): Resultado {
-    return this.#mudarInventario(id, (inventario) => mudarMoedas(inventario, mudanca));
-  }
-
-  /** O que cada linha pode ser. */
-  basesDoInventario(id: string): BasesDoInventario {
-    const personagem = this.achar(id);
-    return personagem ? basesDoInventario(personagem.inventario, this.#biblioteca) : {};
-  }
-
-  /** `naFicha` é o que muda com ele na completa, mesmo que não seja a que está em uso. */
-  #mudarInventario(
-    id: string,
-    mudar: (inventario: Inventario) => InventarioMudado,
-    naFicha: (ficha: FichaGuardada) => FichaGuardada = (ficha) => ficha,
-  ): Resultado {
+  localizarInventario(id: string): InventarioLocalizado | Falha {
     const achado = this.#colecao.localizar(id);
     if (!achado.ok) return achado;
-    const { item } = achado;
-    const mudado = mudar(item.inventario);
-    if (!mudado.ok) return mudado;
-    const { fichaCompleta } = item;
-    return this.#colecao.trocar({
-      ...item,
-      inventario: mudado.inventario,
-      fichaCompleta: fichaCompleta && naFicha(fichaCompleta),
-    });
+    const { inventario, fichaCompleta } = achado.item;
+    const citada = (linha: string) => fichaCompleta !== null && citaLinha(fichaCompleta, linha);
+    return { ok: true, inventario, citada };
+  }
+
+  /** O que a Ficha completa guarda de uma linha sai com ela, mesmo que não seja a que está em uso. */
+  substituirInventarios(novos: readonly InventarioNovo[]): Resultado {
+    const trocados: Personagem[] = [];
+    for (const { id, inventario } of novos) {
+      const achado = this.#colecao.localizar(id);
+      if (!achado.ok) return achado;
+      const { item } = achado;
+      const ficaram = new Set(inventario.itens.map((linha) => linha.id));
+      const sairam = item.inventario.itens.filter((linha) => !ficaram.has(linha.id));
+      const fichaCompleta =
+        item.fichaCompleta && sairam.reduce((ficha, linha) => semLinha(ficha, linha.id), item.fichaCompleta);
+      trocados.push({ ...item, inventario, fichaCompleta });
+    }
+    return this.#colecao.trocar(...trocados);
   }
 
   #mudarFichaCompleta(

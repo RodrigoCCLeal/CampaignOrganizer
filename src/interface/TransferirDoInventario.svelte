@@ -1,0 +1,288 @@
+<script lang="ts">
+  import { INVENTARIO_DO_GRUPO, type InventarioDescrito, type Moedas } from "../regras";
+  import Confirmacao from "./Confirmacao.svelte";
+  import { obterRegras } from "./regras";
+
+  /** O botão que passa itens e dinheiro deste Inventário para outro, e a escolha do que passa. */
+  interface Props {
+    /** De quem é: um Personagem ou `INVENTARIO_DO_GRUPO`. */
+    id: string;
+    inventario: InventarioDescrito;
+  }
+
+  let { id, inventario }: Props = $props();
+
+  const { acoes, ler } = obterRegras();
+  const numero = new Intl.NumberFormat("pt-BR");
+  const base = $props.id();
+
+  let para = $state("");
+  /** A quantidade de cada linha marcada; `null` com o campo em branco. */
+  let linhas = $state<Record<string, number | null>>({});
+  /** As moedas digitadas; em branco, nenhuma. */
+  let moedas = $state<Partial<Record<keyof Moedas, number | null>>>({});
+  let erro = $state("");
+  /** O que aconteceu, para o Mestre que já não vê o diálogo. */
+  let feito = $state("");
+  let confirmacao: Confirmacao;
+  let escolha: HTMLElement;
+
+  const grupos = $derived([
+    { rotulo: "PCs", personagens: ler((consultas) => consultas.personagens({ tipo: "pc" })) },
+    { rotulo: "NPCs", personagens: ler((consultas) => consultas.personagens({ tipo: "npc" })) },
+  ]);
+  const dinheiro = $derived(inventario.moedas.filter(({ quantidade }) => quantidade > 0));
+  const vazio = $derived(inventario.itens.length + dinheiro.length === 0);
+  const tudo = $derived(
+    !vazio &&
+      inventario.itens.every((linha) => linhas[linha.id] === linha.quantidade) &&
+      dinheiro.every(({ moeda, quantidade }) => moedas[moeda] === quantidade),
+  );
+  const algo = $derived(
+    Object.keys(linhas).length > 0 || Object.values(moedas).some((quantidade) => quantidade),
+  );
+
+  function abrir(): void {
+    if (vazio) {
+      feito = "Este Inventário está vazio: não há o que passar.";
+      return;
+    }
+    para = "";
+    linhas = {};
+    moedas = {};
+    erro = feito = "";
+    confirmacao.abrir();
+  }
+
+  function marcarTudo(marcado: boolean): void {
+    linhas = marcado ? Object.fromEntries(inventario.itens.map((linha) => [linha.id, linha.quantidade])) : {};
+    moedas = marcado ? Object.fromEntries(dinheiro.map(({ moeda, quantidade }) => [moeda, quantidade])) : {};
+    erro = "";
+  }
+
+  function marcar(linha: string, quantidade: number, marcada: boolean): void {
+    if (marcada) linhas[linha] = quantidade;
+    else delete linhas[linha];
+    erro = "";
+  }
+
+  function confirmar(): void {
+    if (!para) {
+      erro = "Escolha para quem passar.";
+      return;
+    }
+    // Para o `bind`, o que não é um número é igual a um campo em branco, que nas moedas é nenhuma.
+    const ilegivel = [...escolha.querySelectorAll("input")].find(({ validity }) => validity.badInput);
+    if (ilegivel) {
+      erro = `“${ilegivel.ariaLabel}” não tem um número.`;
+      return;
+    }
+    const resultado = acoes.transferir({
+      de: id,
+      para,
+      linhas: Object.fromEntries(Object.entries(linhas).map(([linha, quantas]) => [linha, quantas ?? NaN])),
+      moedas: Object.fromEntries(Object.entries(moedas).map(([moeda, quantas]) => [moeda, quantas ?? 0])),
+    });
+    erro = resultado.ok ? "" : resultado.erro.mensagem;
+    if (!resultado.ok) return;
+    const nome = ler((consultas) => consultas.personagem(para))?.nome;
+    feito = nome === undefined ? "Passado para o Inventário do grupo." : `Passado para ${nome}.`;
+    confirmacao.fechar();
+  }
+</script>
+
+<div class="transferir">
+  <button type="button" onclick={abrir}>Transferir…</button>
+  <span class="discreto" role="status">{feito}</span>
+</div>
+
+<Confirmacao
+  bind:this={confirmacao}
+  titulo="Transferir itens e dinheiro"
+  acao="Transferir"
+  aoConfirmar={confirmar}
+>
+  <div class="escolha" bind:this={escolha}>
+    <label class="para">
+      Para
+      <select bind:value={para} onchange={() => (erro = "")}>
+        <option value="">Escolha</option>
+        {#if id !== INVENTARIO_DO_GRUPO}
+          <option value={INVENTARIO_DO_GRUPO}>Inventário do grupo</option>
+        {/if}
+        {#each grupos as { rotulo, personagens } (rotulo)}
+          {const outros = $derived(personagens.filter((personagem) => personagem.id !== id))}
+          {#if outros.length > 0}
+            <optgroup label={rotulo}>
+              {#each outros as { id, nome } (id)}<option value={id}>{nome}</option>{/each}
+            </optgroup>
+          {/if}
+        {/each}
+      </select>
+    </label>
+    <label class="marca">
+      <input
+        type="checkbox"
+        checked={tudo}
+        indeterminate={algo && !tudo}
+        onchange={({ currentTarget }) => marcarTudo(currentTarget.checked)}
+      />
+      <strong>Tudo</strong>
+    </label>
+    {#if inventario.itens.length > 0}
+      <ul aria-label="Itens">
+        {#each inventario.itens as { id, nome, quantidade } (id)}
+          <li>
+            <label class="marca">
+              <input
+                type="checkbox"
+                checked={id in linhas}
+                onchange={({ currentTarget }) => marcar(id, quantidade, currentTarget.checked)}
+              />
+              <span>{nome}</span>
+            </label>
+            {#if quantidade > 1}
+              <span class="quantidade">
+                {#if id in linhas}
+                  <input
+                    type="number"
+                    min="1"
+                    max={quantidade}
+                    aria-label={`Quantidade de ${nome}`}
+                    bind:value={linhas[id]}
+                    oninput={() => (erro = "")}
+                  />
+                {/if}
+                <small>de {numero.format(quantidade)}</small>
+              </span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if dinheiro.length > 0}
+      <section aria-labelledby={`${base}-moedas`}>
+        <h3 id={`${base}-moedas`}>Moedas</h3>
+        <ul>
+          {#each dinheiro as { moeda, nome, quantidade } (moeda)}
+            <li>
+              <span>{nome}</span>
+              <span class="quantidade">
+                <input
+                  type="number"
+                  min="0"
+                  max={quantidade}
+                  aria-label={nome}
+                  bind:value={moedas[moeda]}
+                  oninput={() => (erro = "")}
+                />
+                <small>de {numero.format(quantidade)}</small>
+              </span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+    <p class="discreto">
+      O que passa chega desequipado e sem sintonização. Ao sair um item inteiro, saem também as escolhas e
+      os Valores fixados dele.
+    </p>
+    {#if erro}<p class="aviso" role="alert">{erro}</p>{/if}
+  </div>
+</Confirmacao>
+
+<style>
+  .transferir {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  /* Sem a largura, o diálogo encolheria até o texto mais curto. */
+  .escolha,
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .escolha {
+    min-width: 28rem;
+  }
+
+  section {
+    gap: 0.375rem;
+  }
+
+  h3,
+  p {
+    margin: 0;
+  }
+
+  h3 {
+    font-size: 1rem;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Podem ser dezenas: rola só a lista, e o resto continua por perto. */
+  .escolha > ul {
+    max-height: 35vh;
+    overflow-y: auto;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    /* A altura do campo que aparece ao marcar, para a lista não pular. */
+    min-height: 2.25rem;
+  }
+
+  .para select {
+    width: 100%;
+  }
+
+  .marca {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  li .marca {
+    flex: 1 1 0;
+  }
+
+  .quantidade {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .quantidade input {
+    width: 6.5rem;
+    padding-block: 0.25rem;
+  }
+
+  /* Para os campos ficarem alinhados. */
+  .quantidade small {
+    min-width: 4.5rem;
+  }
+
+  small,
+  .discreto {
+    color: var(--texto-discreto);
+    font-size: 0.875rem;
+  }
+</style>

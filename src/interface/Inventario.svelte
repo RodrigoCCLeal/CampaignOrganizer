@@ -15,6 +15,7 @@
   import { obterNavegacao } from "./navegacao.svelte";
   import { obterRegras } from "./regras";
   import ResumoDoItem from "./ResumoDoItem.svelte";
+  import TransferirDoInventario from "./TransferirDoInventario.svelte";
 
   interface Props {
     /** O do Personagem ou `INVENTARIO_DO_GRUPO`. */
@@ -23,9 +24,11 @@
     ficha?: FichaDescrita;
     /** Só com a Ficha completa: as escolhas que um item pede são dela. */
     opcoes?: OpcoesDaFicha;
+    /** Na criação guiada, o que há é só o equipamento com que o Personagem começa. */
+    semTransferir?: boolean;
   }
 
-  let { id, ficha, opcoes }: Props = $props();
+  let { id, ficha, opcoes, semTransferir = false }: Props = $props();
 
   const { acoes, ler } = obterRegras();
   const barra = obterBarra();
@@ -103,6 +106,8 @@
 {#if inventario.peso.semPeso.length > 0}
   <p class="discreto">Fora do total, sem peso conhecido: {inventario.peso.semPeso.join(", ")}.</p>
 {/if}
+
+{#if !semTransferir}<TransferirDoInventario {id} {inventario} />{/if}
 
 {#if inventario.itens.length > 0}
   <ul>

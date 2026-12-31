@@ -71,7 +71,8 @@ import {
   type MudancaNoInventario,
   type NovoItemDoInventario,
 } from "./inventario";
-import { INVENTARIO_DO_GRUPO, InventarioDoGrupo } from "./inventario-do-grupo";
+import { InventarioDoGrupo } from "./inventario-do-grupo";
+import { Inventarios } from "./inventarios";
 import { camposDaFichaSimples } from "./ficha-simples";
 import { extensoesDeImagem, extensoesDeMapa } from "./imagens";
 import { Exportador, nomeParaExportar } from "./exportador";
@@ -130,6 +131,7 @@ import { sistemas, type Sistema } from "./sistemas";
 import { resultadoDoTeste, type ResultadoDoTeste } from "./testes-contra-a-morte";
 import { linksDoTexto, type TextoFormatado } from "./texto-formatado";
 import { singularDe, tiposDaBiblioteca, type TipoDaBiblioteca } from "./tipos-da-biblioteca";
+import type { Transferencia } from "./transferencia";
 import type { ResultadoDaDivisaoDeXp, XpDescrito } from "./xp";
 import type { AjustesDoXp, XpDoCombate } from "./xp-do-combate";
 
@@ -280,6 +282,7 @@ export type {
 } from "./metodos-de-atributos";
 export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
+export type { Transferencia } from "./transferencia";
 export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./conjuracao";
 export type {
   FiltroDeMagias,
@@ -458,6 +461,12 @@ export interface Acoes {
   retirarDoInventario(id: string, linha: string): Resultado;
   /** Só as dadas mudam. */
   alterarMoedas(id: string, moedas: Partial<Moedas>): Resultado;
+  /**
+   * Passa itens e dinheiro do Inventário de um Personagem, ou do grupo, para o de outro. Vale inteira
+   * ou não vale: uma recusa não muda nenhum dos dois. O que chega está desequipado e sem sintonização, e
+   * se soma a uma linha igual que ainda não tenha nada de próprio.
+   */
+  transferir(transferencia: Transferencia): Resultado;
   /**
    * Põe no inventário o equipamento inicial de um dos `FichaCompletaDescrita.equipamentoInicial`: em
    * `opcoes`, a posição da escolhida em cada linha, que pode ser `null` onde só há uma. Com `null`
@@ -962,7 +971,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     },
     avisar,
   );
-  const inventarioDoGrupo = new InventarioDoGrupo(portas, gravador, citados, bibliotecaDaFicha, avisar);
+  const inventarioDoGrupo = new InventarioDoGrupo(gravador, citados, bibliotecaDaFicha, avisar);
   const fontes = {
     nota: notas.fonte,
     personagem: personagens.fonte,
@@ -974,11 +983,16 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
   const copias = new Copias(portas);
   const itens = { notas, personagens, mapas, encontros, combates, inventarioDoGrupo };
   const campanha = new CampanhaAberta(portas, gravador, copias, itens, avisar);
-  const lixeira = new Lixeira(
-    fontes,
-    portas.armazenamento,
-    () => campanha.atual && pastaDeCampanha(campanha.atual.pasta),
+  const pastaAberta = () => campanha.atual && pastaDeCampanha(campanha.atual.pasta);
+  const inventarios = new Inventarios(
+    portas,
+    gravador,
+    pastaAberta,
+    bibliotecaDaFicha,
+    personagens,
+    inventarioDoGrupo,
   );
+  const lixeira = new Lixeira(fontes, portas.armazenamento, pastaAberta);
   const exportador = new Exportador(portas, gravador, biblioteca);
   const recentes = new Recentes(portas, gravador, avisar);
   const importador = new Importador(portas, gravador, biblioteca, campanha, recentes);
@@ -1068,22 +1082,11 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       alterarFichaCompleta: (id, mudanca) => personagens.alterarFichaCompleta(id, mudanca),
       distribuirAtributo: (id, metodo, atributo, valor) =>
         personagens.distribuirAtributo(id, metodo, atributo, valor),
-      acrescentarAoInventario: (id, novo) =>
-        id === INVENTARIO_DO_GRUPO
-          ? inventarioDoGrupo.acrescentar(novo)
-          : personagens.acrescentarAoInventario(id, novo),
-      alterarNoInventario: (id, linha, mudanca) =>
-        id === INVENTARIO_DO_GRUPO
-          ? inventarioDoGrupo.alterar(linha, mudanca)
-          : personagens.alterarNoInventario(id, linha, mudanca),
-      retirarDoInventario: (id, linha) =>
-        id === INVENTARIO_DO_GRUPO
-          ? inventarioDoGrupo.retirar(linha)
-          : personagens.retirarDoInventario(id, linha),
-      alterarMoedas: (id, moedas) =>
-        id === INVENTARIO_DO_GRUPO
-          ? inventarioDoGrupo.alterarMoedas(moedas)
-          : personagens.alterarMoedas(id, moedas),
+      acrescentarAoInventario: (id, novo) => inventarios.acrescentar(id, novo),
+      alterarNoInventario: (id, linha, mudanca) => inventarios.alterar(id, linha, mudanca),
+      retirarDoInventario: (id, linha) => inventarios.retirar(id, linha),
+      alterarMoedas: (id, moedas) => inventarios.alterarMoedas(id, moedas),
+      transferir: (transferencia) => inventarios.transferir(transferencia),
       receberEquipamentoInicial: (id, origem, opcoes) =>
         personagens.receberEquipamentoInicial(id, origem, opcoes),
       reabrirEquipamentoInicial: (id, origem) => personagens.reabrirEquipamentoInicial(id, origem),
@@ -1176,8 +1179,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       ficha: (id) => personagens.ficha(id),
       opcoesDaFichaCompleta: (id) => personagens.opcoesDaFichaCompleta(id),
       inventarioDoGrupo: () => inventarioDoGrupo.descrever(),
-      basesDoInventario: (id) =>
-        id === INVENTARIO_DO_GRUPO ? inventarioDoGrupo.bases() : personagens.basesDoInventario(id),
+      basesDoInventario: (id) => inventarios.bases(id),
       metodosDeAtributos: () => metodosDeAtributos,
       distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),
       niveisDeMagia: () => opcoesDeNivelDeMagia,
