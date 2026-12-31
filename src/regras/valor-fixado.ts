@@ -95,6 +95,11 @@ export const rotulosDaLinha = {
 } as const;
 
 export function semFixadosDaLinha(fixados: Fixados, linha: string): Fixados {
+  const dela = fixadosDaLinha(fixados, linha);
+  return Object.fromEntries(Object.entries(fixados).filter(([chave]) => !Object.hasOwn(dela, chave)));
+}
+
+export function fixadosDaLinha(fixados: Fixados, linha: string): Fixados {
   const dela = new Set<string>(chavesDe(rotulosDaLinha).map((familia) => `${familia}:${linha}`));
-  return Object.fromEntries(Object.entries(fixados).filter(([chave]) => !dela.has(chave)));
+  return Object.fromEntries(Object.entries(fixados).filter(([chave]) => dela.has(chave)));
 }

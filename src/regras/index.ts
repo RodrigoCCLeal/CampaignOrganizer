@@ -72,7 +72,7 @@ import {
   type NovoItemDoInventario,
 } from "./inventario";
 import { InventarioDoGrupo } from "./inventario-do-grupo";
-import { Inventarios } from "./inventarios";
+import { Inventarios, type TransferenciaADesfazer } from "./inventarios";
 import type { PrecosDeVenda } from "./precos-de-venda";
 import { moedasDosPrecos, type Quantia } from "./valor-em-moedas";
 import { camposDaFichaSimples } from "./ficha-simples";
@@ -285,6 +285,7 @@ export type {
 export type { Moedas, MudancaNoInventario, NovoItemDoInventario } from "./inventario";
 export { INVENTARIO_DO_GRUPO } from "./inventario-do-grupo";
 export type { PrecoDeVenda, PrecosDeVenda } from "./precos-de-venda";
+export type { TransferenciaADesfazer } from "./inventarios";
 export type { OQuePassa, Transferencia } from "./transferencia";
 export type { Quantia } from "./valor-em-moedas";
 export type { ConjuracaoDaFicha, EspacosDaFicha, HabilidadeDeConjuracao } from "./conjuracao";
@@ -475,6 +476,12 @@ export interface Acoes {
    * sem limite e do dinheiro não controlado nada é descontado, e a este nada é somado.
    */
   transferir(transferencia: Transferencia): Resultado;
+  /**
+   * Devolve os Inventários da última Transferência ao que eram, com as escolhas e os Valores fixados
+   * que saíram com as linhas; o resto das Fichas fica como está. É recusada se um deles mudou depois
+   * dela, se um dos Personagens foi excluído ou se a Campanha foi aberta de novo. Não há como refazer.
+   */
+  desfazerTransferencia(): Resultado;
   /**
    * Põe no inventário o equipamento inicial de um dos `FichaCompletaDescrita.equipamentoInicial`: em
    * `opcoes`, a posição da escolhida em cada linha, que pode ser `null` onde só há uma. Com `null`
@@ -746,6 +753,8 @@ export interface Consultas {
    * dinheiro não controlado: nada seria descontado, e um saque os criaria.
    */
   tudoParaTransferir(id: string): Required<OQuePassa>;
+  /** Entre quem foi a que `desfazerTransferencia` desfaz; `null` se nenhuma, ou se já não dá. */
+  transferenciaADesfazer(): TransferenciaADesfazer | null;
   /** Como o Mestre pode dar os valores dos atributos. Qual foi usado não é guardado. */
   metodosDeAtributos(): readonly Opcao<MetodoDeAtributos>[];
   /** Os valores da Ficha vistos por um método, sem mudá-los; `null` sem uma Ficha completa. */
@@ -1005,6 +1014,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
     portas,
     gravador,
     pastaAberta,
+    () => campanha.abertura,
     bibliotecaDaFicha,
     personagens,
     inventarioDoGrupo,
@@ -1104,6 +1114,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       retirarDoInventario: (id, linha) => inventarios.retirar(id, linha),
       alterarMoedas: (id, moedas) => inventarios.alterarMoedas(id, moedas),
       transferir: (transferencia) => inventarios.transferir(transferencia),
+      desfazerTransferencia: () => inventarios.desfazer(),
       receberEquipamentoInicial: (id, origem, opcoes) =>
         personagens.receberEquipamentoInicial(id, origem, opcoes),
       reabrirEquipamentoInicial: (id, origem) => personagens.reabrirEquipamentoInicial(id, origem),
@@ -1200,6 +1211,7 @@ export function criarModuloDeRegras(portas: Portas): ModuloDeRegras {
       precosDeVenda: (id) => inventarios.precosDeVenda(id),
       moedasDosPrecos: () => moedasDosPrecos,
       tudoParaTransferir: (id) => inventarios.tudoParaTransferir(id),
+      transferenciaADesfazer: () => inventarios.aDesfazer(),
       metodosDeAtributos: () => metodosDeAtributos,
       distribuicaoDeAtributos: (id, metodo) => personagens.distribuicaoDeAtributos(id, metodo),
       niveisDeMagia: () => opcoesDeNivelDeMagia,

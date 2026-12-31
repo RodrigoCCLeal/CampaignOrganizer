@@ -91,7 +91,13 @@ export class InventarioDoGrupo implements FonteDeCitacoes, GuardaDeInventarios {
   localizarInventario(): InventarioLocalizado | Falha {
     if (!this.#pasta) return nenhumaCampanhaAberta;
     const { inventario } = this.#guardado;
-    return { ok: true, inventario, ajusteDePrecos: 0, dispensaDinheiro: false, citada: () => false };
+    return {
+      ok: true,
+      inventario,
+      ajusteDePrecos: 0,
+      dispensaDinheiro: false,
+      guardadoDaLinha: () => null,
+    };
   }
 
   /** O único é o dele. */

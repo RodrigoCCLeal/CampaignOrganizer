@@ -50,7 +50,13 @@ import {
   type TipoDaBiblioteca,
 } from "./tipos-da-biblioteca";
 import { regraDosGastos, type Gastos } from "./usos";
-import { problemaDoFixado, regraDosFixados, semFixadosDaLinha, type Fixados } from "./valor-fixado";
+import {
+  fixadosDaLinha,
+  problemaDoFixado,
+  regraDosFixados,
+  semFixadosDaLinha,
+  type Fixados,
+} from "./valor-fixado";
 
 /**
  * O que o Mestre escolheu e o que muda em jogo. O que se calcula disso nunca é guardado: veja
@@ -306,12 +312,23 @@ export function linksDaFicha(ficha: FichaGuardada): string[] {
   ].filter((id) => id !== null);
 }
 
-/** Se uma escolha ou um Valor fixado é desta linha do Inventário. */
-export function citaLinha({ decisoes, fixados }: FichaGuardada, id: string): boolean {
-  return (
-    decisoes.some(({ linha }) => linha === id) ||
-    Object.keys(semFixadosDaLinha(fixados, id)).length < Object.keys(fixados).length
-  );
+/** As escolhas e os Valores fixados de uma linha do Inventário. */
+export type GuardadoDaLinha = Pick<FichaGuardada, "decisoes" | "fixados">;
+
+/** `null` se nada nela é desta linha. */
+export function guardadoDaLinha(ficha: FichaGuardada, id: string): GuardadoDaLinha | null {
+  const decisoes = ficha.decisoes.filter(({ linha }) => linha === id);
+  const fixados = fixadosDaLinha(ficha.fixados, id);
+  return decisoes.length + Object.keys(fixados).length > 0 ? { decisoes, fixados } : null;
+}
+
+/** Com o que ela guardava de uma linha que volta ao Inventário. */
+export function comLinha(ficha: FichaGuardada, { decisoes, fixados }: GuardadoDaLinha): FichaGuardada {
+  return {
+    ...ficha,
+    decisoes: [...ficha.decisoes, ...decisoes],
+    fixados: { ...ficha.fixados, ...fixados },
+  };
 }
 
 /** Sem as escolhas e os Valores fixados de uma linha que saiu do Inventário: não teriam como voltar a valer. */

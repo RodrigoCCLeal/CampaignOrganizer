@@ -39,8 +39,9 @@ import {
 } from "./estado-atual";
 import {
   acharItens,
-  citaLinha,
+  comLinha,
   fichaEmBranco,
+  guardadoDaLinha,
   mudarFichaCompleta,
   semLinha,
   type BibliotecaDaFicha,
@@ -439,21 +440,27 @@ export class Personagens implements GuardaDeInventarios {
     const achado = this.#colecao.localizar(id);
     if (!achado.ok) return achado;
     const { tipo, inventario, ajusteDePrecos, fichaCompleta } = achado.item;
-    const citada = (linha: string) => fichaCompleta !== null && citaLinha(fichaCompleta, linha);
-    return { ok: true, inventario, ajusteDePrecos, dispensaDinheiro: tipo === "npc", citada };
+    return {
+      ok: true,
+      inventario,
+      ajusteDePrecos,
+      dispensaDinheiro: tipo === "npc",
+      guardadoDaLinha: (linha) => fichaCompleta && guardadoDaLinha(fichaCompleta, linha),
+    };
   }
 
-  /** O que a Ficha completa guarda de uma linha sai com ela, mesmo que não seja a que está em uso. */
+  /** O que a Ficha completa guarda de uma linha sai e volta com ela, mesmo que não seja a que está em uso. */
   substituirInventarios(novos: readonly InventarioNovo[]): Resultado {
     const trocados: Personagem[] = [];
-    for (const { id, inventario } of novos) {
+    for (const { id, inventario, voltam = [] } of novos) {
       const achado = this.#colecao.localizar(id);
       if (!achado.ok) return achado;
       const { item } = achado;
       const ficaram = new Set(inventario.itens.map((linha) => linha.id));
       const sairam = item.inventario.itens.filter((linha) => !ficaram.has(linha.id));
-      const fichaCompleta =
+      const semElas =
         item.fichaCompleta && sairam.reduce((ficha, linha) => semLinha(ficha, linha.id), item.fichaCompleta);
+      const fichaCompleta = semElas && voltam.reduce(comLinha, semElas);
       trocados.push({ ...item, inventario, fichaCompleta });
     }
     return this.#colecao.trocar(...trocados);

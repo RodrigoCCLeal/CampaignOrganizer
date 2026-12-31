@@ -1,9 +1,18 @@
 <script lang="ts">
-  import { INVENTARIO_DO_GRUPO, type InventarioDescrito, type Moedas } from "../regras";
+  import { tick } from "svelte";
+  import {
+    INVENTARIO_DO_GRUPO,
+    type InventarioDescrito,
+    type Moedas,
+    type TransferenciaADesfazer,
+  } from "../regras";
   import Confirmacao from "./Confirmacao.svelte";
   import { obterRegras } from "./regras";
 
-  /** O botão que passa itens e dinheiro deste Inventário para outro, e a escolha do que passa. */
+  /**
+   * O botão que passa itens e dinheiro deste Inventário para outro, a escolha do que passa e, enquanto
+   * der, o que desfaz a última Transferência de que ele participou.
+   */
   interface Props {
     /** De quem é: um Personagem ou `INVENTARIO_DO_GRUPO`. */
     id: string;
@@ -24,7 +33,10 @@
   let erro = $state("");
   /** O que aconteceu, para o Mestre que já não vê o diálogo. */
   let feito = $state("");
+  /** Por que não deu para desfazer. */
+  let recusa = $state("");
   let confirmacao: Confirmacao;
+  let botao: HTMLButtonElement;
   let escolha: HTMLElement;
 
   const grupos = $derived([
@@ -53,11 +65,31 @@
   /** `null` se ainda falta escolher ou se é o grupo, que sempre o controla. */
   const destino = $derived(ler((consultas) => consultas.ficha(para)));
   const naoSoma = $derived(destino !== null && !destino.inventario.controlaDinheiro);
+  const ultima = $derived(ler((consultas) => consultas.transferenciaADesfazer()));
   const algo = $derived(
     Object.keys(linhas).length > 0 || Object.values(moedas).some((quantidade) => quantidade),
   );
 
+  const nomeDe = (id: string) => ler((consultas) => consultas.personagem(id))?.nome;
+  const paraQuem = (id: string) =>
+    id === INVENTARIO_DO_GRUPO ? "para o Inventário do grupo" : `para ${nomeDe(id)}`;
+
+  function descrever({ de, para }: TransferenciaADesfazer): string {
+    const deQuem = de === INVENTARIO_DO_GRUPO ? "do Inventário do grupo" : `de ${nomeDe(de)}`;
+    return `${deQuem} ${paraQuem(para)}`;
+  }
+
+  async function desfazer(): Promise<void> {
+    const resultado = acoes.desfazerTransferencia();
+    feito = resultado.ok ? "Transferência desfeita." : "";
+    recusa = resultado.ok ? "" : resultado.erro.mensagem;
+    await tick();
+    // O botão clicado some, desfeita ou não.
+    botao.focus();
+  }
+
   function abrir(): void {
+    recusa = "";
     if (vazio) {
       feito = "Este Inventário está vazio: não há o que passar.";
       return;
@@ -100,16 +132,21 @@
     });
     erro = resultado.ok ? "" : resultado.erro.mensagem;
     if (!resultado.ok) return;
-    const nome = ler((consultas) => consultas.personagem(para))?.nome;
-    feito = nome === undefined ? "Passado para o Inventário do grupo." : `Passado para ${nome}.`;
+    feito = `Passado ${paraQuem(para)}.`;
     confirmacao.fechar();
   }
 </script>
 
 <div class="transferir">
-  <button type="button" onclick={abrir}>Transferir…</button>
+  <button type="button" bind:this={botao} onclick={abrir}>Transferir…</button>
   <span class="discreto" role="status">{feito}</span>
+  {#if ultima && (ultima.de === id || ultima.para === id)}
+    <button type="button" class="desfazer" onclick={desfazer}>
+      Desfazer <small>a Transferência {descrever(ultima)}</small>
+    </button>
+  {/if}
 </div>
+{#if recusa}<p class="aviso" role="alert">{recusa}</p>{/if}
 
 <Confirmacao
   bind:this={confirmacao}
@@ -226,6 +263,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
+  }
+
+  .desfazer {
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
   }
 
   /* Sem a largura, o diálogo encolheria até o texto mais curto. */
