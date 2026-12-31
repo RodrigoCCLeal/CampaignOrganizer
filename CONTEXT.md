@@ -31,11 +31,11 @@ Os dados de jogo de um Personagem segundo as regras do Sistema. A de um PC é se
 _Avoid_: Planilha, stats
 
 **Ficha completa**:
-Ficha com raça, classe e nível.
+Ficha feita pelas regras de criação de personagem do Sistema, como a de raça, classe e nível do D&D 5e.
 _Avoid_: Ficha de PC
 
 **Ficha simples**:
-Ficha no formato de um Inimigo, com CA, PV, atributos, ações e nível de desafio, sem raça nem classe.
+Ficha no formato de um Inimigo do Sistema, sem as escolhas da criação de personagem.
 _Avoid_: Ficha de Inimigo, stat block
 
 **Valor fixado**:
@@ -49,6 +49,28 @@ _Avoid_: Artigo, página, documento
 **Lixeira**:
 Onde ficam os itens excluídos de uma Campanha até serem restaurados ou apagados de vez.
 _Avoid_: Arquivo morto
+
+### Inventário
+
+**Inventário**:
+Os itens e o dinheiro que um Personagem tem, seja PC ou NPC e qualquer que seja a Ficha dele.
+_Avoid_: Mochila, bolsa, estoque
+
+**Inventário do grupo**:
+Os itens e o dinheiro que são de todos os PCs da Campanha e de nenhum em particular. Existe ao lado do Inventário de cada um.
+_Avoid_: Baú, tesouro, carroça
+
+**À venda**:
+Marca de um item do Inventário que o Personagem oferece a outros, com um preço. O que ele tem para uso próprio fica sem a marca.
+_Avoid_: Mercadoria, estoque
+
+**Lojista**:
+NPC com itens À venda no Inventário. Não é um tipo à parte de Personagem.
+_Avoid_: Loja, vendedor, comerciante
+
+**Transferência**:
+Passagem de itens, dinheiro ou ambos de um Inventário para outro, em um só passo: compra, venda, presente ou saque. O do grupo também participa.
+_Avoid_: Transação, troca
 
 ### Mapas
 
